@@ -3,27 +3,60 @@ import test from 'node:test'
 import { chromium, webkit } from 'playwright'
 
 const url = new URL('../dist/index.html', import.meta.url).href
-
+// Project the six physical glass centers through the opening camera, independently of picking.
+function lampCenter(i, width, height) {
+  const x = (i - 2.5) * 1.86,
+    z = 3.29 - 0.16,
+    y = 0.91 - 2.57
+  const yaw = 0.155,
+    pitch = 0.238
+  const span = Math.max(11.43, (17.04 * height) / width)
+  const lens = Math.max(Math.tan((16 * Math.PI) / 180), span / 41)
+  const along = Math.sin(yaw) * x + Math.cos(yaw) * z
+  const depth = span / (2 * lens) - y * Math.sin(pitch) - along * Math.cos(pitch)
+  const factor = height / (2 * lens * depth)
+  return [
+    width / 2 + factor * (x * Math.cos(yaw) - z * Math.sin(yaw)),
+    height / 2 - factor * (y * Math.cos(pitch) - along * Math.sin(pitch)),
+  ]
+}
 for (const engine of [chromium, webkit]) {
   test(engine.name(), async (t) => {
     const browser = await engine.launch()
     t.after(() => browser.close())
-    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
+    const page = await browser.newPage({
+      viewport: { width: 1366, height: 768 },
+      hasTouch: true,
+      reducedMotion: 'reduce',
+    })
     const errors = []
-    page.on('pageerror', (e) => errors.push(e.message.slice(0, 100)))
+    page.on('pageerror', (e) => errors.push(e.message.slice(0, 200)))
+    page.on('console', (m) => {
+      if (m.type() === 'error') errors.push(m.text().slice(0, 400))
+    })
     page.on('requestfailed', (request) => errors.push(request.url().slice(0, 100)))
-    page.setDefaultTimeout(3500)
+    page.setDefaultTimeout(15000)
     const click = (id) => page.locator('#' + id).click()
-    const lamps = page.locator('.lamp')
     const active = () => page.locator('.lamp[aria-pressed=true]').count()
     const menu = () =>
       page
         .locator('#begin')
         .innerText()
         .then((label) => label.toLowerCase())
-
+    const frame = () =>
+      page.evaluate(
+        () =>
+          new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))),
+      )
+    const canvas = page.locator('#boathouse')
+    const tap = async (i) => {
+      const { width, height } = page.viewportSize()
+      await page.touchscreen.tap(...lampCenter(i, width, height))
+    }
     await page.goto(url)
     assert.equal(await menu(), 'begin')
+    assert.ok(await canvas.evaluate((c) => !!c.getContext('webgl2')))
+    assert.equal(await page.locator('img').count(), 0)
     await click('settings')
     await page.locator('#still').check()
     await page.locator('#audio').check()
@@ -35,7 +68,8 @@ for (const engine of [chromium, webkit]) {
     await page.keyboard.press('ArrowDown')
     await page.keyboard.press('ArrowUp')
     await page.locator('#begin').press('Enter')
-    assert.equal(await lamps.count(), 6)
+    await frame()
+    assert.equal(await page.locator('.lamp').count(), 6)
     for (const [width, height] of [
       [320, 568],
       [390, 844],
@@ -46,20 +80,66 @@ for (const engine of [chromium, webkit]) {
       [1366, 768],
     ]) {
       await page.setViewportSize({ width, height })
-      const reachable = await lamps.evaluateAll((items) =>
-        items.map((el) => {
-          const rect = el.getBoundingClientRect()
-          const x = rect.x + rect.width / 2,
-            y = rect.y + rect.height / 2
-          return el.contains(document.elementFromPoint(x, y))
-        }),
+      await frame()
+      const points = Array.from({ length: 6 }, (_, i) => lampCenter(i, width, height))
+      const reachable = await canvas.evaluate(
+        (c, points) =>
+          points.map(([clientX, clientY]) => {
+            c.dispatchEvent(new PointerEvent('pointermove', { pointerType: 'mouse', clientX, clientY }))
+            return document.elementFromPoint(clientX, clientY) === c && c.style.cursor === 'pointer'
+          }),
+        points,
       )
-      assert.ok(reachable.every(Boolean), 'Lantern unreachable at ' + width + ' × ' + height)
+      assert.ok(
+        reachable.every(Boolean),
+        'Missed a lantern at ' + width + ' × ' + height + ': ' + reachable,
+      )
+      if (width === 390) {
+        await tap(1)
+        assert.equal(await active(), 1)
+        await tap(1)
+      }
     }
-    await lamps.nth(1).click()
-    await lamps.nth(1).click()
+    const drag = async (x, y, dx, dy) => {
+      await page.mouse.move(x, y)
+      await page.mouse.down({ button: 'right' })
+      await page.mouse.move(x + dx, y + dy, { steps: 2 })
+      await page.mouse.up({ button: 'right' })
+      await frame()
+    }
+    const before = await canvas.screenshot()
+    await drag(702, 331, -220, 65)
+    assert.ok(!before.equals(await canvas.screenshot()), 'Orbit changes the view')
     assert.equal(await active(), 0)
-    await lamps.first().click()
+    // Face the wheel and drag the physical hub without toggling any lanterns.
+    await click('recenter')
+    await frame()
+    await drag(810, 450, -210, 32)
+    await page.mouse.move(757, 633)
+    assert.equal(await canvas.evaluate((c) => c.style.cursor), 'pointer')
+    const wheelBefore = await canvas.screenshot()
+    await page.mouse.down()
+    await page.mouse.move(790, 685)
+    await page.mouse.up()
+    await frame()
+    assert.ok(!wheelBefore.equals(await canvas.screenshot()))
+    await click('recenter')
+    await frame()
+    for (const [x, y] of [
+      [490, 454],
+      [658, 485],
+      [1119, 591],
+      [896, 163],
+      [835, 465],
+    ]) {
+      await page.mouse.move(x, y)
+      assert.equal(await canvas.evaluate((c) => c.style.cursor), 'pointer', 'Picking at ' + x + ',' + y)
+      await page.mouse.click(x, y)
+    }
+    await frame()
+    assert.equal(await active(), 0)
+    assert.ok(!before.equals(await canvas.screenshot()), 'Ambient objects respond independently')
+    await tap(0)
     await page.keyboard.press('Escape')
     assert.equal(await menu(), 'resume')
     await page.reload()
@@ -68,7 +148,8 @@ for (const engine of [chromium, webkit]) {
     assert.equal(await active(), 1)
     await click('reset')
     assert.equal(await active(), 0)
-    for (const index of [0, 2, 5]) await lamps.nth(index).click()
+    await frame()
+    for (const i of [0, 2, 5]) await tap(i)
     assert.ok(await page.locator('#discovery').isVisible())
     await click('return')
     assert.equal(await menu(), 'replay')

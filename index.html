@@ -90,15 +90,13 @@
       </defs>
     </svg>
     <main id="game">
+      <canvas
+        id="boathouse"
+        tabindex="0"
+        aria-label="Explore the island. Drag to orbit. Scroll to zoom. Double-click to inspect. Space resets the view."
+      ></canvas>
+
       <section id="home" aria-label="Main menu" class="screen">
-        <div id="observatory" class="art">
-          <img
-            src="./src/art/tide-observatory.webp"
-            fetchpriority="high"
-            alt="A blossom tree arches over an island observatory with a golden armillary sphere."
-          />
-          <canvas aria-hidden="true"></canvas>
-        </div>
         <div class="mast">
           <svg class="crest" aria-hidden="true" viewBox="0 0 180 100"><use href="#crest" /></svg>
           <h1>
@@ -116,21 +114,23 @@
         </div>
       </section>
       <section id="ferry" class="screen" aria-label="The boathouse" inert>
-        <div id="boathouse" class="art">
-          <img
-            src="./src/art/mirror-ferry.webp"
-            alt="An autumn maple shelters a boathouse. A round wooden door faces the water."
-          />
-          <canvas aria-hidden="true"></canvas>
-          <div id="lamps" role="group" aria-label="Lanterns along the jetty"></div>
-          <div class="door" aria-hidden="true"></div>
-        </div>
+        <div id="lamps" class="reader" role="group" aria-label="Lanterns along the jetty"></div>
+        <div id="instruments" class="reader" role="group" aria-label="Around the island"></div>
+        <p id="unsupported" hidden>
+          Still Water needs WebGL 2. Enable hardware acceleration and reopen the game.
+        </p>
         <div class="tools left">
           <button class="round" id="home-button" aria-label="Main menu" title="Main menu (Esc)">
             <svg><use href="#back" /></svg>
           </button>
           <button class="round" id="reset" aria-label="Restart puzzle" title="Restart puzzle">
             <svg><use href="#restart" /></svg>
+          </button>
+          <button class="round" id="recenter" aria-label="Center camera" title="Center camera (Space)">
+            <svg viewBox="0 0 24 24">
+              <circle cx="12" cy="12" r="7" />
+              <path d="M12 2v5m0 10v5M2 12h5m10 0h5" />
+            </svg>
           </button>
         </div>
         <div id="discovery" role="status" hidden>
@@ -161,10 +161,10 @@
       </div>
       <div id="acknowledgments" hidden>
         <p>Chapter I<strong>Still Water</strong></p>
-        <p>Artwork<strong>OpenAI ImageGen</strong></p>
+        <p>3D scenes<strong>Three.js</strong></p>
         <p>Typefaces<strong>Cinzel &amp; Marcellus</strong></p>
         <details>
-          <summary>Font licenses</summary>
+          <summary>Licenses</summary>
           <pre id="licenses"></pre>
         </details>
       </div>

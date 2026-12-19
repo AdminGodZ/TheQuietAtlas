@@ -1,13 +1,19 @@
 # The Quiet Atlas
 
-A browser puzzle game where each place contains the clues to its own rules. This first build includes an animated home screen and one playable room, *Still Water*.
+A browser puzzle game where the world itself supplies the clues. The title observatory and the first puzzle, *Still Water*, are real-time Three.js scenes.
 
-Open `dist/index.html` in a browser after building. Sound starts muted. The game saves your unfinished puzzle, volume and motion preferences in the current browser when local storage is available. Escape returns to the menu. Tab and Enter work throughout the game.
+## Play
+
+Open `dist/index.html` in a browser with WebGL 2 and hardware acceleration. The build works offline. Click or tap to interact. Drag the background or use the right mouse button to orbit, scroll or pinch to zoom, and use Shift-drag or two fingers to pan. Double-click to inspect a detail. Space or the crosshair recenters the view. Escape returns to the title.
+
+Tab and Enter offer keyboard interaction. With the scene focused, arrow keys orbit and the plus and minus keys zoom. Settings include sound, volume and reduced motion. The current browser stores the lantern arrangement, volume and motion preference when local storage is available.
 
 ## Development
 
-Use Node.js and npm. Install dependencies with `npm ci`, then run `npm run dev`. The portable build comes from `npm run build`. The browser tests use `npx playwright install chromium webkit` once and `npm test` for each run.
+Use Node.js and npm. Install dependencies with `npm ci`, then run `npm run dev`. Create the self-contained build with `npm run build`. Install the test browsers once with `npx playwright install chromium webkit`, then run `npm test`.
 
-## Scenes
-
-The source paintings are in `src/art`. Both use a 1672 × 941 coordinate system for aligning interactive objects and animated details. The ambient effects live in `src/air.ts`, the first room in `src/ferry.ts` and the synthesized audio in `src/sound.ts`. The game embeds the paintings, sounds, fonts and font licenses in the build and makes no external requests.
+- `src/world/craft.ts` builds indexed meshes from individually placed parts. Moving assemblies have separate local pivots.
+- `src/world/house.ts`, `harbor.ts`, `observatory.ts` and `garden.ts` define the architecture, mechanisms and vegetation.
+- `src/world/lake.ts`, `weather.ts` and `finish.ts` handle water, reflections, particles and shading.
+- `src/world/scene.ts` and `view.ts` handle rendering, object animation, camera controls and picking. `src/ferry.ts` owns the puzzle state.
+- The two paintings in `src/art` are concept references. All geometry and surface textures are generated in code. No separate art assets are needed at runtime.

@@ -1,9 +1,7 @@
-import { width, scenery } from './air'
-import artwork from './lantern.svg?raw'
+import { pattern as lights, posts } from './world/craft'
+import { makeScene } from './world/scene'
 import type { Soundscape } from './sound'
 
-const posts = [260, 460, 679, 908, 1135, 1309]
-const lights = [true, false, true, false, false, true]
 const scale = [293.66, 369.99, 440, 493.88, 587.33, 739.99]
 const solution = lights.map(Number).join('')
 
@@ -11,32 +9,48 @@ export function ferry(sound: Soundscape, save: (arrangement: string) => void) {
   const scene = document.querySelector<HTMLElement>('#ferry')!
   const group = document.querySelector<HTMLElement>('#lamps')!
   const message = document.querySelector<HTMLElement>('#discovery')!
-  const animate = scenery(
-    'boathouse',
-    posts.filter((_, i) => lights[i]),
-  )
+  let world: ReturnType<typeof makeScene> | undefined
+  function animate(active: boolean, still: boolean) {
+    world?.animate(active, still)
+  }
+  document.querySelector<HTMLButtonElement>('#recenter')!.onclick = () => world?.recenter()
   let lit = posts.map(() => false)
   let solved = false
 
-  const lanterns = posts.map((x, i) => {
+  function toggle(i: number) {
+    if (solved) return
+    lit[i] = !lit[i]
+    sound.note(scale[i]! * (lit[i] ? 1 : 0.5))
+    update(true)
+  }
+  const lanterns = posts.map((_, i) => {
     const lamp = document.createElement('button')
-    lamp.style.left = (x / width) * 100 + '%'
     lamp.className = 'lamp'
-    // A distinct ID for each brass lamp keeps the SVG fills local to the instance.
-    lamp.innerHTML = artwork.replace(/(id="|url\(#)(\w+)/g, '$1$2' + i)
-    lamp.addEventListener('click', () => {
-      if (solved) return
-      lit[i] = !lit[i]
-      sound.note(scale[i]! * (lit[i] ? 1 : 0.5))
-      update(true)
-    })
+    lamp.onclick = () => toggle(i)
+    lamp.onfocus = () => world?.focus(i, true)
+    lamp.onblur = () => world?.focus(i, false)
     group.append(lamp)
     return lamp
   })
-
+  for (const [key, label] of Object.entries({
+    bell: 'Ring the bell',
+    door: 'Knock',
+    maple: 'Shake the tree',
+    boat: 'Rock the boat',
+    wheel: 'Turn wheel',
+    vane: 'Turn weather vane',
+    ...Object.fromEntries(Array.from({ length: 5 }, (_, i) => ['shutter-' + i, 'Shutters ' + (i + 1)])),
+  })) {
+    const button = document.createElement('button')
+    button.textContent = label
+    button.className = 'instrument'
+    button.onclick = () => world?.keyboard(key)
+    document.querySelector('#instruments')!.append(button)
+  }
   function update(feedback: boolean) {
     const arrangement = lit.map(Number).join('')
     solved = arrangement === solution
+    world?.update(arrangement, solved)
     scene.classList.toggle('solved', solved)
     message.hidden = !solved
     lanterns.forEach((lamp, i) => {
@@ -62,10 +76,20 @@ export function ferry(sound: Soundscape, save: (arrangement: string) => void) {
     update(false)
   }
 
+  const canvas = document.querySelector<HTMLCanvasElement>('#boathouse')!
+  if (canvas.getContext('webgl2', { antialias: false, powerPreference: 'high-performance' })) {
+    world = makeScene(canvas, sound, toggle)
+  } else {
+    document.querySelector<HTMLElement>('#unsupported')!.hidden = false
+  }
   return {
+    title(on: boolean) {
+      world?.title(on)
+    },
     animate,
     open,
     reset() {
+      world?.reset()
       lit.fill(false)
       update(true)
       sound.note(220)

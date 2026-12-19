@@ -1,9 +1,10 @@
+import threeLicense from '../node_modules/three/LICENSE?raw'
 import compass from './compass.svg?inline'
 import cinzel from '@fontsource/cinzel/LICENSE?raw'
 import marcellus from '@fontsource/marcellus/LICENSE?raw'
 import './base.css'
 import './ferry.css'
-import { scenery } from './air'
+
 import { Soundscape } from './sound'
 import { ferry } from './ferry'
 
@@ -12,9 +13,9 @@ const favicon = document.createElement('link')
 favicon.rel = 'icon'
 favicon.href = compass
 document.head.append(favicon)
-get('licenses').textContent = cinzel + '\n' + marcellus
+get('licenses').textContent = threeLicense + '\n' + cinzel + '\n' + marcellus
 const sound = new Soundscape()
-const observatory = scenery('observatory')
+
 const panel = get<HTMLDialogElement>('panel')
 const begin = get('begin')
 const audio = get<HTMLInputElement>('audio')
@@ -53,12 +54,12 @@ let playing = false
 function motion() {
   document.documentElement.classList.toggle('still', state.still)
   const paused = document.hidden || panel.open
-  observatory(!playing && !paused, state.still)
-  room.animate(playing && !paused, state.still)
+  room.animate(!paused, state.still)
 }
 
 function screen(game: boolean, focus = true) {
   playing = game
+  room.title(!game)
   get('home').inert = playing
   get('ferry').inert = !playing
   if (playing) {
@@ -153,7 +154,7 @@ document.onfullscreenchange = () => {
 }
 document.addEventListener('visibilitychange', motion)
 document.addEventListener('keydown', (e) => {
-  if (panel.open || document.fullscreenElement) return
+  if (e.defaultPrevented || panel.open || document.fullscreenElement) return
   if (e.key === 'Escape' && playing) screen(false)
   if (!playing && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
     const items = [...document.querySelectorAll('nav button')] as HTMLButtonElement[]

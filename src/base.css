@@ -23,19 +23,12 @@ svg { pointer-events: none; display: block }
 #game { position: relative; width: 100%; height: 100vh; height: 100dvh; overflow: hidden; isolation: isolate }
 .screen { position: absolute; inset: 0; overflow: hidden; transition: opacity .8s ease, visibility .8s }
 .screen[inert] { opacity: 0; pointer-events: none; visibility: hidden }
-.art { position: absolute; aspect-ratio: 1672 / 941 }
-.art img, .art canvas { position: absolute; width: 100%; height: 100%; pointer-events: none; object-fit: fill }
-#home { background: linear-gradient(#08202b, #102f3a 45%, #041620) }
-#observatory {
-  width: min(198dvh, clamp(100vw, 177.68dvh, 112vw));
-  right: clamp(-8vw, 70vw - 124.38dvh, 0px);
-  top: 50%;
-  transform: translateY(-50%);
-}
+.screen {pointer-events:none}
+.screen:not([inert]) :is(button,.tools) {pointer-events:auto}
 #home::after {
   content: ''; position: absolute; inset: 0; pointer-events: none;
-  background: radial-gradient(ellipse 42% 78% at 18% 52%, #02111c6e, transparent),
-              linear-gradient(0deg, #04121d85, transparent 18%);
+  background: linear-gradient(90deg, #031620ed, #031923cf 25%, #04182726 51%, transparent 62%),
+              linear-gradient(0deg, #04121d75, transparent 18%);
 }
 .mast {
   --unit: min(1vw, 1.85dvh);
@@ -117,19 +110,14 @@ input[type=range] { accent-color: var(--brass); width: 55% }
 strong { display: block; font-size: 20px; color: #fff3db; margin-top: 4px; font-weight: 400 }
 @keyframes enter { from { opacity: 0 } to { opacity: 1 } }
 @media (min-aspect-ratio: 198/100) {
-  #observatory { mask-image: linear-gradient(to right, transparent, black 24%) }
   .mast { left: 24% }
 }
-@media (max-aspect-ratio: 158/100) {
-  #observatory { mask-image: linear-gradient(transparent, black 6%, black 90%, transparent) }
-}
+
 @media (max-aspect-ratio: 5/4) {
   .mast { --unit: 1.12vw }
-  #observatory { right: -9vw }
 }
 @media (max-aspect-ratio: 4/5) {
-  #home { background: linear-gradient(#0a202a,#092431 57%,#04121c) }
-  #observatory { top: 0; transform: none; width: max(152vw,min(170vw,112dvh)); right: auto; left: 50%; translate: -67% 0; mask-image: linear-gradient(black 74%,transparent 100%) }
+  #home::after { background: linear-gradient(transparent 26%, #0619234a 36%, #092431e0 51%, #04121c 92%) }
   .mast { --unit: min(1.86vw,1.06dvh); left: 50%; top: auto; bottom: max(6dvh,env(safe-area-inset-bottom)); transform: translateX(-50%); width: 100vw }
   .crest { width: 9em }
   .title { display: inline; font-size: 7.25em; letter-spacing: .04em }
@@ -156,9 +144,7 @@ strong { display: block; font-size: 20px; color: #fff3db; margin-top: 4px; font-
   .title { display: block; font-size: 7.7em }
   .title.atlas { margin-left: 0 }
 }
-@media (min-aspect-ratio: 4/5) and (max-aspect-ratio: 5/4) {
-  #observatory { mask-image: linear-gradient(transparent,black 14%,black 84%,transparent) }
-}
+
 
 details { margin-top: 20px }
 summary { cursor: pointer; color: var(--brass); font-size: 14px }
