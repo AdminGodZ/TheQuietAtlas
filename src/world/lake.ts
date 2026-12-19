@@ -1,3 +1,5 @@
+import { autumn } from './materials'
+import { WaveField, waveSource, rippleSpeed, disturbances, maxSections } from '../physics/waves'
 import * as T from 'three'
 import { cos, sin, sequence, v, tau } from './craft'
 
@@ -97,6 +99,12 @@ function mountains(scene: T.Scene) {
 // The three clue lights stay anchored to the pier even when the lanterns are off.
 const waves = `
 uniform sampler2D reflection;
+uniform mat4 hullSpace;
+uniform vec4 sections[${maxSections}];
+uniform vec2 vessel;
+${waveSource()}
+uniform float autumn;
+uniform vec4 splashes[8];
 uniform float time;
 uniform vec3 impacts[6];
 uniform vec3 clues;
@@ -105,6 +113,18 @@ varying vec3 world;
 ${noise}
 void main(){
  vec2 p=world.xz;
+ float foam=0.;
+ if(autumn>.5&&vessel.x>0.){
+    vec3 local=(hullSpace*vec4(world,1.)).xyz;
+    if(abs(local.z)<=vessel.x&&abs(local.x)<1.){
+      float station=(local.z/vessel.x+1.)*vessel.y*.5;
+      int i=min(int(station),int(vessel.y)-1);
+      vec4 s=mix(sections[i],sections[i+1],station-float(i));
+      float h=s.z+(s.w-s.z)*pow(abs(local.x)/s.y,2.18)-.006;
+      if(local.y<s.w+.032&&local.y>h)discard;
+      foam=1.-smoothstep(.002,.044,abs(h-local.y));
+    }
+ }
  vec3 eye=cameraPosition-world;
  float range=length(eye);
  vec2 d=normalize(eye.xz);
@@ -114,14 +134,35 @@ void main(){
  float swell=sin(2.*p.x+1.64*p.y+time*1.27)*.3+noise(p*1.42-time*.49);
  float wave=(a-.5)+.43*(b-.5)+.61*(swell-.5);
  float ripple=0.;
- for(int i=0;i<6;i++){
+ vec2 normalSlope=vec2(0.);
+ if(autumn<.5)for(int i=0;i<6;i++){
   float age=time-impacts[i].z;
   float dist=length(p-impacts[i].xy);
   float off=dist-1.72*age;
   ripple+=cos(off*22.)*exp(-off*off*5.)*max(0.,1.-age*.39);
  }
+ if(autumn>.5){
+   normalSlope=swellSlope(p,time);
+   for(int i=0;i<8;i++){
+     float age=time-splashes[i].z;
+     if(age>=2.5)continue;
+     vec2 radial=p-splashes[i].xy;
+     float r=length(radial);
+     float off=r-${rippleSpeed}*age;
+     if(abs(off)>1.2)continue;
+     float envelope=splashes[i].w*exp(-off*off*5.)*decay(age);
+     float wavelet=envelope*cos(off*15.);
+     ripple+=wavelet;
+     normalSlope-=.014*(radial/max(.021,r))*(15.*envelope*sin(off*15.)+10.*off*wavelet);
+   }
+ }
  vec2 coord=projection.xy/projection.w*.5+.5;
  coord+=vec2(.005*(a-.5)+.004*ripple,.02*wave+.024*ripple)*min(1.45,16./range);
+ if(autumn>.5){
+    coord=projection.xy/projection.w*.5+.5;
+    vec2 slope=-vec2(dot(normalSlope,sideways),dot(normalSlope,d));
+    coord+=(.098*slope+vec2(.004*(a-.5)+.002*ripple,.012*wave+.008*ripple))*min(1.083,16./range);
+ }
  vec3 mirrored=texture2D(reflection,clamp(coord,.001,.999)).rgb;
  vec3 base=vec3(.007,.018,.016)+vec3(.021,.044,.029)*swell;
  float edge=length(p/vec2(5.3,3.55))-.985;
@@ -140,6 +181,23 @@ void main(){
  color+=vec3(.044,.092,.112)*smoothstep(.86,.99,glint)*(.19+a*.4)*exp(-abs(radial-5.));
  float strip=abs(edge+.013*wave);
  color+=.18*vec3(.35,.6,.65)*(1.-smoothstep(.0,.009,strip))*max(0.,sin(time+24.*strip)+wave);
+ if(autumn>.5){
+   float horizon=smoothstep(7.,34.,radial);
+   vec3 deep=mix(vec3(.005,.023,.033),vec3(.016,.049,.089),horizon);
+   float flakes=noise(p*vec2(17.,63.)+time*.37);
+   float dawn=exp(-.021*pow(abs(p.x+.516*p.y+6.01),2.));
+   float facing=pow(1.-clamp(eye.y/range,0.,1.),3.);
+   float shore=smoothstep(-.014,.338,edge);
+   vec3 sky=mix(vec3(.016,.053,.068),vec3(.116,.22,.286),.46+wave*.29);
+   vec3 reflectionColor=mix(mirrored*vec3(.871,.942,.978),sky,.075+.418*horizon);
+   color=mix(deep,reflectionColor,.278+.336*facing)*(.616+.384*shore);
+   color+=vec3(.145,.216,.267)*(.039+.22*facing)*(wave+.18*ripple+.32);
+   color+=vec3(.324,.212,.112)*dawn*(.038+pow(max(0.,wave+.24*flakes),4.)*1.78);
+   color+=vec3(.237,.437,.46)*(.132*abs(ripple)+foam*.179*flakes);
+   color=mix(color,vec3(.044,.107,.172),.381*horizon);
+   color+=vec3(.038,.106,.152)*smoothstep(9.,24.,radial)*smoothstep(.33,.87,noise(p*vec2(.062,.21)+vec2(time*.013,0.)));
+   color=mix(color,vec3(.021,.055,.088),smoothstep(17.,26.,radial));
+ }
  for(int i=0;i<3;i++){
   vec2 delta=p-vec2(clues[i],3.29);
   float across=dot(delta,sideways)+wave*.305;
@@ -151,34 +209,64 @@ void main(){
      (.72+.28*cos(dot(p,d)*101.+time*3.+b*2.));
  }
  float veil=noise(vec2(p.x*.11+time*.016,p.y*.27));
- color=mix(color,vec3(.0097,.0242,.0232),smoothstep(7.,38.,length(p)));
- color+=vec3(.011,.018,.016)*veil*veil*smoothstep(9.,18.,radial)*(1.-smoothstep(24.,48.,radial));
+ color=mix(color,vec3(.0097,.0242,.0232),smoothstep(7.,38.,length(p))*(1.-autumn));
+ color+=vec3(.011,.018,.016)*(1.-autumn)*veil*veil*smoothstep(9.,18.,radial)*(1.-smoothstep(24.,48.,radial));
  gl_FragColor=vec4(color,1.);
  #include <colorspace_fragment>
 }
 `
 
-export function lake(scene: T.Scene, renderer: T.WebGLRenderer) {
+export function lake(scene: T.Scene, renderer: T.WebGLRenderer, software = false) {
   mountains(scene)
   const buffer = new T.WebGLRenderTarget(640, 400)
   const mirror = new T.PerspectiveCamera()
   const matrix = new T.Matrix4()
   const impacts = Array.from({ length: 6 }, () => v(0, 0, -90))
   let next = 0
+  const waterline = new T.Plane(),
+    clip = new T.Vector4(),
+    corner = new T.Vector4()
+  const field = new WaveField()
+  const splashes = Array.from({ length: disturbances }, () => new T.Vector4())
+  const base = new T.PlaneGeometry(168, 168)
+  const samples = software ? 96 : 296
+  const grid = new T.PlaneGeometry(168, 168, samples, samples)
+  const verts = grid.getAttribute('position')
+  const spacing = (x: number) => {
+    const u = x / 84
+    return 12 * u + 72 * u ** 7
+  }
+  for (let i = 0; i < verts.count; i++) verts.setXY(i, spacing(verts.getX(i)), spacing(verts.getY(i)))
   const surface = new T.Mesh(
-    new T.PlaneGeometry(168, 168),
+    base,
     new T.ShaderMaterial({
       uniforms: {
         time: { value: 0 },
+        autumn,
+        hullSpace: { value: new T.Matrix4() },
+        sections: { value: Array.from({ length: maxSections }, () => new T.Vector4()) },
+        vessel: { value: new T.Vector2() },
+        splashes: { value: splashes },
         reflection: { value: buffer.texture },
         viewMirror: { value: matrix },
         impacts: { value: impacts },
         clues: { value: new T.Vector3().setScalar(1000) },
       },
-      vertexShader: `uniform mat4 viewMirror;
+      vertexShader: `uniform mat4 viewMirror;uniform float time,autumn;
+   uniform vec4 splashes[8];
+   ${waveSource()}
    varying vec4 projection; varying vec3 world;
    void main(){
      vec4 coord=modelMatrix*vec4(position,1.);
+     if(autumn>.5){
+       coord.y+=swellAt(coord.xz,time);
+       for(int i=0;i<8;i++){
+         float age=time-splashes[i].z;
+         float dist=length(coord.xz-splashes[i].xy);
+         float off=dist-${rippleSpeed}*age;
+         if(age<2.5)coord.y+=.014*splashes[i].w*cos(off*15.)*exp(-off*off*5.)*decay(age);
+       }
+     }
      world=coord.xyz;
      projection=viewMirror*coord;
      gl_Position=projectionMatrix*viewMatrix*coord;
@@ -186,12 +274,34 @@ export function lake(scene: T.Scene, renderer: T.WebGLRenderer) {
       fragmentShader: waves,
     }),
   )
+  // Ray queries use the analytic height at the cursor instead of
+  // intersecting every triangle of the displacement grid.
+  surface.raycast = (ray, hits) => {
+    const d = ray.ray.direction
+    if (d.y >= -0.0001) return
+    const point = v()
+    let depth = -ray.ray.origin.y / d.y
+    ray.ray.at(depth, point)
+    if (autumn.value) {
+      depth = (field.height(point.x, point.z) - ray.ray.origin.y) / d.y
+      ray.ray.at(depth, point)
+      if (field.hull?.contains(point)) return
+    }
+    if (depth >= ray.near && depth <= ray.far && Math.abs(point.x) < 84 && Math.abs(point.z) < 84)
+      hits.push({ distance: depth, point, object: surface })
+  }
   surface.name = 'Lake'
   surface.rotation.x = -Math.PI / 2
   scene.add(surface)
   return {
-    dispose: () => buffer.dispose(),
+    field,
+    dispose() {
+      buffer.dispose()
+      base.dispose()
+      grid.dispose()
+    },
     ripple(x: number, z: number, time: number) {
+      if (autumn.value) field.strike(x, z)
       impacts[next]!.set(x, z, time)
       next = (next + 1) % impacts.length
     },
@@ -202,14 +312,48 @@ export function lake(scene: T.Scene, renderer: T.WebGLRenderer) {
       else uniform.setScalar(1000)
     },
     draw(camera: T.PerspectiveCamera, target: T.Vector3, time: number, reflect: boolean) {
-      surface.material.uniforms.time!.value = time
+      surface.geometry = autumn.value ? grid : base
+      surface.material.uniforms.time!.value = autumn.value ? field.time : time
+      const hull = field.hull
+      const u = surface.material.uniforms
+      u.vessel!.value.set(hull?.halfLength ?? 0, hull?.segments ?? 0)
+      if (hull) {
+        u.hullSpace!.value.copy(hull.toLocal)
+        u.sections!.value = hull.sections
+      }
+      if (autumn.value) field.events.forEach((e, i) => splashes[i]!.set(e.x, e.z, e.at, e.gain))
       if (reflect) {
-        const w = Math.min(1024, Math.ceil(renderer.domElement.width * 0.55))
+        const w = Math.min(
+          software ? 386 : autumn.value ? 1536 : 1024,
+          Math.ceil(renderer.domElement.width * (autumn.value ? 0.772 : 0.55)),
+        )
         buffer.setSize(w, Math.ceil(w / camera.aspect))
         mirror.copy(camera)
         mirror.position.y *= -1
         mirror.lookAt(target.x, -target.y, target.z)
         mirror.updateMatrixWorld()
+        // Move the reflection camera's near plane onto the waterline. Pilings
+        // and the underside of the hull must never appear in the reflection.
+        if (autumn.value) {
+          waterline.normal.set(0, 1, 0)
+          waterline.constant = 0.029
+          waterline.applyMatrix4(mirror.matrixWorldInverse)
+          clip.set(...waterline.normal.toArray(), waterline.constant)
+          const proj = mirror.projectionMatrix
+          corner
+            .set(Math.sign(clip.x), Math.sign(clip.y), 1, 1)
+            .applyMatrix4(mirror.projectionMatrixInverse)
+          const f = clip.dot(corner)
+          if (Math.abs(f) > 0.0001) {
+            clip.multiplyScalar(2 / f)
+            const m = proj.elements
+            m[2] = clip.x
+            m[6] = clip.y
+            m[10] = clip.z + 1
+            m[14] = clip.w
+            mirror.projectionMatrixInverse.copy(proj).invert()
+          }
+        }
         matrix.multiplyMatrices(mirror.projectionMatrix, mirror.matrixWorldInverse)
         surface.visible = false
         const destination = renderer.getRenderTarget()

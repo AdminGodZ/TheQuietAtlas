@@ -1,10 +1,12 @@
 import { defineConfig } from 'vite'
+import wasm from 'vite-plugin-wasm'
 import vue from '@vitejs/plugin-vue'
 
 export default defineConfig({
   // Relative URLs let the same build run at / or under a host's project path.
   base: './',
-  plugins: [vue()],
+  plugins: [vue(), wasm()],
+  optimizeDeps: { exclude: ['@dimforge/rapier3d'] },
   build: {
     assetsInlineLimit: 0,
     rolldownOptions: {

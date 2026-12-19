@@ -20,7 +20,7 @@ npm run build
 npm run preview
 ```
 
-Publish the **contents of `dist/`** together on a static host. Set the build command to `npm run build` and the output directory to `dist`. The build uses relative asset URLs and hash routes, so refreshing a level link under a subdirectory works without server rewrites. Serve the site over HTTP or HTTPS. Use short caching for `index.html` and long caching for fingerprinted files in `assets/`.
+Publish the **contents of `dist/`** together on a static host. Set the build command to `npm run build` and the output directory to `dist`. The build uses relative asset URLs and hash routes, so refreshing a level link under a subdirectory works without server rewrites. Serve the site over HTTP or HTTPS. Use short caching for `index.html` and long caching for fingerprinted files in `assets/`. Serve `.wasm` as `application/wasm`, `.glb` as `model/gltf-binary` and `.mp3` as `audio/mpeg`. Enable compression for WebAssembly and JavaScript.
 
 - `#/` opens the title.
 - `#/atlas` opens the atlas. Append an island ID to select a specific page, such as `#/atlas/winter-quarters`.
@@ -30,11 +30,26 @@ Publish the **contents of `dist/`** together on a static host. Set the build com
 
 Click or tap objects. Drag the background or use the right mouse button to orbit. Scroll or pinch to zoom. Shift-drag or use two fingers to pan. Double-click to inspect a detail. With the canvas focused, Space recenters the view. The crosshair does the same. Escape backs out of a close view, then returns to the atlas and the title.
 
-**Explore** offers four viewpoints in The Blossom Line and five in Winter Quarters. The **Scenic tour** in that menu is optional. It hides the controls for a slow camera pass. Click, tap or press Escape to leave it. Reduced motion skips camera moves and settles the simulation immediately. The tour is available with reduced motion off.
+**Explore** offers six viewpoints in Still Water, four in The Blossom Line and five in Winter Quarters. In Still Water, choose **Boathouse** to step inside or **Quay** to reach the dock easily on a phone. Try pulling a boat by the bow, moving a drawer or swinging a pendulum. Right-drag or drag empty space to move the camera while inspecting an object. The **Scenic tour** in that menu is optional. It hides the controls for a slow camera pass. Click, tap or press Escape to leave it. Reduced motion skips camera flights and shows a new pose after each gesture. The tour is available with reduced motion off.
 
 Tab and Enter offer keyboard interaction. Arrow keys navigate the level index. With the scene focused, arrows orbit and plus and minus zoom. The settings panel includes sound, volume and reduced motion.
 
 Progress belongs to the current browser and origin. Completing a level keeps its completion seal through replays. **Settings → Transfer progress** on the title screen lets you download and import a save when changing devices, hostnames or ports. Existing saves from the old version on the same origin are read automatically. To recover a save from the single-file build, open the rebuilt `dist/index.html` from disk at its previous location in the same browser. If the browser still exposes that save, a download link appears. Import it on the served site.
+
+## Still Water assets and physics
+
+A normal build uses the checked-in, compressed `src/assets/still-water/boathouse.glb`. The Three.js scene adds the foliage, moving water, ropes, fine fur, weather, lighting and interactive mechanisms. To rebuild the model, put Blender on your PATH and install the project dependencies. The asset scripts have been tested with Blender 5.3.1.
+
+```sh
+npm run art:water
+npm run art:water -- --source "/path/to/Still Water Studio.blend"
+```
+
+Each command runs a fresh background Blender process and regenerates the GLB. The second command also saves an editable assembly with packed textures and a resting pose of the procedural scenery. Set the output path to an existing directory and a new filename. For a quick local test, `--draft` skips the visibility bake. Run the normal command again before shipping.
+
+The Blender scripts and Rapier bodies use metres and share dimensions in `src/levels/still-water/dimensions.json`. The simulation advances at 120 Hz with smaller collision steps for fast contacts. A grab applies a bounded force. Visual geometry can be much finer than its contact shape. The moored hull and buoy sample the wave field that drives the water surface. Two ropes limit the skiff’s travel. Vegetation and spray use lighter contact calculations. Browser and Node bindings of Rapier are pinned to the same release.
+
+Sound starts on request. The local mix combines Web Audio with a trimmed, filtered loop of [Water lapping at shore on McClintock Bay](https://freesound.org/people/SoundsLikeYukon/sounds/758708/) by SoundsLikeYukon, released under [CC0](https://creativecommons.org/publicdomain/zero/1.0/).
 
 ## Add an island
 
@@ -42,7 +57,7 @@ Progress belongs to the current browser and origin. Completing a level keeps its
 2. Register a stable ID, title, validation and keyboard controls in `src/game/atlas.ts`. Load the builder with a dynamic import. Catalogue order sets the displayed level number. Saves and URLs use the ID.
 3. Call `world.checkpoint` on puzzle changes. The preview uses the same model, disables puzzle actions and hides the puzzle reflections. The stage owns the camera, input, animation loop and WebGL resources.
 
-The paintings in `src/art/` are concept references. The observatory and all three islands are rendered in real time. Levels 2 and 3 use a fixed 120 Hz simulation step. Moving water and snowfall combine physical trajectories, particles and shaders. Sound is synthesized locally and starts on request.
+The paintings in `src/art/` are concept references. The observatory and all three islands are rendered in real time. All three islands use fixed 120 Hz simulation steps. Still Water uses the shared Rapier world. The other two retain their own mechanics.
 
 ## Verification
 
@@ -51,4 +66,4 @@ npx playwright install chromium webkit
 npm test
 ```
 
-The tests build the app and exercise it on a static server, including a subdirectory with no fallback rewrites. They cover navigation, preview isolation, touch picking, keyboard interaction, camera transitions, puzzle completion, replays, legacy saves and direct links. The mechanics tests also check energy loss, momentum transfer, motion limits, buoyancy, gear clearance and frame-rate independence.
+The tests build the app and exercise it on a static server, including a subdirectory with no fallback rewrites. They cover navigation, preview isolation, touch picking, keyboard interaction, camera transitions, puzzle completion, replays, legacy saves and direct links. The mechanics tests also check energy loss, momentum transfer, motion limits, buoyancy, gear clearance and frame-rate independence. Still Water tests decode the shipping GLB and check triangle intersections over the travel of the moving parts.

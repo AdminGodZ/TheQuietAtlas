@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { noiseMap, skyPattern, skyTime, afternoon, twilight, polarLight } from './materials'
+import { noiseMap, skyPattern, skyTime, autumn, afternoon, twilight, polarLight } from './materials'
 
 const vertexShader = `varying vec2 coord;
 void main(){coord=uv;gl_Position=vec4(position.xy,0.,1.);}`
@@ -29,17 +29,25 @@ void main(){
  float lengthAlong=dot(ray,forward);
  float opaque=distanceAt(coord)/max(.12,lengthAlong);
  float start=max(0.,center-8.5);
- float stepSize=clamp(min(opaque,center+7.)-start,0.,16.)/32.;
+ float stepSize=clamp(min(opaque,center+7.)-start,0.,16.)/float(AIR_SAMPLES);
  float sum=0.;
  vec3 p=eye+ray*(start+stepSize*texture2D(weatherNoise,gl_FragCoord.xy/512.).b);
- for(int i=0;i<32;i++){
+ for(int i=0;i<AIR_SAMPLES;i++){
    vec3 uv=(lightMatrix*vec4(p,1.)).xyz;
    float vis=texture(occluders,uv);
-   float gap=lightGap(p);
+   float gap=0.;
    vec2 lane=vec2(p.x+.88*p.y,p.z-.31*p.y);
    float clearing=exp(-.16*dot(lane-vec2(-.45,1.1),lane-vec2(-.45,1.1)));
-   gap*=.73+2.18*clearing;
-   float density=1.-smoothstep(4.8+afternoon*1.9+twilight*1.85,9.+afternoon*2.9+twilight*3.7,length(p-vec3(0.,3.+afternoon*.73,0.)));
+   if(autumn>.5){
+      // Long shafts from breaks in a layer of high cloud. Evaluate them
+      // in the plane normal to the key light and march to the first solid.
+      vec2 q=beamPlane(p)-vec2(-1.48,3.617);
+      float cone=exp(-.129*q.x*q.x-.586*q.y*q.y);
+      vec2 bands=textureLod(weatherNoise,vec2(q.x*.123+skyTime*.001,.47+.015*q.y),0.).rg;
+      float slits=smoothstep(.209,.812,.319*bands.r+.681*bands.g);
+      gap=lightGap(p)*.397+cone*(1.577+4.25*slits)*(.567+.63*smoothstep(1.,6.,p.y));
+   }else gap=lightGap(p)*(.73+2.18*clearing);
+   float density=1.-smoothstep(4.8+afternoon*1.9+twilight*1.85,9.+afternoon*2.9+twilight*3.7,length(p-vec3(-1.926*autumn,3.+afternoon*.73+1.462*autumn,0.)));
    gap*=1.-.29*afternoon;
    float cloud=textureLod(weatherNoise,p.xz*.125+vec2(.01*skyTime,.028*p.y),1.).r;
    sum+=density*vis*gap*gap*(.33+cloud*.98);
@@ -56,7 +64,7 @@ uniform sampler2D image,light,weatherNoise,exterior;
 uniform float exteriorWeight;
 uniform bool miniature;
 uniform float footprint;
-uniform float afternoon,twilight,polarLight;
+uniform float afternoon,twilight,polarLight,autumn;
 uniform mat4 inverseCamera;
 uniform vec2 size;
 uniform float focus;
@@ -74,8 +82,8 @@ void main(){
  float phase=grain(gl_FragCoord.xy)*6.283;
  vec2 dir=vec2(cos(phase),sin(phase));
  float lens=(.32+blur*10.)*size.y/900.;
- for(int i=0;i<14;i++){
-   float f=(float(i)+.5)/14.;
+ for(int i=0;i<LENS_SAMPLES;i++){
+   float f=(float(i)+.5)/float(LENS_SAMPLES);
    dir=mat2(-.737369,.67549,-.67549,-.737369)*dir;
    vec2 delta=dir*pixel;
    float diff=z-distanceAt(coord+delta*(1.35+f*f*19.)*min(2.,22./z));
@@ -84,8 +92,15 @@ void main(){
    halo+=min(c,vec3(2.))*smoothstep(.68,1.65,max(c.r,c.g));
    soft+=texture2D(image,coord+delta*(.65+f*lens)).rgb;
  }
- vec3 color=mix(original,soft/14.,.165+.82*blur);
- color=mix(color,vec3(.01,.023,.024),.74*smoothstep(25.,44.,z-focus));
+ float ratio=14./float(LENS_SAMPLES);
+ halo*=ratio;occ*=ratio;
+ vec3 color=mix(original,soft/float(LENS_SAMPLES),.165+.82*blur);
+ color=mix(color,vec3(.01,.023,.024),.74*smoothstep(25.,44.,z-focus)*(1.-autumn));
+ if(autumn>.5){
+   float distant=smoothstep(8.,36.,z-focus);
+   color=mix(color,vec3(.024,.079,.133),distant*.166);
+   color*=mix(vec3(1.),vec3(.79,.954,1.16),distant);
+ }
  // The far shore disappears into humid air behind the station. Depth
  // keeps the distant colour gradient off buildings and close foliage.
  float farShore=smoothstep(8.3,25.,z-focus)*afternoon;
@@ -111,7 +126,8 @@ void main(){
       color+=mix(vec3(.183,.073,.32),vec3(.034,.638,.394),.58+.42*sin(lane*4.))*curtain*veil*polarLight*(.48+f);
     }
  }
- color*=max(.31,1.-.072*occ*(1.-farShore));
+ farShore=max(farShore,autumn*smoothstep(4.,15.,z-focus));
+ color*=max(.31,1.-(.072+autumn*.016)*occ*(1.-farShore));
  if(exteriorWeight>0.){
    vec3 outside=texture2D(exterior,coord).rgb;
    // Reuse the shore and lens treatment where the two views agree.
@@ -126,11 +142,15 @@ void main(){
    texture2D(light,coord-pixel*1.6).rgb+texture2D(light,coord+pixel*vec2(-1.6,1.6)).rgb+
    texture2D(light,coord+pixel*vec2(1.6,-1.6)).rgb)/6.;
  color+=mist*(1.0-dot(off,off));
+ if(autumn>.5){
+   float low=1.-smoothstep(.019,.198,dot(color,vec3(.21,.72,.07)));
+   color*=mix(vec3(1.082,1.018,.957),vec3(.736,.872,1.075),low);
+ }
  // A gentle shoulder keeps the etched metal and pale flowers legible.
  color=max(vec3(0.),color-.0061);
  color=color*(1.25+.104*color)/(1.+.82*color);
  float luminance=dot(color,vec3(.21,.72,.07));
- color=mix(vec3(luminance),color,.94+.058*afternoon);
+ color=mix(vec3(luminance),color,.94+.058*afternoon+.086*autumn);
  color+=vec3(.0015,.0024,.0026)*(1.-smoothstep(0.,.2,luminance));
  gl_FragColor=vec4(max(color,0.),1.);
  #include <colorspace_fragment>
@@ -153,14 +173,19 @@ void main(){
 }
 `
 
-export function finish(renderer: T.WebGLRenderer, camera: T.PerspectiveCamera, sun: T.DirectionalLight) {
+export function finish(
+  renderer: T.WebGLRenderer,
+  camera: T.PerspectiveCamera,
+  sun: T.DirectionalLight,
+  software = false,
+) {
   const hdr =
     renderer.extensions.has('EXT_color_buffer_float') ||
     renderer.extensions.has('EXT_color_buffer_half_float')
   const target = new T.WebGLRenderTarget(1, 1, {
     type: hdr ? T.HalfFloatType : T.UnsignedByteType,
     depthTexture: new T.DepthTexture(1, 1),
-    samples: 4,
+    samples: software ? 0 : 4,
   })
   const haze = new T.WebGLRenderTarget(1, 1, { depthBuffer: false, type: target.texture.type })
   // This second view is drawn only for a cutaway transition. Both use
@@ -179,6 +204,7 @@ export function finish(renderer: T.WebGLRenderer, camera: T.PerspectiveCamera, s
     towardsSun: { value: sun.position.clone().normalize() },
     skyTime,
     afternoon,
+    autumn,
     twilight,
     polarLight,
     weatherNoise: { value: noiseMap },
@@ -197,6 +223,7 @@ export function finish(renderer: T.WebGLRenderer, camera: T.PerspectiveCamera, s
         new T.PlaneGeometry(2, 2),
         new T.ShaderMaterial({
           uniforms,
+          defines: { AIR_SAMPLES: software ? 12 : 32, LENS_SAMPLES: software ? 6 : 14 },
           depthTest: false,
           depthWrite: false,
           vertexShader,
@@ -235,8 +262,10 @@ export function finish(renderer: T.WebGLRenderer, camera: T.PerspectiveCamera, s
       renderer.getDrawingBufferSize(uniforms.size.value)
       const { x, y } = uniforms.size.value
       target.setSize(x, y)
-      haze.setSize(Math.ceil(x / 3), Math.ceil(y / 3))
+      const scale = software ? 5 : 3
+      haze.setSize(Math.ceil(x / scale), Math.ceil(y / scale))
       uniforms.focus.value = range
+      uniforms.towardsSun.value.copy(sun.position).normalize()
       renderer.setRenderTarget(target)
     },
     end() {

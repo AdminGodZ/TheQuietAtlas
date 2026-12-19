@@ -4,16 +4,21 @@ import { v } from './craft'
 // Rasterise the upper surfaces of designated meshes into a height field.
 // A constant-time lookup per particle keeps rain, petals and snow affordable.
 export class SurfaceField {
-  private readonly n = 256
-  private readonly data = new Float32Array(this.n * this.n)
-  private readonly scale = this.n / 20
+  private readonly n: number
+  private readonly data: Float32Array
+  private readonly scale: number
+  constructor(size = 256) {
+    this.n = size
+    this.data = new Float32Array(size * size)
+    this.scale = size / 20
+  }
   sample(x: number, z: number) {
     const i = Math.floor((x + 10) * this.scale),
       j = Math.floor((z + 10) * this.scale)
     if (i < 0 || j < 0 || i >= this.n || j >= this.n) return 0
     return this.data[i + j * this.n]!
   }
-  bake(root: T.Group, catchers: T.Material[]) {
+  bake(root: T.Group, catchers: T.Material[], include?: (mesh: T.Mesh) => boolean) {
     root.updateMatrixWorld(true)
     const a = v(),
       b = v(),
@@ -23,7 +28,7 @@ export class SurfaceField {
     this.data.fill(0)
     root.traverseVisible((node) => {
       if (!(node instanceof T.Mesh) || node instanceof T.InstancedMesh) return
-      if (!catchers.includes(node.material)) return
+      if (!catchers.includes(node.material) || (include && !include(node))) return
       const geom = node.geometry as T.BufferGeometry
       const idx = geom.index,
         pos = geom.getAttribute('position')
@@ -37,7 +42,7 @@ export class SurfaceField {
           bx = c.x - a.x,
           bz = c.z - a.z
         const det = ax * bz - bx * az
-        if (det > -0.00042 || Math.max(a.y, b.y, c.y) < 0.015) continue
+        if (det > -0.00042 * (256 / n) ** 2 || Math.max(a.y, b.y, c.y) < 0.015) continue
         const x0 = Math.max(0, Math.floor((Math.min(a.x, b.x, c.x) + 10) * scale))
         const x1 = Math.min(n - 1, Math.ceil((Math.max(a.x, b.x, c.x) + 10) * scale))
         const z0 = Math.max(0, Math.floor((Math.min(a.z, b.z, c.z) + 10) * scale))

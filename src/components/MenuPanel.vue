@@ -12,6 +12,8 @@ async function readLicenses() {
   if (licenses.value) return
   const files = await Promise.all([
     import('../../node_modules/three/LICENSE?raw'),
+    import('../../node_modules/@dimforge/rapier3d/LICENSE?raw'),
+    import('../../node_modules/meshoptimizer/LICENSE.md?raw'),
     import('../../node_modules/vue/LICENSE?raw'),
     import('../../node_modules/vue-router/LICENSE?raw'),
     import('@fontsource/cinzel/LICENSE?raw'),
@@ -76,7 +78,18 @@ watch(
       <p>
         Islands<strong v-for="entry in levels" :key="entry.id">{{ entry.name }}</strong>
       </p>
-      <p>3D scenes<strong>Three.js</strong></p>
+      <p>3D scenes<strong>Three.js · Blender · meshoptimizer</strong></p>
+      <p>Physics<strong>Rapier</strong></p>
+      <p>
+        Marsh Lake field recording<strong
+          ><a
+            href="https://freesound.org/people/SoundsLikeYukon/sounds/758708/"
+            rel="noopener noreferrer"
+            target="_blank"
+            >SoundsLikeYukon · CC0</a
+          ></strong
+        >
+      </p>
       <p>Typefaces<strong>Cinzel &amp; Marcellus</strong></p>
       <details @toggle="readLicenses">
         <summary>Licenses</summary>

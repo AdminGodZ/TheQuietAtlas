@@ -1,114 +1,153 @@
+import { contour, radius } from '../../physics/gearing'
 import * as T from 'three'
-import { action, brass, cos, Craft, iron, mat, oak, PI, sequence, sin, tau } from '../../world/craft'
-import { boat, lamp } from '../../world/boats'
+import { action, brass, cos, Craft, iron, mat, PI, sin, tau, radiance, v } from '../../world/craft'
+import { lanternGlass } from './finishes'
 import { posts } from './rules'
+import { copyPose } from '../../physics/world'
+import { type Models, replace } from './assets'
+import type { Harbor } from './simulation'
 
-function waterwheel(parent: T.Group) {
-  const h = new Craft(parent, 'Waterwheel', [4.123, 1.16, -0.63])
-  for (const s of [-1, 1]) {
-    const x = s * 0.32
-    for (const r of [1.04, 1.18]) h.ring([x, 0, 0], r, 0.066, oak, mat.wood, [0, PI / 2, 0])
-    for (let i = 0; i < 10; i++) {
-      const t = (tau * i) / 10
-      h.rod([x, 0, 0], [x, cos(t) * 1.17, sin(t) * 1.17], 0.049, oak, mat.wood, 0.07, 6)
-      h.ball([x + s * 0.067, cos(t) * 1.105, sin(t) * 1.105], [0.047, 0.047, 0.047], brass, mat.gold)
+// One continuous swept section. Transport the profile along the curve
+// without flipping and wind three shallow flutes by metres of rope, so
+// the lay stays the same under tension. Outer radius is below 13.8 mm.
+function warp(parent: T.Group) {
+  const spans = 32,
+    steps = 6,
+    segments = spans * steps,
+    sides = 15
+  const geometry = new T.BufferGeometry(),
+    indices: number[] = []
+  const attribute = () =>
+    new T.BufferAttribute(new Float32Array((segments + 1) * sides * 3), 3).setUsage(T.DynamicDrawUsage)
+  const vertices = attribute(),
+    normals = attribute()
+  for (let i = 0; i < segments; i++)
+    for (let j = 0; j < sides; j++) {
+      const a = i * sides + j,
+        b = i * sides + ((j + 1) % sides)
+      indices.push(a, b, a + sides, b, b + sides, a + sides)
     }
-  }
-  for (let i = 0; i < 26; i++) {
-    const t = (tau * i) / 26
-    h.box(
-      [0, cos(t) * 1.152, sin(t) * 1.152],
-      [0.78, 0.26, 0.071],
-      i % 2 ? 0x785239 : 0xa67649,
-      mat.wood,
-      [t, 0, 0],
-    )
-  }
-  h.rod([-0.62, 0, 0], [0.49, 0, 0], 0.2, 0x423125, mat.wood)
-  h.rod([0.48, 0, 0], [0.54, 0, 0], 0.14, brass)
-  return action(h.build(), 'wheel', 'Spin the waterwheel')
-}
-
-function vane(parent: T.Group) {
-  const mast = new Craft(parent, 'Weather vane mounting', [3.07, 4.58, 0])
-  mast.rod([0, 0, 0], [0, 1.23, 0], 0.032, brass)
-  for (const h of [0.1, 0.23, 0.81, 1.24]) mast.ball([0, h, 0], [0.088, 0.091, 0.088], brass, mat.gold)
-  mast.build()
-  const fish = new Craft(mast.root, 'Koi weathervane', [0, 1.22, 0])
-  fish.rod([-0.64, -0.41, 0], [0.76, -0.41, 0], 0.019, brass)
-  fish.rod([0.61, -0.41, 0], [0.87, -0.41, 0], 0.096, brass, mat.gold, 0.003)
-  fish.box([-0.54, -0.407, 0], [0.24, 0.135, 0.034], brass, mat.gold)
-  fish.ball([0, 0, 0], [0.415, 0.167, 0.088], 0xaa8550, mat.gold)
-  for (const s of [-1, 1]) {
-    fish.ball([-0.412, 0.084 * s, 0], [0.2, 0.065, 0.038], brass, mat.gold, [0, 0, -s * 0.55])
-    fish.ball([0.245, 0.046, s * 0.071], [0.022, 0.022, 0.022], 0x110e0d)
-    fish.ball([-0.02, 0.14 * s, 0], [0.155, 0.057, 0.039], 0x925d24, mat.gold, [0, 0, s * 0.33])
-  }
-  return action(fish.build(), 'vane', 'Turn the fish vane')
-}
-
-export function harbor(parent: T.Group) {
-  const h = new Craft(parent, 'Timber pier'),
-    random = sequence(77166)
-  for (let i = 0; i < 48; i++) {
-    const x = (i - 23.5) * 0.222
-    h.box(
-      [x, 0.376, 2.618],
-      [1.974 + random() * 0.057, 0.166, 0.215],
-      new T.Color(0x956446).multiplyScalar(0.61 + random() * 0.71),
-      mat.wood,
-      [0, PI / 2, 0],
-      true,
-    )
-    for (const z of [1.83, 3.454]) h.rod([x, 0.45, z], [x, 0.47, z], 0.015, 0x433331, mat.gold, 0.016, 6)
-  }
-  h.box([0, 0.202, 3.467], [10.68, 0.19, 0.153], 0x533126)
-  for (const x of [-5.23, -3.72, -1.86, 0, 1.86, 3.72, 5.23]) {
-    h.rod([x, -0.23, 3.416], [x, 0.279, 3.416], 0.12, oak, mat.wood)
-    h.ring([x, 0.17, 3.412], 0.124, 0.012, brass, mat.gold, [PI / 2, 0, 0])
-    if (Math.abs(x) > 5) {
-      h.rod([x, 0.31, 2.854], [x, 1.08, 2.854], 0.1, oak, mat.wood)
-      for (let i = 0; i < 5; i++)
-        h.ring([x, 0.78 + 0.041 * i, 2.854], 0.11, 0.022, 0xd4a76c, mat.wood, [PI / 2, 0, 0])
+  geometry.setAttribute('position', vertices)
+  geometry.setAttribute('normal', normals)
+  geometry.setIndex(indices)
+  const braid = new T.Mesh(geometry, new T.MeshStandardMaterial({ color: 0xb1814f, roughness: 0.862 }))
+  braid.name = 'Mooring line'
+  braid.frustumCulled = false
+  braid.castShadow = braid.receiveShadow = true
+  braid.raycast = () => {}
+  parent.add(braid)
+  const along = v(),
+    u = v(),
+    w = v(),
+    p = v(),
+    radial = v(),
+    slope = v(),
+    normal = v()
+  return (nodes: T.Vector3[]) => {
+    let length = 0
+    u.set(0, 0, 1)
+    for (let i = 0; i <= segments; i++) {
+      const k = Math.min(spans - 1, Math.floor(i / steps))
+      const a = nodes[k]!,
+        b = nodes[k + 1]!,
+        t = i / steps - k
+      if (i) length += nodes[Math.ceil(i / steps)]!.distanceTo(nodes[Math.ceil(i / steps) - 1]!) / steps
+      p.lerpVectors(a, b, t)
+      along.subVectors(b, a).normalize()
+      if (i % steps === 0 && k > 0 && i < segments) along.subVectors(b, nodes[k - 1]!).normalize()
+      if (Math.abs(along.dot(u)) > 0.995) u.set(0, 1, 0)
+      w.crossVectors(along, u).normalize()
+      u.crossVectors(w, along).normalize()
+      for (let j = 0; j < sides; j++) {
+        const theta = (j * tau) / sides,
+          f = 3 * theta - tau * length * 13
+        const r = 0.0122 + 0.00148 * cos(f)
+        radial.copy(u).multiplyScalar(cos(theta)).addScaledVector(w, sin(theta))
+        slope.copy(w).multiplyScalar(cos(theta)).addScaledVector(u, -sin(theta))
+        normal
+          .copy(radial)
+          .addScaledVector(slope, (0.00444 * sin(f)) / r)
+          .addScaledVector(along, -0.121 * sin(f))
+          .normalize()
+        const id = i * sides + j
+        vertices.setXYZ(id, p.x + radial.x * r, p.y + radial.y * r, p.z + radial.z * r)
+        normals.setXYZ(id, normal.x, normal.y, normal.z)
+      }
     }
+    vertices.needsUpdate = normals.needsUpdate = true
   }
-  for (let i = 0; i < 7; i++)
-    h.ring([3.92, 0.49 + i * 0.026, 2.43], 0.311 - i * 0.015, 0.023, 0xae8756, mat.wood, [PI / 2, 0, 0])
-  for (let i = 0; i < 6; i++)
-    h.ring([3.36, 1.65 - i * 0.033, 1.99 + i * 0.018], 0.18, 0.018, 0xc09a67, mat.wood)
-  h.line(
-    [
-      [3.49, 1.69, 2],
-      [3.43, 0.85, 2.02],
-      [3.74, 0.5, 2.12],
-      [4.04, 0.51, 2.29],
-    ],
-    0.024,
-    0xbe9459,
-    mat.wood,
-  )
-  const bell = new Craft(parent, 'Temple bell', [-3.41, 2.749, 2.182])
-  bell.rod([0, 0, 0], [0, -0.425, 0], 0.014, brass)
-  bell.rod([0, -0.386, 0], [0, -0.63, 0], 0.093, brass, mat.gold, 0.168)
-  bell.ring([0, -0.628, 0], 0.161, 0.023, 0xffd076, mat.gold, [PI / 2, 0, 0])
-  bell.ball([0, -0.673, 0], [0.048, 0.061, 0.048], 0xc87835, mat.gold)
-  bell.rod([0, -0.69, 0], [0, -1, 0], 0.01, 0xdd944e)
-  bell.box([0, -1.065, 0], [0.087, 0.243, 0.014], 0xc44524)
-  h.build()
+}
+export function harbor(parent: T.Group, parts: Models) {
+  const pier = parts.piece('Jetty')
+  const wheel = action(parts.piece('Wheel'), 'wheel', 'Wheel')
+  const skiff = action(parts.piece('Skiff'), 'boat', 'Cedar skiff')
+  const bell = action(parts.piece('Bell'), 'bell', 'Wind bell')
+  const vane = action(parts.piece('Koi'), 'vane', 'Koi')
+  const bracket = parts.piece('BellMount')
+  const mast = parts.piece('Mast')
+  const mount = parts.piece('MillMount')
+  const lamps = posts.map((x, i) => {
+    const root = action(parts.piece('Beacon'), 'lamp-' + i, 'Quay lantern')
+    root.position.x = x
+    const { pane, setBurn } = lanternGlass(root, x, i)
+    replace(root, 'Glass', pane)
+    const aura = radiance(root, [0, 0.467, 0], 1.984, 0xff8e25, 0)
+    const footlight = radiance(root, [0, 0.026, 0], 1.79, 0xff8828, 0)
+    footlight.scale.y = 0.36
+    const focus = new T.Mesh(
+      new T.TorusGeometry(0.357, 0.011, 6, 48),
+      new T.MeshBasicMaterial({ color: 0xffebac }),
+    )
+    focus.rotation.x = PI / 2
+    focus.position.y = 0.069
+    focus.visible = false
+    root.add(focus)
+    return { root, setBurn, aura, footlight, focus }
+  })
+  const globes = [0x32a192, 0xcc7535, 0x3a627a, 0x3c887b].map((tint, i) => {
+    const root = action(parts.piece('FishingFloat'), i === 3 ? 'buoy' : 'float-' + i, 'Fishing float')
+    const glaze = new T.MeshPhysicalMaterial({
+      color: tint,
+      roughness: 0.166,
+      metalness: 0.164,
+      clearcoat: 1,
+      clearcoatRoughness: 0.121,
+    })
+    replace(root, 'Glass', glaze)
+    if (i === 3) root.scale.setScalar(0.251 / 0.134)
+    return root
+  })
+  const gear = escapement(parent)
+  const ropes = [warp(parent), warp(parent)]
   return {
-    gear: escapement(parent),
-    lamps: posts.map((x, i) => lamp(parent, x, i)),
-    skiff: boat(parent),
-    wheel: waterwheel(parent),
-    vane: vane(parent),
-    bell: action(bell.build(), 'bell', 'Ring the wind bell'),
+    lamps,
+    skiff,
+    wheel,
+    vane,
+    bell,
+    mast,
+    pier,
+    bracket,
+    mount,
+    clock: gear.dial,
+    draw(sim: Harbor) {
+      copyPose(sim.boat, skiff)
+      sim.lake.hull?.pose(skiff.position, skiff.quaternion)
+      copyPose(sim.rotor, wheel)
+      copyPose(sim.fish, vane)
+      copyPose(sim.bell, bell)
+      sim.lines.forEach((line, i) => ropes[i]!(line.trace()))
+      sim.floats.forEach((ball, i) => copyPose(ball, globes[i]!))
+      copyPose(sim.buoy, globes[3]!)
+      gear.draw(sim.shaft)
+    },
   }
 }
 
-// The rear escapement is also a hand crank. Pitch radii set the gear ratio.
 function escapement(parent: T.Group) {
   const housing = new Craft(parent, 'Tide clock', [0, 1.79, -1.977])
   housing.root.rotation.y = PI
+  housing.rod([0, 0, -0.109], [0, 0, 0.002], 0.716, 0x563a2c, mat.wood, 0.716, 52)
   housing.rod([0, 0, 0], [0, 0, 0.098], 0.804, iron, mat.gold, 0.804, 52)
   housing.ring([0, 0, 0.105], 0.793, 0.04, brass)
   for (let i = 0; i < 32; i++) {
@@ -124,58 +163,47 @@ function escapement(parent: T.Group) {
   const dial = action(housing.build(), 'wheel', 'Turn the tide clock')
   function cog(x: number, y: number, r: number, teeth: number) {
     const h = new Craft(dial, 'Gear', [x, y, 0.169])
-    h.ring([0, 0, 0], r - 0.055, 0.039, brass)
-    h.rod([0, 0, -0.101], [0, 0, 0.074], 0.073, brass)
-    for (let i = 0; i < teeth; i++) {
-      const a = (i * tau) / teeth
-      h.box([r * cos(a), r * sin(a), 0], [0.105, 0.058, 0.058], 0xbd8544, mat.gold, [0, 0, a])
-      if (i % 4 === 0) h.rod([0, 0, 0], [r * cos(a), r * sin(a), 0], 0.017, brass)
+    const scale = r / radius(teeth)
+    const gear = new T.Shape(contour(teeth).map(([x, y]) => new T.Vector2(x * scale, y * scale)))
+    const inside = new T.Path()
+    inside.absarc(0, 0, r * 0.703, 0, tau, true)
+    gear.holes.push(inside)
+    h.part(
+      new T.ExtrudeGeometry(gear, {
+        depth: 0.052,
+        bevelThickness: 0.002,
+        bevelSegments: 1,
+        bevelSize: 0.0006,
+        curveSegments: 30,
+      }),
+      [0, 0, -0.026],
+      [1, 1, 1],
+      0xc58d42,
+      mat.gold,
+    )
+    h.ring([0, 0, 0.029], r * 0.743, 0.006, brass)
+    h.rod([0, 0, -0.076], [0, 0, 0.066], 0.055, brass)
+    for (let j = 0; j < 6; j++) {
+      const a = (j * tau) / 6
+      h.rod([0, 0, 0], [cos(a) * r * 0.736, sin(a) * r * 0.736, 0], 0.015, brass)
+      h.ball([cos(a) * r * 0.739, sin(a) * r * 0.739, 0.032], [0.014, 0.014, 0.009], 0x5c3921, mat.gold)
     }
     return h.build()
   }
-  const big = cog(-0.19, 0, 0.36, 16),
-    small = cog(0.35, 0, 0.18, 8)
-  const dialHand = new Craft(big, 'Tide indicator')
-  dialHand.rod([0, 0, 0.092], [0.65, 0, 0.092], 0.042, 0xffcd80, mat.glow, 0.002)
+  const big = cog(-0.19, 0, 0.36, 24),
+    small = cog(0.35, 0, 0.18, 12)
+  const dialHand = new Craft(dial, 'Tide indicator', [-0.19, 0, 0.246])
+  dialHand.rod([0, 0, -0.028], [0, 0, 0.06], 0.041, brass)
+  dialHand.rod([-0.14, 0, 0.054], [0.521, 0, 0.054], 0.026, 0xffcd80, mat.glow, 0.002)
+  dialHand.ring([-0.155, 0, 0.054], 0.048, 0.009, brass)
+  dialHand.ball([0, 0, 0.074], [0.045, 0.045, 0.025], 0xffd065, mat.gold)
   dialHand.build()
-  return (angle: number) => {
-    big.rotation.z = angle
-    small.rotation.z = -angle * 2 + PI / 8
-  }
-}
-
-export function mooring(parent: T.Group) {
-  const pieces = new T.InstancedMesh(
-    new T.CylinderGeometry(0.014, 0.014, 1, 6),
-    new T.MeshStandardMaterial({ color: 0x9b7549 }),
-    14,
-  )
-  const m = new T.Object3D()
-  pieces.frustumCulled = false
-  pieces.raycast = () => {}
-  const up = new T.Vector3(0, 1, 0)
-  const anchor = new T.Vector3(5.23, 0.84, 2.854)
-  parent.add(pieces)
-  const last = new T.Vector3(),
-    p = new T.Vector3(),
-    tip = new T.Vector3(),
-    vec = new T.Vector3()
-  return (skiff: T.Group) => {
-    tip.set(0, 0.611, 1.831).applyQuaternion(skiff.quaternion).add(skiff.position)
-    last.copy(anchor)
-    const slack = 0.53 * Math.max(0.06, 1 - anchor.distanceTo(tip) / 4)
-    for (let i = 0; i < pieces.count; i++) {
-      const u = (i + 1) / pieces.count
-      p.lerpVectors(anchor, tip, u)
-      p.y -= 4 * u * (1 - u) * slack
-      m.position.lerpVectors(last, p, 0.5)
-      vec.subVectors(p, last)
-      m.scale.y = vec.length() + 0.005
-      m.quaternion.setFromUnitVectors(up, vec.normalize())
-      m.updateMatrix()
-      pieces.setMatrixAt(i, m.matrix)
-      last.copy(p)
-    }
-    pieces.instanceMatrix.needsUpdate = true
+  return {
+    dial,
+    draw(angle: number) {
+      dialHand.root.rotation.z = angle
+      big.rotation.z = angle
+      small.rotation.z = -angle * 2 + PI / 12
+    },
   }
 }

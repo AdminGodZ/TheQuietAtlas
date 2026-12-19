@@ -3,15 +3,15 @@ import test from 'node:test'
 import { chromium, webkit } from 'playwright'
 
 import { serve } from './site.mjs'
-// Project the six physical glass centers through the opening camera, independently of picking.
+import { opening } from '../src/levels/still-water/tour.ts'
+// Project points in metres through the opening camera independently of picking.
 function lampCenter(i, width, height) {
-  const x = (i - 2.5) * 1.86,
-    z = 3.29 - 0.16,
-    y = 0.91 - 2.39
-  const yaw = 0.403,
-    pitch = 0.39
-  const span = Math.max(12.2, (17.5 * height) / width)
-  const lens = Math.max(Math.tan((12.5 * Math.PI) / 180), span / 54)
+  return project([(i - 2.5) * 1.86, 0.91, 3.29], width, height)
+}
+function project(point, width = 1366, height = 768, yaw = opening.yaw, pitch = opening.pitch) {
+  const [x, y, z] = point.map((a, i) => a - opening.target[i])
+  const span = Math.max(opening.height, (opening.width * height) / width)
+  const lens = Math.max(Math.tan((12.5 * Math.PI) / 180), span / (2 * opening.distance))
   const along = Math.sin(yaw) * x + Math.cos(yaw) * z
   const depth = span / (2 * lens) - y * Math.sin(pitch) - along * Math.cos(pitch)
   const factor = height / (2 * lens * depth)
@@ -145,30 +145,38 @@ for (const engine of [chromium, webkit]) {
     await click('recenter')
     await frame()
     await drag(810, 450, -172, -14)
-    await page.mouse.move(747, 578)
+    const [hubX, hubY] = project(
+      [4.626, 1.18, -0.641],
+      1366,
+      768,
+      opening.yaw + 172 * 0.0066,
+      opening.pitch - 14 * 0.005,
+    )
+    await page.mouse.move(hubX, hubY)
     assert.equal(await canvas.evaluate((c) => c.style.cursor), 'pointer')
     const wheelBefore = await canvas.screenshot()
     await page.mouse.down()
-    await page.mouse.move(790, 625)
+    await page.mouse.move(hubX + 43, hubY + 47)
     await page.mouse.up()
     await frame()
     assert.ok(!wheelBefore.equals(await canvas.screenshot()))
     await click('recenter')
     await frame()
     const asleep = await canvas.screenshot()
-    await page.mouse.click(682, 350)
+    await page.mouse.click(...project([1.973, 3.897, 1.471]))
     await frame()
     assert.ok(!asleep.equals(await canvas.screenshot()), 'The fox raises its head')
     assert.equal(await active(), 0)
-    await page.mouse.click(682, 350)
+    await page.mouse.click(...project([1.973, 3.897, 1.471]))
     await frame()
-    for (const [x, y] of [
-      [506, 449],
-      [626, 489],
-      [1061, 638],
-      [882, 194],
-      [797, 503],
+    for (const point of [
+      [-2.282, 1.812, 1.844],
+      [0, 1.626, 1.91],
+      [6.537, 0.315, 2.287],
+      [3.086, 5.646, 0],
+      [2.282, 1.812, 1.844],
     ]) {
+      const [x, y] = project(point)
       await page.mouse.move(x, y)
       assert.equal(await canvas.evaluate((c) => c.style.cursor), 'pointer', 'Picking at ' + x + ',' + y)
       await page.mouse.click(x, y)

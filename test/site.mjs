@@ -9,6 +9,9 @@ export async function serve(t, base = '/games/quiet-atlas/') {
   const folder = new URL('../dist/', import.meta.url)
   const files = new Map()
   const mime = {
+    '.mp3': 'audio/mpeg',
+    '.wasm': 'application/wasm',
+    '.glb': 'model/gltf-binary',
     '.js': 'text/javascript',
     '.css': 'text/css',
     '.html': 'text/html',
@@ -34,4 +37,12 @@ export async function serve(t, base = '/games/quiet-atlas/') {
     server.close()
   })
   return 'http://127.0.0.1:' + server.address().port + base
+}
+
+// GLTFLoader gives embedded WebP images temporary, same-origin object URLs.
+// Every actual network request must still respect the static site's base path.
+export function isLocalAsset(path, base) {
+  const resource = new URL(path)
+  if (resource.protocol === 'blob:') return resource.origin === new URL(base).origin
+  return path.startsWith(base)
 }

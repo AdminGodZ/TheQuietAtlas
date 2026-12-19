@@ -254,6 +254,12 @@ input[type='range'] {
   accent-color: var(--brass);
   width: 55%;
 }
+#acknowledgments a {
+  color: inherit;
+  text-decoration-color: var(--brass);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.18em;
+}
 #acknowledgments p {
   font-size: 15px;
   color: var(--brass);

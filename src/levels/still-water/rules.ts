@@ -11,6 +11,14 @@ const objects = [
   { id: 'maple', label: 'Shake the tree' },
   { id: 'boat', label: 'Rock the boat' },
   { id: 'wheel', label: 'Turn the waterwheel' },
+  { id: 'house', label: 'Look inside' },
+  { id: 'tea', label: 'Turn the teapot' },
+  ...['Lower chart drawer', 'Upper chart drawer', 'Lower tool drawer', 'Upper tool drawer'].map(
+    (label, index) => ({ id: 'drawer-' + index, label }),
+  ),
+  ...Array.from({ length: 5 }, (_, i) => ({ id: 'bob-' + i, label: 'Pendulum ' + (i + 1) })),
+  { id: 'buoy', label: 'Rock the buoy' },
+  ...['Jade', 'Amber', 'Indigo'].map((label, i) => ({ id: 'float-' + i, label: label + ' float' })),
   { id: 'vane', label: 'Turn the weather vane' },
   ...Array.from({ length: 5 }, (_, i) => ({ id: 'shutter-' + i, label: 'Shutters ' + (i + 1) })),
 ]

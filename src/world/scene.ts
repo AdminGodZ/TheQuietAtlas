@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { skyTime, firelight, afternoon, twilight, polarLight } from './materials'
+import { skyTime, firelight, autumn, afternoon, twilight, polarLight } from './materials'
 import { finish } from './finish'
 import { mat, v } from './craft'
 import { weather } from './weather'
@@ -39,6 +39,15 @@ export function makeStage(sound: Soundscape) {
     antialias: false,
     powerPreference: 'high-performance',
   })
+  // On a software rasterizer a six-sided probe and full shadow map can
+  // take several seconds. Keep the same object poses, picking and physics.
+  const contextGL = renderer.getContext()
+  const info = contextGL.getExtension('WEBGL_debug_renderer_info')
+  const software =
+    !!info &&
+    /swiftshader|llvmpipe|lavapipe|softpipe|software rasterizer|microsoft basic render/i.test(
+      contextGL.getParameter(info.UNMASKED_RENDERER_WEBGL),
+    )
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = T.PCFShadowMap
   renderer.shadowMap.autoUpdate = false
@@ -48,7 +57,7 @@ export function makeStage(sound: Soundscape) {
   scene.fog = new T.FogExp2(0x557fa0, 0.006)
   const sun = new T.DirectionalLight(0xffeaca, 7.95)
   sun.position.set(-8.8, 10, 3.1)
-  sun.shadow.mapSize.setScalar(2048)
+  sun.shadow.mapSize.setScalar(software ? 768 : 2048)
   sun.shadow.camera.near = 0.2
   sun.shadow.normalBias = 0.014
   sun.shadow.bias = -0.00014
@@ -64,6 +73,7 @@ export function makeStage(sound: Soundscape) {
     const soft = style === 'afternoon',
       winter = style === 'twilight'
     twilight.value = winter ? 1 : 0
+    autumn.value = style === 'autumn' ? 1 : 0
     polarLight.value = 0
     afternoon.value = soft ? 1 : 0
     const reach = winter ? 13.1 : soft ? 11 : 9
@@ -92,6 +102,19 @@ export function makeStage(sound: Soundscape) {
       sky.groundColor.set(0x7289a1)
       sky.intensity = 0.744
     }
+    if (autumn.value) {
+      sun.color.set(0xffdab1)
+      sun.intensity = 10.46
+      sun.position.set(-10.85, 11.7, -3.76)
+      rim.color.set(0x9bdfff)
+      rim.intensity = 1.512
+      fill.color.set(0xffe6c8)
+      fill.intensity = 0.758
+      sky.color.set(0xaccad9)
+      sky.groundColor.set(0x806951)
+      sky.intensity = 0.616
+      scene.fog = new T.FogExp2(0x446886, 0.00651)
+    }
     Object.assign(sun.shadow.camera, {
       left: -reach,
       right: reach,
@@ -101,8 +124,25 @@ export function makeStage(sound: Soundscape) {
     })
     sun.shadow.camera.updateProjectionMatrix()
   }
-  const grade = finish(renderer, camera, sun)
-  const water = lake(scene, renderer)
+  const grade = finish(renderer, camera, sun, software)
+  const water = lake(scene, renderer, software)
+  let probe: T.WebGLCubeRenderTarget | undefined
+  function environment(at?: [number, number, number]) {
+    scene.environment = null
+    probe?.dispose()
+    probe = undefined
+    if (!at || software) return
+    const target = new T.WebGLCubeRenderTarget(128, {
+      generateMipmaps: true,
+      minFilter: T.LinearMipmapLinearFilter,
+    })
+    const lens = new T.CubeCamera(0.12, 120, target)
+    lens.position.set(...at)
+    lens.update(renderer, scene)
+    scene.environment = target.texture
+    scene.environmentIntensity = 0.403
+    probe = target
+  }
   const root = new T.Group()
   scene.add(root)
   const breeze = weather(scene)
@@ -129,6 +169,8 @@ export function makeStage(sound: Soundscape) {
   }
   const context: WorldContext = {
     root,
+    lake: water.field,
+    software,
     sound,
     get still() {
       return still
@@ -159,7 +201,8 @@ export function makeStage(sound: Soundscape) {
     if (mode === 'atlas') return
     if (key === 'lake') {
       water.ripple(point.x, point.z, t)
-      sound.note(329.63)
+      if (island?.waterSound) island.waterSound(point)
+      else sound.note(329.63)
     } else island?.hit(key, point)
     request()
   }
@@ -173,15 +216,23 @@ export function makeStage(sound: Soundscape) {
     view.reset()
     request(true)
   }
-  const view = controls(canvas, camera, scene, hit, drag, request, center)
+  const view = controls(canvas, camera, scene, {
+    touched: hit,
+    move: drag,
+    invalidate: request,
+    center,
+    release: () => island?.release?.(),
+    constrainCamera: (eye, pivot) => island?.constrainCamera?.(eye, pivot),
+    dragNormal: (key) => island?.dragNormal?.(key),
+  })
   function resize() {
     const w = canvas.clientWidth,
       h = canvas.clientHeight
     if (!w || !h) return
-    const maxPixels = mode === 'atlas' ? 1000000 : 2900000
+    const maxPixels = software ? 394000 : mode === 'atlas' ? 1000000 : 2900000
     const ratio = Math.min(
       Math.max(devicePixelRatio, mode === 'atlas' ? 1.65 : 1.18),
-      2,
+      software ? 0.85 : 2,
       Math.sqrt(maxPixels / (w * h)),
     )
     if (ratio !== renderer.getPixelRatio()) renderer.setPixelRatio(ratio)
@@ -214,11 +265,23 @@ export function makeStage(sound: Soundscape) {
       if (pose && !still) view.pose(pose)
       else stopTour()
     } else view.advance(still ? 1 : dt)
-    breeze.step(t, dt, wind, mode === 'title', !island.ownWeather, island.light === 'twilight')
+    breeze.step(
+      t,
+      dt,
+      wind,
+      mode === 'title',
+      !island.ownWeather,
+      island.light === 'twilight',
+      island.light === 'autumn',
+    )
     wind *= Math.exp(-dt * 1.02)
     island.animate(t, dt)
+    if (!software && island.probe && !probe) {
+      environment(island.probe)
+      dirtyShadow = true
+    }
     if (dirtyShadow) renderer.shadowMap.needsUpdate = true
-    const mirror = changed || t - prevMirror > 0.077 || dirtyShadow
+    const mirror = changed || t - prevMirror > (software ? 0.821 : 0.077) || dirtyShadow
     if (mirror) prevMirror = t
     grade.begin(camera.position.distanceTo(view.target), mode === 'atlas', island.framing?.width)
     const layer = island.cutaway
@@ -235,6 +298,7 @@ export function makeStage(sound: Soundscape) {
   }
   function animate(on: boolean, reduced: boolean) {
     active = on
+    if (!active) island?.release?.()
     still = reduced
     cancelAnimationFrame(frame)
     frame = 0
@@ -265,6 +329,7 @@ export function makeStage(sound: Soundscape) {
         island?.dispose?.()
         island = undefined
         current = undefined
+        environment()
         release(root)
         firelight.value.forEach((light) => light.set(0, 0, 0, 0))
         island = builder(context)
@@ -272,7 +337,8 @@ export function makeStage(sound: Soundscape) {
         current = builder
         t = wind = 0
       }
-      sound.environment(mode === 'play' ? island!.ambience : undefined)
+      if (mode === 'play') sound.environment(island!.ambience, island!.backgroundLevel)
+      else sound.environment()
       island!.open(mode === 'play' ? state : '')
       water.setReflections(mode === 'play' ? island!.reflections : undefined)
       canvas.setAttribute(
@@ -294,6 +360,7 @@ export function makeStage(sound: Soundscape) {
       island?.dispose?.()
       release(scene)
       water.dispose()
+      environment()
       grade.dispose()
       sun.shadow.dispose()
       renderer.dispose()

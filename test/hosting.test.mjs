@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import test from 'node:test'
 import { webkit } from 'playwright'
-import { serve } from './site.mjs'
+import { serve, isLocalAsset } from './site.mjs'
 
 const legacy = { lamps: '001010', volume: 71, still: true }
 
@@ -33,7 +33,7 @@ test('A static host can load the puzzle directly without the title scene or a re
   await page.waitForSelector('#atlas .loaded')
   await page.keyboard.press('Escape')
   await page.waitForSelector('#home .loaded')
-  assert.ok([...paths].every((p) => p.startsWith(url)))
+  assert.ok([...paths].every((p) => isLocalAsset(p, url)))
 })
 
 test('Previous saves on this origin, file transfer and invalid imports', async (t) => {

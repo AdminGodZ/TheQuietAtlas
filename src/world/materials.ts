@@ -53,17 +53,32 @@ function makeNoise() {
 }
 export const noiseMap = makeNoise()
 export const skyTime = { value: 0 }
+export const autumn = { value: 0 }
 export const afternoon = { value: 0 }
 export const twilight = { value: 0 }
 export const polarLight = { value: 0 }
 export const firelight = {
   value: Array.from({ length: 6 }, () => new T.Vector4()),
 }
+export const cloudBreak = `
+vec2 beamPlane(vec3 p){return p.xz+vec2(.92735,.32137)*p.y;}
+float canopyLight(vec2 p,sampler2D wind,float t) {
+   vec2 q=(p+vec2(.067*sin(.19*t),.082*cos(.235*t)));
+   vec2 sky=textureLod(wind,q*.055+vec2(.173,.66),1.).rg;
+   float fine=textureLod(wind,q*vec2(.172,.114),.5).g;
+   float slit=smoothstep(.348,.657,sky.r*.56+.242*sky.g+.242*fine);
+   float clear=exp(-.088*dot(p-vec2(-1.61,3.1),p-vec2(-1.61,3.1)));
+   return .31+.61*slit+clear*(.416+.383*slit);
+}
+`
 export const skyPattern = `
+${cloudBreak}
+uniform float autumn;
 uniform sampler2D weatherNoise;
 uniform float afternoon;
 uniform float skyTime;
 float lightGap(vec3 p){
+  if(autumn>.5)return canopyLight(beamPlane(p),weatherNoise,skyTime);
   // Coordinates in the plane normal to the key light.
   vec2 uv=vec2(p.x+.88*p.y, p.z-.31*p.y);
   vec2 q=uv*.088+vec2(.13,.52)+.006*vec2(sin(skyTime*.37),cos(skyTime*.32));
@@ -128,6 +143,7 @@ export function weathered(kind: SurfaceType, options: T.MeshStandardMaterialPara
     shader.uniforms.firelight = firelight
     shader.uniforms.skyTime = skyTime
     shader.uniforms.afternoon = afternoon
+    shader.uniforms.autumn = autumn
     const vary = 'varying vec3 vSite; varying vec3 vLocal; varying float vUp;\n'
     const catchesLight = kind === 'timber' || kind === 'masonry' || kind === 'metal' || kind === 'moss'
     const spill = catchesLight ? 'varying float candle;\n' : ''

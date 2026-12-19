@@ -17,7 +17,15 @@ export const levels: readonly Level[] = [
     valid,
     solved,
     controls,
-    load: async () => (await import('../levels/still-water/island')).build,
+    views: [
+      { id: 'quay', label: 'Quay' },
+      { id: 'house', label: 'Boathouse' },
+      { id: 'den', label: 'Rooftop' },
+      { id: 'moorings', label: 'Moorings' },
+      { id: 'mill', label: 'Mill wheel' },
+      { id: 'garden', label: 'Maple grove' },
+    ],
+    load: async () => (await import('../levels/still-water/island')).load(),
   },
   {
     id: 'blossom-line',

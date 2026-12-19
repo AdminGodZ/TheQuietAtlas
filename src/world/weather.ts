@@ -106,8 +106,16 @@ export function weather(parent: T.Object3D) {
     shake() {
       for (const s of states.slice(53)) s.life = rand() * 0.11
     },
-    step(t: number, dt: number, wind: number, home: boolean, leaves: boolean, winter: boolean) {
-      motes.visible = !winter
+    step(
+      t: number,
+      dt: number,
+      wind: number,
+      home: boolean,
+      leaves: boolean,
+      winter: boolean,
+      localMotes = false,
+    ) {
+      motes.visible = !winter && !localMotes
       motes.material.uniforms.t!.value = t
       falling.visible = leaves
       if (!leaves) return

@@ -4,11 +4,14 @@ export type SoundEnvironment = (
   noise: AudioBuffer,
 ) => () => void
 
-// A quiet drone, filtered lake noise and short notes. No requests or autoplay.
+// A quiet drone, filtered lake noise and short notes. Ambient recordings
+// are loaded by individual islands only after a player enables sound.
 export class Soundscape {
   private context?: AudioContext
   private master?: GainNode
   private noise?: AudioBuffer
+  private bed?: GainNode
+  private bedLevel = 1
   private background?: SoundEnvironment
   private disconnect?: () => void
   private level = 0.5
@@ -26,6 +29,9 @@ export class Soundscape {
     const samples = buffer.getChannelData(0)
     for (let i = 0; i < samples.length; i++) samples[i] = 2 * Math.random() - 1
     this.noise = buffer
+    const bed = audio.createGain()
+    this.bed = bed
+    bed.connect(out)
     const lake = audio.createBufferSource()
     lake.buffer = buffer
     lake.loop = true
@@ -40,7 +46,7 @@ export class Soundscape {
     breeze.start()
     const quiet = audio.createGain()
     quiet.gain.value = 0.19
-    lake.connect(filter).connect(quiet).connect(out)
+    lake.connect(filter).connect(quiet).connect(bed)
     lake.start()
 
     for (const [i, hz] of [146.83, 220, 293.66, 369.99, 440.2].entries()) {
@@ -53,7 +59,7 @@ export class Soundscape {
       amount.gain.value = gain.gain.value * 0.88
       swell.frequency.value = 0.035 + i * 0.013
       swell.connect(amount).connect(gain.gain)
-      tone.connect(gain).connect(out)
+      tone.connect(gain).connect(bed)
       tone.start()
       swell.start()
     }
@@ -65,10 +71,12 @@ export class Soundscape {
     else void this.context.resume()
   }
 
-  environment(factory?: SoundEnvironment) {
+  environment(factory?: SoundEnvironment, level = 1) {
     this.disconnect?.()
     this.disconnect = undefined
     this.background = factory
+    this.bedLevel = level
+    if (this.context) this.bed?.gain.setTargetAtTime(level, this.context.currentTime, 0.281)
     if (factory && this.enabled && this.context && this.master && this.noise) {
       this.disconnect = factory(this.context, this.master, this.noise)
     }
@@ -83,7 +91,7 @@ export class Soundscape {
     if (!this.context) return
     if (on) {
       await this.context.resume()
-      if (!this.disconnect) this.environment(this.background)
+      if (!this.disconnect) this.environment(this.background, this.bedLevel)
     }
     this.volume(this.level)
     if (!on)

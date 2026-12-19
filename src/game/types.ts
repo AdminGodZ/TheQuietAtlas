@@ -1,3 +1,4 @@
+import type { WaveField } from '../physics/waves'
 import type { Group, Vector3 } from 'three'
 import type { Soundscape, SoundEnvironment } from '../sound'
 import type { Hit } from '../world/view'
@@ -8,14 +9,17 @@ export interface Framing {
   target: [number, number, number]
   yaw: number
   pitch: number
+  distance?: number
   width: number
   height: number
 }
 
 export interface WorldContext {
   root: Group
+  lake: WaveField
   sound: Soundscape
   readonly still: boolean
+  readonly software: boolean
   invalidate: (shadows?: boolean) => void
   ripple: (x: number, z: number) => void
   shake: () => void
@@ -27,12 +31,17 @@ export interface WorldContext {
 
 export interface Island {
   framing?: Framing
-  light?: 'afternoon' | 'twilight'
+  probe?: [number, number, number]
+  light?: 'afternoon' | 'twilight' | 'autumn'
   cutaway?: { weight: number; previous: () => void; current: () => void }
   tour?: (seconds: number) => Framing | undefined
   maxDelta?: number
   ambience?: SoundEnvironment
+  backgroundLevel?: number
+  waterSound?: (point: Vector3) => void
   ownWeather?: boolean
+  dragNormal?: (key: string) => Vector3
+  constrainCamera?: (eye: Vector3, target: Vector3) => void
   overview?: () => void
   dispose?: () => void
   // Positions of the three ghost reflections for levels that use them.
@@ -41,6 +50,7 @@ export interface Island {
   animate: (time: number, dt: number) => void
   hit: (key: string, point: Vector3) => void
   drag: (hit: Hit, dx: number, dy: number) => boolean
+  release?: () => void
   focus?: (key: string, visible: boolean) => void
 }
 

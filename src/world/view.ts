@@ -6,20 +6,44 @@ export interface Hit {
   key: string
   point: T.Vector3
   label: string
+  target?: T.Vector3
 }
 export function controls(
   canvas: HTMLCanvasElement,
   camera: T.PerspectiveCamera,
   scene: T.Scene,
-  touched: (hit: Hit) => void,
-  move: (hit: Hit, dx: number, dy: number) => boolean,
-  invalidate: () => void,
-  center: () => void,
+  {
+    touched,
+    move,
+    invalidate,
+    center,
+    release,
+    constrainCamera,
+    dragNormal,
+  }: {
+    touched: (hit: Hit) => void
+    move: (hit: Hit, dx: number, dy: number) => boolean
+    invalidate: () => void
+    center: () => void
+    release: () => void
+    constrainCamera: (eye: T.Vector3, target: T.Vector3) => void
+    dragNormal: (key: string) => T.Vector3 | undefined
+  },
 ) {
   let mode: View = 'title'
   let framing: Framing | undefined
   let zoomed = false
   let detail: Framing | undefined
+  let lastViewClick: { x: number; y: number; time: number } | undefined
+  // Removing a wall can expose another control at exactly the same pixel.
+  // A double-click on the house should never operate the newly exposed prop.
+  function sameViewClick(e: MouseEvent) {
+    return (
+      lastViewClick &&
+      e.timeStamp - lastViewClick.time < 425 &&
+      Math.hypot(e.clientX - lastViewClick.x, e.clientY - lastViewClick.y) < 6
+    )
+  }
   let flight:
     | {
         start: T.Vector3
@@ -38,6 +62,7 @@ export function controls(
   const target = v(),
     home = v(0, 2.39, 0.16)
   const ray = new T.Raycaster()
+  const dragPlane = new T.Plane(new T.Vector3(0, 1, 0))
   const candidates: T.Mesh[] = []
   const pointers = new Map<number, T.Vector2>()
   let hold: Hit | undefined,
@@ -46,6 +71,7 @@ export function controls(
   const clamp = T.MathUtils.clamp
   function apply() {
     camera.position.setFromSphericalCoords(range, PI / 2 - pitch, yaw).add(target)
+    constrainCamera(camera.position, target)
     camera.lookAt(target)
     camera.updateMatrixWorld()
     invalidate()
@@ -71,7 +97,10 @@ export function controls(
       : span
     if (menu) camera.setViewOffset(w, h, mobile ? 0 : -0.197 * w, mobile ? 0.259 * h : 0, w, h)
     // Keep portrait cameras inside the distant treeline, including at maximum zoom out.
-    camera.fov = Math.max(25, (360 / PI) * Math.atan(framed / (framing ? 60 : 54)))
+    camera.fov = Math.max(
+      25,
+      (360 / PI) * Math.atan(framed / (framing ? 2 * (framing.distance ?? 30) : 54)),
+    )
     camera.updateProjectionMatrix()
     base = framed / (2 * Math.tan((camera.fov * PI) / 360))
     range = detail && !flight ? framedRange(detail) : base * zoom
@@ -79,12 +108,14 @@ export function controls(
     apply()
   }
   function reset(next: View = mode, layout: Framing | null | undefined = framing) {
+    lastViewClick = undefined
     framing = layout ?? undefined
     zoomed = false
     detail = undefined
     flight = undefined
     mode = next
     pointers.clear()
+    release()
     hold = undefined
     canvas.style.cursor = 'grab'
     yaw = 0.403
@@ -146,7 +177,7 @@ export function controls(
     if (u >= 1) flight = undefined
     apply()
   }
-  function pick(e: MouseEvent) {
+  function aim(e: MouseEvent) {
     const rect = canvas.getBoundingClientRect()
     ray.setFromCamera(
       new T.Vector2(
@@ -155,6 +186,9 @@ export function controls(
       ),
       camera,
     )
+  }
+  function pick(e: MouseEvent) {
+    aim(e)
     candidates.length = 0
     scene.traverseVisible((object) => {
       if (object instanceof T.Mesh) candidates.push(object)
@@ -204,7 +238,16 @@ export function controls(
     start.set(e.clientX, e.clientY)
     pointers.set(e.pointerId, start.clone())
     dragged = pointers.size > 1
-    hold = mode !== 'atlas' && e.button === 0 && !e.shiftKey ? pick(e) : undefined
+    if (dragged) release()
+    hold = !dragged && mode !== 'atlas' && e.button === 0 && !e.shiftKey ? pick(e) : undefined
+    if (hold) {
+      dragPlane.normal.copy(dragNormal(hold.key) ?? v(0, 1, 0))
+      // At a grazing angle use the screen plane to avoid unstable ray
+      // intersections far beyond the scene. Keep it fixed for this grab.
+      if (Math.abs(dragPlane.normal.dot(ray.ray.direction)) < 0.14)
+        camera.getWorldDirection(dragPlane.normal)
+      dragPlane.setFromNormalAndCoplanarPoint(dragPlane.normal, hold.point)
+    }
   }
   canvas.onpointermove = (e) => {
     const p = pointers.get(e.pointerId)
@@ -233,21 +276,37 @@ export function controls(
       return
     }
     p.set(e.clientX, e.clientY)
+    if (hold) {
+      aim(e)
+      hold.target = ray.ray.intersectPlane(dragPlane, hold.target ?? new T.Vector3()) ?? undefined
+    }
     if (mode !== 'atlas' && (e.buttons === 4 || e.shiftKey)) pan(dx, dy)
     else if (!hold || !move(hold, dx, dy)) turn(dx, dy)
   }
-  canvas.onpointercancel = canvas.onlostpointercapture = (e) => {
-    pointers.delete(e.pointerId)
+  canvas.onblur = () => {
+    release()
+    pointers.clear()
     hold = undefined
   }
+  canvas.onpointercancel = canvas.onlostpointercapture = (e) => {
+    release()
+    pointers.delete(e.pointerId)
+    hold = undefined
+    canvas.style.cursor = 'grab'
+  }
   canvas.onpointerup = (e) => {
-    if (!dragged && hold) touched(hold)
+    if (!dragged && hold && !sameViewClick(e)) {
+      const previous = detail
+      touched(hold)
+      if (previous !== detail) lastViewClick = { x: e.clientX, y: e.clientY, time: e.timeStamp }
+    }
+    release()
     hold = undefined
     pointers.delete(e.pointerId)
     canvas.style.cursor = 'grab'
   }
   canvas.ondblclick = (e) => {
-    if (mode === 'atlas' || flight) return
+    if (mode === 'atlas' || flight || sameViewClick(e)) return
     const hit = pick(e)
     if (!hit || hit.key === 'lake' || hit.key.startsWith('lamp-')) return
     if (framing) zoomed = true
