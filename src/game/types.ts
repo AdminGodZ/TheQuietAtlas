@@ -27,7 +27,7 @@ export interface WorldContext {
 
 export interface Island {
   framing?: Framing
-  light?: 'afternoon'
+  light?: 'afternoon' | 'twilight'
   cutaway?: { weight: number; previous: () => void; current: () => void }
   tour?: (seconds: number) => Framing | undefined
   maxDelta?: number

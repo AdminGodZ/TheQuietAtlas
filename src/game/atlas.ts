@@ -1,3 +1,4 @@
+import * as winter from '../levels/winter-quarters/rules'
 import * as blossom from '../levels/blossom-line/rules'
 import type { Level, World } from './types'
 import { valid, solved, controls } from '../levels/still-water/rules'
@@ -31,6 +32,21 @@ export const levels: readonly Level[] = [
       { id: 'platform', label: 'Platform' },
     ],
     load: async () => (await import('../levels/blossom-line/island')).build,
+  },
+  {
+    id: 'winter-quarters',
+    name: 'Winter Quarters',
+    valid: winter.valid,
+    solved: winter.solved,
+    controls: winter.controls,
+    views: [
+      { id: 'refuge', label: 'Shelter' },
+      { id: 'camp', label: 'Camp' },
+      { id: 'river', label: 'Bridge' },
+      { id: 'hand', label: 'Giant’s hand' },
+      { id: 'works', label: 'Clockworks' },
+    ],
+    load: async () => (await import('../levels/winter-quarters/island')).build,
   },
 ]
 

@@ -1,5 +1,5 @@
 import * as T from 'three'
-import type { Framing } from '../../game/types'
+import type { Framing } from '../game/types'
 
 // Only shown on keyboard focus. Pointer exploration has no highlighted
 // targets. Parent-space coordinates keep the marker on a moving object.

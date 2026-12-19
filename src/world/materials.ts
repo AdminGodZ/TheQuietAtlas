@@ -54,6 +54,8 @@ function makeNoise() {
 export const noiseMap = makeNoise()
 export const skyTime = { value: 0 }
 export const afternoon = { value: 0 }
+export const twilight = { value: 0 }
+export const polarLight = { value: 0 }
 export const firelight = {
   value: Array.from({ length: 6 }, () => new T.Vector4()),
 }

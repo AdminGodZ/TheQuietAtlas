@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { noiseMap, skyPattern, skyTime, afternoon } from './materials'
+import { noiseMap, skyPattern, skyTime, afternoon, twilight, polarLight } from './materials'
 
 const vertexShader = `varying vec2 coord;
 void main(){coord=uv;gl_Position=vec4(position.xy,0.,1.);}`
@@ -21,6 +21,7 @@ uniform highp sampler2DShadow occluders;
 uniform mat4 lightMatrix, inverseCamera;
 uniform vec3 eye,forward;
 uniform vec3 towardsSun;
+uniform float twilight;
 void main(){
  vec4 farP=inverseCamera*vec4(coord*2.-1.,1.,1.);
  vec3 ray=normalize(farP.xyz/farP.w-eye);
@@ -38,7 +39,7 @@ void main(){
    vec2 lane=vec2(p.x+.88*p.y,p.z-.31*p.y);
    float clearing=exp(-.16*dot(lane-vec2(-.45,1.1),lane-vec2(-.45,1.1)));
    gap*=.73+2.18*clearing;
-   float density=1.-smoothstep(4.8+afternoon*1.9,9.+afternoon*2.9,length(p-vec3(0.,3.+afternoon*.73,0.)));
+   float density=1.-smoothstep(4.8+afternoon*1.9+twilight*1.85,9.+afternoon*2.9+twilight*3.7,length(p-vec3(0.,3.+afternoon*.73,0.)));
    gap*=1.-.29*afternoon;
    float cloud=textureLod(weatherNoise,p.xz*.125+vec2(.01*skyTime,.028*p.y),1.).r;
    sum+=density*vis*gap*gap*(.33+cloud*.98);
@@ -46,7 +47,7 @@ void main(){
  }
  float angle=dot(ray,towardsSun);
  float glow=sum*stepSize*(.0041+.008*pow(max(0.,angle),2.));
- gl_FragColor=vec4(glow,glow*.84,glow*.55,1.);
+ gl_FragColor=vec4(mix(vec3(1.,.84,.55),vec3(.32,.613,1.),twilight)*glow,1.);
 }`
 
 const composite = `
@@ -55,10 +56,11 @@ uniform sampler2D image,light,weatherNoise,exterior;
 uniform float exteriorWeight;
 uniform bool miniature;
 uniform float footprint;
-uniform float afternoon;
+uniform float afternoon,twilight,polarLight;
 uniform mat4 inverseCamera;
 uniform vec2 size;
 uniform float focus;
+uniform float skyTime;
 float grain(vec2 uv){return fract(52.982*fract(dot(uv,vec2(.06711056,.00583715))));}
 void main(){
  vec3 original=texture2D(image,coord).rgb;
@@ -89,6 +91,26 @@ void main(){
  float farShore=smoothstep(8.3,25.,z-focus)*afternoon;
  float shine=pow(max(0.,1.-distance(coord,vec2(.21,.79))),2.);
  color=mix(color,vec3(.016,.032,.029)+vec3(.048,.056,.033)*shine,farShore);
+ if(twilight>.5){
+    vec4 farP=inverseCamera*vec4(coord*2.-1.,1.,1.);
+    vec3 site=farP.xyz/farP.w;
+    float damp=texture2D(weatherNoise,site.xz*.003).r;
+    vec3 night=vec3(.006,.019,.045)+vec3(.018,.037,.058)*(coord.y*.56+damp*.46);
+    float veil=smoothstep(10.5,32.,z-focus);
+    // Flakes are translucent and share the depth of the distant sky.
+    // Keep their forward scatter when the shore is immersed in fog.
+    vec3 scatter=max(vec3(0.),original-vec3(.066,.126,.191));
+    color=mix(color*vec3(.77,.885,1.)+vec3(.002,.006,.015),night+scatter*.64,veil);
+    color+=vec3(.006,.013,.025)*smoothstep(3.,15.,z-focus);
+    farShore=veil;
+    if(polarLight>.001){
+      float lane=site.x*.045+site.z*.017;
+      float top=.79+.093*sin(lane*1.7+skyTime*.326)+.07*sin(lane*4.-.357*skyTime);
+      float curtain=exp(-abs(coord.y-top)*9.)*smoothstep(.62,.936,coord.y);
+      float f=texture2D(weatherNoise,vec2(lane*.547,skyTime*.062)).r;
+      color+=mix(vec3(.183,.073,.32),vec3(.034,.638,.394),.58+.42*sin(lane*4.))*curtain*veil*polarLight*(.48+f);
+    }
+ }
  color*=max(.31,1.-.072*occ*(1.-farShore));
  if(exteriorWeight>0.){
    vec3 outside=texture2D(exterior,coord).rgb;
@@ -157,6 +179,8 @@ export function finish(renderer: T.WebGLRenderer, camera: T.PerspectiveCamera, s
     towardsSun: { value: sun.position.clone().normalize() },
     skyTime,
     afternoon,
+    twilight,
+    polarLight,
     weatherNoise: { value: noiseMap },
     image: { value: target.texture },
     light: { value: haze.texture },

@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { skyTime, firelight, afternoon } from './materials'
+import { skyTime, firelight, afternoon, twilight, polarLight } from './materials'
 import { finish } from './finish'
 import { mat, v } from './craft'
 import { weather } from './weather'
@@ -60,9 +60,13 @@ export function makeStage(sound: Soundscape) {
   fill.position.set(3, 4, 8)
   const sky = new T.HemisphereLight(0xbbdee8, 0x756450, 0.9)
   scene.add(sun, rim, fill, sky)
-  function light(soft: boolean) {
+  function light(style: Island['light']) {
+    const soft = style === 'afternoon',
+      winter = style === 'twilight'
+    twilight.value = winter ? 1 : 0
+    polarLight.value = 0
     afternoon.value = soft ? 1 : 0
-    const reach = soft ? 11 : 9
+    const reach = winter ? 13.1 : soft ? 11 : 9
     sun.position.set(-8.8, 10, 3.1).multiplyScalar(soft ? 1.41 : 1)
     sun.intensity = soft ? 10.78 : 7.95
     sun.color.set(soft ? 0xffe5bc : 0xffeaca)
@@ -70,12 +74,30 @@ export function makeStage(sound: Soundscape) {
     rim.color.set(soft ? 0xc5edff : 0xa2daff)
     fill.intensity = soft ? 0.63 : 0.56
     sky.intensity = soft ? 0.97 : 0.9
+    rim.position.set(5, 6, -8)
+    fill.color.set(0xf9debc)
+    sky.groundColor.set(0x756450)
+    sky.color.set(0xbbdee8)
+    scene.fog = new T.FogExp2(winter ? 0x385471 : 0x557fa0, winter ? 0.008 : 0.006)
+    if (winter) {
+      sun.position.set(-14.08, 16, 4.96)
+      sun.intensity = 4.52
+      sun.color.set(0xbadfff)
+      rim.position.set(4, 7, -7)
+      rim.intensity = 2.05
+      rim.color.set(0x97cfff)
+      fill.color.set(0xceebff)
+      fill.intensity = 0.34
+      sky.color.set(0xb4dcff)
+      sky.groundColor.set(0x7289a1)
+      sky.intensity = 0.744
+    }
     Object.assign(sun.shadow.camera, {
       left: -reach,
       right: reach,
       bottom: -reach,
       top: reach,
-      far: soft ? 42 : 33,
+      far: winter ? 47 : soft ? 42 : 33,
     })
     sun.shadow.camera.updateProjectionMatrix()
   }
@@ -192,7 +214,7 @@ export function makeStage(sound: Soundscape) {
       if (pose && !still) view.pose(pose)
       else stopTour()
     } else view.advance(still ? 1 : dt)
-    breeze.step(t, dt, wind, mode === 'title', !island.ownWeather)
+    breeze.step(t, dt, wind, mode === 'title', !island.ownWeather, island.light === 'twilight')
     wind *= Math.exp(-dt * 1.02)
     island.animate(t, dt)
     if (dirtyShadow) renderer.shadowMap.needsUpdate = true
@@ -246,7 +268,7 @@ export function makeStage(sound: Soundscape) {
         release(root)
         firelight.value.forEach((light) => light.set(0, 0, 0, 0))
         island = builder(context)
-        light(island.light === 'afternoon')
+        light(island.light)
         current = builder
         t = wind = 0
       }
