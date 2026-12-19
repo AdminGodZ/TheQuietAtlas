@@ -1,0 +1,74 @@
+#ferry {
+  background: linear-gradient(#061622,#193548 36%,#0d2a38 55%,#031522 86%);
+}
+#ferry::before {
+  content: ''; position: absolute; inset: 0;
+  background: radial-gradient(100% 62% at 35% 34%, #d9a1772e, transparent 65%);
+}
+#boathouse {
+  width: clamp(100vw, 177.68dvh, 120vw); max-width: 195dvh;
+  left: 50%; top: 50%; transform: translate(-50%,-50%);
+}
+#boathouse img { inset: 0 }
+#boathouse canvas { inset: 0 }
+@media (max-aspect-ratio: 148/100) {
+  #boathouse { mask-image: linear-gradient(transparent,black 10%,black 89%,transparent) }
+}
+@media (min-aspect-ratio: 195/100) {
+  #boathouse { mask-image: linear-gradient(to right,transparent,black 10%,black 94%,transparent) }
+}
+.lamp {
+  position: absolute; top: 68.8%; transform: translate(-50%, -84%);
+  display: grid; place-items: center; width: 9%; aspect-ratio: 1;
+  min-height: 42px; cursor: pointer; border-radius: 50%;
+}
+.lamp svg {
+  width: 50%; filter: drop-shadow(1px 3px 2px #0209107a);
+  transition: transform .24s, filter .24s;
+}
+.lamp::before, .lamp::after {
+  position: absolute; content:''; z-index: 1; border-radius: 100%; pointer-events: none;
+  aspect-ratio: 1; width: 145%; opacity: 0; transition: opacity .45s;
+  background: radial-gradient(closest-side,#ffd88a99,#ffaf3833 42%,transparent);
+  mix-blend-mode: screen;
+}
+.lamp::before { width: 120%; height: 22%; bottom: 6%; background: radial-gradient(closest-side,#ffb03db8,transparent); z-index: 0 }
+.lamp .flame { opacity: 0; transition: opacity .25s }
+.lamp[aria-pressed=true] .flame,.lamp[aria-pressed=true]::before,.lamp[aria-pressed=true]::after { opacity: 1 }
+.lamp[aria-pressed=true]::after { animation: flicker 2s ease-in-out infinite alternate }
+.lamp:disabled { cursor: default }
+@media (hover:hover) {
+  .lamp:enabled:hover svg { transform: translateY(-2%) scale(1.055); filter: brightness(1.32) drop-shadow(0 0 10px #ffe39880) }
+}
+.door {
+  position: absolute; left: 47.39%; top: 56.27%; width: 10.4%; aspect-ratio: 1; border-radius: 50%;
+  transform: translate(-50%, -50%); opacity: 0;
+  box-shadow: inset 0 0 12px 3px #ffe6a3, inset 0 0 24px #ffbe4c, 0 0 35px #ffbc4299;
+  background: 95% 50% / auto 105% no-repeat url('./art/tide-observatory.webp');
+  transition: opacity .45s, clip-path .55s;
+  clip-path: circle(0%);
+}
+.solved .door {
+  opacity: 1;
+  clip-path: circle(90%);
+  transition: opacity .45s .12s, clip-path 1.65s ease;
+}
+#discovery {
+  position: absolute; inset: auto 0 0; text-align: center;
+  padding: 7vh 0 max(24px, 4dvh); background: linear-gradient(transparent,#03151ff5 64%);
+  animation: enter .9s .9s ease both;
+}
+#discovery .pre { font-size: 17px; margin: 0 auto 3px }
+#discovery .secondary { font-size: 17px; margin: 6px auto 0 }
+@keyframes flicker { from {opacity: .77} to {opacity: 1} }
+@media (max-aspect-ratio: 4/5) {
+  #boathouse { width: 135vw; transform: translate(-47%, -50%); mask-image: linear-gradient(transparent, black 13%, black 80%, transparent) }
+  .lamp { width: 9.6%; min-height: 0 }
+  .lamp svg { width: 62% }
+  #discovery { padding-bottom: max(78px,9dvh) }
+}
+@media (max-height: 540px) {
+  #discovery { padding-bottom: 8px }
+  #discovery .pre { display: none }
+  #discovery .secondary { margin-top: 0; padding: 5px }
+}
