@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { noiseMap, skyPattern, skyTime } from './materials'
+import { noiseMap, skyPattern, skyTime, afternoon } from './materials'
 
 const vertexShader = `varying vec2 coord;
 void main(){coord=uv;gl_Position=vec4(position.xy,0.,1.);}`
@@ -38,7 +38,8 @@ void main(){
    vec2 lane=vec2(p.x+.88*p.y,p.z-.31*p.y);
    float clearing=exp(-.16*dot(lane-vec2(-.45,1.1),lane-vec2(-.45,1.1)));
    gap*=.73+2.18*clearing;
-   float density=1.-smoothstep(4.8,9.,length(p-vec3(0.,3.,0.)));
+   float density=1.-smoothstep(4.8+afternoon*1.9,9.+afternoon*2.9,length(p-vec3(0.,3.+afternoon*.73,0.)));
+   gap*=1.-.29*afternoon;
    float cloud=textureLod(weatherNoise,p.xz*.125+vec2(.01*skyTime,.028*p.y),1.).r;
    sum+=density*vis*gap*gap*(.33+cloud*.98);
    p+=ray*stepSize;
@@ -50,8 +51,11 @@ void main(){
 
 const composite = `
 ${depth}
-uniform sampler2D image,light,weatherNoise;
+uniform sampler2D image,light,weatherNoise,exterior;
+uniform float exteriorWeight;
 uniform bool miniature;
+uniform float footprint;
+uniform float afternoon;
 uniform mat4 inverseCamera;
 uniform vec2 size;
 uniform float focus;
@@ -80,8 +84,20 @@ void main(){
  }
  vec3 color=mix(original,soft/14.,.165+.82*blur);
  color=mix(color,vec3(.01,.023,.024),.74*smoothstep(25.,44.,z-focus));
- color*=max(.31,1.-.072*occ);
- color+=halo*.009;
+ // The far shore disappears into humid air behind the station. Depth
+ // keeps the distant colour gradient off buildings and close foliage.
+ float farShore=smoothstep(8.3,25.,z-focus)*afternoon;
+ float shine=pow(max(0.,1.-distance(coord,vec2(.21,.79))),2.);
+ color=mix(color,vec3(.016,.032,.029)+vec3(.048,.056,.033)*shine,farShore);
+ color*=max(.31,1.-.072*occ*(1.-farShore));
+ if(exteriorWeight>0.){
+   vec3 outside=texture2D(exterior,coord).rgb;
+   // Reuse the shore and lens treatment where the two views agree.
+   float diff=length(outside-original);
+   float amount=exteriorWeight*smoothstep(.004,.061,diff)*(1.-farShore);
+   color=mix(color,outside,amount);
+ }
+ color+=halo*(.009-.0021*afternoon);
  vec2 off=coord-.5;
  color*=1.0-1.1*dot(off,off);
  vec3 mist=(texture2D(light,coord).rgb*2.+texture2D(light,coord+pixel*1.6).rgb+
@@ -92,7 +108,7 @@ void main(){
  color=max(vec3(0.),color-.0061);
  color=color*(1.25+.104*color)/(1.+.82*color);
  float luminance=dot(color,vec3(.21,.72,.07));
- color=mix(vec3(luminance),color,.94);
+ color=mix(vec3(luminance),color,.94+.058*afternoon);
  color+=vec3(.0015,.0024,.0026)*(1.-smoothstep(0.,.2,luminance));
  gl_FragColor=vec4(max(color,0.),1.);
  #include <colorspace_fragment>
@@ -103,7 +119,7 @@ void main(){
    float d=texture2D(depth,coord).x;
    vec4 p=inverseCamera*vec4(coord*2.-1.,d*2.-1.,1.);
    vec3 world=p.xyz/p.w;
-   float dist=length(world.xz/vec2(7.9,5.65));
+   float dist=length(world.xz/(vec2(7.9,5.65)*footprint));
    vec2 grain=texture2D(weatherNoise,coord*2.2).rg;
    float ink=1.-smoothstep(.64,1.12,dist+.17*(grain.x-.5)+.09*(grain.y-.5));
    float solid=smoothstep(.007,.06,world.y)*(1.-smoothstep(1.2,1.55,dist));
@@ -125,7 +141,12 @@ export function finish(renderer: T.WebGLRenderer, camera: T.PerspectiveCamera, s
     samples: 4,
   })
   const haze = new T.WebGLRenderTarget(1, 1, { depthBuffer: false, type: target.texture.type })
+  // This second view is drawn only for a cutaway transition. Both use
+  // the same camera pose and simulation time, so silhouettes stay aligned.
+  const exterior = new T.WebGLRenderTarget(1, 1, { type: target.texture.type })
   const uniforms = {
+    exterior: { value: exterior.texture },
+    exteriorWeight: { value: 0 },
     depth: { value: target.depthTexture },
     clip: { value: new T.Vector2(camera.near, camera.far) },
     inverseCamera: { value: new T.Matrix4() },
@@ -135,12 +156,14 @@ export function finish(renderer: T.WebGLRenderer, camera: T.PerspectiveCamera, s
     occluders: { value: null as T.DepthTexture | null },
     towardsSun: { value: sun.position.clone().normalize() },
     skyTime,
+    afternoon,
     weatherNoise: { value: noiseMap },
     image: { value: target.texture },
     light: { value: haze.texture },
     size: { value: new T.Vector2() },
     focus: { value: 20 },
     miniature: { value: false },
+    footprint: { value: 1 },
   }
   const flat = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1)
   function pass(fragmentShader: string) {
@@ -168,10 +191,22 @@ export function finish(renderer: T.WebGLRenderer, camera: T.PerspectiveCamera, s
         mesh.geometry.dispose()
         mesh.material.dispose()
       }
+      exterior.dispose()
       target.dispose()
       haze.dispose()
     },
-    begin(range: number, preview: boolean) {
+    reveal(scene: T.Scene, weight: number) {
+      if (!weight) return
+      const { x, y } = uniforms.size.value
+      exterior.setSize(x, y)
+      uniforms.exteriorWeight.value = weight
+      renderer.setRenderTarget(exterior)
+      renderer.render(scene, camera)
+      renderer.setRenderTarget(target)
+    },
+    begin(range: number, preview: boolean, width?: number) {
+      uniforms.exteriorWeight.value = 0
+      uniforms.footprint.value = width ? width / 17.5 : 1
       uniforms.miniature.value = preview
       renderer.getDrawingBufferSize(uniforms.size.value)
       const { x, y } = uniforms.size.value

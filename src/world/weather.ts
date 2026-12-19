@@ -106,7 +106,10 @@ export function weather(parent: T.Object3D) {
     shake() {
       for (const s of states.slice(53)) s.life = rand() * 0.11
     },
-    step(t: number, dt: number, wind: number, home: boolean) {
+    step(t: number, dt: number, wind: number, home: boolean, leaves: boolean) {
+      motes.material.uniforms.t!.value = t
+      falling.visible = leaves
+      if (!leaves) return
       falling.position.x = home ? 0.4 : 0
       falling.scale.x = home ? -1 : 1
       if (falling.userData.cherry !== home) {
@@ -118,7 +121,6 @@ export function weather(parent: T.Object3D) {
           )
         falling.instanceColor!.needsUpdate = true
       }
-      motes.material.uniforms.t!.value = t
       for (const [i, s] of states.entries()) {
         s.life += dt * s.speed * (1 + wind * 0.47)
         if (i < 53) s.life %= 1

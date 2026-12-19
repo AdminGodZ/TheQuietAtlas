@@ -1,7 +1,16 @@
+export type SoundEnvironment = (
+  context: AudioContext,
+  output: GainNode,
+  noise: AudioBuffer,
+) => () => void
+
 // A quiet drone, filtered lake noise and short notes. No requests or autoplay.
 export class Soundscape {
   private context?: AudioContext
   private master?: GainNode
+  private noise?: AudioBuffer
+  private background?: SoundEnvironment
+  private disconnect?: () => void
   private level = 0.5
   enabled = false
 
@@ -16,6 +25,7 @@ export class Soundscape {
     const buffer = audio.createBuffer(1, audio.sampleRate * 5, audio.sampleRate)
     const samples = buffer.getChannelData(0)
     for (let i = 0; i < samples.length; i++) samples[i] = 2 * Math.random() - 1
+    this.noise = buffer
     const lake = audio.createBufferSource()
     lake.buffer = buffer
     lake.loop = true
@@ -49,20 +59,47 @@ export class Soundscape {
     }
   }
 
+  private visibility = () => {
+    if (!this.context || !this.enabled) return
+    if (document.hidden) void this.context.suspend()
+    else void this.context.resume()
+  }
+
+  environment(factory?: SoundEnvironment) {
+    this.disconnect?.()
+    this.disconnect = undefined
+    this.background = factory
+    if (factory && this.enabled && this.context && this.master && this.noise) {
+      this.disconnect = factory(this.context, this.master, this.noise)
+    }
+  }
+
   async toggle(on: boolean) {
     this.enabled = on
-    if (on && !this.context) this.create()
+    if (on && !this.context) {
+      this.create()
+      document.addEventListener('visibilitychange', this.visibility)
+    }
     if (!this.context) return
-    if (on) await this.context.resume()
+    if (on) {
+      await this.context.resume()
+      if (!this.disconnect) this.environment(this.background)
+    }
     this.volume(this.level)
     if (!on)
       window.setTimeout(() => {
-        if (!this.enabled) void this.context?.suspend()
+        if (!this.enabled) {
+          void this.context?.suspend()
+          this.disconnect?.()
+          this.disconnect = undefined
+        }
       }, 500)
   }
 
   dispose() {
     this.enabled = false
+    this.environment()
+    document.removeEventListener('visibilitychange', this.visibility)
     void this.context?.close()
     this.context = undefined
   }

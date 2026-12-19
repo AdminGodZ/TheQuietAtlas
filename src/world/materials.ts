@@ -53,11 +53,13 @@ function makeNoise() {
 }
 export const noiseMap = makeNoise()
 export const skyTime = { value: 0 }
+export const afternoon = { value: 0 }
 export const firelight = {
   value: Array.from({ length: 6 }, () => new T.Vector4()),
 }
 export const skyPattern = `
 uniform sampler2D weatherNoise;
+uniform float afternoon;
 uniform float skyTime;
 float lightGap(vec3 p){
   // Coordinates in the plane normal to the key light.
@@ -65,7 +67,8 @@ float lightGap(vec3 p){
   vec2 q=uv*.088+vec2(.13,.52)+.006*vec2(sin(skyTime*.37),cos(skyTime*.32));
   vec2 n=textureLod(weatherNoise,q,0.).rg;
   float patches=smoothstep(.21,.74,n.r*.81+.28*n.g);
-  return .14 + .86*patches;
+  float dappling=.18+1.05*smoothstep(.26,.80,n.r*.73+n.g*.31+.134);
+  return mix(.14 + .86*patches,dappling,afternoon);
 }`
 export type SurfaceType =
   'timber' | 'slate' | 'masonry' | 'metal' | 'canopy' | 'blossom' | 'bark' | 'copper' | 'moss' | 'fur'
@@ -105,12 +108,12 @@ const finishes: Record<SurfaceType, string> = {
   roughnessFactor=.22+.43*verdigris;
  `,
   canopy: `diffuseColor.rgb*=.58+.48*coarse.r+.41*fine.g;`,
-  blossom: `diffuseColor.rgb*=.64+.49*coarse.r+.29*fine.g;`,
+  blossom: `diffuseColor.rgb*=(.64+.49*coarse.r+.29*fine.g)*(1.+.095*afternoon);`,
   bark: `
   float moss=smoothstep(.61,.83,coarse.a*.62+.3*fine.a+.17*fine.b+.21*max(vUp,0.));
   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.085,.139,.027),moss)*(.31+1.12*fine.g);
  `,
-  moss: `diffuseColor.rgb*=.44+coarse.g*.68+.5*fine.a;`,
+  moss: `diffuseColor.rgb*=(.44+coarse.g*.68+.5*fine.a)*mix(vec3(1.),vec3(1.12,1.32,.89),afternoon);`,
   fur: `diffuseColor.rgb*=.68+.56*fine.g;`,
 }
 const vegetation = new Set<SurfaceType>(['canopy', 'blossom', 'moss'])
@@ -122,6 +125,7 @@ export function weathered(kind: SurfaceType, options: T.MeshStandardMaterialPara
     shader.uniforms.weatherNoise = { value: noiseMap }
     shader.uniforms.firelight = firelight
     shader.uniforms.skyTime = skyTime
+    shader.uniforms.afternoon = afternoon
     const vary = 'varying vec3 vSite; varying vec3 vLocal; varying float vUp;\n'
     const catchesLight = kind === 'timber' || kind === 'masonry' || kind === 'metal' || kind === 'moss'
     const spill = catchesLight ? 'varying float candle;\n' : ''
@@ -135,12 +139,16 @@ export function weathered(kind: SurfaceType, options: T.MeshStandardMaterialPara
         `
     #include <begin_vertex>
     vLocal=position;
-    vSite=(modelMatrix*vec4(position,1.)).xyz;
+    vec4 anchor=vec4(position,1.);
+    #ifdef USE_INSTANCING
+      anchor=instanceMatrix*anchor;
+    #endif
+    vSite=(modelMatrix*anchor).xyz;
     ${
       catchesLight
         ? `
     candle=0.;
-    if (vSite.y<2.9) {
+    if (vSite.y<10.) {
       for (int k=0;k<6;k++){
         vec3 delta=firelight[k].xyz-vSite;
         float d=dot(delta,delta);
@@ -154,8 +162,16 @@ export function weathered(kind: SurfaceType, options: T.MeshStandardMaterialPara
       leaf
         ? `
     float breeze=sin(1.8*skyTime+vSite.x*.97+vSite.z*.54)+.55*sin(3.1*skyTime+1.6*vSite.z+vSite.y);
+    #ifdef USE_INSTANCING
+     // Wind is in object space, before the per-flower rotation and scale.
+     // Convert a common wind displacement to each flower's coordinates.
+     mat3 basis=mat3(instanceMatrix);
+     vec3 offset=vec3(.029,.011,.007)*breeze;
+     transformed+=offset*basis/max(.0001,dot(basis[0],basis[0]));
+    #else
     transformed.x+=breeze*(.002+smoothstep(2.,6.,vSite.y)*.033);
     transformed.y+=breeze*.008*max(vUp,.2);
+    #endif
     `
         : ''
     }`,
@@ -193,7 +209,7 @@ export function weathered(kind: SurfaceType, options: T.MeshStandardMaterialPara
          leaf
            ? `float fringe=1.-abs(dot(wn,eye));
          vec3 warm=vec3(1.,.91,.56);
-         outgoingLight+=warm*diffuseColor.rgb*(.13+.14*fringe)*(.27+lightGap(vSite));
+         outgoingLight+=warm*diffuseColor.rgb*(.13+.14*fringe+.088*afternoon)*(.27+lightGap(vSite));
          `
            : `vec3 r=reflect(-eye,wn);
          float metalSky=pow(max(0.,dot(r,normalize(vec3(-.75,.5,-.36)))),14.)+

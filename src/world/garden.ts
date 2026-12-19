@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { action, Craft, cos, mat, panel, sequence, sin, tau, v, type Point } from './craft'
 
-function branch(h: Craft, coords: Point[], radius: number, end: number) {
+export function branch(h: Craft, coords: Point[], radius: number, end: number) {
   const path = new T.CatmullRomCurve3(coords.map((p) => v(...p)))
   const steps = coords.length * 3
   const g = new T.TubeGeometry(path, steps, 1, radius > 0.13 ? 11 : 6)
@@ -34,7 +34,7 @@ export const mapleLeaf = () => {
   return panel(points, tri)
 }
 
-function flower() {
+export function flower() {
   const positions = [0, 0.04, 0],
     colors = [0.92, 0.19, 0.071],
     indices: number[] = []

@@ -5,6 +5,7 @@ import type { Stage } from '../world/scene'
 
 export const sound = new Soundscape()
 export const audible = ref(false)
+export const touring = ref(false)
 export const stage = shallowRef<Stage>()
 export const panel = ref<'settings' | 'credits' | null>(null)
 sound.volume(profile.volume / 100)

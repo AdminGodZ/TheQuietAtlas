@@ -1,3 +1,4 @@
+import * as blossom from '../levels/blossom-line/rules'
 import type { Level, World } from './types'
 import { valid, solved, controls } from '../levels/still-water/rules'
 
@@ -16,6 +17,20 @@ export const levels: readonly Level[] = [
     solved,
     controls,
     load: async () => (await import('../levels/still-water/island')).build,
+  },
+  {
+    id: 'blossom-line',
+    name: 'The Blossom Line',
+    valid: blossom.valid,
+    solved: blossom.solved,
+    controls: blossom.controls,
+    views: [
+      { id: 'tram', label: 'Tram' },
+      { id: 'station', label: 'Station' },
+      { id: 'passage', label: 'Viaduct' },
+      { id: 'platform', label: 'Platform' },
+    ],
+    load: async () => (await import('../levels/blossom-line/island')).build,
   },
 ]
 

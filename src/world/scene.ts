@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { skyTime, firelight } from './materials'
+import { skyTime, firelight, afternoon } from './materials'
 import { finish } from './finish'
 import { mat, v } from './craft'
 import { weather } from './weather'
@@ -49,7 +49,7 @@ export function makeStage(sound: Soundscape) {
   const sun = new T.DirectionalLight(0xffeaca, 7.95)
   sun.position.set(-8.8, 10, 3.1)
   sun.shadow.mapSize.setScalar(2048)
-  Object.assign(sun.shadow.camera, { left: -9, right: 9, bottom: -9, top: 9, near: 0.2, far: 33 })
+  sun.shadow.camera.near = 0.2
   sun.shadow.normalBias = 0.014
   sun.shadow.bias = -0.00014
   sun.shadow.radius = 3
@@ -58,12 +58,33 @@ export function makeStage(sound: Soundscape) {
   rim.position.set(5, 6, -8)
   const fill = new T.DirectionalLight(0xf9debc, 0.56)
   fill.position.set(3, 4, 8)
-  scene.add(sun, rim, fill, new T.HemisphereLight(0xbbdee8, 0x756450, 0.9))
+  const sky = new T.HemisphereLight(0xbbdee8, 0x756450, 0.9)
+  scene.add(sun, rim, fill, sky)
+  function light(soft: boolean) {
+    afternoon.value = soft ? 1 : 0
+    const reach = soft ? 11 : 9
+    sun.position.set(-8.8, 10, 3.1).multiplyScalar(soft ? 1.41 : 1)
+    sun.intensity = soft ? 10.78 : 7.95
+    sun.color.set(soft ? 0xffe5bc : 0xffeaca)
+    rim.intensity = soft ? 1.71 : 1.27
+    rim.color.set(soft ? 0xc5edff : 0xa2daff)
+    fill.intensity = soft ? 0.63 : 0.56
+    sky.intensity = soft ? 0.97 : 0.9
+    Object.assign(sun.shadow.camera, {
+      left: -reach,
+      right: reach,
+      bottom: -reach,
+      top: reach,
+      far: soft ? 42 : 33,
+    })
+    sun.shadow.camera.updateProjectionMatrix()
+  }
   const grade = finish(renderer, camera, sun)
   const water = lake(scene, renderer)
   const root = new T.Group()
   scene.add(root)
   const breeze = weather(scene)
+  let film: { elapsed: number; done: () => void } | undefined
   let island: Island | undefined
   let current: Builder | undefined
   let mode: View = 'title'
@@ -94,6 +115,16 @@ export function makeStage(sound: Soundscape) {
     ripple(x, z) {
       water.ripple(x, z, t)
     },
+    get camera() {
+      return camera.position
+    },
+    get target() {
+      return view.target
+    },
+    inspect(spec) {
+      stopTour()
+      view.inspect(spec, still)
+    },
     shake() {
       wind = 1
       breeze.shake()
@@ -115,7 +146,12 @@ export function makeStage(sound: Soundscape) {
     request()
     return true
   }
-  const view = controls(canvas, camera, scene, hit, drag, request)
+  function center() {
+    island?.overview?.()
+    view.reset()
+    request(true)
+  }
+  const view = controls(canvas, camera, scene, hit, drag, request, center)
   function resize() {
     const w = canvas.clientWidth,
       h = canvas.clientHeight
@@ -132,6 +168,13 @@ export function makeStage(sound: Soundscape) {
     view.fit()
   }
   const observer = new ResizeObserver(resize)
+  function stopTour() {
+    if (!film) return
+    const { done } = film
+    film = undefined
+    view.reset()
+    done()
+  }
   function render(ms: number) {
     frame = 0
     if (!active || !island) return
@@ -139,17 +182,30 @@ export function makeStage(sound: Soundscape) {
     // Allow a little jitter in the browser's timestamps at 60 Hz.
     if (!changed && ms < deadline - 3.8) return
     deadline = (Math.abs(ms - deadline) > 6 ? ms : deadline) + 1000 / (mode === 'atlas' ? 30 : 60)
-    const dt = still ? 0 : Math.min(Math.max(0, ms - prevFrame) / 1000, 0.06)
+    const dt = still ? 0 : Math.min(Math.max(0, ms - prevFrame) / 1000, island.maxDelta ?? 0.06)
     prevFrame = ms
     t += dt
     skyTime.value = t
-    breeze.step(t, dt, wind, mode === 'title')
+    if (film) {
+      film.elapsed += dt
+      const pose = island.tour?.(film.elapsed)
+      if (pose && !still) view.pose(pose)
+      else stopTour()
+    } else view.advance(still ? 1 : dt)
+    breeze.step(t, dt, wind, mode === 'title', !island.ownWeather)
     wind *= Math.exp(-dt * 1.02)
     island.animate(t, dt)
     if (dirtyShadow) renderer.shadowMap.needsUpdate = true
     const mirror = changed || t - prevMirror > 0.077 || dirtyShadow
     if (mirror) prevMirror = t
-    grade.begin(camera.position.distanceTo(view.target), mode === 'atlas')
+    grade.begin(camera.position.distanceTo(view.target), mode === 'atlas', island.framing?.width)
+    const layer = island.cutaway
+    if (layer?.weight) {
+      layer.previous()
+      grade.reveal(scene, layer.weight)
+      layer.current()
+      if (dirtyShadow) renderer.shadowMap.needsUpdate = true
+    }
     water.draw(camera, view.target, t, mirror)
     grade.end()
     changed = false
@@ -166,8 +222,10 @@ export function makeStage(sound: Soundscape) {
     }
   }
   function detach() {
+    stopTour()
     observer.disconnect()
     animate(false, still)
+    sound.environment()
     canvas.remove()
     checkpoint = undefined
   }
@@ -182,14 +240,17 @@ export function makeStage(sound: Soundscape) {
       mode = next
       checkpoint = save
       if (builder !== current) {
+        island?.dispose?.()
         island = undefined
         current = undefined
         release(root)
         firelight.value.forEach((light) => light.set(0, 0, 0, 0))
         island = builder(context)
+        light(island.light === 'afternoon')
         current = builder
         t = wind = 0
       }
+      sound.environment(mode === 'play' ? island!.ambience : undefined)
       island!.open(mode === 'play' ? state : '')
       water.setReflections(mode === 'play' ? island!.reflections : undefined)
       canvas.setAttribute(
@@ -200,7 +261,7 @@ export function makeStage(sound: Soundscape) {
       )
       host.append(canvas)
       observer.observe(host)
-      view.reset(mode)
+      view.reset(mode, island!.framing ?? null)
       resize()
       request(true)
     },
@@ -208,15 +269,26 @@ export function makeStage(sound: Soundscape) {
     animate,
     dispose() {
       detach()
+      island?.dispose?.()
       release(scene)
       water.dispose()
       grade.dispose()
       sun.shadow.dispose()
       renderer.dispose()
     },
-    recenter() {
-      view.reset()
+    get cinematic() {
+      return !!island?.tour
     },
+    startTour(done: () => void) {
+      if (mode !== 'play' || !island?.tour || still) return
+      center()
+      film = { elapsed: 0, done }
+    },
+    stopTour,
+    get zoomed() {
+      return view.zoomed
+    },
+    recenter: center,
     reset() {
       island?.open('')
       view.reset()

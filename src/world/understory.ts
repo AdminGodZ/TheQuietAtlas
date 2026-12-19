@@ -3,7 +3,7 @@ import { Craft, mat, panel, sequence, sin, cos, v, PI, tau, type Point } from '.
 
 // Bent, tapered blade with a pale ridge. Color varies along each blade rather
 // than using the same value for the shaded roots and the tips.
-const blade = panel(
+export const blade = panel(
   [-0.15, 0, 0, 0.15, 0, 0, -0.41, 0.03, 0.53, 0.41, 0.035, 0.53, 0, 0.119, 0.45, 0, -0.19, 1],
   [0, 2, 4, 0, 4, 1, 1, 4, 3, 2, 5, 4, 3, 4, 5],
 )
@@ -17,7 +17,7 @@ blade.setAttribute(
     3,
   ),
 )
-const tuft = panel(
+export const tuft = panel(
   [0, 0, 0, 0.07, 0.49, 0.03, -0.065, 0.48, 0.011, -0.04, 0.91, 0.42],
   [0, 1, 2, 1, 3, 2],
 )

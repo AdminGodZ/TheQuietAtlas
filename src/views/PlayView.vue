@@ -3,8 +3,9 @@ import { useReturn } from '../game/useReturn'
 import { onMounted, computed, ref, nextTick } from 'vue'
 import { useRoute } from 'vue-router'
 import { findLevel, numberOf } from '../game/atlas'
-import { checkpoint, resumeState } from '../game/progress'
-import { stage, sound } from '../game/session'
+import { checkpoint, resumeState, profile } from '../game/progress'
+import { stage, sound, touring } from '../game/session'
+import ViewsMenu from '../components/ViewsMenu.vue'
 import Icon from '../components/Icon.vue'
 import WorldViewport from '../components/WorldViewport.vue'
 
@@ -21,7 +22,18 @@ function toBook() {
 const homeButton = ref<HTMLButtonElement>(),
   winButton = ref<HTMLButtonElement>()
 onMounted(() => homeButton.value?.focus({ preventScroll: true }))
+const stop = ref<HTMLButtonElement>()
+function tour() {
+  if (!stage.value?.cinematic || profile.still) return
+  touring.value = true
+  stage.value.startTour(() => {
+    touring.value = false
+    if (!solved.value) nextTick(() => homeButton.value?.focus({ preventScroll: true }))
+  })
+  nextTick(() => stop.value?.focus({ preventScroll: true }))
+}
 function save(next: string, done: boolean) {
+  if (done) stage.value?.stopTour()
   state.value = next
   solved.value = done
   checkpoint(level, next, done)
@@ -43,7 +55,23 @@ function restart() {
       @checkpoint="save"
       @ready="ready = true"
     />
-    <div id="instruments" v-if="ready" class="reader" role="group" aria-label="Around the island">
+    <button
+      v-if="touring"
+      id="leave-tour"
+      ref="stop"
+      aria-label="End scenic tour"
+      @click="stage?.stopTour()"
+      @wheel.prevent="stage?.stopTour()"
+    >
+      <span>Tap to return</span>
+    </button>
+    <div
+      id="instruments"
+      v-if="ready && !touring"
+      class="reader"
+      role="group"
+      aria-label="Around the island"
+    >
       <button
         v-for="object in controls"
         :key="object.id"
@@ -57,7 +85,7 @@ function restart() {
         {{ object.label }}
       </button>
     </div>
-    <div class="tools left">
+    <div v-if="!touring" class="tools left">
       <button
         class="round"
         ref="homeButton"
@@ -90,6 +118,12 @@ function restart() {
         <Icon name="crosshair" />
       </button>
     </div>
+    <ViewsMenu
+      v-if="ready && level.views && !solved && !touring"
+      :views="level.views"
+      :cinematic="!profile.still && !!stage?.cinematic"
+      @tour="tour"
+    />
     <div v-if="solved" id="discovery" role="status">
       <div class="pre">Level {{ numberOf(level) }} complete</div>
       <h2>{{ level.name }}</h2>
@@ -102,6 +136,39 @@ function restart() {
 </template>
 
 <style scoped>
+#leave-tour {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  cursor: zoom-out;
+  background: none;
+  outline: 0;
+  touch-action: none;
+}
+#leave-tour span {
+  position: absolute;
+  bottom: 8dvh;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 0.48em 0.98em;
+  background: #031820bb;
+  color: var(--pale);
+  border: 1px solid #f6d18b61;
+  border-radius: 25px;
+  font-size: clamp(14px, 1.8vmin, 19px);
+  animation: cinema 2.9s ease both;
+}
+@keyframes cinema {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  16%,
+  75% {
+    opacity: 1;
+  }
+}
 .reader {
   position: absolute;
   width: 1px;

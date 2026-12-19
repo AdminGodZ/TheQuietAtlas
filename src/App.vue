@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, computed } from 'vue'
 import { useRoute } from 'vue-router'
-import { panel, audible, setSound, stage, sound } from './game/session'
+import { panel, audible, setSound, stage, sound, touring } from './game/session'
 import { profile } from './game/progress'
 import MenuPanel from './components/MenuPanel.vue'
 import Symbols from './components/Symbols.vue'
@@ -35,7 +35,18 @@ function key(e: KeyboardEvent) {
     e.ctrlKey
   )
     return
+  if (touring.value) {
+    if (e.key === 'Escape' || e.key === ' ' || e.key === 'Enter') {
+      e.preventDefault()
+      stage.value?.stopTour()
+    }
+    return
+  }
   if (e.key === 'Escape') {
+    if (route.name === 'play' && stage.value?.zoomed) {
+      stage.value.recenter()
+      return
+    }
     if (route.name === 'play') goBack('atlas', String(route.params.id))
     else if (route.name === 'atlas') goBack('title')
   }
@@ -66,7 +77,7 @@ onBeforeUnmount(() => {
     <RouterView v-slot="{ Component }"
       ><component :is="Component" :key="route.name === 'play' ? route.fullPath : route.name"
     /></RouterView>
-    <div class="tools right">
+    <div v-if="!touring" class="tools right">
       <button
         v-if="route.name !== 'title'"
         class="round"

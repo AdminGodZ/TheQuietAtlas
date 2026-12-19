@@ -1,4 +1,4 @@
-import type { View } from '../game/types'
+import type { View, Framing } from '../game/types'
 import * as T from 'three'
 import { v, PI } from './craft'
 
@@ -14,8 +14,22 @@ export function controls(
   touched: (hit: Hit) => void,
   move: (hit: Hit, dx: number, dy: number) => boolean,
   invalidate: () => void,
+  center: () => void,
 ) {
   let mode: View = 'title'
+  let framing: Framing | undefined
+  let zoomed = false
+  let detail: Framing | undefined
+  let flight:
+    | {
+        start: T.Vector3
+        spec: Framing
+        fromYaw: number
+        fromPitch: number
+        fromRange: number
+        u: number
+      }
+    | undefined
   let yaw = 0,
     pitch = 0,
     range = 0,
@@ -24,6 +38,7 @@ export function controls(
   const target = v(),
     home = v(0, 2.39, 0.16)
   const ray = new T.Raycaster()
+  const candidates: T.Mesh[] = []
   const pointers = new Map<number, T.Vector2>()
   let hold: Hit | undefined,
     dragged = false,
@@ -34,6 +49,10 @@ export function controls(
     camera.lookAt(target)
     camera.updateMatrixWorld()
     invalidate()
+  }
+  function framedRange(spec: Framing) {
+    const span = Math.max(spec.height, spec.width / camera.aspect)
+    return span / (2 * Math.tan((camera.fov * PI) / 360))
   }
   function fit() {
     const w = canvas.clientWidth || 1,
@@ -47,15 +66,23 @@ export function controls(
       : mode === 'atlas'
         ? Math.max(13.4, 17.8 / camera.aspect)
         : Math.max(12.2, 17.5 / camera.aspect)
+    const framed = framing
+      ? Math.max(framing.height, framing.width / camera.aspect) * (mode === 'atlas' ? 1.17 : 1)
+      : span
     if (menu) camera.setViewOffset(w, h, mobile ? 0 : -0.197 * w, mobile ? 0.259 * h : 0, w, h)
     // Keep portrait cameras inside the distant treeline, including at maximum zoom out.
-    camera.fov = Math.max(25, (360 / PI) * Math.atan(span / 54))
+    camera.fov = Math.max(25, (360 / PI) * Math.atan(framed / (framing ? 60 : 54)))
     camera.updateProjectionMatrix()
-    base = span / (2 * Math.tan((camera.fov * PI) / 360))
-    range = base * zoom
+    base = framed / (2 * Math.tan((camera.fov * PI) / 360))
+    range = detail && !flight ? framedRange(detail) : base * zoom
+    zoom = range / base
     apply()
   }
-  function reset(next: View = mode) {
+  function reset(next: View = mode, layout: Framing | null | undefined = framing) {
+    framing = layout ?? undefined
+    zoomed = false
+    detail = undefined
+    flight = undefined
     mode = next
     pointers.clear()
     hold = undefined
@@ -74,7 +101,50 @@ export function controls(
       pitch = 0.423
       target.set(0, 3.42, 0)
     }
+    if (framing) {
+      target.set(...framing.target)
+      yaw = framing.yaw
+      pitch = framing.pitch + (mode === 'atlas' ? 0.065 : 0)
+    }
     fit()
+  }
+  function inspect(spec: Framing | undefined, instant: boolean) {
+    if (!framing) return
+    zoomed = !!spec
+    detail = spec
+    const to = spec ?? framing
+    const shortest = Math.atan2(Math.sin(to.yaw - yaw), Math.cos(to.yaw - yaw))
+    flight = {
+      start: target.clone(),
+      spec: to,
+      fromYaw: to.yaw - shortest,
+      fromPitch: pitch,
+      fromRange: range,
+      u: 0,
+    }
+    advance(instant ? 1 : 0)
+  }
+  function pose(spec: Framing) {
+    target.set(...spec.target)
+    yaw = spec.yaw
+    pitch = spec.pitch
+    range = framedRange(spec)
+    zoom = range / base
+    apply()
+  }
+  function advance(dt: number) {
+    if (!flight) return
+    flight.u = clamp(flight.u + dt / 0.95, 0, 1)
+    const { spec, u } = flight
+    const k = u * u * u * (u * (u * 6 - 15) + 10)
+    target.lerpVectors(flight.start, v(...spec.target), k)
+    yaw = T.MathUtils.lerp(flight.fromYaw, spec.yaw, k)
+    pitch = T.MathUtils.lerp(flight.fromPitch, spec.pitch, k)
+    const fitted = framedRange(spec)
+    range = T.MathUtils.lerp(flight.fromRange, fitted, k)
+    zoom = range / base
+    if (u >= 1) flight = undefined
+    apply()
   }
   function pick(e: MouseEvent) {
     const rect = canvas.getBoundingClientRect()
@@ -85,12 +155,13 @@ export function controls(
       ),
       camera,
     )
-    for (const hit of ray.intersectObjects(
-      scene.children.filter((o) => o.visible),
-      true,
-    )) {
-      if (hit.object instanceof T.Sprite || hit.object instanceof T.Points || !hit.object.visible)
-        continue
+    candidates.length = 0
+    scene.traverseVisible((object) => {
+      if (object instanceof T.Mesh) candidates.push(object)
+    })
+    const hits = ray.intersectObjects(candidates, false)
+    candidates.length = 0
+    for (const hit of hits) {
       let obj: T.Object3D | null = hit.object
       while (obj) {
         if (obj.userData.action)
@@ -102,7 +173,9 @@ export function controls(
     return undefined
   }
   function dolly(factor: number) {
-    range = clamp(range * factor, 3.4, Math.min(35, base * 1.55))
+    flight = undefined
+    detail = undefined
+    range = clamp(range * factor, framing ? 2.6 : 3.4, Math.min(39, base * 1.55))
     zoom = range / base
     apply()
   }
@@ -110,7 +183,7 @@ export function controls(
     const k = (range * Math.tan((camera.fov * PI) / 360) * 2) / canvas.clientHeight
     target.addScaledVector(v().setFromMatrixColumn(camera.matrixWorld, 0), -dx * k)
     target.addScaledVector(v().setFromMatrixColumn(camera.matrixWorld, 1), dy * k)
-    target.clamp(v(-5, 0.3, -3.4), v(5, 6.5, 3.6))
+    target.clamp(v(-8, 0.3, -5), v(8, 10, 6))
     apply()
   }
   function turn(dx: number, dy: number) {
@@ -147,6 +220,8 @@ export function controls(
     if (!dragged && start.distanceTo(p) < 3 && Math.hypot(e.clientX - start.x, e.clientY - start.y) < 4)
       return
     dragged = true
+    if (flight) detail = undefined
+    flight = undefined
     canvas.style.cursor = 'grabbing'
     if (pointers.size > 1) {
       if (mode === 'atlas') return
@@ -172,10 +247,11 @@ export function controls(
     canvas.style.cursor = 'grab'
   }
   canvas.ondblclick = (e) => {
-    if (mode === 'atlas') return
+    if (mode === 'atlas' || flight) return
     const hit = pick(e)
     if (!hit || hit.key === 'lake' || hit.key.startsWith('lamp-')) return
-    target.copy(hit.point).clamp(v(-5, 0.3, -3.4), v(5, 6.5, 3.6))
+    if (framing) zoomed = true
+    target.copy(hit.point).clamp(v(-8, 0.3, -5), v(8, 10, 6))
     dolly(6.8 / range)
   }
   function key(e: KeyboardEvent) {
@@ -201,7 +277,7 @@ export function controls(
         break
       case 'Space':
       case 'Home':
-        reset()
+        center()
         break
       default:
         return
@@ -210,5 +286,15 @@ export function controls(
   }
   canvas.onkeydown = key
   reset()
-  return { fit, reset, target }
+  return {
+    fit,
+    reset,
+    target,
+    inspect,
+    advance,
+    pose,
+    get zoomed() {
+      return zoomed
+    },
+  }
 }
