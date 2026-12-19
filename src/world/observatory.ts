@@ -16,7 +16,7 @@ import {
   tau,
   type Point,
 } from './craft'
-import { boat, lamp } from './harbor'
+import { boat, lamp } from './boats'
 import { garden, maple } from './garden'
 
 // A circular reading room with a verdigris dome, surrounded by a stone terrace.

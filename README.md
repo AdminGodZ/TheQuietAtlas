@@ -1,20 +1,52 @@
 # The Quiet Atlas
 
-A browser puzzle game where the world itself supplies the clues. The title observatory and the first puzzle, *Still Water*, are real-time Three.js scenes.
+A browser puzzle game built with Vue 3, Vue Router, TypeScript, Vite and Three.js. From the observatory, select a level to open the atlas. Drag the miniature to inspect the island, then play. **Still Water** is Level 1.
 
-## Play
+## Run locally
 
-Open `dist/index.html` in a browser with WebGL 2 and hardware acceleration. The build works offline. Click or tap to interact. Drag the background or use the right mouse button to orbit, scroll or pinch to zoom, and use Shift-drag or two fingers to pan. Double-click to inspect a detail. Space or the crosshair recenters the view. Escape returns to the title.
+Use Node.js and npm. The current toolchain has been tested with Node 26.
 
-Tab and Enter offer keyboard interaction. With the scene focused, arrow keys orbit and the plus and minus keys zoom. Settings include sound, volume and reduced motion. The current browser stores the lantern arrangement, volume and motion preference when local storage is available.
+```sh
+npm ci
+npm run dev
+```
 
-## Development
+Open the local address printed by Vite. The game needs WebGL 2. Use a browser with hardware acceleration enabled.
 
-Use Node.js and npm. Install dependencies with `npm ci`, then run `npm run dev`. Create the self-contained build with `npm run build`. Install the test browsers once with `npx playwright install chromium webkit`, then run `npm test`.
+## Build and host
 
-- `src/world/craft.ts` builds indexed meshes from individually placed parts. Moving assemblies have separate local pivots.
-- `src/world/house.ts`, `harbor.ts` and `observatory.ts` define the architecture and mechanisms.
-- `src/world/garden.ts` and `understory.ts` generate the canopy and plant cover. `fox.ts` and `kingfisher.ts` model and animate the animals.
-- `src/world/lake.ts`, `weather.ts`, `materials.ts` and `finish.ts` handle water, reflections, surface textures, particles and atmospheric lighting.
-- `src/world/scene.ts` and `view.ts` handle rendering, object animation, camera controls and picking. `src/ferry.ts` owns the puzzle state.
-- The two paintings in `src/art` are concept references. All geometry and surface textures are generated in code. No separate art assets are needed at runtime.
+```sh
+npm run build
+npm run preview
+```
+
+Publish the **contents of `dist/`** together on a static host. Set the build command to `npm run build` and the output directory to `dist`. The build uses relative asset URLs and hash routes, so refreshing a level link under a subdirectory works without server rewrites. Serve the site over HTTP or HTTPS. Use short caching for `index.html` and long caching for fingerprinted files in `assets/`.
+
+- `#/` opens the title.
+- `#/atlas` opens the atlas. `#/atlas/still-water` selects Level 1.
+- `#/level/still-water` enters the puzzle directly.
+
+## Controls and saves
+
+Click or tap objects. Drag the background or use the right mouse button to orbit. Scroll or pinch to zoom. Shift-drag or use two fingers to pan. Double-click to inspect a detail. Space and the crosshair recenter the view. Escape returns to the atlas, then the title.
+
+Tab and Enter offer keyboard interaction. Arrow keys navigate the level index. With the scene focused, arrows orbit and plus and minus zoom. The settings panel includes sound, volume and reduced motion.
+
+Progress belongs to the current browser and origin. Completing a level keeps its completion seal through replays. **Settings → Transfer progress** on the title screen lets you download and import a save when changing devices, hostnames or ports. Existing saves from the old version on the same origin are read automatically. To recover a save from the single-file build, open the rebuilt `dist/index.html` from disk at its previous location in the same browser. If the browser still exposes that save, a download link appears. Import it on the served site.
+
+## Add an island
+
+1. Add its rules and Three.js builder under `src/levels/<id>/`. See `src/levels/still-water/` and the contracts in `src/game/types.ts`. Keep the saved state compact and validate it before use.
+2. Register a stable ID, title, validation and keyboard controls in `src/game/atlas.ts`. Load the builder with a dynamic import. Catalogue order sets the displayed level number. Saves and URLs use the ID.
+3. Call `world.checkpoint` on puzzle changes. The preview uses the same model, disables puzzle actions and hides the puzzle reflections. The stage owns the camera, input, animation loop and WebGL resources.
+
+The two original paintings in `src/art/` are concept references. Both worlds are rendered in real time.
+
+## Verification
+
+```sh
+npx playwright install chromium webkit
+npm test
+```
+
+The tests build the app and exercise it on a static server, including a subdirectory with no fallback rewrites. They cover navigation, preview isolation, touch picking, puzzle completion, replays, legacy saves and direct links.

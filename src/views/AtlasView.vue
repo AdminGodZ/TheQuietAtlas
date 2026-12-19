@@ -1,0 +1,791 @@
+<script setup lang="ts">
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { useReturn } from '../game/useReturn'
+import MapDetails from '../components/MapDetails.vue'
+import { useRoute, useRouter } from 'vue-router'
+import { levels, findLevel, numberOf } from '../game/atlas'
+import { completed, profile, lastLevel, playLabel, resumeState } from '../game/progress'
+import { sound } from '../game/session'
+import Icon from '../components/Icon.vue'
+import Plate from '../components/Plate.vue'
+import Engraving from '../components/Engraving.vue'
+import WorldViewport from '../components/WorldViewport.vue'
+
+const route = useRoute(),
+  router = useRouter()
+const goBack = useReturn()
+const arriving = router.options.history.state.back === '/'
+const selected = computed(() => findLevel(route.params.id) ?? lastLevel.value)
+const rows = ref<HTMLDivElement>()
+const pageSize = 4
+const selectedIndex = computed(() => numberOf(selected.value) - 1)
+const first = computed(() => Math.floor(selectedIndex.value / pageSize) * pageSize)
+const shown = computed(() => levels.slice(first.value, first.value + pageSize))
+function status(id: string) {
+  const entry = profile.entries[id]
+  if (entry?.state) return 'In progress'
+  return entry?.completed ? 'Completed' : 'Unexplored'
+}
+function focusSelection() {
+  rows.value?.querySelector<HTMLElement>('[aria-current="true"]')?.focus({ preventScroll: true })
+}
+onMounted(focusSelection)
+watch(selected, () => nextTick(focusSelection))
+function choose(id: string) {
+  if (id === selected.value.id) {
+    sound.note(293.66)
+    void router.push({ name: 'play', params: { id } })
+    return
+  }
+  sound.note(392)
+  void router.replace({ name: 'atlas', params: { id } })
+}
+function move(index: number) {
+  const next = levels[(index + levels.length) % levels.length]!
+  if (next !== selected.value) choose(next.id)
+}
+function step(e: KeyboardEvent) {
+  const idx = selectedIndex.value
+  const keys: Record<string, number> = {
+    ArrowUp: idx - 1,
+    ArrowDown: idx + 1,
+    ArrowLeft: idx - 1,
+    ArrowRight: idx + 1,
+    Home: 0,
+    End: levels.length - 1,
+  }
+  if (!Object.hasOwn(keys, e.key)) return
+  e.preventDefault()
+  move(keys[e.key]!)
+}
+</script>
+
+<template>
+  <section id="atlas" class="screen" :class="{ arriving }" aria-label="Level select">
+    <div class="tools left">
+      <button class="secondary back" @click="goBack('title')" aria-label="Main menu">
+        <Icon name="back" />Main menu
+      </button>
+    </div>
+    <div class="atmosphere" aria-hidden="true">
+      <i
+        v-for="n in 50"
+        :key="n"
+        :style="{
+          left: ((n * 19.33) % 100) + '%',
+          top: ((n * n * 9.2) % 100) + '%',
+          animationDelay: -(n % 13) + 's',
+        }"
+      ></i>
+    </div>
+    <div class="volume">
+      <div class="sheets">
+        <div class="page verso">
+          <div class="marker" aria-hidden="true">
+            <svg viewBox="0 0 20 20"><use href="#star" /></svg>
+          </div>
+          <header>
+            <svg class="sigil" aria-hidden="true" viewBox="0 0 180 100"><use href="#crest" /></svg>
+            <h1>Select level</h1>
+            <div class="tally">{{ completed }} of {{ levels.length }} completed</div>
+          </header>
+          <div
+            class="index"
+            ref="rows"
+            :class="{ many: levels.length > 1 }"
+            role="group"
+            aria-label="Levels"
+            @keydown="step"
+          >
+            <button
+              v-if="levels.length > 1"
+              class="turn previous"
+              aria-label="Previous level"
+              @click="move(selectedIndex - 1)"
+            >
+              <Icon name="back" />
+            </button>
+            <button
+              v-for="level of shown"
+              class="row"
+              :key="level.id"
+              :data-level="level.id"
+              :aria-current="level.id === selected.id"
+              :tabindex="level.id === selected.id ? 0 : -1"
+              @click="choose(level.id)"
+              :class="{ current: level.id === selected.id }"
+            >
+              <span class="seal">{{ numberOf(level) }}</span>
+              <span class="entry"
+                ><span class="name">{{ level.name }}</span
+                ><small>{{ status(level.id) }}</small></span
+              >
+              <Icon v-if="profile.entries[level.id]?.completed" name="check" />
+              <Icon v-else :name="resumeState(level) ? 'right' : 'diamond'" />
+            </button>
+            <button
+              v-if="levels.length > 1"
+              class="turn"
+              aria-label="Next level"
+              @click="move(selectedIndex + 1)"
+            >
+              <Icon name="right" />
+            </button>
+          </div>
+          <div class="pagination" v-if="levels.length > pageSize">
+            <button class="turn" aria-label="Previous page" @click="move(first - 1)">
+              <Icon name="back" />
+            </button>
+            <span>Page {{ first / pageSize + 1 }} of {{ Math.ceil(levels.length / pageSize) }}</span>
+            <button
+              class="turn"
+              aria-label="Next page"
+              @click="move(first + pageSize >= levels.length ? 0 : first + pageSize)"
+            >
+              <Icon name="right" />
+            </button>
+          </div>
+          <Engraving v-if="levels.length < 4" />
+          <div class="folio pre">The Quiet Atlas</div>
+        </div>
+        <div class="page recto">
+          <div class="preview">
+            <MapDetails />
+            <WorldViewport :world="selected" view="atlas" />
+          </div>
+          <div class="caption" aria-live="polite">
+            <div v-if="profile.entries[selected.id]?.completed" class="stamp" aria-label="Completed">
+              <svg viewBox="0 0 50 50" aria-hidden="true">
+                <circle cx="25" cy="25" r="21.5" stroke="currentColor" stroke-width="1.1" fill="none" />
+                <circle
+                  cx="25"
+                  cy="25"
+                  r="18.2"
+                  stroke="currentColor"
+                  stroke-dasharray=".9 2.68"
+                  stroke-width="2.3"
+                  fill="none"
+                />
+                <use
+                  href="#check"
+                  width="30"
+                  height="30"
+                  x="10"
+                  y="10"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                />
+              </svg>
+            </div>
+            <div class="pre">Level {{ numberOf(selected) }}</div>
+            <h2>{{ selected.name }}</h2>
+            <Plate
+              id="enter"
+              :to="{ name: 'play', params: { id: selected.id } }"
+              :icon="playLabel(selected) === 'Replay' ? 'restart' : 'right'"
+              >{{ playLabel(selected) }}</Plate
+            >
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</template>
+
+<style scoped>
+#atlas {
+  --focus: #a35827;
+  --ink: #302b22;
+  --rule: #886237;
+  --vellum: #f1dcad;
+  --gutter: 2.4cqw;
+  background:
+    radial-gradient(ellipse at 33% 22%, #45645444, transparent 59%),
+    radial-gradient(ellipse at 50% 42%, #26505a, #092632 60%, #05121c 100%);
+  display: grid;
+  place-items: center;
+}
+#atlas::before,
+.page::after,
+.volume::after {
+  content: '';
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  background: url('../assets/grain.svg');
+  mix-blend-mode: overlay;
+}
+#atlas::before {
+  opacity: 0.17;
+}
+.back {
+  --focus: var(--pale);
+}
+.volume {
+  perspective: 1700px;
+}
+.stamp {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  right: 4.2cqw;
+  bottom: 4.25cqw;
+  width: 4.6cqw;
+  aspect-ratio: 1;
+  transform: rotate(12deg);
+  color: #ffce80;
+  border-radius: 48% 56% 48% 52%/52% 49% 46% 52%;
+  background: radial-gradient(circle, #9c392a 25%, #af4733 53%, #76231b 59%, #bd4d32 66%, #882e26 72%);
+  box-shadow:
+    inset 0 2px 2px #de896b80,
+    0 2px 0 #681c1b,
+    0 4px 8px #260c0378;
+}
+.stamp svg {
+  width: 84%;
+}
+.sheets {
+  perspective: 1700px;
+  transform-style: preserve-3d;
+}
+.arriving .page {
+  transform-origin: 0 center;
+  animation: open-sheet 0.62s cubic-bezier(0.23, 0.73, 0.22, 1) both;
+}
+.arriving .verso {
+  transform-origin: right center;
+  animation-name: open-cover;
+}
+@keyframes open-sheet {
+  from {
+    transform: rotateY(-26deg);
+    filter: brightness(0.67);
+  }
+  to {
+    transform: none;
+    filter: brightness(1);
+  }
+}
+@keyframes open-cover {
+  from {
+    transform: rotateY(64deg);
+    filter: brightness(0.58);
+  }
+  to {
+    transform: none;
+    filter: brightness(1);
+  }
+}
+.back {
+  color: var(--pale);
+  font-size: clamp(16px, 1.48vw, 20px);
+  padding-inline: 10px;
+}
+.back .icon {
+  color: var(--brass);
+}
+.atmosphere {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+}
+.atmosphere i {
+  width: 3px;
+  height: 3px;
+  position: absolute;
+  border-radius: 50%;
+  background: #fff6b1;
+  box-shadow: 0 0 6px 2px #d0b574;
+  opacity: 0.25;
+  animation: drift 13s ease-in-out infinite;
+}
+@keyframes drift {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  50% {
+    opacity: 0.62;
+    transform: translate(22px, -44px);
+  }
+}
+.volume {
+  container-type: inline-size;
+  width: min(88vw, calc((100dvh - 126px) * 1.57), 1550px);
+  position: relative;
+  isolation: isolate;
+  aspect-ratio: 1.57;
+  margin-top: 4.8dvh;
+  background: linear-gradient(
+    90deg,
+    #5e381d,
+    #513322 20%,
+    #2f1c15 46%,
+    #674429 49%,
+    #3b2418 50%,
+    #69472b 51%,
+    #24170c 54%,
+    #482c19 70%,
+    #674027
+  );
+  border: 1px solid #ae814c;
+  border-radius: 1.2% 1.2% 1.8% 1.8%;
+  box-shadow:
+    0 4px 0 #362015,
+    0 6px 0 #160f0c,
+    0 18px 46px #000b,
+    0 42px 90px #0006,
+    inset 0 0 0 4px #231710,
+    inset 0 0 0 5px #a07d49;
+  animation: unfold 0.55s ease-out;
+}
+@keyframes unfold {
+  from {
+    opacity: 0;
+    transform: translateY(1rem) scale(0.966);
+  }
+}
+.volume::after {
+  opacity: 0.24;
+  z-index: -1;
+}
+.sheets {
+  position: absolute;
+  inset: 1.45cqw 1.55cqw 1.7cqw;
+  display: flex;
+  color: var(--ink);
+  filter: drop-shadow(0 0.47cqw 0.16cqw #1c0f08aa);
+}
+.page {
+  width: 50%;
+  height: 100%;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  background:
+    linear-gradient(
+      90deg,
+      #a5693226 0%,
+      transparent 9% 64%,
+      #74431f0a 81%,
+      #713f1c2b 94%,
+      #49250769 100%
+    ),
+    radial-gradient(ellipse at 40% 28%, #fff6d8, #f3dfb8 62%, #d8b87f);
+  box-shadow:
+    inset 0 0 1.65cqw #8c4c1761,
+    0 0.13cqw #b28d58,
+    0 0.24cqw #f5dfb0,
+    0 0.34cqw #aa844e,
+    0 0.45cqw #c7b381,
+    0 0.56cqw #95764c;
+  border-radius: 2% 4% 2% 1%;
+  padding: var(--gutter) 4.7cqw;
+}
+.recto {
+  background:
+    linear-gradient(90deg, #46200a88 0%, #884f242e 6%, transparent 15% 90%, #b68c462b),
+    radial-gradient(ellipse at 52% 35%, #fcf1cf, #f1deb1 65%, #d8b982);
+  border-radius: 4% 2% 1% 2%;
+  padding-inline: var(--gutter);
+}
+.page::after {
+  opacity: 0.38;
+  mix-blend-mode: soft-light;
+}
+.page::before {
+  content: '';
+  position: absolute;
+  inset: 1.45cqw;
+  pointer-events: none;
+  border: 1px solid #a97b3e77;
+  outline: 1px solid #ac814755;
+  outline-offset: 0.32cqw;
+}
+.marker {
+  position: absolute;
+  top: -1.55cqw;
+  left: 4.45cqw;
+  width: 3.65cqw;
+  height: 9.8cqw;
+  background: linear-gradient(
+    90deg,
+    #5a1f1a,
+    #953829 11%,
+    #c27751 14%,
+    #a44830 16%,
+    #8d3025 72%,
+    #993924 84%,
+    #c27751 86%,
+    #6c251c 89%
+  );
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 80%, 0 100%);
+  color: #f8d69a;
+  display: grid;
+  place-items: center;
+  z-index: 2;
+}
+.marker svg {
+  width: 1.48cqw;
+}
+header {
+  text-align: center;
+  padding: 1.8cqw 0 2.6cqw;
+}
+.sigil {
+  width: 8cqw;
+  margin: 0 auto 0.7cqw;
+  color: #865627;
+}
+h1 {
+  font-size: 3.62cqw;
+  line-height: 1.18;
+  letter-spacing: 0.025em;
+}
+.tally {
+  font-size: max(14px, 1.39cqw);
+  margin-top: 0.62cqw;
+  color: #6a4b29;
+}
+.index {
+  width: 100%;
+  position: relative;
+  z-index: 1;
+  padding: 0.45cqw;
+}
+.name {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.turn {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  min-height: 42px;
+  color: #794322;
+}
+.turn:hover {
+  color: #26210d;
+  background: #9c61351b;
+}
+.index .turn {
+  display: none;
+}
+.pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1cqw;
+  font-size: max(14px, 1.4cqw);
+  margin: 1cqw 0;
+}
+.index .row {
+  display: flex;
+  align-items: center;
+  gap: 1.45cqw;
+  width: 100%;
+  text-align: left;
+  color: #423423;
+  padding: 1.33cqw 1.72cqw;
+  border-block: 1px solid #ac895b6e;
+}
+.index .row.current {
+  background: linear-gradient(90deg, #e9cd9333, #8d5e1f28 40%, #e7c68733);
+  border-color: #986834;
+}
+.index .row:hover {
+  background-color: #a26d2120;
+}
+.index .row:focus-visible {
+  outline: 1px dashed #795127;
+  outline-offset: -6px;
+}
+.seal {
+  display: grid;
+  place-items: center;
+  width: 3.6cqw;
+  height: 3.6cqw;
+  text-align: center;
+  color: #f0d19a;
+  background: #1d4a4b;
+  box-shadow:
+    inset 0 0 0 2px #214245,
+    inset 0 0 0 3px #d1b274;
+  flex: none;
+  border-radius: 50%;
+  font: 500 1.8cqw var(--title);
+}
+.entry {
+  font-size: max(18px, 2.14cqw);
+  line-height: 1.18;
+  flex: 1;
+  min-width: 0;
+}
+.entry small {
+  font-size: max(13px, 1.18cqw);
+  color: #735334;
+  display: block;
+  margin-top: 0.23em;
+}
+.index .icon {
+  color: #805624;
+  width: 1.92cqw;
+  height: 1.92cqw;
+}
+.engraving {
+  width: 98%;
+  color: #6e4824;
+  opacity: 0.77;
+  margin: auto 0 0;
+  min-height: 0;
+}
+.folio {
+  white-space: nowrap;
+  font-size: 1.16cqw;
+  margin: auto 0 0.25cqw;
+  letter-spacing: 0.17em;
+}
+.pre {
+  color: #865b29;
+}
+.preview {
+  position: relative;
+  width: 105%;
+  height: 67%;
+  isolation: isolate;
+  filter: drop-shadow(1px 10px 8px #693f202b);
+}
+.preview :deep(canvas:focus-visible) {
+  outline: 1px dashed #885c24;
+  outline-offset: -6px;
+}
+.caption {
+  text-align: center;
+  margin: auto 0 auto;
+}
+.caption .pre {
+  font-size: max(13px, 1.22cqw);
+  margin-bottom: 0.5cqw;
+}
+h2 {
+  font-size: 3.63cqw;
+  line-height: 1.1;
+  letter-spacing: 0.015em;
+  text-wrap: balance;
+}
+#enter {
+  margin: 1.9cqw auto 0.24cqw;
+  font-size: max(15px, 1.61cqw);
+  width: 13.7em;
+}
+
+@media (max-aspect-ratio: 1/1), (max-width: 700px) and (orientation: portrait) {
+  #atlas {
+    padding-top: calc(env(safe-area-inset-top) + 62px);
+    padding-bottom: calc(12px + env(safe-area-inset-bottom));
+  }
+  .volume {
+    width: min(93vw, calc((100dvh - 98px) * 0.64));
+    margin: 0;
+    aspect-ratio: 0.64;
+    border-radius: 2%;
+    min-width: min(86vw, 317px);
+  }
+  .sheets {
+    inset: 3cqw 3cqw 4cqw;
+    overflow: hidden;
+    background: radial-gradient(ellipse at 50% 33%, #fff6d8, #f3dfb8 62%, #d8b87f);
+    flex-direction: column;
+    justify-content: space-between;
+  }
+  .sheets::after {
+    content: '';
+    position: absolute;
+    inset: 2cqw;
+    border: 1px solid #a97b3e88;
+    outline: 1px solid #ac814777;
+    outline-offset: 0.8cqw;
+    pointer-events: none;
+  }
+  .page {
+    width: 100%;
+    box-shadow: none;
+    background: none;
+    border-radius: 0;
+    position: static;
+    padding: 0 7cqw;
+  }
+  .page::before,
+  .sigil,
+  .folio,
+  .engraving,
+  .tally,
+  .verso::after {
+    display: none;
+  }
+  .marker {
+    top: -1cqw;
+    left: 8cqw;
+    width: 7cqw;
+    height: 17cqw;
+  }
+  .marker svg {
+    width: 3cqw;
+  }
+  .verso {
+    height: 28%;
+    padding-top: 2.7cqw;
+  }
+  h1 {
+    font-size: 6cqw;
+  }
+  header {
+    padding: 3cqw 0;
+  }
+  .index {
+    max-height: 24.5cqw;
+  }
+  .index.many {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 110%;
+  }
+  .index.many .row {
+    flex: 1;
+    min-width: 0;
+    height: 19cqw;
+  }
+  .index.many .row:not(.current),
+  .index.many .row .icon,
+  .pagination {
+    display: none;
+  }
+  .index .turn {
+    display: grid;
+  }
+  .index .turn .icon {
+    width: 6cqw;
+    height: 6cqw;
+  }
+  .index.many .entry {
+    font-size: max(15px, 4.5cqw);
+  }
+  .index .row {
+    height: 19cqw;
+    gap: 3.1cqw;
+    padding: 2cqw 3cqw;
+  }
+  .entry {
+    font-size: max(17px, 4.9cqw);
+  }
+  .entry small {
+    font-size: max(12px, 3.4cqw);
+  }
+  .seal {
+    width: 10cqw;
+    height: 10cqw;
+    font-size: 5cqw;
+  }
+  .index .icon {
+    width: 5cqw;
+    height: 5cqw;
+  }
+  .recto {
+    height: 72%;
+    padding-bottom: 6cqw;
+  }
+  .preview {
+    width: 107%;
+    height: 65%;
+  }
+  .stamp {
+    width: 10cqw;
+    bottom: 9cqw;
+    right: 7cqw;
+  }
+  .arriving .page {
+    animation: none;
+  }
+  h2 {
+    font-size: 8cqw;
+  }
+  .caption .pre {
+    font-size: 3.3cqw;
+  }
+  #enter {
+    font-size: max(15px, 4.25cqw);
+    margin-top: 3cqw;
+  }
+}
+@media (orientation: landscape) and (max-height: 620px) {
+  .tools.left {
+    top: 5px;
+    left: 5px;
+  }
+  .back {
+    font-size: 14px;
+    min-height: 38px;
+  }
+  .volume {
+    margin-top: 43px;
+    width: min(94vw, calc((100dvh - 64px) * 1.57));
+  }
+  .tally {
+    font-size: 12px;
+  }
+  .index .icon {
+    width: 15px;
+    height: 15px;
+  }
+  .stamp {
+    bottom: 26%;
+    right: 7%;
+    width: 6cqw;
+  }
+  .index .row {
+    gap: 1.4cqw;
+    padding-block: 1.1cqw;
+  }
+  .index.many {
+    overflow-y: auto;
+    min-height: 0;
+  }
+  .pagination {
+    font-size: 12px;
+    margin: 0;
+  }
+  .pagination .turn {
+    min-height: 30px;
+  }
+  .verso:has(.pagination) .folio {
+    display: none;
+  }
+  .seal {
+    font-size: 12px;
+    width: 24px;
+    height: 24px;
+  }
+  .entry {
+    font-size: 15px;
+  }
+  .entry small {
+    font-size: 12px;
+  }
+  .caption .pre {
+    font-size: 10px;
+  }
+  #enter {
+    margin-top: 1cqw;
+    width: 12em;
+    font-size: 13px;
+  }
+  .folio {
+    font-size: 10px;
+  }
+}
+</style>

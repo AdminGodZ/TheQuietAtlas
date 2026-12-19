@@ -247,5 +247,3 @@ export function action<O extends T.Object3D>(root: O, key: string, label: string
 export const brass = 0xc18946,
   iron = 0x363237,
   oak = 0x815032
-export const posts = [-4.65, -2.79, -0.93, 0.93, 2.79, 4.65]
-export const pattern = [true, false, true, false, false, true]

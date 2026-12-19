@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { chromium, webkit } from 'playwright'
 
-const url = new URL('../dist/index.html', import.meta.url).href
+import { serve } from './site.mjs'
 // Project the six physical glass centers through the opening camera, independently of picking.
 function lampCenter(i, width, height) {
   const x = (i - 2.5) * 1.86,
@@ -22,6 +22,7 @@ function lampCenter(i, width, height) {
 }
 for (const engine of [chromium, webkit]) {
   test(engine.name(), async (t) => {
+    const url = await serve(t)
     const browser = await engine.launch()
     t.after(() => browser.close())
     const page = await browser.newPage({
@@ -35,12 +36,16 @@ for (const engine of [chromium, webkit]) {
       if (m.type() === 'error') errors.push(m.text().slice(0, 400))
     })
     page.on('requestfailed', (request) => errors.push(request.url().slice(0, 100)))
-    page.setDefaultTimeout(15000)
+    page.on('response', (response) => {
+      if (response.status() >= 400) errors.push(response.status() + ' ' + response.url())
+    })
+    page.setDefaultTimeout(30000)
+    const ready = (id) => page.locator('#' + id + ' .loaded canvas').waitFor()
     const click = (id) => page.locator('#' + id).click()
-    const active = () => page.locator('.lamp[aria-pressed=true]').count()
+    const active = () => page.locator('#instruments [aria-pressed=true]').count()
     const menu = () =>
       page
-        .locator('#begin')
+        .locator('#enter')
         .innerText()
         .then((label) => label.toLowerCase())
     const frame = () =>
@@ -48,13 +53,19 @@ for (const engine of [chromium, webkit]) {
         () =>
           new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))),
       )
-    const canvas = page.locator('#boathouse')
+    const canvas = page.locator('#world-canvas')
     const tap = async (i) => {
       const { width, height } = page.viewportSize()
       await page.touchscreen.tap(...lampCenter(i, width, height))
     }
     await page.goto(url)
-    assert.equal(await menu(), 'begin')
+    await ready('home')
+    const requested = () =>
+      page.evaluate(() => performance.getEntriesByType('resource').map((r) => r.name))
+    const initial = await requested()
+    assert.ok(initial.every((urlPath) => urlPath.startsWith(url)))
+    assert.ok(initial.some((path) => path.includes('/title-')))
+    assert.ok(!initial.some((path) => path.includes('/island-')))
     assert.ok(await canvas.evaluate((c) => !!c.getContext('webgl2')))
     assert.equal(await page.locator('img').count(), 0)
     await click('settings')
@@ -68,8 +79,27 @@ for (const engine of [chromium, webkit]) {
     await page.keyboard.press('ArrowDown')
     await page.keyboard.press('ArrowUp')
     await page.locator('#begin').press('Enter')
+    await ready('atlas')
+    assert.equal(await menu(), 'play')
+    assert.equal(await page.locator('.index button').count(), 1)
+    assert.equal(await page.locator('#atlas h2').innerText(), 'Still Water')
+    assert.ok((await requested()).some((path) => path.includes('/island-')))
+    const previewCanvas = await canvas.elementHandle()
+    const previewBefore = await canvas.screenshot()
+    const rect = await canvas.boundingBox()
+    await page.mouse.move(rect.x + rect.width / 2, rect.y + rect.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(rect.x + rect.width * 0.35, rect.y + rect.height * 0.55, { steps: 2 })
+    await page.mouse.up()
     await frame()
-    assert.equal(await page.locator('.lamp').count(), 6)
+    assert.ok(!previewBefore.equals(await canvas.screenshot()))
+    assert.equal(await menu(), 'play')
+    await click('enter')
+    await ready('gameplay')
+    assert.ok(await previewCanvas.evaluate((c) => c === document.querySelector('canvas')))
+    assert.equal(page.url(), url + '#/level/still-water')
+    await frame()
+    assert.equal(await page.locator('#instruments [aria-pressed]').count(), 6)
     for (const [width, height] of [
       [320, 568],
       [390, 844],
@@ -148,10 +178,14 @@ for (const engine of [chromium, webkit]) {
     assert.ok(!before.equals(await canvas.screenshot()), 'Ambient objects respond independently')
     await tap(0)
     await page.keyboard.press('Escape')
-    assert.equal(await menu(), 'resume')
+    await ready('atlas')
+    assert.equal(await menu(), 'continue')
+    await page.locator('.back').click()
+    await ready('home')
     await page.reload()
-    assert.equal(await menu(), 'resume')
-    await click('begin')
+    await ready('home')
+    await click('continue')
+    await ready('gameplay')
     assert.equal(await active(), 1)
     await click('reset')
     assert.equal(await active(), 0)
@@ -159,10 +193,18 @@ for (const engine of [chromium, webkit]) {
     for (const i of [0, 2, 5]) await tap(i)
     assert.ok(await page.locator('#discovery').isVisible())
     await click('return')
+    await ready('atlas')
     assert.equal(await menu(), 'replay')
-    await click('begin')
+    assert.equal(await page.locator('.tally').textContent(), '1 of 1 completed')
+    await page.locator('.index button').click()
+    await ready('gameplay')
     assert.equal(await active(), 0)
     assert.ok(await page.locator('#discovery').isHidden())
+    await tap(1)
+    await click('home-button')
+    await ready('atlas')
+    assert.equal(await menu(), 'continue')
+    assert.equal(await page.locator('.tally').textContent(), '1 of 1 completed')
     assert.deepEqual(errors, [])
   })
 }

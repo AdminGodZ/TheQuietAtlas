@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="270" height="270">
+  <filter id="pulp">
+    <feTurbulence type="fractalNoise" baseFrequency=".58 .41" numOctaves="4" seed="42" stitchTiles="stitch"/>
+    <feColorMatrix type="saturate" values="0"/>
+    <feComponentTransfer>
+      <feFuncR type="linear" slope="1.7" intercept="-.32"/>
+      <feFuncG type="linear" slope="1.7" intercept="-.32"/>
+      <feFuncB type="linear" slope="1.7" intercept="-.32"/>
+    </feComponentTransfer>
+  </filter>
+  <path filter="url(#pulp)" d="M0 0h270v270H0z"/>
+</svg>

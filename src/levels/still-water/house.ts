@@ -1,4 +1,4 @@
-import { paper } from './materials'
+import { paper } from '../../world/materials'
 import * as T from 'three'
 import {
   action,
@@ -15,7 +15,7 @@ import {
   sin,
   tau,
   type Point,
-} from './craft'
+} from '../../world/craft'
 
 const dark = 0x39221f,
   rim = 0x633c26

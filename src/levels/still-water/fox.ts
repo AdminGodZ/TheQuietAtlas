@@ -1,6 +1,6 @@
 import * as T from 'three'
-import { action, Craft, mat, panel, v, PI, sin, cos, tau, sequence, type Point } from './craft'
-import { roofHeight } from './understory'
+import { action, Craft, mat, panel, v, PI, sin, cos, tau, sequence, type Point } from '../../world/craft'
+import { roofHeight } from '../../world/understory'
 
 // A curled red fox. All lengths below are in the animal's own frame, with
 // +Z pointing down the pitch of the roof. The handles for the ears, neck and

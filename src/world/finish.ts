@@ -50,7 +50,9 @@ void main(){
 
 const composite = `
 ${depth}
-uniform sampler2D image,light;
+uniform sampler2D image,light,weatherNoise;
+uniform bool miniature;
+uniform mat4 inverseCamera;
 uniform vec2 size;
 uniform float focus;
 float grain(vec2 uv){return fract(52.982*fract(dot(uv,vec2(.06711056,.00583715))));}
@@ -95,6 +97,21 @@ void main(){
  gl_FragColor=vec4(max(color,0.),1.);
  #include <colorspace_fragment>
  gl_FragColor.rgb+=(phase/6.283-.5)*.014;
+ // Cut the atlas vignette out in world space. Only the surrounding water
+ // fades into the paper, so the silhouette survives an orbit.
+ if(miniature){
+   float d=texture2D(depth,coord).x;
+   vec4 p=inverseCamera*vec4(coord*2.-1.,d*2.-1.,1.);
+   vec3 world=p.xyz/p.w;
+   float dist=length(world.xz/vec2(7.9,5.65));
+   vec2 grain=texture2D(weatherNoise,coord*2.2).rg;
+   float ink=1.-smoothstep(.64,1.12,dist+.17*(grain.x-.5)+.09*(grain.y-.5));
+   float solid=smoothstep(.007,.06,world.y)*(1.-smoothstep(1.2,1.55,dist));
+   float coverage=max(solid,ink);
+   vec2 edge=min(coord,1.-coord);
+   coverage*=smoothstep(0.,.065,min(edge.x,edge.y));
+   gl_FragColor=vec4(gl_FragColor.rgb*coverage,coverage);
+ }
 }
 `
 
@@ -123,6 +140,7 @@ export function finish(renderer: T.WebGLRenderer, camera: T.PerspectiveCamera, s
     light: { value: haze.texture },
     size: { value: new T.Vector2() },
     focus: { value: 20 },
+    miniature: { value: false },
   }
   const flat = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1)
   function pass(fragmentShader: string) {
@@ -144,7 +162,17 @@ export function finish(renderer: T.WebGLRenderer, camera: T.PerspectiveCamera, s
   const air = pass(atmosphere),
     lens = pass(composite)
   return {
-    begin(range: number) {
+    dispose() {
+      for (const screen of [air, lens]) {
+        const mesh = screen.children[0] as T.Mesh<T.PlaneGeometry, T.ShaderMaterial>
+        mesh.geometry.dispose()
+        mesh.material.dispose()
+      }
+      target.dispose()
+      haze.dispose()
+    },
+    begin(range: number, preview: boolean) {
+      uniforms.miniature.value = preview
       renderer.getDrawingBufferSize(uniforms.size.value)
       const { x, y } = uniforms.size.value
       target.setSize(x, y)

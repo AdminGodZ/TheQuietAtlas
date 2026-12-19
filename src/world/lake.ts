@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { cos, sin, sequence, v, tau, posts, pattern } from './craft'
+import { cos, sin, sequence, v, tau } from './craft'
 
 const noise = `
 float hash(vec2 p) {
@@ -173,7 +173,7 @@ export function lake(scene: T.Scene, renderer: T.WebGLRenderer) {
         reflection: { value: buffer.texture },
         viewMirror: { value: matrix },
         impacts: { value: impacts },
-        clues: { value: new T.Vector3().fromArray(posts.filter((_, i) => pattern[i])) },
+        clues: { value: new T.Vector3().setScalar(1000) },
       },
       vertexShader: `uniform mat4 viewMirror;
    varying vec4 projection; varying vec3 world;
@@ -190,16 +190,16 @@ export function lake(scene: T.Scene, renderer: T.WebGLRenderer) {
   surface.rotation.x = -Math.PI / 2
   scene.add(surface)
   return {
-    surface,
+    dispose: () => buffer.dispose(),
     ripple(x: number, z: number, time: number) {
       impacts[next]!.set(x, z, time)
       next = (next + 1) % impacts.length
     },
-    title(on: boolean) {
+    setReflections(anchors?: [number, number, number]) {
       for (const impact of impacts) impact.z = -90
       const uniform = surface.material.uniforms.clues!.value as T.Vector3
-      if (on) uniform.set(1000, 1000, 1000)
-      else uniform.fromArray(posts.filter((_, i) => pattern[i]))
+      if (anchors) uniform.fromArray(anchors)
+      else uniform.setScalar(1000)
     },
     draw(camera: T.PerspectiveCamera, target: T.Vector3, time: number, reflect: boolean) {
       surface.material.uniforms.time!.value = time

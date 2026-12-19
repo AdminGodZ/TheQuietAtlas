@@ -1,3 +1,4 @@
+import type { View } from '../game/types'
 import * as T from 'three'
 import { v, PI } from './craft'
 
@@ -14,7 +15,7 @@ export function controls(
   move: (hit: Hit, dx: number, dy: number) => boolean,
   invalidate: () => void,
 ) {
-  let menu = true
+  let mode: View = 'title'
   let yaw = 0,
     pitch = 0,
     range = 0,
@@ -40,9 +41,12 @@ export function controls(
     camera.clearViewOffset()
     camera.aspect = w / h
     const mobile = w / h <= 0.8
+    const menu = mode === 'title'
     const span = menu
       ? Math.max(13.95, (mobile ? 16.1 : 24.15) / camera.aspect)
-      : Math.max(12.2, 17.5 / camera.aspect)
+      : mode === 'atlas'
+        ? Math.max(13.4, 17.8 / camera.aspect)
+        : Math.max(12.2, 17.5 / camera.aspect)
     if (menu) camera.setViewOffset(w, h, mobile ? 0 : -0.197 * w, mobile ? 0.259 * h : 0, w, h)
     // Keep portrait cameras inside the distant treeline, including at maximum zoom out.
     camera.fov = Math.max(25, (360 / PI) * Math.atan(span / 54))
@@ -51,13 +55,21 @@ export function controls(
     range = base * zoom
     apply()
   }
-  function reset(title = menu) {
-    menu = title
+  function reset(next: View = mode) {
+    mode = next
+    pointers.clear()
+    hold = undefined
+    canvas.style.cursor = 'grab'
     yaw = 0.403
     pitch = 0.39
     zoom = 1
     target.copy(home)
-    if (menu) {
+    if (mode === 'atlas') {
+      yaw = 0.48
+      pitch = 0.49
+      target.y = 2.13
+    }
+    if (mode === 'title') {
       yaw = -0.53
       pitch = 0.423
       target.set(0, 3.42, 0)
@@ -102,12 +114,14 @@ export function controls(
     apply()
   }
   function turn(dx: number, dy: number) {
-    yaw -= dx * 0.0066
-    pitch = clamp(pitch + dy * 0.005, 0.042, 1.44)
+    yaw -= dx * (mode === 'atlas' ? 0.011 : 0.0066)
+    pitch =
+      mode === 'atlas' ? clamp(pitch + dy * 0.005, 0.22, 0.76) : clamp(pitch + dy * 0.005, 0.042, 1.44)
     apply()
   }
   canvas.oncontextmenu = (e) => e.preventDefault()
   canvas.onwheel = (e) => {
+    if (mode === 'atlas') return
     e.preventDefault()
     dolly(Math.exp(clamp(e.deltaY, -150, 150) * 0.00165))
   }
@@ -117,11 +131,12 @@ export function controls(
     start.set(e.clientX, e.clientY)
     pointers.set(e.pointerId, start.clone())
     dragged = pointers.size > 1
-    hold = e.button === 0 && !e.shiftKey ? pick(e) : undefined
+    hold = mode !== 'atlas' && e.button === 0 && !e.shiftKey ? pick(e) : undefined
   }
   canvas.onpointermove = (e) => {
     const p = pointers.get(e.pointerId)
     if (!p) {
+      if (mode === 'atlas') return
       if (e.pointerType !== 'mouse') return
       const hit = pick(e)
       canvas.style.cursor = hit?.key && hit.key !== 'lake' ? 'pointer' : 'grab'
@@ -134,6 +149,7 @@ export function controls(
     dragged = true
     canvas.style.cursor = 'grabbing'
     if (pointers.size > 1) {
+      if (mode === 'atlas') return
       const other = [...pointers.values()].find((x) => x !== p)!
       const distance = p.distanceTo(other)
       p.set(e.clientX, e.clientY)
@@ -142,7 +158,7 @@ export function controls(
       return
     }
     p.set(e.clientX, e.clientY)
-    if (e.buttons === 4 || e.shiftKey) pan(dx, dy)
+    if (mode !== 'atlas' && (e.buttons === 4 || e.shiftKey)) pan(dx, dy)
     else if (!hold || !move(hold, dx, dy)) turn(dx, dy)
   }
   canvas.onpointercancel = canvas.onlostpointercapture = (e) => {
@@ -156,12 +172,14 @@ export function controls(
     canvas.style.cursor = 'grab'
   }
   canvas.ondblclick = (e) => {
+    if (mode === 'atlas') return
     const hit = pick(e)
     if (!hit || hit.key === 'lake' || hit.key.startsWith('lamp-')) return
     target.copy(hit.point).clamp(v(-5, 0.3, -3.4), v(5, 6.5, 3.6))
     dolly(6.8 / range)
   }
   function key(e: KeyboardEvent) {
+    if (mode === 'atlas' && (e.code === 'Equal' || e.code === 'Minus')) return
     switch (e.code) {
       case 'ArrowLeft':
         turn(15, 0)

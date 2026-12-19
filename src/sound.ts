@@ -61,6 +61,12 @@ export class Soundscape {
       }, 500)
   }
 
+  dispose() {
+    this.enabled = false
+    void this.context?.close()
+    this.context = undefined
+  }
+
   volume(value: number) {
     this.level = value
     if (this.context && this.master) {
