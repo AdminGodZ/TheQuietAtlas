@@ -19,11 +19,11 @@ function mountains(scene: T.Scene) {
   for (let j = 0; j < 4; j++) {
     const pos: number[] = [],
       shade: number[] = []
-    const radius = 42 + j * 10
+    const radius = 53 + j * 8
     const add = (x: number, y: number, z: number, c: number) => {
       pos.push(x, y, z)
-      const tint = new T.Color([0x0d2739, 0x153950, 0x244a61, 0x41627a][j]!)
-        .lerp(new T.Color(0x729dbb), 0.63 * Math.exp(-Math.max(0, y) / 2.65))
+      const tint = new T.Color([0x132826, 0x193837, 0x264645, 0x315452][j]!)
+        .lerp(new T.Color(0x192b2a), Math.exp(-Math.max(0, y - 1.8) / 2.65))
         .multiplyScalar(c)
       shade.push(tint.r, tint.g, tint.b)
     }
@@ -121,15 +121,18 @@ void main(){
   ripple+=cos(off*22.)*exp(-off*off*5.)*max(0.,1.-age*.39);
  }
  vec2 coord=projection.xy/projection.w*.5+.5;
- coord+=vec2(.005*(a-.5)+.004*ripple,.027*wave+.024*ripple)*min(1.45,16./range);
+ coord+=vec2(.005*(a-.5)+.004*ripple,.02*wave+.024*ripple)*min(1.45,16./range);
  vec3 mirrored=texture2D(reflection,clamp(coord,.001,.999)).rgb;
- vec3 base=vec3(.002,.016,.027)+vec3(.007,.023,.039)*swell;
+ vec3 base=vec3(.007,.018,.016)+vec3(.021,.044,.029)*swell;
  float edge=length(p/vec2(5.3,3.55))-.985;
  base*=.42+.58*smoothstep(-.1,.46,edge);
- float fresnel=.28+.52*pow(1.-clamp(eye.y/range,0.,1.),2.);
- vec3 color=mix(base,mirrored*vec3(.78,.9,.95),fresnel);
+ float fresnel=.275+.54*pow(1.-clamp(eye.y/range,0.,1.),2.);
+ vec3 color=mix(base,mirrored*vec3(.84,.95,.91),fresnel);
  color*=1.-.65*smoothstep(4.5,13.,length(p));
  color*=1.-.36*min(abs(wave),.7);
+ float sunlight=exp(-.06*pow(abs(p.x+p.y*.52+6.3),2.));
+ float sparkle=smoothstep(.36,.89,wave+.17*cos(a*17.+p.x*6.));
+ color+=vec3(1.,.86,.53)*sunlight*(.008+sparkle*.133)*(1.-smoothstep(8.,19.,length(p)));
  color+=vec3(.15,.35,.48)*max(0.,ripple*.45);
  color+=pow(max(0.,wave+.03),7.)*vec3(.042,.076,.094);
  float radial=length(p);
@@ -139,17 +142,17 @@ void main(){
  color+=.18*vec3(.35,.6,.65)*(1.-smoothstep(.0,.009,strip))*max(0.,sin(time+24.*strip)+wave);
  for(int i=0;i<3;i++){
   vec2 delta=p-vec2(clues[i],3.29);
-  float across=dot(delta,sideways)+wave*.18;
+  float across=dot(delta,sideways)+wave*.305;
   float along=dot(delta,d);
-  float lengthScale=clamp(.19*range,1.2,3.65);
-  float lobe=exp(-across*across*17.)*smoothstep(.12,.7,along)*(1.-smoothstep(.64,1.4,along/lengthScale));
+  float lengthScale=clamp(.084*range,1.19,2.24);
+  float lobe=exp(-across*across*14.)*smoothstep(.12,.7,along)*(1.-smoothstep(.64,1.4,along/lengthScale));
   float jitter=noise(vec2(dot(p,sideways)*4.,dot(p,d)*29.+time*1.4)+swell);
-  color+=vec3(2.3,.89,.169)*lobe*(.105+smoothstep(.42,.88,jitter))*
+  color+=vec3(2.55,.98,.213)*lobe*(.068+smoothstep(.41,.85,jitter))*
      (.72+.28*cos(dot(p,d)*101.+time*3.+b*2.));
  }
  float veil=noise(vec2(p.x*.11+time*.016,p.y*.27));
- color=mix(color,vec3(.065,.143,.201),smoothstep(11.,43.,length(p)));
- color+=vec3(.032,.057,.073)*veil*veil*smoothstep(9.,18.,radial)*(1.-smoothstep(24.,48.,radial));
+ color=mix(color,vec3(.0097,.0242,.0232),smoothstep(7.,38.,length(p)));
+ color+=vec3(.011,.018,.016)*veil*veil*smoothstep(9.,18.,radial)*(1.-smoothstep(24.,48.,radial));
  gl_FragColor=vec4(color,1.);
  #include <colorspace_fragment>
 }

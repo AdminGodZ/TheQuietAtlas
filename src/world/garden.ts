@@ -18,7 +18,7 @@ function branch(h: Craft, coords: Point[], radius: number, end: number) {
     }
   }
   g.computeVertexNormals()
-  h.part(g, [0, 0, 0], [1, 1, 1], 0x563126, mat.wood)
+  h.part(g, [0, 0, 0], [1, 1, 1], 0x54382a, mat.bark)
 }
 
 export const mapleLeaf = () => {
@@ -34,9 +34,32 @@ export const mapleLeaf = () => {
   return panel(points, tri)
 }
 
+function flower() {
+  const positions = [0, 0.04, 0],
+    colors = [0.92, 0.19, 0.071],
+    indices: number[] = []
+  for (let j = 0; j < 5; j++) {
+    const t = (tau * j) / 5
+    for (const [k, r, y] of [
+      [-0.56, 0.43, 0.155],
+      [-0.32, 0.93, 0.34],
+      [0, 1, 0.32],
+      [0.33, 0.94, 0.42],
+      [0.57, 0.49, 0.12],
+    ] as const) {
+      positions.push(cos(t + k) * r, y, sin(t + k) * r)
+      colors.push(1.19, 0.72 + 0.35 * r, 0.66 + 0.42 * r)
+    }
+    for (let i = 1; i < 5; i++) indices.push(0, 5 * j + i + 1, 5 * j + i)
+  }
+  const petals = panel(positions, indices)
+  petals.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
+  return petals
+}
+
 export function maple(parent: T.Group, cherry = false) {
   const random = sequence(614)
-  const leaf = mapleLeaf()
+  const leaf = cherry ? flower() : mapleLeaf()
   const tree = new Craft(parent, 'Mountain maple')
   branch(
     tree,
@@ -132,10 +155,10 @@ export function maple(parent: T.Group, cherry = false) {
   const crown = new Craft(tree.root, 'Autumn canopy')
   const tints = cherry
     ? [0xea8b93, 0xffadb6, 0xffcfbb, 0xcf536d, 0xff9da8]
-    : [0xb52510, 0xe9490b, 0xff9410, 0xd2330a, 0xff5c0a, 0xffb522, 0xda2510]
+    : [0x972313, 0xeb490e, 0xf2941b, 0xbf3109, 0xef580e, 0xe8811c, 0xc22810]
   for (const pts of boughs) {
     branch(tree, pts, 0.192, 0.029)
-    for (let j = 0; j < 12; j++) {
+    for (let j = 0; j < 18; j++) {
       const start = v(...pts[j % 3 === 0 ? 1 : 2]!)
       const tip = v(...pts[3]!)
         .lerp(start, random() * 0.59)
@@ -146,10 +169,10 @@ export function maple(parent: T.Group, cherry = false) {
         .add(v(0.15, -0.083, random() * 0.24))
       branch(tree, [start.toArray(), cross.toArray(), tip.toArray()], 0.042, 0.005)
       const tint = new T.Color(tints[Math.floor(random() * tints.length)]!)
-      for (let i = 0; i < 86; i++) {
+      for (let i = 0; i < 89; i++) {
         const theta = random() * tau,
           r = random() ** 0.5
-        const dy = random() * 0.58 - 0.27 * r * r - 0.12
+        const dy = random() * 0.52 - 0.29 * r * r - 0.12
         const pos = tip.clone().add(v(cos(theta) * r * 0.83, dy, sin(theta) * r * 0.763))
         const shade = tint
           .clone()
@@ -159,15 +182,38 @@ export function maple(parent: T.Group, cherry = false) {
             ),
             random() * 0.56,
           )
-          .multiplyScalar(0.8 + dy * 1.35 + random() * 0.63)
-        const size = 0.072 + random() * 0.098
-        crown.part(leaf, pos.toArray(), [size, size, size], shade, mat.leaf, [
+          .multiplyScalar(0.66 + dy * 1.01 + random() * 0.38)
+        const size = cherry ? 0.042 + random() * 0.062 : 0.045 + random() * 0.058
+        crown.part(leaf, pos.toArray(), [size, size, size], shade, cherry ? mat.blossom : mat.canopy, [
           random() * 2 - 0.7,
           theta,
           random() * 1.9 - 0.94,
         ])
       }
     }
+  }
+  // Fine veins of dark bark sit in the deep furrows of the old trunk.
+  for (let i = 0; i < 19; i++) {
+    const angle = (tau * i) / 19
+    const profile: Point[] = []
+    const path = new T.CatmullRomCurve3([
+      v(-4.38, 0.22, 0.03),
+      v(-4.29, 1.05, 0.4),
+      v(-3.95, 1.84, 0.65),
+      v(-4.02, 2.82, 0.55),
+      v(-3.64, 3.5, 0.23),
+      v(-3.67, 4.51, 0.16),
+    ])
+    for (let k = 0; k <= 24; k++) {
+      const center = path.getPointAt(k / 24),
+        r = 0.44 - (0.21 * k) / 24
+      profile.push([
+        center.x + r * cos(angle + 0.09 * k),
+        center.y,
+        center.z + r * sin(angle + 0.09 * k),
+      ])
+    }
+    tree.line(profile, 0.015 + random() * 0.023, i % 3 === 0 ? 0x744630 : 0x342019, mat.bark, 32)
   }
   tree.build()
   crown.build()
@@ -191,7 +237,7 @@ export function garden(parent: T.Group, home = false) {
       island.part(
         blade,
         [x + cos(t) * 0.04, y, z + sin(t) * 0.04],
-        [s * 0.77, s, s],
+        [s * 0.39, s * 0.722, s * 0.821],
         choose(greens),
         mat.leaf,
         [rand() * 0.88, t, rand() - 0.5],
@@ -243,8 +289,8 @@ export function garden(parent: T.Group, home = false) {
     growth(x, 0.7, z, 0.53)
   }
   for (const sign of [-1, 1]) {
-    for (let j = 0; j < 16; j++) {
-      const x = sign * (3.47 + rand() * 1.81)
+    for (let j = 0; j < 18; j++) {
+      const x = sign * (3.47 + rand() * (sign === 1 && !home ? 0.99 : 1.81))
       const r = 0.18 + rand() * 0.43
       rock(x, 0.567, 1.48, r, r, r)
       for (let k = 0; k < 3; k++)

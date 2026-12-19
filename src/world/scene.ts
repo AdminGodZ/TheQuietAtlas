@@ -1,8 +1,11 @@
+import { skyTime, firelight } from './materials'
+import { bamboo, understory } from './understory'
+import { fox } from './fox'
 import { observatory } from './observatory'
 import { finish } from './finish'
 import { shoreline, weather } from './weather'
 import * as T from 'three'
-import { v, PI, sin, cos } from './craft'
+import { v, PI, sin, cos, posts } from './craft'
 import { garden, maple } from './garden'
 import { house } from './house'
 import { harbor, mooring } from './harbor'
@@ -19,20 +22,20 @@ export function makeScene(canvas: HTMLCanvasElement, sound: Soundscape, toggle: 
   const camera = new T.PerspectiveCamera(32, 1, 0.08, 155)
   const scene = new T.Scene()
   scene.fog = new T.FogExp2(0x557fa0, 0.006)
-  const sun = new T.DirectionalLight(0xffdfaf, 3.65)
-  sun.position.set(-7, 10, 1.1)
+  const sun = new T.DirectionalLight(0xffeaca, 7.95)
+  sun.position.set(-8.8, 10, 3.1)
   sun.shadow.mapSize.setScalar(2048)
   Object.assign(sun.shadow.camera, { left: -9, right: 9, bottom: -9, top: 9, near: 0.2, far: 33 })
   sun.shadow.normalBias = 0.014
   sun.shadow.bias = -0.00014
   sun.shadow.radius = 3
   sun.castShadow = true
-  const rim = new T.DirectionalLight(0x94d3ff, 1.55)
+  const rim = new T.DirectionalLight(0xa2daff, 1.27)
   rim.position.set(5, 6, -8)
-  const fill = new T.DirectionalLight(0xc7dcfa, 0.96)
+  const fill = new T.DirectionalLight(0xf9debc, 0.56)
   fill.position.set(3, 4, 8)
-  scene.add(sun, rim, fill, new T.HemisphereLight(0xb2dfff, 0x696689, 1.14))
-  const grade = finish(renderer, camera)
+  scene.add(sun, rim, fill, new T.HemisphereLight(0xbbdee8, 0x756450, 0.9))
+  const grade = finish(renderer, camera, sun)
   const water = lake(scene, renderer)
   const land = new T.Group(),
     isle = new T.Group()
@@ -49,8 +52,13 @@ export function makeScene(canvas: HTMLCanvasElement, sound: Soundscape, toggle: 
     dock = harbor(land)
   garden(land)
   const tree = maple(land)
+  const sleeper = fox(land)
   const tie = mooring(land)
   shoreline(land)
+  for (const group of [land, isle]) {
+    understory(group, group === isle)
+    bamboo(group, group === isle)
+  }
   const breeze = weather(scene)
   const windows = hut.shutters.map(() => false)
   const warm = new T.PointLight(0xff9d39, 1.5, 6)
@@ -65,6 +73,7 @@ export function makeScene(canvas: HTMLCanvasElement, sound: Soundscape, toggle: 
   let frame = 0,
     dirtyShadow = true,
     prevMirror = -1,
+    deadline = 0,
     prevFrame = 0
   let bell = 0,
     knock = 0,
@@ -88,6 +97,11 @@ export function makeScene(canvas: HTMLCanvasElement, sound: Soundscape, toggle: 
       sound.note(windows[i] ? 164.81 : 220)
     }
     switch (key) {
+      case 'kingfisher':
+        title.bird.hop(still)
+        sound.note(1318.51)
+        sound.note(1567.98, 0.095)
+        break
       case 'atlas':
         rotation += 0.37
         rotateSpeed = 2.2
@@ -121,6 +135,10 @@ export function makeScene(canvas: HTMLCanvasElement, sound: Soundscape, toggle: 
         boat = still && boat ? 0 : 1
         water.ripple(point.x, point.z, t)
         sound.note(146.83)
+        break
+      case 'fox':
+        sleeper.wake(still)
+        dirtyShadow = true
         break
       case 'door':
         knock = still && knock ? 0 : 1
@@ -175,7 +193,7 @@ export function makeScene(canvas: HTMLCanvasElement, sound: Soundscape, toggle: 
     const w = canvas.clientWidth,
       h = canvas.clientHeight
     if (!w || !h) return
-    renderer.setPixelRatio(Math.min(devicePixelRatio, 1.8, Math.sqrt(2300000 / (w * h))))
+    renderer.setPixelRatio(Math.min(Math.max(devicePixelRatio, 1.18), 2, Math.sqrt(2900000 / (w * h))))
     renderer.setSize(w, h, false)
     camera.aspect = w / h
     camera.updateProjectionMatrix()
@@ -186,10 +204,14 @@ export function makeScene(canvas: HTMLCanvasElement, sound: Soundscape, toggle: 
     frame = 0
     if (!active) return
     if (!still) frame = requestAnimationFrame(render)
-    if (!changed && ms - prevFrame < 1000 / 60 - 1) return
+    // Keep a stable 60 Hz deadline. Browser timestamps on adjacent frames can
+    // vary by a couple of milliseconds even when vsync itself is regular.
+    if (!changed && ms < deadline - 3.8) return
+    deadline = (Math.abs(ms - deadline) > 6 ? ms : deadline) + 1000 / 60
     const dt = still ? 0 : Math.min((ms - prevFrame) / 1000, 0.06)
     prevFrame = ms
     t += dt
+    skyTime.value = t
     const ease = still ? 1 : 1 - Math.exp(-dt * 6.8)
     const move = (a: number, b: number) => a + (b - a) * ease
     angle = move(angle, targetAngle)
@@ -198,7 +220,18 @@ export function makeScene(canvas: HTMLCanvasElement, sound: Soundscape, toggle: 
     hut.knocker.rotation.x = -knock * (still ? 0.88 : Math.abs(sin(t * 14)) * 1.44)
     breeze.step(t, dt, wind, menu)
     if (menu) {
+      let j = 0
+      for (const torch of torches) {
+        const p = torch.position
+        firelight.value[j++]!.set(
+          p.x - 0.58,
+          p.y + 0.36,
+          p.z - 0.2,
+          torch.userData.out ? 0 : 0.68 + 0.085 * sin(t * 3.4 + p.z),
+        )
+      }
       title.flow(t)
+      title.bird.step(t, dt, still)
       rotateSpeed *= Math.exp(-dt * 1.66)
       rotation += dt * (0.091 + rotateSpeed)
       title.rings.rotation.set(0.14 + sin(rotation) * 0.22, rotation, 0.34)
@@ -210,6 +243,7 @@ export function makeScene(canvas: HTMLCanvasElement, sound: Soundscape, toggle: 
       )
       title.blossom.rotation.z = 0.012 * wind * sin(t * 12)
     }
+    if (!menu) sleeper.step(t, dt, still)
     tree.rotation.z = 0.013 * wind * sin(t * 12)
     spin *= Math.exp(-dt * 1.19)
     const previousWheel = wheel
@@ -218,9 +252,9 @@ export function makeScene(canvas: HTMLCanvasElement, sound: Soundscape, toggle: 
     dock.wheel.rotation.x = wheel
     dock.gear(wheel)
     dock.skiff.position.set(
-      6.055 + offset + 0.13 * sin(t * 0.78) + boat * 0.33,
+      6.28 + offset + 0.13 * sin(t * 0.78) + boat * 0.33,
       0.019 * sin(t * 1.94),
-      1.66 + 0.064 * cos(t),
+      1.82 + 0.064 * cos(t),
     )
     dock.skiff.rotation.set(
       0.024 * cos(1.96 * t),
@@ -235,7 +269,7 @@ export function makeScene(canvas: HTMLCanvasElement, sound: Soundscape, toggle: 
     const opening = solved ? -2.28 : 0
     if (Math.abs(opening - hut.door.rotation.y) > 0.003) dirtyShadow = true
     hut.door.rotation.y = move(hut.door.rotation.y, opening)
-    warm.intensity = solved ? 7.5 : 1.45
+    warm.intensity = solved ? 9 : 1.28 + 0.146 * cos(t * 3.5)
     hut.shutters.forEach((pair, i) => {
       for (const shutter of pair) {
         const goal = shutter.userData.side * (windows[i] ? 0.02 : 2.94)
@@ -243,10 +277,16 @@ export function makeScene(canvas: HTMLCanvasElement, sound: Soundscape, toggle: 
         shutter.rotation.y = move(shutter.rotation.y, goal)
       }
       hut.windows[i]!.flare.visible = !windows[i]
+      hut.windows[i]!.flare.material.opacity = 0.78 + 0.098 * sin(i + t * 1.81)
     })
     for (const [i, l] of lamps.entries()) {
       const on = lampBits[i] === '1'
-      l.aura.material.opacity = on ? 0.83 + sin(4 * t + i) * 0.08 : 0
+      const flame = still ? 1 : 1 + 0.058 * sin(t * 7.6 + i * 9) + 0.072 * sin(t * 2.7 + i)
+      if (!menu) {
+        firelight.value[i]!.set(posts[i]!, 0.93, 3.29, on ? flame : 0)
+        l.pane.emissiveIntensity = on ? flame * 3.55 : 0
+      }
+      l.aura.material.opacity = on ? flame * 1.08 : 0
       l.footlight.material.opacity = on ? 0.61 : 0
     }
     if (dirtyShadow) renderer.shadowMap.needsUpdate = true
@@ -280,7 +320,7 @@ export function makeScene(canvas: HTMLCanvasElement, sound: Soundscape, toggle: 
       cancelAnimationFrame(frame)
       frame = 0
       if (active) {
-        prevFrame = performance.now()
+        deadline = prevFrame = performance.now()
         resize()
         request()
       }
@@ -303,6 +343,7 @@ export function makeScene(canvas: HTMLCanvasElement, sound: Soundscape, toggle: 
       request()
     },
     reset() {
+      sleeper.reset()
       windows.fill(false)
       view.reset()
       spin = wheel = boat = offset = angle = targetAngle = wind = bell = knock = 0

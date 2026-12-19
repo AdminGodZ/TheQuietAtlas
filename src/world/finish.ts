@@ -1,84 +1,165 @@
 import * as T from 'three'
+import { noiseMap, skyPattern, skyTime } from './materials'
 
-// Keep fine contact shading in screen space. Only the sun needs a shadow map.
-export function finish(renderer: T.WebGLRenderer, camera: T.PerspectiveCamera) {
+const vertexShader = `varying vec2 coord;
+void main(){coord=uv;gl_Position=vec4(position.xy,0.,1.);}`
+const depth = `
+varying vec2 coord;
+uniform vec2 clip;
+uniform sampler2D depth;
+float distanceAt(vec2 uv){
+ float d=texture2D(depth,uv).x;
+ return clip.x*clip.y/(clip.y-d*(clip.y-clip.x));
+}`
+
+// Integrate light only inside the volume occupied by the island. This pass uses
+// the same gaps in the canopy and the same occluders as the surface lighting.
+const atmosphere = `
+${depth}
+${skyPattern}
+uniform highp sampler2DShadow occluders;
+uniform mat4 lightMatrix, inverseCamera;
+uniform vec3 eye,forward;
+uniform vec3 towardsSun;
+void main(){
+ vec4 farP=inverseCamera*vec4(coord*2.-1.,1.,1.);
+ vec3 ray=normalize(farP.xyz/farP.w-eye);
+ float center=-dot(eye,ray);
+ float lengthAlong=dot(ray,forward);
+ float opaque=distanceAt(coord)/max(.12,lengthAlong);
+ float start=max(0.,center-8.5);
+ float stepSize=clamp(min(opaque,center+7.)-start,0.,16.)/32.;
+ float sum=0.;
+ vec3 p=eye+ray*(start+stepSize*texture2D(weatherNoise,gl_FragCoord.xy/512.).b);
+ for(int i=0;i<32;i++){
+   vec3 uv=(lightMatrix*vec4(p,1.)).xyz;
+   float vis=texture(occluders,uv);
+   float gap=lightGap(p);
+   vec2 lane=vec2(p.x+.88*p.y,p.z-.31*p.y);
+   float clearing=exp(-.16*dot(lane-vec2(-.45,1.1),lane-vec2(-.45,1.1)));
+   gap*=.73+2.18*clearing;
+   float density=1.-smoothstep(4.8,9.,length(p-vec3(0.,3.,0.)));
+   float cloud=textureLod(weatherNoise,p.xz*.125+vec2(.01*skyTime,.028*p.y),1.).r;
+   sum+=density*vis*gap*gap*(.33+cloud*.98);
+   p+=ray*stepSize;
+ }
+ float angle=dot(ray,towardsSun);
+ float glow=sum*stepSize*(.0041+.008*pow(max(0.,angle),2.));
+ gl_FragColor=vec4(glow,glow*.84,glow*.55,1.);
+}`
+
+const composite = `
+${depth}
+uniform sampler2D image,light;
+uniform vec2 size;
+uniform float focus;
+float grain(vec2 uv){return fract(52.982*fract(dot(uv,vec2(.06711056,.00583715))));}
+void main(){
+ vec3 original=texture2D(image,coord).rgb;
+ float z=distanceAt(coord);
+ float behind=smoothstep(4.,14.,z-focus);
+ float close=smoothstep(4.7,10.,focus-z);
+ float blur=max(close,behind);
+ vec2 pixel=1./size;
+ float occ=0.;
+ vec3 halo=vec3(0.),soft=vec3(0.);
+ float phase=grain(gl_FragCoord.xy)*6.283;
+ vec2 dir=vec2(cos(phase),sin(phase));
+ float lens=(.32+blur*10.)*size.y/900.;
+ for(int i=0;i<14;i++){
+   float f=(float(i)+.5)/14.;
+   dir=mat2(-.737369,.67549,-.67549,-.737369)*dir;
+   vec2 delta=dir*pixel;
+   float diff=z-distanceAt(coord+delta*(1.35+f*f*19.)*min(2.,22./z));
+   occ+=smoothstep(.018,.132,diff)*(1.-smoothstep(.12,1.1,diff));
+   vec3 c=texture2D(image,coord+delta*(1.+30.*f*f)).rgb;
+   halo+=min(c,vec3(2.))*smoothstep(.68,1.65,max(c.r,c.g));
+   soft+=texture2D(image,coord+delta*(.65+f*lens)).rgb;
+ }
+ vec3 color=mix(original,soft/14.,.165+.82*blur);
+ color=mix(color,vec3(.01,.023,.024),.74*smoothstep(25.,44.,z-focus));
+ color*=max(.31,1.-.072*occ);
+ color+=halo*.009;
+ vec2 off=coord-.5;
+ color*=1.0-1.1*dot(off,off);
+ vec3 mist=(texture2D(light,coord).rgb*2.+texture2D(light,coord+pixel*1.6).rgb+
+   texture2D(light,coord-pixel*1.6).rgb+texture2D(light,coord+pixel*vec2(-1.6,1.6)).rgb+
+   texture2D(light,coord+pixel*vec2(1.6,-1.6)).rgb)/6.;
+ color+=mist*(1.0-dot(off,off));
+ // A gentle shoulder keeps the etched metal and pale flowers legible.
+ color=max(vec3(0.),color-.0061);
+ color=color*(1.25+.104*color)/(1.+.82*color);
+ float luminance=dot(color,vec3(.21,.72,.07));
+ color=mix(vec3(luminance),color,.94);
+ color+=vec3(.0015,.0024,.0026)*(1.-smoothstep(0.,.2,luminance));
+ gl_FragColor=vec4(max(color,0.),1.);
+ #include <colorspace_fragment>
+ gl_FragColor.rgb+=(phase/6.283-.5)*.014;
+}
+`
+
+export function finish(renderer: T.WebGLRenderer, camera: T.PerspectiveCamera, sun: T.DirectionalLight) {
+  const hdr =
+    renderer.extensions.has('EXT_color_buffer_float') ||
+    renderer.extensions.has('EXT_color_buffer_half_float')
   const target = new T.WebGLRenderTarget(1, 1, {
+    type: hdr ? T.HalfFloatType : T.UnsignedByteType,
     depthTexture: new T.DepthTexture(1, 1),
-    samples: 2,
+    samples: 4,
   })
+  const haze = new T.WebGLRenderTarget(1, 1, { depthBuffer: false, type: target.texture.type })
   const uniforms = {
-    image: { value: target.texture },
     depth: { value: target.depthTexture },
-    size: { value: new T.Vector2() },
     clip: { value: new T.Vector2(camera.near, camera.far) },
+    inverseCamera: { value: new T.Matrix4() },
+    eye: { value: camera.position },
+    forward: { value: new T.Vector3() },
+    lightMatrix: { value: sun.shadow.matrix },
+    occluders: { value: null as T.DepthTexture | null },
+    towardsSun: { value: sun.position.clone().normalize() },
+    skyTime,
+    weatherNoise: { value: noiseMap },
+    image: { value: target.texture },
+    light: { value: haze.texture },
+    size: { value: new T.Vector2() },
     focus: { value: 20 },
   }
-  const screen = new T.Scene()
   const flat = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1)
-  screen.add(
-    new T.Mesh(
-      new T.PlaneGeometry(2, 2),
-      new T.ShaderMaterial({
-        uniforms,
-        depthTest: false,
-        depthWrite: false,
-        vertexShader: `varying vec2 coord;
-   void main(){coord=uv;gl_Position=vec4(position.xy,0.,1.);}`,
-        fragmentShader: `
-   uniform sampler2D image,depth;
-   uniform vec2 clip,size;
-   uniform float focus;
-   varying vec2 coord;
-   float distanceAt(vec2 uv){
-     float d=texture2D(depth,uv).x;
-     return clip.x*clip.y/(clip.y-d*(clip.y-clip.x));
-   }
-   void main(){
-     vec3 original=texture2D(image,coord).rgb;
-     float z=distanceAt(coord);
-     float occ=0.;
-     float blur=smoothstep(focus+5.,focus+17.,z);
-     vec2 stepUV=vec2(1.)/size;
-     vec3 bloom=vec3(0.),soft=vec3(0.);
-     vec2 dir=vec2(.71,.71);
-     for(int i=0;i<12;i++){
-       float f=(float(i)+.5)/12.;
-       dir=mat2(-.737369,.67549,-.67549,-.737369)*dir;
-       vec2 delta=dir*stepUV;
-       float diff=z-distanceAt(coord+delta*(1.5+f*f*12.)*min(2.,18./z));
-       occ+=smoothstep(.02,.092,diff)*(1.-smoothstep(.13,.8,diff));
-       vec3 c=texture2D(image,coord+delta*(1.+26.*f*f)).rgb;
-       bloom+=c*smoothstep(.56,.98,c.r);
-       soft+=texture2D(image,coord+delta*(.67+f*4.5)).rgb;
-     }
-     vec3 color=mix(original,soft/12.,.93*blur);
-     color*=1.-.065*occ;
-     color+=bloom*.025;
-     vec2 off=coord-.5;
-     float track=coord.x-.50*(1.-coord.y)*size.y/size.x*2.;
-     float beams=.036+.28*pow(abs(sin(track*21.+sin(track*47.))),5.)+.18*pow(abs(sin(track*57.+sin(track*84.))),6.);
-     float shaft=exp(-pow(abs(track+.057)*7.,2.))*pow(coord.y,2.);
-     color+=vec3(.146,.14,.082)*shaft*(.41+beams);
-     color*=1.-1.19*dot(off,off);
-     color=pow(max(vec3(0.),color),vec3(1.085,1.08,1.055));
-     gl_FragColor=vec4(color,1.);
-     #include <colorspace_fragment>
-   }
-   `,
-      }),
-    ),
-  )
+  function pass(fragmentShader: string) {
+    const screen = new T.Scene()
+    screen.add(
+      new T.Mesh(
+        new T.PlaneGeometry(2, 2),
+        new T.ShaderMaterial({
+          uniforms,
+          depthTest: false,
+          depthWrite: false,
+          vertexShader,
+          fragmentShader,
+        }),
+      ),
+    )
+    return screen
+  }
+  const air = pass(atmosphere),
+    lens = pass(composite)
   return {
     begin(range: number) {
       renderer.getDrawingBufferSize(uniforms.size.value)
       const { x, y } = uniforms.size.value
       target.setSize(x, y)
+      haze.setSize(Math.ceil(x / 3), Math.ceil(y / 3))
       uniforms.focus.value = range
       renderer.setRenderTarget(target)
     },
     end() {
+      uniforms.occluders.value = sun.shadow.map!.depthTexture
+      camera.getWorldDirection(uniforms.forward.value)
+      uniforms.inverseCamera.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse)
+      renderer.setRenderTarget(haze)
+      renderer.render(air, flat)
       renderer.setRenderTarget(null)
-      renderer.render(screen, flat)
+      renderer.render(lens, flat)
     },
   }
 }

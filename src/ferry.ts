@@ -33,6 +33,7 @@ export function ferry(sound: Soundscape, save: (arrangement: string) => void) {
     return lamp
   })
   for (const [key, label] of Object.entries({
+    fox: 'Wake the fox',
     bell: 'Ring the bell',
     door: 'Knock',
     maple: 'Shake the tree',

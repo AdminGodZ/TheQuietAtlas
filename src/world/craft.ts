@@ -1,3 +1,4 @@
+import { weathered } from './materials'
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 
@@ -57,12 +58,17 @@ function finish(settings: T.MeshStandardMaterialParameters = {}) {
   return new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.83, ...settings })
 }
 export const mat = {
-  wood: finish({ map: wood, bumpMap: wood, bumpScale: 0.093 }),
-  slate: finish({ map: rock, bumpMap: rock, bumpScale: 0.088, roughness: 0.67 }),
-  stone: finish({ map: rock, bumpMap: rock, bumpScale: 0.08 }),
+  wood: weathered('timber', { map: wood, bumpMap: wood, bumpScale: 0.29 }),
+  slate: weathered('slate', { map: rock, bumpMap: rock, bumpScale: 0.33, roughness: 0.67 }),
+  stone: weathered('masonry', { map: rock, bumpMap: rock, bumpScale: 0.39 }),
   paint: finish(),
-  gold: finish({ metalness: 0.42, roughness: 0.31 }),
-  leaf: finish({ side: T.DoubleSide, roughness: 0.97 }),
+  gold: weathered('metal', { metalness: 0.42, roughness: 0.31 }),
+  copper: weathered('copper', { bumpMap: rock, bumpScale: 0.13 }),
+  bark: weathered('bark', { map: wood, bumpMap: wood, bumpScale: 0.41 }),
+  canopy: weathered('canopy', { side: T.DoubleSide }),
+  blossom: weathered('blossom', { side: T.DoubleSide }),
+  fur: weathered('fur', { side: T.DoubleSide }),
+  leaf: weathered('moss', { side: T.DoubleSide, roughness: 0.97 }),
   glow: new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide, toneMapped: false }),
 }
 export type Surface = T.Material

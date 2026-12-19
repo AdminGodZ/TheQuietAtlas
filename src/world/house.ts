@@ -1,3 +1,4 @@
+import { paper } from './materials'
 import * as T from 'three'
 import {
   action,
@@ -110,7 +111,7 @@ function roof(h: Craft) {
 
 function windowFrame(wall: T.Group, x: number, key: string, openers: T.Group[]) {
   const f = new Craft(wall, 'Lattice window', [x, 1.78, 0])
-  const light = new T.MeshBasicMaterial({ color: 0xffab42, vertexColors: true, toneMapped: false })
+  const light = paper()
   f.box([0, 0, 0.026], [1.12, 1.1, 0.062], 0xffffff, light)
   for (const s of [-1, 1]) {
     f.box([0, s * 0.537, 0.086], [1.29, 0.095, 0.18], rim)

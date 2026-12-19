@@ -21,7 +21,7 @@ export function controls(
     base = 0,
     zoom = 1
   const target = v(),
-    home = v(0, 2.57, 0.16)
+    home = v(0, 2.39, 0.16)
   const ray = new T.Raycaster()
   const pointers = new Map<number, T.Vector2>()
   let hold: Hit | undefined,
@@ -42,10 +42,10 @@ export function controls(
     const mobile = w / h <= 0.8
     const span = menu
       ? Math.max(13.95, (mobile ? 16.1 : 24.15) / camera.aspect)
-      : Math.max(11.43, 17.04 / camera.aspect)
+      : Math.max(12.2, 17.5 / camera.aspect)
     if (menu) camera.setViewOffset(w, h, mobile ? 0 : -0.197 * w, mobile ? 0.259 * h : 0, w, h)
     // Keep portrait cameras inside the distant treeline, including at maximum zoom out.
-    camera.fov = Math.max(32, (360 / PI) * Math.atan(span / 41))
+    camera.fov = Math.max(25, (360 / PI) * Math.atan(span / 54))
     camera.updateProjectionMatrix()
     base = span / (2 * Math.tan((camera.fov * PI) / 360))
     range = base * zoom
@@ -53,13 +53,13 @@ export function controls(
   }
   function reset(title = menu) {
     menu = title
-    yaw = 0.155
-    pitch = 0.238
+    yaw = 0.403
+    pitch = 0.39
     zoom = 1
     target.copy(home)
     if (menu) {
       yaw = -0.53
-      pitch = 0.27
+      pitch = 0.423
       target.set(0, 3.42, 0)
     }
     fit()
@@ -90,7 +90,7 @@ export function controls(
     return undefined
   }
   function dolly(factor: number) {
-    range = clamp(range * factor, 3.4, base * 1.55)
+    range = clamp(range * factor, 3.4, Math.min(35, base * 1.55))
     zoom = range / base
     apply()
   }

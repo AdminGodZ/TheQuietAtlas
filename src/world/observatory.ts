@@ -1,3 +1,5 @@
+import { kingfisher } from './kingfisher'
+import { paper } from './materials'
 import * as T from 'three'
 import {
   action,
@@ -45,7 +47,7 @@ export function observatory(parent: T.Group) {
     h.ring(y(height), r, thickness, color, mat.gold, axis)
   h.rod(y(1.04), y(3.48), 2.39, earth, mat.wood, 2.39, 18)
   for (const height of [1.15, 1.32, 3.14, 3.42]) ring(height, 2.42, 0.062, brass)
-  const windows = new T.MeshBasicMaterial({ vertexColors: true, toneMapped: false })
+  const windows = paper()
   for (let i = 0; i < 18; i++) {
     const t = (i * tau) / 18
     const side = new Craft(h.root, 'Arched window', [sin(t) * 2.38, 0, cos(t) * 2.38])
@@ -75,7 +77,7 @@ export function observatory(parent: T.Group) {
   }
   h.rod(y(3.45), y(3.59), 2.82, green, mat.gold, 2.68, 48)
   ring(3.45, 2.79, 0.048, brass)
-  h.ball(y(3.56), [2.65, 1.13, 2.65], green, mat.slate)
+  h.part(new T.SphereGeometry(1, 68, 32), y(3.56), [2.65, 1.13, 2.65], green, mat.copper)
   for (let j = 0; j < 34; j++) {
     const t = (tau * j) / 34
     h.line(
@@ -92,6 +94,34 @@ export function observatory(parent: T.Group) {
   h.rod(y(4.35), y(4.68), 1.38, iron, mat.gold, 1.28, 48)
   ring(4.43, 1.39, 0.041, brass)
   ring(4.66, 1.31, 0.057, brass)
+  ring(4.695, 1.24, 0.024, brass)
+  h.rod(y(4.688), y(4.72), 1.22, 0x2d463a, mat.copper, 1.22, 64)
+  h.rod(y(4.71), y(4.81), 0.32, brass, mat.gold, 0.18, 32)
+  for (let i = 0; i < 64; i++) {
+    const t = (tau * i) / 64,
+      ri = i % 8 === 0 ? 0.365 : i % 2 === 0 ? 0.94 : 1.05
+    h.rod([sin(t) * ri, 4.728, cos(t) * ri], [sin(t) * 1.176, 4.728, cos(t) * 1.176], 0.013, 0xbf9957)
+  }
+  for (const s of [-1, 1]) {
+    for (let k = 0; k < 5; k++) {
+      const x = s * 1.011,
+        z = 4.2 - k * 0.298,
+        b = 0.424 + k * 0.13
+      h.rod([x, b, z], [x, b + 0.43, z], 0.031, brass)
+      h.ball([x, b + 0.426, z], [0.057, 0.063, 0.057], brass, mat.gold)
+    }
+    h.rod([s * 1.01, 0.844, 4.24], [s * 1.01, 1.39, 2.97], 0.029, oak, mat.wood)
+    h.box([s * 0.345, 2.08, 2.58], [0.087, 1.82, 0.129], 0x633b28)
+    for (let i = 0; i < 8; i++) {
+      const a = (i * PI) / 4
+      h.ball(
+        [s * 0.307 + 0.016 * cos(a), 1.229 + i * 0.212, 2.651],
+        [0.022, 0.022, 0.02],
+        brass,
+        mat.gold,
+      )
+    }
+  }
   const center: Point = [0, 6.31, 0]
   const gyre = new Craft(h.root, 'Star atlas', center)
   for (let i = 0; i < 3; i++) {
@@ -189,7 +219,7 @@ export function observatory(parent: T.Group) {
   const steps = new T.PointLight(0xff9437, 3.2, 4.3)
   steps.position.set(-0.58, 1.88, 3.29)
   parent.add(steps)
-  return { rings, skiff, blossom, flow: flume(parent) }
+  return { rings, skiff, blossom, ...flume(parent) }
 }
 
 // A small flume along the left bank. Each thread follows a ballistic path into the lake.
@@ -198,21 +228,22 @@ function flume(parent: T.Group) {
   source.root.rotation.y = -0.923
   source.box([0, 1.05, 3.347], [0.82, 0.19, 1.69], 0x575848, mat.stone)
   for (const s of [-1, 1]) source.box([s * 0.39, 1.13, 3.35], [0.1, 0.28, 1.77], 0x776955, mat.stone)
-  source.box([0, 1.153, 3.381], [0.7, 0.03, 1.62], 0x487686, mat.gold)
+  source.box([0, 1.153, 3.381], [0.7, 0.03, 1.62], 0x415c5b, mat.slate)
   source.build()
+  const bird = kingfisher(source.root)
   const seed = sequence(648)
   const ribbons = new T.InstancedMesh(
     new T.SphereGeometry(1, 5, 4),
     new T.MeshBasicMaterial({
       transparent: true,
       depthWrite: false,
-      opacity: 0.31,
+      opacity: 0.528,
       blending: T.AdditiveBlending,
     }),
     235,
   )
   const drops = Array.from({ length: ribbons.count }, (_, i) => {
-    ribbons.setColorAt(i, new T.Color(i % 3 ? 0x6faccd : 0xd2f4fc))
+    ribbons.setColorAt(i, new T.Color(i % 3 ? 0x94b9c7 : 0xd2f4fc))
     return { u: seed(), x: (seed() - 0.5) * 0.67, speed: 1.55 + seed() * 0.5, k: 0.013 + seed() * 0.021 }
   })
   ribbons.frustumCulled = false
@@ -229,7 +260,7 @@ function flume(parent: T.Group) {
     ring.rotation.x = -PI / 2
     return ring
   })
-  return (t: number) => {
+  function flow(t: number) {
     drops.forEach(({ u, x, speed, k }, i) => {
       const f = (t * speed + u) % 1
       if (i < 189) {
@@ -250,4 +281,5 @@ function flume(parent: T.Group) {
       ring.material.opacity = 0.3 * (1 - u)
     })
   }
+  return { flow, bird }
 }

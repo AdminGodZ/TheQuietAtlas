@@ -7,11 +7,11 @@ const url = new URL('../dist/index.html', import.meta.url).href
 function lampCenter(i, width, height) {
   const x = (i - 2.5) * 1.86,
     z = 3.29 - 0.16,
-    y = 0.91 - 2.57
-  const yaw = 0.155,
-    pitch = 0.238
-  const span = Math.max(11.43, (17.04 * height) / width)
-  const lens = Math.max(Math.tan((16 * Math.PI) / 180), span / 41)
+    y = 0.91 - 2.39
+  const yaw = 0.403,
+    pitch = 0.39
+  const span = Math.max(12.2, (17.5 * height) / width)
+  const lens = Math.max(Math.tan((12.5 * Math.PI) / 180), span / 54)
   const along = Math.sin(yaw) * x + Math.cos(yaw) * z
   const depth = span / (2 * lens) - y * Math.sin(pitch) - along * Math.cos(pitch)
   const factor = height / (2 * lens * depth)
@@ -114,23 +114,30 @@ for (const engine of [chromium, webkit]) {
     // Face the wheel and drag the physical hub without toggling any lanterns.
     await click('recenter')
     await frame()
-    await drag(810, 450, -210, 32)
-    await page.mouse.move(757, 633)
+    await drag(810, 450, -172, -14)
+    await page.mouse.move(747, 578)
     assert.equal(await canvas.evaluate((c) => c.style.cursor), 'pointer')
     const wheelBefore = await canvas.screenshot()
     await page.mouse.down()
-    await page.mouse.move(790, 685)
+    await page.mouse.move(790, 625)
     await page.mouse.up()
     await frame()
     assert.ok(!wheelBefore.equals(await canvas.screenshot()))
     await click('recenter')
     await frame()
+    const asleep = await canvas.screenshot()
+    await page.mouse.click(682, 350)
+    await frame()
+    assert.ok(!asleep.equals(await canvas.screenshot()), 'The fox raises its head')
+    assert.equal(await active(), 0)
+    await page.mouse.click(682, 350)
+    await frame()
     for (const [x, y] of [
-      [490, 454],
-      [658, 485],
-      [1119, 591],
-      [896, 163],
-      [835, 465],
+      [506, 449],
+      [626, 489],
+      [1061, 638],
+      [882, 194],
+      [797, 503],
     ]) {
       await page.mouse.move(x, y)
       assert.equal(await canvas.evaluate((c) => c.style.cursor), 'pointer', 'Picking at ' + x + ',' + y)

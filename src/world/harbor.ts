@@ -35,8 +35,17 @@ export function lamp(parent: T.Group, x: number, i: number) {
   body.rod(y(0.81), y(0.926), 0.171, 0x634126, mat.gold, 0.025, 8)
   body.ball(y(0.94), [0.046, 0.054, 0.046], brass, mat.gold)
   body.ring(y(1.02), 0.074, 0.015, brass)
-  const pane = new T.MeshStandardMaterial({ color: 0x95a5aa, roughness: 0.19, metalness: 0.29 })
+  const pane = new T.MeshStandardMaterial({ color: 0x6b8385, roughness: 0.25, metalness: 0.16 })
   body.rod(y(0.23), y(0.68), 0.218, 0xffffff, pane, 0.218, 8)
+  for (let j = 0; j < 8; j++) {
+    const t = ((j + 0.5) * tau) / 8
+    const badge: Point = [sin(t) * 0.207, 0.452, cos(t) * 0.207]
+    body.ring(badge, 0.048, 0.006, brass, mat.gold, [0, t, 0])
+    body.ball(badge, [0.013, 0.019, 0.013], 0xe2bc6b, mat.gold)
+    for (const height of [0.252, 0.652]) {
+      body.ball([sin(t) * 0.234, height, cos(t) * 0.234], [0.012, 0.012, 0.012], brass, mat.gold)
+    }
+  }
   const root = action(body.build(), 'lamp-' + i, 'Lantern ' + (i + 1))
   const aura = radiance(root, y(0.469), 2.12, 0xff9b29, 0)
   const footlight = radiance(root, y(0.033), 1.68, 0xff8c18, 0)
