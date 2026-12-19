@@ -15,6 +15,6 @@ Use Node.js and npm. Install dependencies with `npm ci`, then run `npm run dev`.
 - `src/world/craft.ts` builds indexed meshes from individually placed parts. Moving assemblies have separate local pivots.
 - `src/world/house.ts`, `harbor.ts` and `observatory.ts` define the architecture and mechanisms.
 - `src/world/garden.ts` and `understory.ts` generate the canopy and plant cover. `fox.ts` and `kingfisher.ts` model and animate the animals.
-- `src/world/lake.ts`, `weather.ts` `materials.ts` and `finish.ts` handle water, reflections, surface textures, particles and atmospheric lighting.
+- `src/world/lake.ts`, `weather.ts`, `materials.ts` and `finish.ts` handle water, reflections, surface textures, particles and atmospheric lighting.
 - `src/world/scene.ts` and `view.ts` handle rendering, object animation, camera controls and picking. `src/ferry.ts` owns the puzzle state.
 - The two paintings in `src/art` are concept references. All geometry and surface textures are generated in code. No separate art assets are needed at runtime.
