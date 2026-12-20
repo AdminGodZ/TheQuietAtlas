@@ -1,6 +1,6 @@
 # The Quiet Atlas
 
-A browser puzzle game built with Vue 3, Vue Router, TypeScript, Vite and Three.js. From the observatory, select a level to open the atlas. Drag the miniature to inspect the island, then play. The atlas contains **Still Water**, **The Blossom Line**, **Winter Quarters** and **The Velvet Tide**.
+A browser puzzle game built with Vue 3, Vue Router, TypeScript, Vite and Three.js. From the observatory, select a level to open the atlas. Drag the miniature to inspect the island, then play. The atlas contains **Still Water**, **The Blossom Line**, **Winter Quarters**, **The Velvet Tide** and **The Porcelain Spring**.
 
 ## Run locally
 
@@ -24,13 +24,13 @@ Publish the **contents of `dist/`** together on a static host. Set the build com
 
 - `#/` opens the title.
 - `#/atlas` opens the atlas. Append an island ID to select a specific page, such as `#/atlas/winter-quarters`.
-- `#/level/still-water`, `#/level/blossom-line`, `#/level/winter-quarters` and `#/level/velvet-tide` open the playable islands directly.
+- `#/level/still-water`, `#/level/blossom-line`, `#/level/winter-quarters`, `#/level/velvet-tide` and `#/level/porcelain-spring` open the playable islands directly.
 
 ## Controls and saves
 
 Click or tap objects. Drag the background or use the right mouse button to orbit. Scroll or pinch to zoom. Shift-drag or use two fingers to pan. Double-click to inspect a detail. With the canvas focused, Space recenters the view. The crosshair does the same. Escape backs out of a close view, then returns to the atlas and the title.
 
-**Explore** offers six viewpoints each in Still Water and The Velvet Tide, four in The Blossom Line and five in Winter Quarters. In Still Water, choose **Boathouse** to step inside or **Quay** to reach the dock easily on a phone. Try pulling a boat by the bow, moving a drawer or swinging a pendulum. Right-drag or drag empty space to move the camera while inspecting an object. Still Water, Winter Quarters and The Velvet Tide have a **Slow orbit** that keeps the island in view on a continuous 12-second arc. The **Scenic tour** in that menu is optional. It hides the controls for a slow camera pass. Click, tap or press Escape to leave it. Reduced motion skips camera flights and shows a new pose after each gesture. Both camera moves are available with reduced motion off.
+**Explore** offers six viewpoints each in Still Water, The Velvet Tide and The Porcelain Spring, four in The Blossom Line and five in Winter Quarters. In Still Water, choose **Boathouse** to step inside or **Quay** to reach the dock easily on a phone. Try pulling a boat by the bow, moving a drawer or swinging a pendulum. Right-drag or drag empty space to move the camera while inspecting an object. Still Water, Winter Quarters, The Velvet Tide and The Porcelain Spring have a **Slow orbit** that keeps the island in view on a continuous 12-second arc. The **Scenic tour** in that menu is optional. It hides the controls for a slow camera pass. Click, tap or press Escape to leave it. Reduced motion skips camera flights and shows a new pose after each gesture. Both camera moves are available with reduced motion off.
 
 Tab and Enter offer keyboard interaction. Arrow keys navigate the level index. With the scene focused, arrows orbit and plus and minus zoom. The settings panel includes sound, volume and reduced motion.
 
@@ -77,13 +77,24 @@ npm run art:tide -- --source "/path/to/The Velvet Tide Studio.blend"
 
 The second command also creates an editable still scene with packed textures. Three.js supplies the moving silk, live lights, reflections, weather and sound. The Blender scripts and the browser use the same dimensions in `src/levels/velvet-tide/layout.json`. The bell, wheel and moored lanterns use Rapier. The fabric simulation uses constraints on the warp, weft and diagonal threads. The original score and sound effects are synthesized locally with Web Audio.
 
+## The Porcelain Spring
+
+Chapter II opens with a working bathhouse in blue-and-white china. Turn the atlas page or open `#/atlas/porcelain-spring` to visit it. Try sliding the screens, nudging a yuzu or listening to the chimes. Each level is playable independently.
+
+The browser loads `src/assets/porcelain-spring/spring.glb` on demand. The optional studio file includes the resting scenery, carved porcelain, pools and waterfalls. Three.js animates the cloth, flowers, wildlife, steam and water. The game uses Rapier, the dimensions in `src/levels/porcelain-spring/layout.json` and a shared wave function for the floating objects and pool surfaces. Sound effects and music are synthesized locally.
+
+```sh
+npm run art:spring
+npm run art:spring -- --source "/path/to/The Porcelain Spring Studio.blend"
+```
+
 ## Add an island
 
 1. Add its rules and Three.js builder under `src/levels/<id>/`. See `src/levels/still-water/` and the contracts in `src/game/types.ts`. Keep the saved state compact and validate it before use.
 2. Register a stable ID, title, validation and keyboard controls in `src/game/atlas.ts`. Load the builder with a dynamic import. Catalogue order sets the displayed level number. Saves and URLs use the ID.
 3. Call `world.checkpoint` on puzzle changes. The preview uses the same model, disables puzzle actions and hides the puzzle reflections. The stage owns the camera, input, animation loop and WebGL resources.
 
-The paintings in `src/art/` are concept references. The observatory and all four islands are rendered in real time. Each island uses fixed 120 Hz simulation steps. Still Water, Winter Quarters and The Velvet Tide each create a separate Rapier world from the shared physics module.
+The paintings in `src/art/` are concept references. The observatory and all five islands are rendered in real time. Each island uses fixed 120 Hz simulation steps. Still Water, Winter Quarters, The Velvet Tide and The Porcelain Spring each create a separate Rapier world from the shared physics module.
 
 ## Verification
 
@@ -92,4 +103,4 @@ npx playwright install chromium webkit
 npm test
 ```
 
-The tests build the app and exercise it on a static server, including a subdirectory with no fallback rewrites. They cover navigation, preview isolation, touch picking, keyboard interaction, camera transitions, puzzle completion, replays, legacy saves and direct links. The mechanics tests also check energy loss, momentum transfer, motion limits, buoyancy, gear clearance and frame-rate independence. Tests use the shipping GLBs to check triangle intersections over the travel of moving parts. Winter Quarters and The Velvet Tide also test the full set of puzzle states and saved positions.
+The tests build the app and exercise it on a static server, including a subdirectory with no fallback rewrites. They cover navigation, preview isolation, touch picking, keyboard interaction, camera transitions, puzzle completion, replays, legacy saves and direct links. The mechanics tests also check energy loss, momentum transfer, motion limits, buoyancy, gear clearance and frame-rate independence. Tests use the shipping GLBs to check triangle intersections over the travel of moving parts. Winter Quarters, The Velvet Tide and The Porcelain Spring also test the full set of puzzle states and saved positions.

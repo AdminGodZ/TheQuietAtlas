@@ -1,3 +1,4 @@
+import * as spring from '../levels/porcelain-spring/rules'
 import * as velvet from '../levels/velvet-tide/rules'
 import * as winter from '../levels/winter-quarters/rules'
 import * as blossom from '../levels/blossom-line/rules'
@@ -73,6 +74,22 @@ export const levels: readonly Level[] = [
       { id: 'salon', label: 'Music room' },
     ],
     load: async () => (await import('../levels/velvet-tide/island')).load(),
+  },
+  {
+    id: 'porcelain-spring',
+    name: 'The Porcelain Spring',
+    valid: spring.valid,
+    solved: spring.solved,
+    controls: spring.controls,
+    views: [
+      { id: 'springs', label: 'Hot pools' },
+      { id: 'cascade', label: 'Terraces' },
+      { id: 'rooms', label: 'Teahouse' },
+      { id: 'grove', label: 'Citrus grove' },
+      { id: 'works', label: 'Workshop' },
+      { id: 'roof', label: 'Upper gallery' },
+    ],
+    load: async () => (await import('../levels/porcelain-spring/island')).load(),
   },
 ]
 

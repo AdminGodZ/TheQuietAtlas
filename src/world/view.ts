@@ -70,6 +70,10 @@ export function controls(
     dragged = false,
     start = new T.Vector2()
   const clamp = T.MathUtils.clamp
+  function clampTarget() {
+    const [low, high] = framing?.panBounds ?? [[-8, 0.3, -5] as const, [8, 10, 6] as const]
+    target.clamp(v(...low), v(...high))
+  }
   function apply() {
     camera.position.setFromSphericalCoords(range, PI / 2 - pitch, yaw).add(target)
     constrainCamera(camera.position, target)
@@ -222,7 +226,7 @@ export function controls(
     const k = (range * Math.tan((camera.fov * PI) / 360) * 2) / canvas.clientHeight
     target.addScaledVector(v().setFromMatrixColumn(camera.matrixWorld, 0), -dx * k)
     target.addScaledVector(v().setFromMatrixColumn(camera.matrixWorld, 1), dy * k)
-    target.clamp(v(-8, 0.3, -5), v(8, 10, 6))
+    clampTarget()
     apply()
   }
   function turn(dx: number, dy: number) {
@@ -321,7 +325,8 @@ export function controls(
     const hit = pick(e)
     if (!hit || hit.key === 'lake' || hit.key.startsWith('lamp-')) return
     if (framing) zoomed = true
-    target.copy(hit.point).clamp(v(-8, 0.3, -5), v(8, 10, 6))
+    target.copy(hit.point)
+    clampTarget()
     dolly(6.8 / range)
   }
   function key(e: KeyboardEvent) {

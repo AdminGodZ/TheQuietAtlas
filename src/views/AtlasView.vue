@@ -136,7 +136,13 @@ function step(e: KeyboardEvent) {
             <button class="turn" aria-label="Previous page" @click="move(first - 1)">
               <Icon name="back" />
             </button>
-            <span>Page {{ first / pageSize + 1 }} of {{ Math.ceil(levels.length / pageSize) }}</span>
+            <span v-if="first === 0"
+              >Chapter I<span class="chapter-name"> · Familiar Shores</span></span
+            >
+            <span v-else-if="first === pageSize"
+              >Chapter II<span class="chapter-name"> · The Curious Isles</span></span
+            >
+            <span v-else>Chapter {{ first / pageSize + 1 }}</span>
             <button
               class="turn"
               aria-label="Next page"
@@ -145,7 +151,7 @@ function step(e: KeyboardEvent) {
               <Icon name="right" />
             </button>
           </div>
-          <Engraving v-if="levels.length < 4" />
+          <Engraving v-if="shown.length < 3" />
           <div class="folio pre">The Quiet Atlas</div>
         </div>
         <div class="page recto">
@@ -156,7 +162,14 @@ function step(e: KeyboardEvent) {
           <div class="caption" aria-live="polite">
             <div v-if="profile.entries[selected.id]?.completed" class="stamp" aria-label="Completed">
               <svg viewBox="0 0 50 50" aria-hidden="true">
-                <circle cx="25" cy="25" r="21.5" stroke="currentColor" stroke-width="1.1" fill="none" />
+                <circle
+                  cx="25"
+                  cy="25"
+                  r="21.5"
+                  stroke="currentColor"
+                  stroke-width="1.1"
+                  fill="none"
+                />
                 <circle
                   cx="25"
                   cy="25"
@@ -236,7 +249,14 @@ function step(e: KeyboardEvent) {
   transform: rotate(12deg);
   color: #ffce80;
   border-radius: 48% 56% 48% 52%/52% 49% 46% 52%;
-  background: radial-gradient(circle, #9c392a 25%, #af4733 53%, #76231b 59%, #bd4d32 66%, #882e26 72%);
+  background: radial-gradient(
+    circle,
+    #9c392a 25%,
+    #af4733 53%,
+    #76231b 59%,
+    #bd4d32 66%,
+    #882e26 72%
+  );
   box-shadow:
     inset 0 2px 2px #de896b80,
     0 2px 0 #681c1b,
@@ -482,6 +502,25 @@ h1 {
   gap: 1cqw;
   font-size: max(14px, 1.4cqw);
   margin: 1cqw 0;
+}
+.pagination .turn {
+  border: 1px solid #99623266;
+  border-radius: 50%;
+  min-height: min(4cqw, 42px);
+  width: min(4cqw, 42px);
+  position: relative;
+}
+.pagination .turn::after {
+  content: '';
+  position: absolute;
+  inset: -6px;
+}
+.pagination .turn:last-child {
+  background: #835523;
+  color: #ffe7b3;
+}
+.pagination .turn:last-child:hover {
+  background: #523013;
 }
 .index .row {
   display: flex;
@@ -761,6 +800,7 @@ h2 {
   }
   .pagination .turn {
     min-height: 30px;
+    width: 30px;
   }
   .verso:has(.pagination) .folio {
     display: none;
@@ -786,6 +826,68 @@ h2 {
   }
   .folio {
     font-size: 10px;
+  }
+}
+@container (max-width: 654px) {
+  .pagination .chapter-name {
+    display: none;
+  }
+  .pagination {
+    gap: 2.6cqw;
+  }
+  .entry {
+    font-size: clamp(13px, 2.811cqw, 16px);
+  }
+  .index .row > .icon {
+    display: none;
+  }
+}
+@media (orientation: landscape) and (max-height: 490px) {
+  header {
+    padding: 0.813cqw 0 1.31cqw;
+  }
+  .sigil {
+    display: none;
+  }
+  .verso {
+    padding: 2.713cqw 4.45cqw 2.3cqw;
+  }
+  .tally {
+    margin-top: 0.337cqw;
+  }
+  .index.many .row {
+    padding: 0.941cqw 1.119cqw;
+    gap: 1.244cqw;
+  }
+  .index.many .entry {
+    font-size: clamp(13px, 2.65cqw, 15px);
+  }
+  .index.many .entry small {
+    font-size: 11px;
+    margin-top: 0.08em;
+  }
+  .index.many .seal {
+    width: 4.322cqw;
+    height: 4.322cqw;
+  }
+  .pagination {
+    margin: auto 0 0;
+  }
+  .pagination .turn {
+    min-height: 28px;
+    width: 28px;
+  }
+}
+@media (orientation: landscape) and (max-height: 355px) {
+  .tally,
+  .index.many .row:not(.current) small {
+    display: none;
+  }
+  .name {
+    white-space: normal;
+  }
+  .index.many .row {
+    padding-block: 1.119cqw;
   }
 }
 </style>

@@ -1,5 +1,14 @@
 import * as T from 'three'
-import { skyTime, firelight, autumn, afternoon, sunset, twilight, polarLight } from './materials'
+import {
+  skyTime,
+  firelight,
+  autumn,
+  afternoon,
+  sunset,
+  morning,
+  twilight,
+  polarLight,
+} from './materials'
 import { finish } from './finish'
 import { mat, v } from './craft'
 import { weather } from './weather'
@@ -76,12 +85,13 @@ export function makeStage(sound: Soundscape) {
   function light(style: Island['light']) {
     const soft = style === 'afternoon',
       winter = style === 'twilight'
+    morning.value = style === 'morning' ? 1 : 0
     sunset.value = style === 'sunset' ? 1 : 0
     twilight.value = winter ? 1 : 0
     autumn.value = style === 'autumn' ? 1 : 0
     polarLight.value = 0
     afternoon.value = soft ? 1 : 0
-    const reach = sunset.value ? 14.1 : winter ? 13.1 : soft ? 11 : 9
+    const reach = morning.value ? 14.8 : sunset.value ? 14.1 : winter ? 13.1 : soft ? 11 : 9
     sun.position.set(-8.8, 10, 3.1).multiplyScalar(soft ? 1.41 : 1)
     sun.intensity = soft ? 10.78 : 7.95
     sun.color.set(soft ? 0xffe5bc : 0xffeaca)
@@ -120,6 +130,20 @@ export function makeStage(sound: Soundscape) {
       sky.intensity = 0.84
       scene.fog = new T.FogExp2(0x385651, 0.00798)
     }
+    if (morning.value) {
+      sun.position.set(-15.31, 18.44, 9.37)
+      sun.intensity = 6.371
+      sun.color.set(0xffebc4)
+      rim.position.set(6, 9, -11)
+      rim.intensity = 2.476
+      rim.color.set(0xffedc2)
+      fill.intensity = 1.16
+      fill.color.set(0xbcdfe8)
+      sky.color.set(0xd2eff9)
+      sky.groundColor.set(0x69aeaa)
+      sky.intensity = 1.314
+      scene.fog = new T.FogExp2(0x86ccc7, 0.0058)
+    }
     if (sunset.value) {
       sun.position.set(-14.24, 13.6, 8.39)
       sun.intensity = 5.42
@@ -139,7 +163,7 @@ export function makeStage(sound: Soundscape) {
       right: reach,
       bottom: -reach,
       top: reach,
-      far: sunset.value ? 48 : winter ? 47 : soft ? 42 : 33,
+      far: morning.value ? 54 : sunset.value ? 48 : winter ? 47 : soft ? 42 : 33,
     })
     sun.shadow.camera.updateProjectionMatrix()
   }

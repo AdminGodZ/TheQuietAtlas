@@ -12,6 +12,7 @@ export interface Framing {
   pitch: number
   distance?: number
   flyover?: number
+  panBounds?: [[number, number, number], [number, number, number]]
   width: number
   height: number
 }
@@ -34,7 +35,7 @@ export interface WorldContext {
 export interface Island {
   framing?: Framing
   probe?: [number, number, number]
-  light?: 'afternoon' | 'twilight' | 'autumn' | 'sunset'
+  light?: 'afternoon' | 'twilight' | 'autumn' | 'sunset' | 'morning'
   cutaway?: { weight: number; previous: () => void; current: () => void }
   tour?: (seconds: number) => Framing | undefined
   orbit?: (seconds: number) => Framing
