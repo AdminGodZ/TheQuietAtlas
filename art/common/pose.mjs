@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-export function savePose(root, folder, { winter = false } = {}) {
+export function savePose(root, folder, { winter = false, linked = winter } = {}) {
   const pose = {},
     actors = [],
     surfaces = [],
@@ -10,8 +10,10 @@ export function savePose(root, folder, { winter = false } = {}) {
     color = new T.Color(),
     tint = new T.Color()
   const model = new T.Matrix4()
+  const instances = new Map(),
+    ownerNames = new Map()
   root.traverseVisible((node) => {
-    if (winter && node.isPointLight && node.intensity > 0) {
+    if (linked && node.isPointLight && node.intensity > 0) {
       lights.push({
         label: node.parent.name,
         position: node.getWorldPosition(v).toArray(),
@@ -19,17 +21,25 @@ export function savePose(root, folder, { winter = false } = {}) {
         power: node.intensity,
       })
     }
-    if (winter && node.userData.authored && !node.parent?.userData.authored) {
+    if (linked && node.userData.prefab) {
       const transforms = {}
-      // Preserve the independent state of linked copies such as the owlets.
-      node.traverse((o) => {
-        if (o.userData.authored && o.name && !o.isMesh && !o.name.endsWith('Surface'))
+      // Assets can be instanced under another authored part. The assembly
+      // must retain each instance, including those nested keys and levers.
+      const count = (instances.get(node.name) ?? 0) + 1
+      instances.set(node.name, count)
+      function record(o) {
+        if (!o.userData.authored || (o !== node && o.userData.prefab)) return
+        if (o.name && !o.isMesh && !o.name.endsWith('Surface') && !o.name.startsWith('_instance_')) {
           transforms[o.name] = (o === node ? o.matrixWorld : o.matrix).toArray()
-      })
+          ownerNames.set(o, count > 1 ? o.name + ' ' + count : o.name)
+        }
+        for (const c of o.children) record(c)
+      }
+      record(node)
       actors.push({ name: node.name, transforms })
     }
     if (
-      !winter &&
+      !linked &&
       node.userData.authored &&
       !node.isMesh &&
       /^(Mask|Ear[LR]|Brush|Eye[LR])$/.test(node.name)
@@ -49,6 +59,7 @@ export function savePose(root, folder, { winter = false } = {}) {
       index = geo.index
     const copies = node.isInstancedMesh ? node.count : 1
     const size = pos.count * copies
+    if (!size) return
     const stride = index?.count ?? pos.count
     const coords = new Float32Array(size * 3),
       rgb = new Float32Array(size * 3)
@@ -83,7 +94,7 @@ export function savePose(root, folder, { winter = false } = {}) {
       label,
       file,
       vertices: size,
-      owner: attach?.name,
+      owner: ownerNames.get(attach) ?? attach?.name,
       glow: node.material.isMeshBasicMaterial ?? false,
     })
   })

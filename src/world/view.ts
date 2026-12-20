@@ -51,6 +51,7 @@ export function controls(
         fromYaw: number
         fromPitch: number
         fromRange: number
+        arc: number
         u: number
       }
     | undefined
@@ -151,9 +152,10 @@ export function controls(
       fromYaw: to.yaw - shortest,
       fromPitch: pitch,
       fromRange: range,
+      arc: framing.flyover ? clamp((Math.abs(shortest) - 1.109) / 1.541, 0, 1) : 0,
       u: 0,
     }
-    advance(instant ? 1 : 0)
+    advance(instant ? 2 : 0)
   }
   function pose(spec: Framing) {
     target.set(...spec.target)
@@ -165,14 +167,17 @@ export function controls(
   }
   function advance(dt: number) {
     if (!flight) return
-    flight.u = clamp(flight.u + dt / 0.95, 0, 1)
+    flight.u = clamp(flight.u + dt / (0.95 + 0.561 * flight.arc), 0, 1)
     const { spec, u } = flight
     const k = u * u * u * (u * (u * 6 - 15) + 10)
     target.lerpVectors(flight.start, v(...spec.target), k)
     yaw = T.MathUtils.lerp(flight.fromYaw, spec.yaw, k)
-    pitch = T.MathUtils.lerp(flight.fromPitch, spec.pitch, k)
+    // Back away during long turns around tall islands to keep the sides
+    // out of the lens. The original framing is exact at either endpoint.
+    const arc = flight.arc * Math.sin(Math.PI * u) ** 2
+    pitch = T.MathUtils.lerp(flight.fromPitch, spec.pitch, k) + arc * 0.207
     const fitted = framedRange(spec)
-    range = T.MathUtils.lerp(flight.fromRange, fitted, k)
+    range = T.MathUtils.lerp(flight.fromRange, fitted, k) + arc * (framing?.flyover ?? 0)
     zoom = range / base
     if (u >= 1) flight = undefined
     apply()
@@ -223,7 +228,9 @@ export function controls(
   function turn(dx: number, dy: number) {
     yaw -= dx * (mode === 'atlas' ? 0.011 : 0.0066)
     pitch =
-      mode === 'atlas' ? clamp(pitch + dy * 0.005, 0.22, 0.76) : clamp(pitch + dy * 0.005, 0.042, 1.44)
+      mode === 'atlas'
+        ? clamp(pitch + dy * 0.005, 0.22, 0.76)
+        : clamp(pitch + dy * 0.005, 0.042, 1.44)
     apply()
   }
   canvas.oncontextmenu = (e) => e.preventDefault()
@@ -260,7 +267,11 @@ export function controls(
     }
     const dx = e.clientX - p.x,
       dy = e.clientY - p.y
-    if (!dragged && start.distanceTo(p) < 3 && Math.hypot(e.clientX - start.x, e.clientY - start.y) < 4)
+    if (
+      !dragged &&
+      start.distanceTo(p) < 3 &&
+      Math.hypot(e.clientX - start.x, e.clientY - start.y) < 4
+    )
       return
     dragged = true
     if (flight) detail = undefined

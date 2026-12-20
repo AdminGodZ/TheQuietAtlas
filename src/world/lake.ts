@@ -1,4 +1,4 @@
-import { autumn, twilight, polarLight } from './materials'
+import { autumn, twilight, sunset, polarLight } from './materials'
 import { WaveField, waveSource, rippleSpeed, disturbances, maxSections } from '../physics/waves'
 import * as T from 'three'
 import { cos, sin, sequence, v, tau } from './craft'
@@ -108,7 +108,7 @@ uniform mat4 hullSpace;
 uniform vec4 sections[${maxSections}];
 uniform vec2 vessel;
 ${waveSource()}
-uniform float autumn,twilight,polar;
+uniform float autumn,twilight,polar,sunset;
 uniform vec4 splashes[8];
 uniform float time;
 uniform vec3 impacts[6];
@@ -140,13 +140,13 @@ void main(){
  float wave=(a-.5)+.43*(b-.5)+.61*(swell-.5);
  float ripple=0.;
  vec2 normalSlope=vec2(0.);
- if(autumn+twilight<.5)for(int i=0;i<6;i++){
+ if(autumn+twilight+sunset<.5)for(int i=0;i<6;i++){
   float age=time-impacts[i].z;
   float dist=length(p-impacts[i].xy);
   float off=dist-1.72*age;
   ripple+=cos(off*22.)*exp(-off*off*5.)*max(0.,1.-age*.39);
  }
- if(autumn+twilight>.5){
+ if(autumn+twilight+sunset>.5){
    normalSlope=swellSlope(p,time);
    for(int i=0;i<8;i++){
      float age=time-splashes[i].z;
@@ -163,7 +163,7 @@ void main(){
  }
  vec2 coord=projection.xy/projection.w*.5+.5;
  coord+=vec2(.005*(a-.5)+.004*ripple,.02*wave+.024*ripple)*min(1.45,16./range);
- if(autumn+twilight>.5){
+ if(autumn+twilight+sunset>.5){
     coord=projection.xy/projection.w*.5+.5;
     vec2 slope=-vec2(dot(normalSlope,sideways),dot(normalSlope,d));
     coord+=(.098*slope+vec2(.004*(a-.5)+.002*ripple,.012*wave+.008*ripple))*min(1.083,16./range);
@@ -171,7 +171,22 @@ void main(){
  vec3 mirrored=texture2D(reflection,clamp(coord,.001,.999)).rgb;
  float radial=length(p);
  vec3 color;
- if(twilight>.5){
+ if(sunset>.5){
+   float distanceFog=smoothstep(12.,32.,radial);
+   float grazing=pow(1.-clamp(eye.y/range,0.,1.),2.);
+   vec3 deep=mix(vec3(.006,.051,.058),vec3(.031,.07,.102),distanceFog);
+   vec3 m=mirrored;
+   vec2 off=vec2(.0027,.0061)*(1.+.169*wave);
+   m=mix(m,.5*(texture2D(reflection,clamp(coord+off,.001,.999)).rgb+
+       texture2D(reflection,clamp(coord-off,.001,.999)).rgb),.29+.36*distanceFog);
+   float streak=noise(p*vec2(5.69,41.44)-time*.551);
+   float glimmer=pow(max(.0,.656+wave*.679+.212*(streak-.5)),6.);
+   float path=exp(-.076*pow(abs(p.x-2.19+.51*p.y),2.));
+   color=mix(deep,m*vec3(1.097,.995,1.13),.383+grazing*.438);
+   color+=vec3(.014,.059,.072)*(.361+wave)+vec3(.132,.377,.433)*abs(ripple)*.3;
+   color+=vec3(.866,.391,.185)*(.009+.126*glimmer)*path;
+   color=mix(color,vec3(.068,.108,.147),distanceFog*.846);
+ }else if(twilight>.5){
     float centre=3.54-.29*p.y+.338*sin(.94*p.y+.46);
     float lead=(1.-smoothstep(1.04,1.41,abs(p.x-centre)))*(1.-smoothstep(7.1,8.61,abs(p.y)));
     vec2 flow=vec2((p.x-centre)*2.1,p.y*.934-time*.323);
@@ -286,6 +301,7 @@ export function lake(scene: T.Scene, renderer: T.WebGLRenderer, software = false
         time: { value: 0 },
         autumn,
         twilight,
+        sunset,
         polar: polarLight,
         hullSpace: { value: new T.Matrix4() },
         sections: { value: Array.from({ length: maxSections }, () => new T.Vector4()) },
@@ -296,13 +312,13 @@ export function lake(scene: T.Scene, renderer: T.WebGLRenderer, software = false
         impacts: { value: impacts },
         clues: { value: new T.Vector3().setScalar(1000) },
       },
-      vertexShader: `uniform mat4 viewMirror;uniform float time,autumn,twilight;
+      vertexShader: `uniform mat4 viewMirror;uniform float time,autumn,twilight,sunset;
    uniform vec4 splashes[8];
    ${waveSource()}
    varying vec4 projection; varying vec3 world;
    void main(){
      vec4 coord=modelMatrix*vec4(position,1.);
-     if(autumn+twilight>.5){
+     if(autumn+twilight+sunset>.5){
        coord.y+=swellAt(coord.xz,time);
        for(int i=0;i<8;i++){
          float age=time-splashes[i].z;
@@ -326,7 +342,7 @@ export function lake(scene: T.Scene, renderer: T.WebGLRenderer, software = false
     const point = v()
     let depth = -ray.ray.origin.y / d.y
     ray.ray.at(depth, point)
-    if (autumn.value || twilight.value) {
+    if (autumn.value || twilight.value || sunset.value) {
       depth = (field.height(point.x, point.z) - ray.ray.origin.y) / d.y
       ray.ray.at(depth, point)
       if (field.hull?.contains(point)) return
@@ -345,7 +361,7 @@ export function lake(scene: T.Scene, renderer: T.WebGLRenderer, software = false
       grid.dispose()
     },
     ripple(x: number, z: number, time: number) {
-      if (autumn.value || twilight.value) field.strike(x, z)
+      if (autumn.value || twilight.value || sunset.value) field.strike(x, z)
       impacts[next]!.set(x, z, time)
       next = (next + 1) % impacts.length
     },
@@ -356,8 +372,9 @@ export function lake(scene: T.Scene, renderer: T.WebGLRenderer, software = false
       else uniform.setScalar(1000)
     },
     draw(camera: T.PerspectiveCamera, target: T.Vector3, time: number, reflect: boolean) {
-      surface.geometry = autumn.value || twilight.value ? grid : base
-      surface.material.uniforms.time!.value = autumn.value || twilight.value ? field.time : time
+      surface.geometry = autumn.value || twilight.value || sunset.value ? grid : base
+      surface.material.uniforms.time!.value =
+        autumn.value || twilight.value || sunset.value ? field.time : time
       const hull = field.hull
       const u = surface.material.uniforms
       u.vessel!.value.set(hull?.halfLength ?? 0, hull?.segments ?? 0)
@@ -365,7 +382,7 @@ export function lake(scene: T.Scene, renderer: T.WebGLRenderer, software = false
         u.hullSpace!.value.copy(hull.toLocal)
         u.sections!.value = hull.sections
       }
-      if (autumn.value || twilight.value)
+      if (autumn.value || twilight.value || sunset.value)
         field.events.forEach((e, i) => splashes[i]!.set(e.x, e.z, e.at, e.gain))
       if (reflect) {
         const w = Math.min(
@@ -379,7 +396,7 @@ export function lake(scene: T.Scene, renderer: T.WebGLRenderer, software = false
         mirror.updateMatrixWorld()
         // Move the reflection camera's near plane onto the waterline. Pilings
         // and the underside of the hull must never appear in the reflection.
-        if (autumn.value || twilight.value) {
+        if (autumn.value || twilight.value || sunset.value) {
           waterline.normal.set(0, 1, 0)
           waterline.constant = 0.029
           waterline.applyMatrix4(mirror.matrixWorldInverse)

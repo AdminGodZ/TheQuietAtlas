@@ -55,6 +55,7 @@ export const noiseMap = makeNoise()
 export const skyTime = { value: 0 }
 export const autumn = { value: 0 }
 export const afternoon = { value: 0 }
+export const sunset = { value: 0 }
 export const twilight = { value: 0 }
 export const polarLight = { value: 0 }
 // World position and relative flux of the four principal warm lights.

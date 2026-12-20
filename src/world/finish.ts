@@ -6,6 +6,7 @@ import {
   autumn,
   afternoon,
   twilight,
+  sunset,
   polarLight,
   hearths,
 } from './materials'
@@ -30,7 +31,7 @@ uniform highp sampler2DShadow occluders;
 uniform mat4 lightMatrix, inverseCamera;
 uniform vec3 eye,forward;
 uniform vec3 towardsSun;
-uniform float twilight;
+uniform float twilight,sunset;
 uniform vec4 hearths[4];
 void main(){
  vec4 farP=inverseCamera*vec4(coord*2.-1.,1.,1.);
@@ -66,6 +67,15 @@ void main(){
  float angle=dot(ray,towardsSun);
  float glow=sum*stepSize*(.0041+.008*pow(max(0.,angle),2.));
  vec3 haze=mix(vec3(1.,.84,.55),vec3(.207,.468,.817),twilight)*glow;
+ if(sunset>.5){
+    haze*=vec3(.593,.524,.671);
+    for(int i=0;i<4;i++){
+       vec3 d=hearths[i].xyz-eye;
+       float t=dot(ray,d);
+       float fog=exp(-1.436*length(d-t*ray))*smoothstep(t-.91,t+.71,opaque);
+       haze+=hearths[i].w*vec3(.193,.054,.013)*fog*step(.1,t);
+    }
+ }
  if(twilight>.5){
    // A line integral through airborne ice crystals, bounded by the nearest
    // opaque surface. The lamp halos cannot shine through the shell.
@@ -81,7 +91,7 @@ void main(){
  }
  // Restrict lake mist to a shallow layer above the waves. Rays terminate
  // at scene depth, so a wisp behind the boat never softens its silhouette.
- if(autumn+twilight>.5&&ray.y<-.003){
+ if(autumn+twilight+sunset>.5&&ray.y<-.003){
    float enter=max(0.,(eye.y-1.49)/-ray.y);
    float leave=min(opaque,(eye.y-.016)/-ray.y);
    float stride=clamp(leave-enter,0.,19.)/6.;
@@ -141,7 +151,7 @@ uniform sampler2D image,light,weatherNoise,exterior,bloom,defocus;
 uniform float exteriorWeight;
 uniform bool miniature;
 uniform float footprint;
-uniform float afternoon,twilight,polarLight,autumn;
+uniform float afternoon,twilight,polarLight,autumn,sunset;
 uniform mat4 inverseCamera;
 uniform vec2 size;
 uniform float focus;
@@ -185,7 +195,7 @@ void main(){
    vec2 delta=dir*pixel;
    float diff=z-distanceAt(coord+delta*(1.35+f*f*19.)*min(2.,22./z));
    occ+=smoothstep(.018,.132,diff)*(1.-smoothstep(.12,1.1,diff));
-   if(autumn+twilight<.5){
+   if(autumn+twilight+sunset<.5){
      vec3 c=texture2D(image,coord+delta*(1.+30.*f*f)).rgb;
      halo+=min(c,vec3(2.))*smoothstep(.68,1.65,max(c.r,c.g));
      soft+=texture2D(image,coord+delta*(.65+f*lens)).rgb;
@@ -195,7 +205,7 @@ void main(){
  halo*=ratio;occ*=ratio;
  vec3 color=mix(original,soft/float(LENS_SAMPLES),.165+.82*blur);
  color=mix(color,vec3(.01,.023,.024),.74*smoothstep(25.,44.,z-focus)*(1.-autumn));
- if(autumn+twilight>.5){
+ if(autumn+twilight+sunset>.5){
    float falloff=.092+.877*blur;
    vec3 blurred=blur<.107?textureLod(defocus,coord,0.).rgb:bokeh(max(1.05,lens*.764));
    color=mix(original,blurred,falloff);
@@ -219,6 +229,13 @@ void main(){
     color+=vec3(.0013,.0042,.0061)*(1.-smoothstep(.021,.124,l));
     farShore=veil;
  }
+ if(sunset>.5){
+   farShore=smoothstep(5.,29.,z-focus);
+   float l=dot(color,vec3(.226,.683,.091));
+   vec3 shadows=vec3(.74,.963,1.09);
+   color*=mix(shadows,vec3(1.083,.971,.904),smoothstep(.033,.216,l));
+   color+=vec3(.002,.006,.014)*(1.-smoothstep(.013,.103,l));
+ }
  farShore=max(farShore,autumn*smoothstep(4.,15.,z-focus));
  color*=max(.31,1.-(.072+autumn*.016)*occ*(1.-farShore));
  if(exteriorWeight>0.){
@@ -228,7 +245,7 @@ void main(){
    float amount=exteriorWeight*smoothstep(.004,.061,diff)*(1.-farShore);
    color=mix(color,outside,amount);
  }
- if(autumn+twilight>.5){
+ if(autumn+twilight+sunset>.5){
     float scale=clamp(min(size.x,size.y)/1000.,.43,2.25);
     vec3 glow=textureLod(bloom,coord,max(0.,log2(2.29*scale))).rgb*.094+gather(bloom,11.8*scale)*.125
              +gather(bloom,29.4*scale)*.194+gather(bloom,68.2*scale)*.219;
@@ -249,7 +266,7 @@ void main(){
  color=color*(1.25+.104*color)/(1.+.82*color);
  float luminance=dot(color,vec3(.21,.72,.07));
  color=mix(vec3(luminance),color,.94+.058*afternoon-.014*autumn);
- if(autumn+twilight>.5){
+ if(autumn+twilight+sunset>.5){
    // Retain colour and detail in the brightest illuminated fibres.
    vec3 high=max(vec3(0.),color-.806);
    color-=high*high/(.194+high);
@@ -316,6 +333,7 @@ export function finish(
     afternoon,
     autumn,
     twilight,
+    sunset,
     polarLight,
     hearths,
     weatherNoise: { value: noiseMap },
@@ -377,7 +395,8 @@ export function finish(
       renderer.getDrawingBufferSize(uniforms.size.value)
       const { x, y } = uniforms.size.value
       target.setSize(x, y)
-      if (autumn.value || twilight.value) glow.setSize(Math.ceil(x / 2), Math.ceil(y / 2))
+      if (autumn.value || twilight.value || sunset.value)
+        glow.setSize(Math.ceil(x / 2), Math.ceil(y / 2))
       const scale = software ? 5 : 3
       haze.setSize(Math.ceil(x / scale), Math.ceil(y / scale))
       uniforms.focus.value = range
@@ -391,7 +410,7 @@ export function finish(
         camera.matrixWorld,
         camera.projectionMatrixInverse,
       )
-      if (autumn.value || twilight.value) {
+      if (autumn.value || twilight.value || sunset.value) {
         renderer.setRenderTarget(glow)
         renderer.render(diffusion, flat)
       }

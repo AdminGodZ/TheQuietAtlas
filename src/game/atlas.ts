@@ -1,3 +1,4 @@
+import * as velvet from '../levels/velvet-tide/rules'
 import * as winter from '../levels/winter-quarters/rules'
 import * as blossom from '../levels/blossom-line/rules'
 import type { Level, World } from './types'
@@ -56,6 +57,22 @@ export const levels: readonly Level[] = [
       { id: 'works', label: 'Clockworks' },
     ],
     load: async () => (await import('../levels/winter-quarters/island')).load(),
+  },
+  {
+    id: 'velvet-tide',
+    name: 'The Velvet Tide',
+    valid: velvet.valid,
+    solved: velvet.solved,
+    controls: velvet.controls,
+    views: [
+      { id: 'stage', label: 'Stage' },
+      { id: 'quay', label: 'Landing' },
+      { id: 'wheel', label: 'Paddle wheel' },
+      { id: 'loft', label: 'Catwalk' },
+      { id: 'back', label: 'Backstage' },
+      { id: 'salon', label: 'Music room' },
+    ],
+    load: async () => (await import('../levels/velvet-tide/island')).load(),
   },
 ]
 

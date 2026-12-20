@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { skyTime, firelight, autumn, afternoon, twilight, polarLight } from './materials'
+import { skyTime, firelight, autumn, afternoon, sunset, twilight, polarLight } from './materials'
 import { finish } from './finish'
 import { mat, v } from './craft'
 import { weather } from './weather'
@@ -76,11 +76,12 @@ export function makeStage(sound: Soundscape) {
   function light(style: Island['light']) {
     const soft = style === 'afternoon',
       winter = style === 'twilight'
+    sunset.value = style === 'sunset' ? 1 : 0
     twilight.value = winter ? 1 : 0
     autumn.value = style === 'autumn' ? 1 : 0
     polarLight.value = 0
     afternoon.value = soft ? 1 : 0
-    const reach = winter ? 13.1 : soft ? 11 : 9
+    const reach = sunset.value ? 14.1 : winter ? 13.1 : soft ? 11 : 9
     sun.position.set(-8.8, 10, 3.1).multiplyScalar(soft ? 1.41 : 1)
     sun.intensity = soft ? 10.78 : 7.95
     sun.color.set(soft ? 0xffe5bc : 0xffeaca)
@@ -119,12 +120,26 @@ export function makeStage(sound: Soundscape) {
       sky.intensity = 0.84
       scene.fog = new T.FogExp2(0x385651, 0.00798)
     }
+    if (sunset.value) {
+      sun.position.set(-14.24, 13.6, 8.39)
+      sun.intensity = 5.42
+      sun.color.set(0xffcb95)
+      rim.position.set(9, 8, -9)
+      rim.intensity = 2.679
+      rim.color.set(0xffb692)
+      fill.color.set(0x9fbcf3)
+      fill.intensity = 1.128
+      sky.color.set(0xead9ff)
+      sky.groundColor.set(0x70a4be)
+      sky.intensity = 1.026
+      scene.fog = new T.FogExp2(0x816475, 0.006)
+    }
     Object.assign(sun.shadow.camera, {
       left: -reach,
       right: reach,
       bottom: -reach,
       top: reach,
-      far: winter ? 47 : soft ? 42 : 33,
+      far: sunset.value ? 48 : winter ? 47 : soft ? 42 : 33,
     })
     sun.shadow.camera.updateProjectionMatrix()
   }

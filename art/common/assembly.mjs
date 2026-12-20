@@ -24,6 +24,7 @@ export async function assemble(level, model, visit, still = true) {
     const build = makeIsland((host) => ({
       piece(name, parent = host) {
         const model = source.getObjectByName(name).clone(true)
+        model.userData.prefab = true
         parent.add(model)
         return model
       },
