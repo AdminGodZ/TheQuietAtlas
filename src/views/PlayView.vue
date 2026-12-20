@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { CameraMove } from '../game/types'
 import { useReturn } from '../game/useReturn'
 import { onMounted, computed, ref, nextTick } from 'vue'
 import { useRoute } from 'vue-router'
@@ -23,14 +24,15 @@ const homeButton = ref<HTMLButtonElement>(),
   winButton = ref<HTMLButtonElement>()
 onMounted(() => homeButton.value?.focus({ preventScroll: true }))
 const stop = ref<HTMLButtonElement>()
-function tour() {
-  if (!stage.value?.cinematic || profile.still) return
-  touring.value = true
-  stage.value.startTour(() => {
+const moveName = ref<CameraMove>('tour')
+function tour(move: CameraMove) {
+  if (!stage.value || profile.still) return
+  moveName.value = move
+  touring.value = stage.value.startTour(() => {
     touring.value = false
     if (!solved.value) nextTick(() => homeButton.value?.focus({ preventScroll: true }))
-  })
-  nextTick(() => stop.value?.focus({ preventScroll: true }))
+  }, move)
+  if (touring.value) nextTick(() => stop.value?.focus({ preventScroll: true }))
 }
 function save(next: string, done: boolean) {
   if (done) stage.value?.stopTour()
@@ -59,7 +61,7 @@ function restart() {
       v-if="touring"
       id="leave-tour"
       ref="stop"
-      aria-label="End scenic tour"
+      :aria-label="moveName === 'orbit' ? 'End slow orbit' : 'End scenic tour'"
       @click="stage?.stopTour()"
       @wheel.prevent="stage?.stopTour()"
     >
@@ -122,6 +124,7 @@ function restart() {
       v-if="ready && level.views && !solved && !touring"
       :views="level.views"
       :cinematic="!profile.still && !!stage?.cinematic"
+      :orbit="!profile.still && !!stage?.hasOrbit"
       @tour="tour"
     />
     <div v-if="solved" id="discovery" role="status">

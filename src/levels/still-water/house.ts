@@ -22,7 +22,7 @@ export function house(parts: Models) {
       i,
     )
     replace(part, 'Silk', light)
-    const flare = radiance(part as T.Group, [0, 0, 0.243], 2.34, 0xff9134, 0.46)
+    const flare = radiance(part as T.Group, [0, 0, 0.365], 3.21, 0xff8826, 0.78)
     shutters.push(['A', 'B'].map((s) => part.getObjectByName('Shutter' + i + s)!))
     return { root: part, flare }
   })

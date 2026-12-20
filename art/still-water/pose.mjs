@@ -1,52 +1,13 @@
-// Use Vite's module loader in-process. No browser, listening socket, DOM
-// or second implementation of the procedural modelling code is needed.
-import { createServer } from 'vite'
 import * as T from 'three'
-import { geometry } from './geometry.mjs'
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-const folder = process.argv[2]
-const vite = await createServer({
-  configFile: false,
-  appType: 'custom',
-  logLevel: 'error',
-  server: { middlewareMode: true, hmr: false, watch: null },
-  optimizeDeps: { noDiscovery: true },
-})
+import { withIsland } from './assembly.mjs'
 
-try {
-  const { makeIsland } = await vite.ssrLoadModule('/src/levels/still-water/island.ts')
-  const { ready } = await vite.ssrLoadModule('/src/physics/world.ts')
-  const { WaveField } = await vite.ssrLoadModule('/src/physics/waves.ts')
-  const source = await geometry()
-  source.traverse((o) => (o.userData.authored = true))
-  await ready()
-  const root = new T.Group()
-  const build = makeIsland((host) => ({
-    piece(name) {
-      const model = source.getObjectByName(name).clone(true)
-      host.add(model)
-      return model
-    },
-    release() {},
-  }))
-  const stage = build({
-    root,
-    lake: new WaveField(),
-    camera: new T.Vector3(8, 10, 25),
-    target: new T.Vector3(),
-    still: true,
-  })
-  stage.open('')
-  stage.animate(0, 0)
-  root.updateMatrixWorld(true)
-  save(root)
-  stage.dispose()
-} finally {
-  await vite.close()
-}
+const folder = process.argv[2]
+await withIsland(save)
 
 function save(root) {
+  root.getObjectByName('Workshop furnishings').visible = true
   const pose = {},
     surfaces = []
   const v = new T.Vector3(),

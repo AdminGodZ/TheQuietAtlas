@@ -2,9 +2,10 @@
 import { ref, onBeforeUnmount, onMounted } from 'vue'
 import { stage, sound } from '../game/session'
 import Icon from './Icon.vue'
+import type { CameraMove } from '../game/types'
 
-defineProps<{ views: { id: string; label: string }[]; cinematic: boolean }>()
-const emit = defineEmits<{ tour: [] }>()
+defineProps<{ views: { id: string; label: string }[]; cinematic: boolean; orbit: boolean }>()
+const emit = defineEmits<{ tour: [move: CameraMove] }>()
 const root = ref<HTMLElement>()
 const trigger = ref<HTMLButtonElement>()
 const open = ref(false)
@@ -24,9 +25,9 @@ function escape(event: KeyboardEvent) {
     trigger.value?.focus({ preventScroll: true })
   }
 }
-function tour() {
+function tour(move: CameraMove) {
   open.value = false
-  emit('tour')
+  emit('tour', move)
 }
 function toggle() {
   open.value = !open.value
@@ -63,7 +64,15 @@ onBeforeUnmount(() => {
         <Icon name="diamond" />{{ view.label }}
       </button>
       <button class="overview" @click="select()"><Icon name="crosshair" />Overview</button>
-      <button v-if="cinematic" id="tour" @click="tour">
+      <button v-if="orbit" id="orbit" @click="tour('orbit')">
+        <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
+          <ellipse cx="12" cy="12" rx="10" ry="5.2" transform="rotate(-28 12 12)" />
+          <circle cx="12" cy="12" r="2.15" fill="currentColor" stroke="none" />
+          <path d="m16.4 2.9 4.1 1.7-1.9 4.1" />
+        </svg>
+        Slow orbit
+      </button>
+      <button v-if="cinematic" id="tour" @click="tour('tour')">
         <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
           <circle cx="12" cy="12" r="9.5" />
           <path d="M10 8.4v7.2l5-3.6z" fill="currentColor" />

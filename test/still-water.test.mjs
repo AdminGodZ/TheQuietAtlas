@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { webkit } from 'playwright'
-import { PerspectiveCamera, Vector3 } from 'three'
+import { Matrix4, PerspectiveCamera, Vector3 } from 'three'
+import { withIsland } from '../art/still-water/assembly.mjs'
 import { serve, isLocalAsset } from './site.mjs'
-import { opening, shots, tour } from '../src/levels/still-water/tour.ts'
+import { opening, shots, tour, orbit, orbitDuration } from '../src/levels/still-water/tour.ts'
 import { cameraClearance } from '../src/levels/still-water/camera.ts'
 
 function lensFor(aspect) {
@@ -54,6 +55,93 @@ test('The entire camera path clears the island and returns to the opening compos
   assert.ok(eye.y > 4.8)
 })
 
+test('The slow orbit repeats smoothly and frames the maple, vane, boat and buoy', async () => {
+  await withIsland((root) => {
+    const canopy = root
+      .getObjectByName('MountainMaple')
+      .children.find((o) => o.isInstancedMesh && o.material.colorWrite)
+    const landmarks = []
+    const m = new Matrix4()
+    for (let i = 0; i < canopy.count; i += 8) {
+      canopy.getMatrixAt(i, m)
+      landmarks.push(new Vector3().setFromMatrixPosition(m).applyMatrix4(canopy.matrixWorld))
+    }
+    for (const name of ['Skiff', 'Koi']) {
+      root.getObjectByName(name).traverse((o) => {
+        if (!o.isMesh) return
+        const p = o.geometry.attributes.position
+        for (let j = 0; j < p.count; j += 8)
+          landmarks.push(new Vector3().fromBufferAttribute(p, j).applyMatrix4(o.matrixWorld))
+      })
+    }
+    landmarks.push(new Vector3(6.35, -0.251, 4.883))
+    const cursor = new Vector3()
+    for (const aspect of [1920 / 804, 16 / 9, 4 / 3, 1, 390 / 844]) {
+      const c = new PerspectiveCamera(
+        (2 * Math.atan(lensFor(aspect)) * 180) / Math.PI,
+        aspect,
+        0.08,
+        155,
+      )
+      const position = (t) => cameraPosition(orbit(t), aspect)
+      assert.ok(position(0).distanceTo(position(orbitDuration)) < 1e-8)
+      const from = position(orbitDuration).sub(position(orbitDuration - 0.001))
+      const to = position(0.001).sub(position(0))
+      assert.ok(from.distanceTo(to) < 0.00001)
+      for (let n = 0; n < 60; n++) {
+        const pose = orbit((n * orbitDuration) / 60)
+        c.position.copy(cameraPosition(pose, aspect))
+        c.lookAt(...pose.target)
+        c.updateMatrixWorld()
+        for (const p of landmarks) {
+          cursor.copy(p).project(c)
+          assert.ok(Math.max(Math.abs(cursor.x), Math.abs(cursor.y)) < 0.99)
+        }
+      }
+    }
+  })
+})
+
+test('Airborne leaves keep crossing the eaves as earlier leaves settle, including after a gust', async () => {
+  await withIsland((root, island) => {
+    const mesh = root.getObjectByName('Loose leaves')
+    const m = new Matrix4(),
+      p = new Vector3()
+    const previous = new Float32Array(mesh.count)
+    let airborne = 0,
+      maximum = 0,
+      belowWaterline = 0
+    for (let frame = 0; frame < 3 * 120; frame++) {
+      const t = frame / 10
+      if (frame === 120) island.hit('maple', new Vector3())
+      island.animate(t, 0.1)
+      airborne = 0
+      let crossing = 0
+      for (let j = 0; j < mesh.count; j++) {
+        mesh.getMatrixAt(j, m)
+        p.setFromMatrixPosition(m)
+        // A floating leaf must survive the troughs below mean lake level.
+        if (p.y < -0.009 && m.getMaxScaleOnAxis() > 0.043) belowWaterline++
+        const falling = p.y < previous[j] - 0.01
+        previous[j] = p.y
+        if (m.getMaxScaleOnAxis() < 0.043 || p.y < 0.18 || !falling) continue
+        airborne++
+        // Leaves clear of the roof, in front of the island, within the
+        // opening composition. Do not count the leaves on the water.
+        if (p.z > 2.88 && p.z < 8.75 && p.x > -7.8 && p.x < 7.8 && p.y > 0.54) crossing++
+      }
+      if (frame > 0) assert.ok(crossing >= 10, 'Leaf flow stopped at ' + t)
+      if (frame > 120 && frame < 145) maximum = Math.max(airborne, maximum)
+    }
+    assert.ok(belowWaterline > 0, 'Floating leaves vanished in the trough of a wave')
+    assert.ok(maximum > airborne + 20, 'The tree should release an extra shower on demand')
+    island.hit('house', new Vector3())
+    assert.equal(mesh.visible, false)
+    island.overview()
+    assert.equal(mesh.visible, true)
+  }, false)
+})
+
 async function open(t, reduced) {
   const url = await serve(t)
   const browser = await webkit.launch()
@@ -98,6 +186,7 @@ test('Direct grabs, the cutaway, drawer travel and phone inspection stay separat
     [],
   )
   assert.equal(await page.locator('#tour').count(), 0)
+  assert.equal(await page.locator('#orbit').count(), 0)
   async function dragAt(pos, view, dx, dy) {
     const [x, y] = project(pos, page.viewportSize(), view)
     await page.mouse.move(x, y)
@@ -153,6 +242,12 @@ test('Direct grabs, the cutaway, drawer travel and phone inspection stay separat
 test('The field recording is opt-in and navigation does not duplicate its audio or the model', async (t) => {
   const { page, requests, inspect } = await open(t, false)
   assert.ok(!requests.some((x) => x.endsWith('.mp3')))
+  await page.click('.trigger')
+  await page.click('#orbit')
+  await page.locator('#leave-tour').waitFor()
+  await page.keyboard.press('Escape')
+  await page.locator('.trigger').waitFor()
+  assert.equal(await page.locator('#instruments [aria-pressed=true]').count(), 0)
   await Promise.all([
     page.waitForResponse((r) => r.url().endsWith('.mp3') && r.status() === 200),
     page.click('#sound'),

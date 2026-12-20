@@ -8,20 +8,22 @@ import type { Harbor } from './simulation'
 import dims from './dimensions.json' with { type: 'json' }
 
 export function workshop(parts: Models, root: T.Group) {
-  const studio = parts.piece('Workshop')
-  const alcove = parts.piece('Alcove')
-  const moon = almanac(root)
+  const contents = new T.Group()
+  contents.name = 'Workshop furnishings'
+  root.add(contents)
+  const piece = (name: string) => parts.piece(name, contents)
+  const studio = piece('Workshop')
+  const alcove = piece('Alcove')
+  const moon = almanac(contents)
   steam(studio)
-  parts.piece('CabinetL')
-  parts.piece('CabinetR')
+  piece('CabinetL')
+  piece('CabinetR')
   const drawers = Array.from({ length: 4 }, (_, i) =>
-    action(parts.piece('Drawer' + i), 'drawer-' + i, 'Cabinet drawer'),
+    action(piece('Drawer' + i), 'drawer-' + i, 'Cabinet drawer'),
   )
-  const pot = action(parts.piece('Teapot'), 'tea', 'Teapot')
-  action(parts.piece('Cradle'), 'bob-0', 'Cradle')
-  const balls = Array.from({ length: 5 }, (_, i) =>
-    action(parts.piece('Pendulum'), 'bob-' + i, 'Pendulum'),
-  )
+  const pot = action(piece('Teapot'), 'tea', 'Teapot')
+  action(piece('Cradle'), 'bob-0', 'Cradle')
+  const balls = Array.from({ length: 5 }, (_, i) => action(piece('Pendulum'), 'bob-' + i, 'Pendulum'))
   const cords = new T.InstancedMesh(
     new T.CylinderGeometry(0.0057, 0.0057, 1, 5),
     new T.MeshStandardMaterial({ color: 0xecc482, metalness: 0.5, roughness: 0.36 }),
@@ -30,7 +32,7 @@ export function workshop(parts: Models, root: T.Group) {
   cords.name = 'Suspension wires'
   cords.raycast = () => {}
   cords.frustumCulled = false
-  root.add(cords)
+  contents.add(cords)
   const { pivot, length, spacing } = dims.cradle
   const axis = v(0, 1, 0),
     temp = new T.Object3D()
@@ -40,6 +42,7 @@ export function workshop(parts: Models, root: T.Group) {
   const glimmer = radiance(alcove as T.Group, [0, 1.711, -1.315], 1.8, 0xffab35, 0.647)
   // Only the bob ends move. The overhead suspension pins stay on the rail.
   return {
+    contents,
     alcove,
     almanac: moon.frame,
     draw(sim: Harbor, lit: boolean, t: number) {

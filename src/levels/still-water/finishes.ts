@@ -126,7 +126,7 @@ export function ricePaper(center: T.Vector3, tangent: T.Vector3, seed: number) {
       vec2 d=p-vec2(.092*sin(seed*18.33+clock*.493),-.083);
       float glow=exp(-dot(d,d)*6.345);
       float trim=smoothstep(.317,.53,max(abs(p.x),abs(p.y)));
-      vec3 paper=mix(vec3(.494,.079,.007),vec3(4.822,1.491,.303),glow);
+      vec3 paper=mix(vec3(.695,.139,.018),vec3(3.565,1.206,.227),glow);
       gl_FragColor=vec4(paper*pulse*(.623+.307*straw.g+.429*straw.r)*(1.-.423*trim),1.);
       #include <colorspace_fragment>
     }`,
@@ -163,7 +163,7 @@ export function lightByVertex(root: T.Group) {
            #include <color_vertex>
            vec3 wn=normalize(transformDirectionByInverseViewMatrix(normalMatrix*normal,viewMatrix));
            vec3 p=(modelMatrix*vec4(position,1.)).xyz;
-           vec3 key=normalize(vec3(-10.85,11.7,-3.76));
+           vec3 key=normalize(vec3(-10.296,11.7,3.627));
            float sun=max(0.,dot(wn,key));
            float sky=clamp(wn.y*.32+.68,.32,1.);
            vec3 rim=normalize(vec3(5.,6.,-8.));

@@ -1,11 +1,11 @@
 import { cameraPath } from '../../world/path.ts'
 import type { Framing } from '../../game/types'
 export const opening: Framing = {
-  target: [-0.429, 2.749, 0.371],
-  width: 20.45,
-  height: 13.37,
-  pitch: 0.315,
-  yaw: 0.309,
+  target: [-0.58, 2.516, 0.38],
+  width: 19.64,
+  height: 13.87,
+  pitch: 0.378,
+  yaw: 0.369,
   distance: 28,
 }
 export const shots: Record<string, Framing> = {
@@ -16,6 +16,27 @@ export const shots: Record<string, Framing> = {
   mill: { target: [4.044, 1.574, -0.54], width: 6.951, height: 5.611, pitch: 0.294, yaw: 1.475 },
   garden: { target: [-5.282, 3.88, -0.24], width: 9.573, height: 10.315, pitch: 0.199, yaw: -0.776 },
 }
+// A continuous 12-second arc around the whole island. The camera and
+// its first derivative agree at the join. The world keeps its own clock.
+export const orbitDuration = 12
+export function orbit(seconds: number): Framing {
+  const phase = (2 * Math.PI * seconds) / orbitDuration
+  const drift = Math.sin(phase),
+    rise = (1 - Math.cos(phase)) * 0.5
+  return {
+    ...opening,
+    yaw: opening.yaw + 0.219 * drift,
+    pitch: opening.pitch + 0.054 * rise + 0.023 * drift,
+    width: opening.width * (1 + 0.032 * drift + 0.029 * rise),
+    height: opening.height * (1 + 0.056 * drift + 0.057 * rise),
+    target: [
+      opening.target[0] + 0.117 * drift,
+      opening.target[1] + 0.022 * rise,
+      opening.target[2] + 0.102 * rise,
+    ],
+  }
+}
+
 // Travel up from the water, cross the canopy and descend the east bank.
 // Every beat uses the same camera and perspective as free exploration.
 const glide = cameraPath(

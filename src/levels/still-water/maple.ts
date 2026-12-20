@@ -57,12 +57,13 @@ function blade() {
 }
 export const mapleLeaf = blade()
 export const fallTints = [
-  0xc63507, 0xed5413, 0xad1f07, 0xe63216, 0xff8d0c, 0xbd210f, 0xffaa22, 0xb93b03, 0x962a08,
+  0xcb3707, 0xeb6516, 0x982109, 0xd9370e, 0xff921a, 0xc6200c, 0xffb830, 0xbf4204, 0x9e2e0d,
 ]
 
 export function crown(parts: Models, software = false) {
   const trunk = action(parts.piece('MountainMaple'), 'maple', 'Mountain maple')
   const random = sequence(8835)
+  const speck = sequence(5983)
   const h = new Craft(trunk, 'Forks and leaf stalks')
   const gust = { value: 0 }
   const pigment = new T.MeshStandardMaterial({
@@ -70,38 +71,65 @@ export function crown(parts: Models, software = false) {
     vertexColors: true,
     roughness: 0.785,
   })
-  // Sway in world coordinates after instancing, anchored to the woody stalk.
-  pigment.onBeforeCompile = (shader) => {
+  // Bend each leaf around its stem. The surface normal and
+  // shadow map use the same rotation, so the dapple on the roof moves too.
+  function flutter(shader: T.WebGLProgramParametersWithUniforms, lit: boolean) {
     shader.uniforms.seasonTime = skyTime
     shader.uniforms.gust = gust
     shader.vertexShader =
-      'uniform float seasonTime,gust; varying float exposure;\n' +
-      shader.vertexShader.replace(
-        '#include <begin_vertex>',
+      `
+      uniform float seasonTime,gust;
+      ${lit ? 'varying float exposure;' : ''}
+    ` +
+      shader.vertexShader
+        .replace(
+          'void main() {',
+          `
+      void main() {
+        vec3 pivot=instanceMatrix[3].xyz;
+        float wave=sin(1.873*seasonTime+1.206*pivot.x+.856*pivot.z);
+        float rapid=sin(4.71*seasonTime+2.111*pivot.z+3.051*pivot.y);
+        float angle=(.119+.356*gust)*(.78*wave+.426*rapid);
+        vec2 turn=vec2(cos(angle),sin(angle));
+        mat2 bank=mat2(turn.x,turn.y,-turn.y,turn.x);
+        ${lit ? `exposure=.5+.412*sin(3.3*pivot.y+1.53*pivot.z+.652*pivot.x)+.083*wave;` : ''}
+    `,
+        )
+        .replace(
+          '#include <begin_vertex>',
+          `
+        #include <begin_vertex>
+        transformed.yz=bank*(position.yz+vec2(0.,.49))-vec2(0.,.49);
+        transformed.x+=(.036+.093*gust)*wave*(position.z+.49);
+    `,
+        )
+    if (lit)
+      shader.vertexShader = shader.vertexShader.replace(
+        '#include <beginnormal_vertex>',
         `
-    #include <begin_vertex>
-    vec3 pivot=instanceMatrix[3].xyz;
-    float flutter=sin(3.9*seasonTime+2.1*pivot.z+pivot.y)+.4*sin(7.3*seasonTime+3.14*pivot.x+pivot.z);
-    float sweep=(.038+gust*.251)*sin(2.365*seasonTime+1.46*pivot.x+1.53*pivot.y);
-    float bend=(.044+.386*gust)*flutter;
-    transformed.y+=bend*(position.z+.49);
-    transformed.x+=sweep;
-    exposure=.5+.46*sin(3.3*pivot.y+1.53*pivot.z+.652*pivot.x)+.048*flutter;
-   `,
+        #include <beginnormal_vertex>
+        objectNormal.yz=bank*objectNormal.yz;
+    `,
       )
+  }
+  pigment.onBeforeCompile = (shader) => {
+    flutter(shader, true)
     shader.fragmentShader =
       'varying float exposure;\n' +
       shader.fragmentShader.replace(
         '#include <opaque_fragment>',
         `
-     vec3 glow=diffuseColor.rgb*vec3(1.52,1.077,.725)*(.21+.604*exposure);
-     outgoingLight+=glow;
-     #include <opaque_fragment>
-   `,
+      vec3 glow=diffuseColor.rgb*vec3(1.06,.84,.624)*(.19+.534*exposure);
+      outgoingLight+=glow;
+      #include <opaque_fragment>
+    `,
       )
   }
+  const shadow = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking, side: T.DoubleSide })
+  shadow.onBeforeCompile = (shader) => flutter(shader, false)
   const siblings = software ? 3 : 9
   const leaves = new T.InstancedMesh(mapleLeaf, pigment, boughs.length * 19 * 8 * siblings)
+  leaves.customDepthMaterial = shadow
   leaves.castShadow = leaves.receiveShadow = true
   leaves.raycast = () => {}
   const proxy = new T.InstancedMesh(
@@ -109,10 +137,13 @@ export function crown(parts: Models, software = false) {
     new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false, transparent: true }),
     420,
   )
+  const pigmentMix = new T.Color()
   const shade = new T.Color(),
     carrier = new T.Object3D()
   const sites: T.Vector3[] = []
-  let count = 0
+  trunk.updateWorldMatrix(true, false)
+  let count = 0,
+    clusters = 0
   for (const [index, limb] of boughs.entries()) {
     for (let i = 0; i < 19; i++) {
       const from = i % 4 === 0 ? 1 : 2
@@ -140,8 +171,7 @@ export function crown(parts: Models, software = false) {
       carrier.rotation.set(0, a, 0)
       carrier.scale.set(radius * 0.846, 0.243, radius * 0.812)
       carrier.updateMatrix()
-      proxy.setMatrixAt(sites.length, carrier.matrix)
-      sites.push(at.clone().add(trunk.position))
+      proxy.setMatrixAt(clusters++, carrier.matrix)
       const family = fallTints[Math.floor(random() * fallTints.length)]!
       for (let j = 0; j < 8; j++) {
         const offset = (tau * j) / 8 + 0.24 * random()
@@ -149,6 +179,7 @@ export function crown(parts: Models, software = false) {
         const tip = at
           .clone()
           .add(v(cos(offset) * span, (random() - 0.5) * 0.328 + 0.156 * span, sin(offset) * span))
+        sites.push(tip.clone().applyMatrix4(trunk.matrixWorld))
         const fork = at
           .clone()
           .lerp(tip, 0.435)
@@ -170,22 +201,26 @@ export function crown(parts: Models, software = false) {
           leaves.setMatrixAt(count, carrier.matrix)
           shade
             .set(k % 6 ? family : fallTints[Math.floor(random() * fallTints.length)]!)
-            .multiplyScalar(0.477 + 0.471 * random() + 0.16 * u)
+            .lerp(pigmentMix.set(speck() > 0.823 ? 0xffb125 : 0xa31d0b), speck() ** 3 * 0.613)
+            .multiplyScalar(0.396 + 0.582 * random() + 0.154 * u)
           leaves.setColorAt(count++, shade)
         }
       }
     }
   }
   leaves.count = count
-  proxy.count = sites.length
+  proxy.count = clusters
   trunk.add(leaves, proxy)
   h.build().traverse((n) => (n.raycast = () => {}))
   return {
     root: trunk,
+    twigs: h.root,
     sites,
+    dispose: () => shadow.dispose(),
     animate(time: number, wind: number) {
       gust.value = wind
-      h.root.rotation.z = 0.00297 * wind * sin(3.901 * time)
+      const sway = 0.00291 * wind * sin(2.105 * time)
+      h.root.rotation.z = leaves.rotation.z = proxy.rotation.z = sway
     },
   }
 }

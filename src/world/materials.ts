@@ -61,14 +61,14 @@ export const firelight = {
   value: Array.from({ length: 6 }, () => new T.Vector4()),
 }
 export const cloudBreak = `
-vec2 beamPlane(vec3 p){return p.xz+vec2(.92735,.32137)*p.y;}
+vec2 beamPlane(vec3 p){return p.xz+vec2(.88,-.31)*p.y;}
 float canopyLight(vec2 p,sampler2D wind,float t) {
    vec2 q=(p+vec2(.067*sin(.19*t),.082*cos(.235*t)));
    vec2 sky=textureLod(wind,q*.055+vec2(.173,.66),1.).rg;
    float fine=textureLod(wind,q*vec2(.172,.114),.5).g;
    float slit=smoothstep(.348,.657,sky.r*.56+.242*sky.g+.242*fine);
-   float clear=exp(-.088*dot(p-vec2(-1.61,3.1),p-vec2(-1.61,3.1)));
-   return .31+.61*slit+clear*(.416+.383*slit);
+   float clear=exp(-.088*dot(p-vec2(-.67,.63),p-vec2(-.67,.63)));
+   return .282+.752*slit+clear*(.229+.251*slit);
 }
 `
 export const skyPattern = `

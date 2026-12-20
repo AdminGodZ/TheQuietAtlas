@@ -183,20 +183,29 @@ void main(){
  color+=.18*vec3(.35,.6,.65)*(1.-smoothstep(.0,.009,strip))*max(0.,sin(time+24.*strip)+wave);
  if(autumn>.5){
    float horizon=smoothstep(7.,34.,radial);
-   vec3 deep=mix(vec3(.005,.023,.033),vec3(.016,.049,.089),horizon);
+   // Preserve the hull and reflected canopy near the quay. The far shore
+   // spreads out in the rougher water across the open lake.
+   float bay=smoothstep(6.72,13.54,radial);
+   vec2 blur=vec2(.0045,.0078)*bay;
+   vec3 reflectionBlur=texture2D(reflection,clamp(coord+blur,.001,.999)).rgb+
+                       texture2D(reflection,clamp(coord-blur,.001,.999)).rgb+
+                       texture2D(reflection,clamp(coord+vec2(-blur.x,blur.y),.001,.999)).rgb+
+                       texture2D(reflection,clamp(coord+vec2(blur.x,-blur.y),.001,.999)).rgb;
+   mirrored=mix(mirrored,.25*reflectionBlur,bay*.786);
+   vec3 deep=mix(vec3(.004,.016,.017),vec3(.008,.021,.022),horizon);
    float flakes=noise(p*vec2(17.,63.)+time*.37);
    float dawn=exp(-.021*pow(abs(p.x+.516*p.y+6.01),2.));
    float facing=pow(1.-clamp(eye.y/range,0.,1.),3.);
    float shore=smoothstep(-.014,.338,edge);
-   vec3 sky=mix(vec3(.016,.053,.068),vec3(.116,.22,.286),.46+wave*.29);
-   vec3 reflectionColor=mix(mirrored*vec3(.871,.942,.978),sky,.075+.418*horizon);
-   color=mix(deep,reflectionColor,.278+.336*facing)*(.616+.384*shore);
-   color+=vec3(.145,.216,.267)*(.039+.22*facing)*(wave+.18*ripple+.32);
-   color+=vec3(.324,.212,.112)*dawn*(.038+pow(max(0.,wave+.24*flakes),4.)*1.78);
+   vec3 sky=mix(vec3(.009,.028,.031),vec3(.04,.079,.093),.46+wave*.29);
+   vec3 reflectionColor=mix(mirrored*vec3(.871,.942,.978),sky,.036+.435*bay+.188*horizon);
+   color=mix(deep,reflectionColor,.376+.364*facing)*(.616+.384*shore);
+   color+=vec3(.116,.183,.181)*(.042+.134*facing)*(wave+.18*ripple+.32);
+   color+=vec3(.211,.173,.104)*dawn*(.024+pow(max(0.,wave+.24*flakes),4.)*1.21);
    color+=vec3(.237,.437,.46)*(.132*abs(ripple)+foam*.179*flakes);
-   color=mix(color,vec3(.044,.107,.172),.381*horizon);
-   color+=vec3(.038,.106,.152)*smoothstep(9.,24.,radial)*smoothstep(.33,.87,noise(p*vec2(.062,.21)+vec2(time*.013,0.)));
-   color=mix(color,vec3(.021,.055,.088),smoothstep(17.,26.,radial));
+   color=mix(color,vec3(.009,.026,.028),.622*horizon);
+   color+=vec3(.011,.021,.021)*smoothstep(7.,19.,radial)*smoothstep(.33,.87,noise(p*vec2(.062,.21)+vec2(time*.013,0.)));
+   color=mix(color,vec3(.014,.028,.029),smoothstep(16.,23.,radial));
  }
  for(int i=0;i<3;i++){
   vec2 delta=p-vec2(clues[i],3.29);

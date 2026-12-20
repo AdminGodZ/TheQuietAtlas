@@ -4,7 +4,6 @@ import { skyTime, cloudBreak } from '../../world/materials'
 import { SurfaceField } from '../../world/surface'
 import { g, step } from '../../world/motion'
 import { type WaveField } from '../../physics/waves'
-import { mapleLeaf, fallTints } from './maple'
 import type { Harbor } from './simulation'
 import dimensions from './dimensions.json' with { type: 'json' }
 
@@ -187,134 +186,6 @@ export function lilies(parent: T.Group, water: WaveField, land: SurfaceField) {
   }
 }
 
-export function leafFall(parent: T.Group, sites: T.Vector3[], surface: SurfaceField, water: WaveField) {
-  const rand = sequence(3628),
-    count = 202,
-    ambient = 86
-  const mesh = new T.InstancedMesh(mapleLeaf, mat.leaf, count)
-  mesh.name = 'Loose leaves'
-  const leaves = Array.from({ length: count }, (_, i) => {
-    mesh.setColorAt(i, new T.Color(fallTints[i % 9]!))
-    return {
-      position: v(),
-      velocity: v(),
-      phase: rand() * tau,
-      speed: 1.104 + rand() * 0.617,
-      age: 0,
-      end: 0,
-      wet: false,
-      scale: 0.054 + rand() * 0.099,
-    }
-  })
-  function spawn(i: number, scatter = false) {
-    const a = leaves[i]!,
-      origin = sites[Math.floor(rand() * sites.length)]!
-    a.position.copy(origin)
-    a.velocity.set(0.292 + rand() * 0.919, -0.182, rand() * 0.61)
-    a.end = 0
-    a.wet = false
-    a.age = scatter ? rand() * 3.838 : 0
-    a.position.x += a.age * 0.753
-    a.position.y -= a.age * 1.271
-    a.position.z += a.age * 0.704
-    if (scatter && a.position.y <= surface.sample(a.position.x, a.position.z) + 0.137)
-      a.position.copy(origin)
-  }
-  mesh.frustumCulled = false
-  mesh.raycast = () => {}
-  parent.add(mesh)
-  const d = v(),
-    dummy = new T.Object3D()
-  return {
-    mesh,
-    reset() {
-      for (let i = 0; i < count; i++) {
-        if (i < ambient) spawn(i, true)
-        else leaves[i]!.age = -1
-      }
-    },
-    release() {
-      for (let i = ambient; i < count; i++) spawn(i)
-    },
-    advance(sim: Harbor, wind: number) {
-      const time = sim.physics.time
-      function top(p: T.Vector3) {
-        const fixed = surface.sample(p.x, p.z)
-        if (
-          (p.x > 3.524 && p.x < 8.997 && p.z > -2.26 && p.z < 6.126) ||
-          (p.y > 4 && p.x > 2.16 && p.x < 4.091 && Math.abs(p.z) < 0.986) ||
-          (p.y < 2.73 && p.x < -3 && p.x > -4.57 && p.z > 2.294 && p.z < 2.845)
-        ) {
-          return Math.max(fixed, sim.physics.surface(p.x, p.z))
-        }
-        return fixed
-      }
-      for (let i = 0; i < count; i++) {
-        const a = leaves[i]!
-        if (a.age < 0) continue
-        const p = a.position
-        a.age += step
-        if (a.end > 0) {
-          if (a.wet) {
-            p.x += step * (0.093 + 0.077 * cos(a.phase + time))
-            p.z += step * (0.043 + 0.066 * sin(0.426 * time + a.phase))
-            const lake = water.height(p.x, p.z)
-            if (top(p) > lake + 0.018) a.end = Math.min(a.end, a.age + 0.047)
-            p.y = lake + 0.014
-          }
-          if (a.age > a.end) {
-            if (i < ambient) spawn(i)
-            else a.age = -1
-          }
-          continue
-        }
-        const v = a.velocity,
-          t = a.phase + 3.314 * time
-        d.set(
-          0.819 + wind * 1.673 + 0.65 * cos(t) + 0.32 * sin(0.987 * time + 0.741 * p.z),
-          0.17 * cos(1.147 * p.x + time) + wind * 0.54,
-          0.57 + 0.614 * sin(t * 0.7) - 0.441 * cos(0.748 * time + p.x),
-        ).sub(v)
-        const drag = Math.min(0.929, (g * step * d.length()) / (a.speed * a.speed))
-        v.addScaledVector(d, drag)
-        v.y -= g * step
-        p.addScaledVector(v, step)
-        const land = top(p)
-        const high = land > 0.031 ? land : water.height(p.x, p.z)
-        if (p.y <= high + 0.027 + 0.235 * a.scale) {
-          if (high - p.y > 0.092) {
-            a.end = a.age + 0.001
-            continue
-          }
-          a.wet = land < 0.031
-          p.y = high + 0.022
-          a.end = a.age + (a.wet ? 3 + rand() * 6 : 0.146)
-          if (a.wet) water.strike(p.x, p.z, 0.072)
-        }
-        if (a.age > 14 || Math.abs(p.x) > 12) a.end = a.age + 0.1
-      }
-    },
-    draw(t: number) {
-      leaves.forEach((a, i) => {
-        dummy.position.copy(a.position)
-        const visible =
-          a.age < 0 ? 0 : Math.min(1, a.age * 4, a.end ? Math.max(0, (a.end - a.age) * 4) : 1)
-        dummy.scale.setScalar(visible * a.scale)
-        if (a.end) dummy.rotation.set(0.033, a.phase, 0.027)
-        else
-          dummy.rotation.set(
-            0.929 * cos(3.316 * t + a.phase),
-            t * 0.621 + a.phase,
-            0.718 * sin(4.321 * t + a.phase),
-          )
-        dummy.updateMatrix()
-        mesh.setMatrixAt(i, dummy.matrix)
-      })
-      mesh.instanceMatrix.needsUpdate = true
-    },
-  }
-}
-
 // Track immersion of each paddle. Droplets inherit tangential velocity, fall
 // under gravity and retire on contact with the same moving lake surface.
 export function millSpray(root: T.Group, water: WaveField) {
@@ -391,20 +262,20 @@ export function millSpray(root: T.Group, water: WaveField) {
   }
 }
 
-// Dust is brightest in the same opening in the canopy as the sun shafts.
-// Keep the longer firefly paths above the bank and away from mechanisms.
+// World-space fireflies over the reeds, and much finer dust that only
+// becomes visible when crossing an opening in the tree canopy.
 export function pollen(parent: T.Group, surface: SurfaceField) {
   const rand = sequence(9320)
   const sites: number[] = [],
     phase: number[] = []
-  for (let i = 0; i < 1580; i++) {
-    const warm = i < 52
-    const x = warm ? rand() * 19.1 - 9.55 : rand() * 14 - 10.25
-    const z = (rand() - 0.41) * 10.27
-    if (warm && x > 3.63 && z > -2.4 && z < 5.7) continue
-    const y = warm ? 0.357 + rand() ** 1.48 * 4.72 : 0.43 + rand() * 9.61
-    if (y < 0.26 + surface.sample(x, z)) continue
-    if (warm && Math.abs(x) < 3.86 && z > 1.6) continue
+  for (let i = 0; i < 2230; i++) {
+    const warm = i < 246
+    const x = warm ? rand() * 21.14 - 10.57 : rand() * 15 - 10.6
+    const z = (rand() - 0.445) * 14.82
+    const y = warm ? 0.41 + rand() ** 1.619 * 6.173 : 0.418 + rand() * 9.63
+    if (warm && x > 3.54 && z > -2.4 && z < 6.03 && y < (z < 1 ? 2.95 : 1.581)) continue
+    if (y < 0.36 + surface.sample(x, z)) continue
+    if (warm && Math.abs(x) < 4.95 && z > 1.6 && y < 1.66) continue
     if (Math.abs(x) < 4.5 && Math.abs(z) < 2.87 && y < 4.916) continue
     sites.push(x, y, z)
     phase.push(rand() * tau, rand(), warm ? 1 : 0)
@@ -427,28 +298,33 @@ export function pollen(parent: T.Group, surface: SurfaceField) {
     varying float lightness,firefly;
     void main(){
        firefly=phase.z;
-       float t=clock*(.491+.36*phase.y)+phase.x;
-       vec3 p=position+vec3(.24*sin(t),.163*cos(t*.736+phase.y*11.),.226*sin(t*.57-phase.x));
-       vec2 q=beamPlane(p)-vec2(-1.48,3.617);
-       float cone=exp(-.19*q.x*q.x-.52*q.y*q.y);
+       float t=clock*(.451+.51*phase.y)+phase.x;
+       vec3 p=position+vec3(.33*sin(t)+.081*sin(2.235*t),.218*cos(t*.736+phase.y*11.),
+                             .314*sin(t*.57-phase.x));
+       vec2 q=beamPlane(p)-vec2(-.42,.88);
+       float cone=exp(-.157*q.x*q.x-.176*q.y*q.y);
        vec4 eye=modelViewMatrix*vec4(p,1.);
-       float blink=.5+.5*cos(1.82*t+phase.x);
-       float dust=(.038+cone*1.394)*(.147+.98*blink);
-       lightness=mix(dust,.034+.856*pow(blink,4.),firefly);
+       float blink=.5+.5*cos(1.97*t+phase.x);
+       float dust=(.019+cone*1.17)*(.259+1.14*blink);
+       float shine=(.013+.96*blink*blink*blink)*(.53+.71*phase.y);
+       lightness=mix(dust,shine,firefly)*smoothstep(1.28,5.81,-eye.z);
        gl_Position=projectionMatrix*eye;
-       float scale=pixels*projectionMatrix[1][1]/max(4.,-eye.z);
-       gl_PointSize=clamp(mix(.006+.017*phase.y,.071+.106*phase.y,firefly)*scale,1.,38.);
+       float scale=pixels*projectionMatrix[1][1]/max(3.,-eye.z);
+       gl_PointSize=clamp(mix(.016+.016*phase.y,.052+.073*phase.y,firefly)*scale,1.24,26.);
     }`,
       fragmentShader: `
     varying float lightness,firefly;
     void main(){
        float d=length(gl_PointCoord-.5)*2.;
        float soft=pow(max(0.,1.-d),3.);
-       float core=exp(-d*d*118.);
-       gl_FragColor=vec4(1.65,1.178,.554,lightness*mix(soft,.414*soft+2.566*core,firefly));
+       float core=exp(-d*d*96.);
+       vec3 gold=vec3(1.73,1.03,.323);
+       vec3 light=mix(gold*soft*.831,gold*.644*soft+vec3(2.92,2.17,.933)*core,firefly);
+       gl_FragColor=vec4(light*lightness,1.);
     }`,
     }),
   )
+  mesh.name = 'Fireflies and drifting pollen'
   const size = new T.Vector2()
   mesh.onBeforeRender = (r) => {
     pixels.value = r.getDrawingBufferSize(size).y

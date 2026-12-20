@@ -28,10 +28,10 @@ export function valley(root: T.Group) {
      float c=texture2D(weatherNoise,p*vec2(3.,1.9)+wind).r;
      float w=texture2D(weatherNoise,p*vec2(8.,4.1)+wind*2.+.1*c).a;
      float sun=pow(max(0.,dot(d,normalize(vec3(-.78,.362,-.45)))),8.);
-     vec3 sky=mix(vec3(.054,.129,.186),vec3(.005,.025,.064),smoothstep(.016,.812,d.y));
-     vec3 edge=vec3(.291,.345,.382)*(.316+.58*c+.44*w);
+     vec3 sky=mix(vec3(.021,.052,.057),vec3(.003,.012,.025),smoothstep(.016,.812,d.y));
+     vec3 edge=vec3(.091,.123,.126)*(.316+.58*c+.44*w);
      sky=mix(sky,edge,smoothstep(.37,.81,c*.68+w*.49)*.48);
-     sky+=sun*vec3(.243,.187,.117)*(.612+.788*w);
+     sky+=sun*vec3(.089,.065,.038)*(.612+.788*w);
      gl_FragColor=vec4(sky,1.);
      #include <colorspace_fragment>
    }`,
@@ -96,11 +96,11 @@ export function valley(root: T.Group) {
        float d=texture2D(weatherNoise,p*vec2(46.,9.)+.067*a).g;
        float m=texture2D(weatherNoise,p*vec2(4.,3.)+vec2(clock*.0028,.0)).r;
        float fog=(1.-smoothstep(.47,5.1+2.68*layer,site.y+1.84*(m-.5)))*.58+.36*smoothstep(.48,.85,m);
-       vec3 color=mix(vec3(.004,.014,.021),vec3(.028,.081,.131),layer*.421);
+       vec3 color=mix(vec3(.003,.012,.014),vec3(.012,.037,.048),layer*.421);
        color*=lightness*(.892+.43*a+.226*d);
-       color+=vec3(.034,.017,.004)*smoothstep(.48,.78,a*.79+.37*d);
-       color=mix(color,vec3(.041,.108,.166),min(.984,fog+.066*layer));
-       color=mix(vec3(.021,.055,.088),color*.837,smoothstep(0.,2.321,site.y));
+       color+=vec3(.012,.006,.0018)*smoothstep(.48,.78,a*.79+.37*d);
+       color=mix(color,vec3(.027,.059,.067),min(.984,fog+.066*layer));
+       color=mix(vec3(.014,.028,.029),color*.837,smoothstep(0.,2.321,site.y));
        gl_FragColor=vec4(color,1.);
        #include <colorspace_fragment>
       }`,
@@ -129,7 +129,7 @@ export function valley(root: T.Group) {
          float n=texture2D(weatherNoise,u).r;
          float f=texture2D(weatherNoise,u*vec2(3.8,1.3)+.147*n).a;
          float a=sin(3.14159*p.y)*sin(3.14159*p.x)*smoothstep(.38,.877,.663*n+.48*f);
-         gl_FragColor=vec4(.089,.173,.274,a*.448);
+         gl_FragColor=vec4(.065,.091,.094,a*.271);
        }`,
       }),
     )

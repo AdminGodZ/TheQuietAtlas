@@ -4,6 +4,7 @@ import type { Soundscape, SoundEnvironment } from '../sound'
 import type { Hit } from '../world/view'
 
 export type View = 'title' | 'atlas' | 'play'
+export type CameraMove = 'tour' | 'orbit'
 
 export interface Framing {
   target: [number, number, number]
@@ -35,6 +36,7 @@ export interface Island {
   light?: 'afternoon' | 'twilight' | 'autumn'
   cutaway?: { weight: number; previous: () => void; current: () => void }
   tour?: (seconds: number) => Framing | undefined
+  orbit?: (seconds: number) => Framing
   maxDelta?: number
   ambience?: SoundEnvironment
   backgroundLevel?: number

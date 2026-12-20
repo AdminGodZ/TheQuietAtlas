@@ -41,11 +41,11 @@ void main(){
    if(autumn>.5){
       // Long shafts from breaks in a layer of high cloud. Evaluate them
       // in the plane normal to the key light and march to the first solid.
-      vec2 q=beamPlane(p)-vec2(-1.48,3.617);
-      float cone=exp(-.129*q.x*q.x-.586*q.y*q.y);
-      vec2 bands=textureLod(weatherNoise,vec2(q.x*.123+skyTime*.001,.47+.015*q.y),0.).rg;
+      vec2 q=beamPlane(p)-vec2(-.724,.851);
+      float cone=exp(-.111*q.x*q.x-.235*q.y*q.y);
+      vec2 bands=textureLod(weatherNoise,vec2(q.x*.168+.009*sin(skyTime*.53),.23+.017*q.y+skyTime*.003),0.).rg;
       float slits=smoothstep(.209,.812,.319*bands.r+.681*bands.g);
-      gap=lightGap(p)*.397+cone*(1.577+4.25*slits)*(.567+.63*smoothstep(1.,6.,p.y));
+      gap=lightGap(p)*.755+cone*(.986+2.686*slits)*(.553+.621*smoothstep(1.,6.,p.y));
    }else gap=lightGap(p)*(.73+2.18*clearing);
    float density=1.-smoothstep(4.8+afternoon*1.9+twilight*1.85,9.+afternoon*2.9+twilight*3.7,length(p-vec3(-1.926*autumn,3.+afternoon*.73+1.462*autumn,0.)));
    gap*=1.-.29*afternoon;
@@ -55,12 +55,60 @@ void main(){
  }
  float angle=dot(ray,towardsSun);
  float glow=sum*stepSize*(.0041+.008*pow(max(0.,angle),2.));
- gl_FragColor=vec4(mix(vec3(1.,.84,.55),vec3(.32,.613,1.),twilight)*glow,1.);
+ vec3 haze=mix(vec3(1.,.84,.55),vec3(.32,.613,1.),twilight)*glow;
+ // Restrict lake mist to a shallow layer above the waves. Rays terminate
+ // at scene depth, so a wisp behind the boat never softens its silhouette.
+ if(autumn>.5&&ray.y<-.003){
+   float enter=max(0.,(eye.y-1.49)/-ray.y);
+   float leave=min(opaque,(eye.y-.016)/-ray.y);
+   float stride=clamp(leave-enter,0.,19.)/6.;
+   if(stride>0.){
+     vec3 samplePoint=eye+ray*(enter+stride*.5);
+     for(int i=0;i<6;i++){
+        vec2 uv=samplePoint.xz*vec2(.058,.112)-skyTime*vec2(.012,.006);
+        float n=textureLod(weatherNoise,uv+samplePoint.y*.127,1.).r;
+        float r=textureLod(weatherNoise,uv*2.13+.073*n,1.).a;
+        float radius=length(samplePoint.xz);
+        float band=smoothstep(3.8,11.5,radius)*(1.-smoothstep(17.,28.,radius));
+        float wisp=smoothstep(.29,.88,.68*n+.418*r-.25*samplePoint.y);
+        float height=1.-smoothstep(.023,1.4,samplePoint.y);
+        haze+=vec3(.0039,.0063,.0065)*wisp*height*band*stride;
+        samplePoint+=ray*stride;
+     }
+   }
+ }
+ gl_FragColor=vec4(haze,1.);
+}`
+
+// Downsample once into two mip chains. One stores only the bright, diffuse
+// highlights. The other carries full colour for continuous lens defocus.
+// Use the same blend as the cutaway so even the light fades with the roof.
+const highlights = `
+varying vec2 coord;
+uniform sampler2D image,exterior;
+uniform vec2 size;
+uniform float exteriorWeight;
+layout(location=1) out vec4 softScene;
+vec3 source(vec2 at){
+  vec3 c=texture2D(image,at).rgb;
+  if(exteriorWeight>0.)c=mix(c,texture2D(exterior,at).rgb,exteriorWeight);
+  return c;
+}
+vec3 scatter(vec3 c){
+  float light=max(.65*c.r,dot(c,vec3(.23,.68,.09)));
+  return min(c,vec3(4.))*smoothstep(.31,1.04,light);
+}
+void main(){
+  vec2 offset=.5/size;
+  vec3 a=source(coord+offset),b=source(coord-offset);
+  vec3 c=source(coord+vec2(offset.x,-offset.y)),d=source(coord+vec2(-offset.x,offset.y));
+  gl_FragColor=vec4((scatter(a)+scatter(b)+scatter(c)+scatter(d))*.25,1.);
+  softScene=vec4((a+b+c+d)*.25,1.);
 }`
 
 const composite = `
 ${depth}
-uniform sampler2D image,light,weatherNoise,exterior;
+uniform sampler2D image,light,weatherNoise,exterior,bloom,defocus;
 uniform float exteriorWeight;
 uniform bool miniature;
 uniform float footprint;
@@ -69,6 +117,26 @@ uniform mat4 inverseCamera;
 uniform vec2 size;
 uniform float focus;
 uniform float skyTime;
+// A tap on a coarser mip gathers a wider area of the lens. Offset
+// four samples by a fraction of a texel to hide the square mip footprint.
+vec3 gather(sampler2D pyramid,float radius) {
+ float level=max(0.,log2(radius*.5));
+ vec2 d=.455*radius/size;
+ return .25*(textureLod(pyramid,coord+vec2(d.x,d.y),level).rgb+
+             textureLod(pyramid,coord+vec2(d.x,-d.y),level).rgb+
+             textureLod(pyramid,coord+vec2(-d.x,d.y),level).rgb+
+             textureLod(pyramid,coord-d,level).rgb);
+}
+vec3 bokeh(float radius) {
+  float level=max(0.,log2(radius*.263));
+  vec3 sum=textureLod(defocus,coord,level).rgb*2.;
+  vec2 d=radius*vec2(.692,.083);
+  for(int i=0;i<8;i++){
+    sum+=textureLod(defocus,coord+d/size,level).rgb;
+    d=mat2(.707107,.707107,-.707107,.707107)*d;
+  }
+  return sum*.1;
+}
 float grain(vec2 uv){return fract(52.982*fract(dot(uv,vec2(.06711056,.00583715))));}
 void main(){
  vec3 original=texture2D(image,coord).rgb;
@@ -88,18 +156,22 @@ void main(){
    vec2 delta=dir*pixel;
    float diff=z-distanceAt(coord+delta*(1.35+f*f*19.)*min(2.,22./z));
    occ+=smoothstep(.018,.132,diff)*(1.-smoothstep(.12,1.1,diff));
-   vec3 c=texture2D(image,coord+delta*(1.+30.*f*f)).rgb;
-   halo+=min(c,vec3(2.))*smoothstep(.68,1.65,max(c.r,c.g));
-   soft+=texture2D(image,coord+delta*(.65+f*lens)).rgb;
+   if(autumn<.5){
+     vec3 c=texture2D(image,coord+delta*(1.+30.*f*f)).rgb;
+     halo+=min(c,vec3(2.))*smoothstep(.68,1.65,max(c.r,c.g));
+     soft+=texture2D(image,coord+delta*(.65+f*lens)).rgb;
+   }
  }
  float ratio=14./float(LENS_SAMPLES);
  halo*=ratio;occ*=ratio;
  vec3 color=mix(original,soft/float(LENS_SAMPLES),.165+.82*blur);
  color=mix(color,vec3(.01,.023,.024),.74*smoothstep(25.,44.,z-focus)*(1.-autumn));
  if(autumn>.5){
+   float falloff=.092+.877*blur;
+   vec3 blurred=blur<.107?textureLod(defocus,coord,0.).rgb:bokeh(max(1.05,lens*.764));
+   color=mix(original,blurred,falloff);
    float distant=smoothstep(8.,36.,z-focus);
-   color=mix(color,vec3(.024,.079,.133),distant*.166);
-   color*=mix(vec3(1.),vec3(.79,.954,1.16),distant);
+   color=mix(color,vec3(.006,.016,.016),distant*.598);
  }
  // The far shore disappears into humid air behind the station. Depth
  // keeps the distant colour gradient off buildings and close foliage.
@@ -135,7 +207,12 @@ void main(){
    float amount=exteriorWeight*smoothstep(.004,.061,diff)*(1.-farShore);
    color=mix(color,outside,amount);
  }
- color+=halo*(.009-.0021*afternoon);
+ if(autumn>.5){
+    float scale=clamp(min(size.x,size.y)/1000.,.43,2.25);
+    vec3 glow=textureLod(bloom,coord,max(0.,log2(2.29*scale))).rgb*.094+gather(bloom,11.8*scale)*.125
+             +gather(bloom,29.4*scale)*.194+gather(bloom,68.2*scale)*.219;
+    color+=glow*vec3(1.,.93,.808)*mix(.36,.769,smoothstep(5.,22.,focus));
+ }else color+=halo*(.009-.0021*afternoon);
  vec2 off=coord-.5;
  color*=1.0-1.1*dot(off,off);
  vec3 mist=(texture2D(light,coord).rgb*2.+texture2D(light,coord+pixel*1.6).rgb+
@@ -144,13 +221,18 @@ void main(){
  color+=mist*(1.0-dot(off,off));
  if(autumn>.5){
    float low=1.-smoothstep(.019,.198,dot(color,vec3(.21,.72,.07)));
-   color*=mix(vec3(1.082,1.018,.957),vec3(.736,.872,1.075),low);
+   color*=mix(vec3(1.014,1.,.969),vec3(.909,1.,1.042),low);
  }
  // A gentle shoulder keeps the etched metal and pale flowers legible.
  color=max(vec3(0.),color-.0061);
  color=color*(1.25+.104*color)/(1.+.82*color);
  float luminance=dot(color,vec3(.21,.72,.07));
- color=mix(vec3(luminance),color,.94+.058*afternoon+.086*autumn);
+ color=mix(vec3(luminance),color,.94+.058*afternoon-.014*autumn);
+ if(autumn>.5){
+   // Retain colour and detail in the brightest illuminated fibres.
+   vec3 high=max(vec3(0.),color-.806);
+   color-=high*high/(.194+high);
+ }
  color+=vec3(.0015,.0024,.0026)*(1.-smoothstep(0.,.2,luminance));
  gl_FragColor=vec4(max(color,0.),1.);
  #include <colorspace_fragment>
@@ -187,6 +269,13 @@ export function finish(
     depthTexture: new T.DepthTexture(1, 1),
     samples: software ? 0 : 4,
   })
+  const glow = new T.WebGLRenderTarget(1, 1, {
+    count: 2,
+    depthBuffer: false,
+    type: target.texture.type,
+    generateMipmaps: true,
+    minFilter: T.LinearMipmapLinearFilter,
+  })
   const haze = new T.WebGLRenderTarget(1, 1, { depthBuffer: false, type: target.texture.type })
   // This second view is drawn only for a cutaway transition. Both use
   // the same camera pose and simulation time, so silhouettes stay aligned.
@@ -210,6 +299,8 @@ export function finish(
     weatherNoise: { value: noiseMap },
     image: { value: target.texture },
     light: { value: haze.texture },
+    bloom: { value: glow.texture },
+    defocus: { value: glow.textures[1] },
     size: { value: new T.Vector2() },
     focus: { value: 20 },
     miniature: { value: false },
@@ -234,10 +325,11 @@ export function finish(
     return screen
   }
   const air = pass(atmosphere),
+    diffusion = pass(highlights),
     lens = pass(composite)
   return {
     dispose() {
-      for (const screen of [air, lens]) {
+      for (const screen of [air, lens, diffusion]) {
         const mesh = screen.children[0] as T.Mesh<T.PlaneGeometry, T.ShaderMaterial>
         mesh.geometry.dispose()
         mesh.material.dispose()
@@ -245,6 +337,7 @@ export function finish(
       exterior.dispose()
       target.dispose()
       haze.dispose()
+      glow.dispose()
     },
     reveal(scene: T.Scene, weight: number) {
       if (!weight) return
@@ -262,6 +355,7 @@ export function finish(
       renderer.getDrawingBufferSize(uniforms.size.value)
       const { x, y } = uniforms.size.value
       target.setSize(x, y)
+      if (autumn.value) glow.setSize(Math.ceil(x / 2), Math.ceil(y / 2))
       const scale = software ? 5 : 3
       haze.setSize(Math.ceil(x / scale), Math.ceil(y / scale))
       uniforms.focus.value = range
@@ -272,6 +366,10 @@ export function finish(
       uniforms.occluders.value = sun.shadow.map!.depthTexture
       camera.getWorldDirection(uniforms.forward.value)
       uniforms.inverseCamera.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse)
+      if (autumn.value) {
+        renderer.setRenderTarget(glow)
+        renderer.render(diffusion, flat)
+      }
       renderer.setRenderTarget(haze)
       renderer.render(air, flat)
       renderer.setRenderTarget(null)

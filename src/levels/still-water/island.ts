@@ -8,7 +8,8 @@ import { crown } from './maple'
 import { bamboo } from '../../world/understory'
 import { SurfaceField } from '../../world/surface'
 import { roofGarden } from './eaves'
-import { leafFall, lilies, millSpray, pollen } from './currents'
+import { breeze, leafFall } from './leaves'
+import { lilies, millSpray, pollen } from './currents'
 import { ready, position, rotation, xAxis, yAxis, zAxis } from '../../physics/world'
 import { indexPicking } from '../../world/picking'
 import { focusGuide } from '../../world/focus'
@@ -23,7 +24,7 @@ import { fox } from './fox'
 import { pattern, posts, solved } from './rules'
 import { valley } from './valley'
 import { cameraClearance } from './camera'
-import { opening, shots, tour } from './tour'
+import { opening, shots, tour, orbit, orbitDuration } from './tour'
 
 const notes = [293.66, 369.99, 440, 493.88, 587.33, 739.99]
 let preparation: Promise<Builder> | undefined
@@ -60,6 +61,7 @@ export function makeIsland(create: Awaited<ReturnType<typeof fetchModels>>): Bui
     // starting pose into the static field or leaves would land in empty air.
     field.bake(root, [...solids], (mesh) => {
       for (let item: T.Object3D | null = mesh; item; item = item.parent) {
+        if (item === tree.twigs) return false
         const key = item.userData.action
         if (key && /^(boat|buoy|wheel|vane|bell|float-|shutter-)/.test(key)) return false
       }
@@ -92,7 +94,7 @@ export function makeIsland(create: Awaited<ReturnType<typeof fetchModels>>): Bui
 
     const fixed = fixedClock((dt) => {
       sim.step(wind)
-      leaves.advance(sim, wind)
+      leaves.advance(sim, wind + breeze(sim.physics.time))
       spray.advance(sim)
       wind *= Math.exp(-1.13 * dt)
     })
@@ -125,6 +127,9 @@ export function makeIsland(create: Awaited<ReturnType<typeof fetchModels>>): Bui
           !inside
       hut.walls[0]!.visible = hut.door.visible = !inside || !front
       hut.walls[1]!.visible = dock.mount.visible = dock.wheel.visible = !inside || !east
+      // The paper panes and the closed door occlude the furniture from
+      // both the player's eye and the reflection camera. Physics stays live.
+      room.contents.visible = inside || complete
       const rear = !inside || front
       hut.walls[2]!.visible = dock.clock.visible = room.alcove.visible = rear
       room.almanac.visible = rear && !complete
@@ -162,6 +167,14 @@ export function makeIsland(create: Awaited<ReturnType<typeof fetchModels>>): Bui
       probe: [2.86, 2.851, 4.56],
       light: 'autumn',
       maxDelta: world.software ? 0.973 : 0.25,
+      orbit(seconds) {
+        if (seconds < filmAt) filmAt = -1
+        // The fox stirs every third pass. No puzzle or player input is scripted.
+        const at = 3.043 + Math.floor(seconds / (3 * orbitDuration)) * 3 * orbitDuration
+        if (filmAt < at && seconds >= at) sleeper.wake(false)
+        filmAt = seconds
+        return orbit(seconds)
+      },
       tour(seconds) {
         if (seconds < filmAt) filmAt = -1
         const crossed = (at: number) => filmAt < at && seconds >= at
@@ -225,12 +238,19 @@ export function makeIsland(create: Awaited<ReturnType<typeof fetchModels>>): Bui
       },
       dispose() {
         sim?.dispose()
+        tree.dispose()
         sleeper.dispose()
         parts.release()
       },
       focus(key, visible) {
         if (key.startsWith('lamp-')) dock.lamps[Number(key.slice(5))]!.focus.visible = visible
-        else guide.focus(key, visible)
+        else {
+          // Keyboard focus can locate an object before opening the cutaway.
+          const wasVisible = room.contents.visible
+          room.contents.visible = true
+          guide.focus(key, visible)
+          room.contents.visible = wasVisible
+        }
       },
       hit(key, point) {
         if (Object.hasOwn(shots, key)) {
@@ -418,7 +438,7 @@ export function makeIsland(create: Awaited<ReturnType<typeof fetchModels>>): Bui
         room.draw(sim, complete, t)
         dock.draw(sim)
         pads()
-        leaves.draw(t)
+        leaves.draw()
         spray.draw()
         if (!still && Math.floor(t * 4) !== Math.floor((t - dt) * 4)) {
           const s = sim.boat.linvel()
@@ -429,19 +449,19 @@ export function makeIsland(create: Awaited<ReturnType<typeof fetchModels>>): Bui
           }
         }
         sleeper.step(t, dt, still)
-        tree.animate(t, wind)
+        tree.animate(t, wind + breeze(still ? 0 : sim.physics.time))
         hut.door.quaternion.copy(rotation(sim.door))
         cutaway.weight = still ? 0 : Math.max(0, cutaway.weight - dt * 1.879)
         show(location)
         hut.knocker.quaternion.copy(hut.door.quaternion).invert().multiply(rotation(sim.knocker))
-        warm.intensity = complete ? 9 : 1.28 + 0.146 * cos(t * 3.5)
+        warm.intensity = complete ? 9 : 2.376 + 0.192 * cos(t * 3.5)
 
         hut.shutters.forEach((pair, i) => {
           pair.forEach((s, k) => s.quaternion.copy(sim.shutters[i]![k]!.body.rotation()))
           const panel = sim.shutters[i]![0]!
           const opening = clamp(angle(panel.body, yAxis) / panel.open, 0, 1)
-          if (pools[i]) pools[i]!.intensity = (0.19 + opening * 1.646) * (1 + 0.043 * cos(4.3 * t + i))
-          hut.windows[i]!.flare.material.opacity = opening * (0.59 + 0.048 * sin(i + t * 1.81))
+          if (pools[i]) pools[i]!.intensity = (0.201 + opening * 1.941) * (1 + 0.043 * cos(4.3 * t + i))
+          hut.windows[i]!.flare.material.opacity = opening * (0.769 + 0.078 * sin(i + t * 1.81))
         })
         dock.lamps.forEach((l, i) => {
           const flame = still ? 1 : 1 + 0.058 * sin(t * 7.6 + i * 9) + 0.072 * sin(2.7 * t + i)
@@ -450,9 +470,9 @@ export function makeIsland(create: Awaited<ReturnType<typeof fetchModels>>): Bui
           l.aura.material.opacity = lit[i] ? flame * 1.08 : 0
           l.footlight.material.opacity = lit[i] ? flame * 0.61 : 0
         })
-        shore.update(sim, wind, location === 'house')
+        shore.update(sim, wind + (still ? 0 : 0.51 * breeze(sim.physics.time)), location === 'house')
         guide.draw(world.camera)
-        const rate = sim.physics.held ? 30 : world.software ? 1 : 12
+        const rate = sim.physics.held ? 30 : world.software ? 1 : 24
         if (!still && Math.floor(t * rate) !== Math.floor((t - dt) * rate)) invalidate(true)
       },
     }

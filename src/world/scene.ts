@@ -6,7 +6,7 @@ import { weather } from './weather'
 import { lake } from './lake'
 import { controls, type Hit } from './view'
 import type { Soundscape } from '../sound'
-import type { Builder, Island, View, WorldContext } from '../game/types'
+import type { Builder, CameraMove, Island, View, WorldContext } from '../game/types'
 
 const shared = new Set<T.Material>(Object.values(mat))
 
@@ -103,17 +103,17 @@ export function makeStage(sound: Soundscape) {
       sky.intensity = 0.744
     }
     if (autumn.value) {
-      sun.color.set(0xffdab1)
-      sun.intensity = 10.46
-      sun.position.set(-10.85, 11.7, -3.76)
-      rim.color.set(0x9bdfff)
-      rim.intensity = 1.512
-      fill.color.set(0xffe6c8)
-      fill.intensity = 0.758
-      sky.color.set(0xaccad9)
-      sky.groundColor.set(0x806951)
-      sky.intensity = 0.616
-      scene.fog = new T.FogExp2(0x446886, 0.00651)
+      sun.color.set(0xffe6c3)
+      sun.intensity = 8.261
+      sun.position.set(-10.296, 11.7, 3.627)
+      rim.color.set(0xb1dcfb)
+      rim.intensity = 1.864
+      fill.color.set(0xffdfb6)
+      fill.intensity = 0.822
+      sky.color.set(0xb0d5ce)
+      sky.groundColor.set(0x7d614c)
+      sky.intensity = 0.84
+      scene.fog = new T.FogExp2(0x385651, 0.00798)
     }
     Object.assign(sun.shadow.camera, {
       left: -reach,
@@ -146,7 +146,7 @@ export function makeStage(sound: Soundscape) {
   const root = new T.Group()
   scene.add(root)
   const breeze = weather(scene)
-  let film: { elapsed: number; done: () => void } | undefined
+  let film: { elapsed: number; path: NonNullable<Island['tour']>; done: () => void } | undefined
   let island: Island | undefined
   let current: Builder | undefined
   let mode: View = 'title'
@@ -261,7 +261,7 @@ export function makeStage(sound: Soundscape) {
     skyTime.value = t
     if (film) {
       film.elapsed += dt
-      const pose = island.tour?.(film.elapsed)
+      const pose = film.path(film.elapsed)
       if (pose && !still) view.pose(pose)
       else stopTour()
     } else view.advance(still ? 1 : dt)
@@ -280,8 +280,15 @@ export function makeStage(sound: Soundscape) {
       environment(island.probe)
       dirtyShadow = true
     }
-    if (dirtyShadow) renderer.shadowMap.needsUpdate = true
-    const mirror = changed || t - prevMirror > (software ? 0.821 : 0.077) || dirtyShadow
+    // On the slow arc, alternate the two expensive offscreen passes.
+    // The previous mirror projection stays paired with its texture. The
+    // wave mesh and camera still advance every frame. Keep both passes
+    // current when entering the orbit or after a long frame.
+    const cruising = film && film.path === island.orbit && film.elapsed > dt && dt < 0.027 && !software
+    const mirror = cruising
+      ? t - prevMirror >= 1 / 30 - 0.004
+      : changed || t - prevMirror > (software ? 0.821 : 0.077) || dirtyShadow
+    if (cruising ? !mirror : dirtyShadow) renderer.shadowMap.needsUpdate = true
     if (mirror) prevMirror = t
     grade.begin(camera.position.distanceTo(view.target), mode === 'atlas', island.framing?.width)
     const layer = island.cutaway
@@ -368,10 +375,15 @@ export function makeStage(sound: Soundscape) {
     get cinematic() {
       return !!island?.tour
     },
-    startTour(done: () => void) {
-      if (mode !== 'play' || !island?.tour || still) return
+    get hasOrbit() {
+      return !!island?.orbit
+    },
+    startTour(done: () => void, move: CameraMove = 'tour') {
+      const path = island?.[move]
+      if (mode !== 'play' || !path || still) return false
       center()
-      film = { elapsed: 0, done }
+      film = { elapsed: 0, path, done }
+      return true
     },
     stopTour,
     get zoomed() {
