@@ -27,7 +27,7 @@ import {
   ivory,
 } from './atelier'
 import { noiseMap, skyTime } from '../../world/materials'
-import { height } from './terrain'
+import { height, sledBed } from './terrain'
 import { g } from '../../world/motion'
 
 const base: Point = [-1.014, height(-1.014, 4.523), 4.523]
@@ -122,7 +122,12 @@ export function firelight(parent: T.Group) {
     )
   }
   const flame = new T.ShaderMaterial({
-    uniforms: { clock: skyTime, noise: { value: noiseMap }, heat: { value: 0.9 }, gust: { value: 0 } },
+    uniforms: {
+      clock: skyTime,
+      noise: { value: noiseMap },
+      heat: { value: 0.9 },
+      gust: { value: 0 },
+    },
     vertexShader: `
      uniform float clock,heat,gust;
      varying vec2 local;varying float seed;
@@ -179,6 +184,7 @@ export function firelight(parent: T.Group) {
   action(hearth.build(), 'fire', 'Fire')
   let fuel = 0
   return {
+    lamp,
     reset() {
       fuel = 0
     },
@@ -214,7 +220,7 @@ export function traces(root: T.Group) {
       const x = center.x + off * cos(a),
         z = center.z - off * sin(a),
         y = height(x, z)
-      if (y < 0.678) continue
+      if (y < 0.678 || sledBed(x, z, 0.214) < 0) continue
       h.ball([x, y + 0.012, z], [0.641 * size, 0.021, 1.37 * size], 0x7392a4, rock, [0, a, 0])
       const s = Math.sin(a),
         c = Math.cos(a)
@@ -253,14 +259,22 @@ export function traces(root: T.Group) {
     0.081,
   )
   // A bare rowan over the fire, with warm light reaching its lower twigs.
-  const x = -2.265,
-    z = 3.218,
+  const x = -2.036,
+    z = 2.851,
     y = height(x, z)
   const base = v(x, y - 0.271, z),
     split = v(x - 0.164, y + 1.048, z - 0.106)
   h.rod(base.toArray(), split.toArray(), 0.119, 0x814323, wood, 0.066, 9)
   function twig(from: T.Vector3, angle: number, span: number, level: number) {
-    const to = from.clone().add(v(span * sin(angle), span * (0.34 + 0.727 * r()), span * cos(angle)))
+    const to = from
+      .clone()
+      .add(
+        v(
+          span * sin(angle),
+          span * (0.34 + 0.727 * r()),
+          span * cos(angle) * (cos(angle) > 0 ? 0.512 : 1),
+        ),
+      )
     const width = 0.009 * Math.pow(1.644, level)
     h.rod(from.toArray(), to.toArray(), width, 0x894928, wood, 0.79 * width, 5)
     if (level > 0) {

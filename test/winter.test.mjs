@@ -1,10 +1,13 @@
+import layout from '../src/levels/winter-quarters/layout.json' with { type: 'json' }
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { webkit, chromium } from 'playwright'
 import { serve } from './site.mjs'
-import { score, unpack, notation } from '../src/levels/winter-quarters/rules.ts'
+import { shortest } from './navigation.mjs'
+import { unpack, notation, start, stroke, detents } from '../src/levels/winter-quarters/rules.ts'
 import { opening } from '../src/levels/winter-quarters/tour.ts'
 
+const path = shortest()
 const viewpoints = {
   camp: { target: [-4.616, 2.315, 4.284], width: 8.136, height: 6.675, pitch: 0.526, yaw: 0.296 },
   hand: { target: [6.093, 2.08, 3.038], width: 7.502, height: 6.696, pitch: 0.867, yaw: 0.222 },
@@ -14,16 +17,17 @@ function localToWorld([x, y, z], a, [u, v, w]) {
   return [x + cos(a) * u + sin(a) * w, y + v, z - sin(a) * u + cos(a) * w]
 }
 function center(i) {
-  const x = [-1.353, -0.451, 0.451, 1.353][i]
-  const d = [2.37, 2.693, 2.567, 2.184][i] * 0.663
-  const y = 0.328
+  const palm = layout.palm
+  const x = palm.offsets[i],
+    d = palm.lengths[i] * palm.inlay,
+    y = palm.switchY + 0.013
   return localToWorld(
-    [6.196, 1.103, 2.124],
-    0.198,
-    localToWorld([x, 1.196, 1.086], x * 0.061, [
+    palm.at,
+    palm.heading,
+    localToWorld([x, palm.pivotHeight, palm.pivotZ], x * palm.splay, [
       0,
-      cos(0.212) * y - sin(0.212) * d,
-      sin(0.212) * y + cos(0.212) * d,
+      cos(palm.pitch) * y - sin(palm.pitch) * d,
+      sin(palm.pitch) * y + cos(palm.pitch) * d,
     ]),
   )
 }
@@ -37,7 +41,10 @@ function screen(pos, { width: w, height: h }, spec = opening) {
   const forward = x * sin(yaw) + z * cos(yaw)
   const depth = span / (2 * lens) - y * sin(pitch) - forward * cos(pitch)
   const k = h / (2 * lens * depth)
-  return [w / 2 + k * (x * cos(yaw) - z * sin(yaw)), h / 2 - k * (y * cos(pitch) - forward * sin(pitch))]
+  return [
+    w / 2 + k * (x * cos(yaw) - z * sin(yaw)),
+    h / 2 - k * (y * cos(pitch) - forward * sin(pitch)),
+  ]
 }
 
 async function session(t, browserType = webkit, motion = false) {
@@ -72,8 +79,8 @@ async function session(t, browserType = webkit, motion = false) {
   const save = () =>
     page.evaluate(
       () =>
-        JSON.parse(localStorage.getItem('quiet-atlas.v2') || '{}').entries?.['winter-quarters']?.state ??
-        '',
+        JSON.parse(localStorage.getItem('quiet-atlas.v2') || '{}').entries?.['winter-quarters']
+          ?.state ?? '',
     )
   const input = async (label) => {
     await page.getByRole('button', { name: label, exact: true }).press('Enter')
@@ -134,7 +141,9 @@ test('Winter Quarters is reachable from the atlas with its own live preview', as
   await page.waitForSelector('#gameplay .loaded')
   await page.waitForSelector('#instruments button', { state: 'attached' })
   await input(notation[0] + ' plate')
-  const entries = await page.evaluate(() => JSON.parse(localStorage.getItem('quiet-atlas.v2')).entries)
+  const entries = await page.evaluate(
+    () => JSON.parse(localStorage.getItem('quiet-atlas.v2')).entries,
+  )
   for (const name of ['still-water', 'blossom-line', 'winter-quarters']) {
     assert.ok(entries[name]?.state && !entries[name].completed)
   }
@@ -161,9 +170,9 @@ test('Touch targets remain accessible in the overview and close views after rota
       if (id) await focus(id)
       for (let i = 0; i < 4; i++) {
         await tap(center(i), id)
-        const { notes } = unpack(await save())
+        const { settings } = unpack(await save())
         assert.ok(
-          notes.length === 1 && notes[0] === i,
+          settings.every((v, k) => v === stroke(start, i)[k]),
           'Physical interaction at ' + width + ' by ' + height + ' in ' + (id || 'overview'),
         )
         await input('Thumb latch')
@@ -185,10 +194,10 @@ test('A blind playthrough can recover, resume a partial attempt, finish muted an
   await focus('camp')
   await tap(field, 'camp')
   await focus('hand')
-  for (let j = 0; j < score.length; j++) await tap(center(0), 'hand')
+  for (let j = 0; j < detents; j++) await tap(center(0), 'hand')
   assert.equal(await page.locator('#discovery').count(), 0)
-  assert.equal(unpack(await save()).notes.length, 0)
-  for (const i of score.slice(0, 2)) await tap(center(i), 'hand')
+  assert.deepEqual(unpack(await save()).settings, start)
+  for (const i of path.slice(0, 2)) await tap(center(i), 'hand')
   await page.click('#home-button')
   await page.waitForSelector('#atlas .loaded')
   assert.match(await page.locator('#enter').innerText(), /continue/i)
@@ -196,9 +205,13 @@ test('A blind playthrough can recover, resume a partial attempt, finish muted an
   await page.waitForSelector('#atlas .loaded')
   await page.click('#enter')
   await ready()
-  assert.ok(unpack(await save()).open && unpack(await save()).notes.length === 2)
+  assert.ok(unpack(await save()).open)
+  assert.deepEqual(
+    unpack(await save()).settings,
+    path.slice(0, 2).reduce((state, key) => stroke(state, key), start),
+  )
   await focus('hand')
-  for (const i of score.slice(2)) await tap(center(i), 'hand')
+  for (const i of path.slice(2)) await tap(center(i), 'hand')
   await page.waitForSelector('#discovery')
   await page.click('#return')
   await page.waitForSelector('#atlas .loaded')
@@ -211,12 +224,59 @@ test('A blind playthrough can recover, resume a partial attempt, finish muted an
   assert.equal(await save(), '')
   assert.equal(await page.locator('#discovery').count(), 0)
 })
+test('Older completions remain earned. The new puzzle starts fresh and responds to reverse drags', async (t) => {
+  const { page, url, ready, focus, frame, save, tap, input } = await session(t)
+  await page.addInitScript(() => {
+    if (sessionStorage.initialized) return
+    sessionStorage.initialized = 'yes'
+    localStorage.setItem(
+      'quiet-atlas.v2',
+      JSON.stringify({
+        version: 2,
+        still: true,
+        entries: {
+          'winter-quarters': { state: 'w113023~', completed: false },
+          'still-water': { state: '', completed: true },
+        },
+      }),
+    )
+  })
+  await page.goto(url + '#/atlas/winter-quarters')
+  await page.waitForSelector('#atlas .loaded')
+  assert.match(await page.locator('#enter').innerText(), /replay/i)
+  await page.click('#enter')
+  await ready()
+  await input('Field instrument')
+  assert.ok(unpack(await save()).open)
+  await input('Carved lid')
+  assert.equal(await save(), '')
+  await focus('hand')
+  const [x, y] = screen(center(1), page.viewportSize(), viewpoints.hand)
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  await page.mouse.move(x - 43, y, { steps: 7 })
+  await page.mouse.up()
+  await frame()
+  assert.deepEqual(unpack(await save()).settings, stroke(start, 1, -1))
+  await tap(center(1), 'hand')
+  assert.equal(await save(), '')
+  const entries = await page.evaluate(
+    () => JSON.parse(localStorage.getItem('quiet-atlas.v2')).entries,
+  )
+  assert.ok(entries['winter-quarters'].completed && entries['still-water'].completed)
+})
 test('Winter audio, continuous motion, cinematic exit and reloading during the ending', async (t) => {
   const { page, ready, visit, focus, save, input } = await session(t, webkit, true)
   await page.goto(visit)
   await ready()
   await page.click('#sound')
   await page.getByRole('button', { name: 'Mute sound' }).waitFor()
+  await page.click('.trigger')
+  await page.click('#orbit')
+  await page.getByRole('button', { name: 'End slow orbit' }).waitFor()
+  await page.keyboard.press('Escape')
+  await page.waitForSelector('#recenter')
+  assert.equal(await save(), '')
   await page.click('.trigger')
   await page.click('#tour')
   await page.waitForSelector('#leave-tour')
@@ -242,7 +302,7 @@ test('Winter audio, continuous motion, cinematic exit and reloading during the e
   await page.click('#sound')
   await focus('hand')
   await page.waitForTimeout(1080)
-  for (const i of score) await input(notation[i] + ' plate')
+  for (const i of path) await input(notation[i] + ' plate')
   assert.equal(await page.locator('#discovery').count(), 0)
   await page.reload()
   await ready()
@@ -256,7 +316,7 @@ test('Chromium can load and complete the third level directly from a static subp
   await page.setViewportSize({ width: 824, height: 540 })
   await page.goto(visit)
   await ready()
-  for (const i of score) await input(notation[i] + ' plate')
+  for (const i of path) await input(notation[i] + ' plate')
   await page.waitForSelector('#discovery')
   assert.ok(
     !(await page.evaluate(() =>

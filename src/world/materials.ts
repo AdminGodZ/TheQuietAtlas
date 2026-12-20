@@ -57,6 +57,8 @@ export const autumn = { value: 0 }
 export const afternoon = { value: 0 }
 export const twilight = { value: 0 }
 export const polarLight = { value: 0 }
+// World position and relative flux of the four principal warm lights.
+export const hearths = { value: Array.from({ length: 4 }, () => new T.Vector4(0, 0, 0, 0)) }
 export const firelight = {
   value: Array.from({ length: 6 }, () => new T.Vector4()),
 }
@@ -145,7 +147,8 @@ export function weathered(kind: SurfaceType, options: T.MeshStandardMaterialPara
     shader.uniforms.afternoon = afternoon
     shader.uniforms.autumn = autumn
     const vary = 'varying vec3 vSite; varying vec3 vLocal; varying float vUp;\n'
-    const catchesLight = kind === 'timber' || kind === 'masonry' || kind === 'metal' || kind === 'moss'
+    const catchesLight =
+      kind === 'timber' || kind === 'masonry' || kind === 'metal' || kind === 'moss'
     const spill = catchesLight ? 'varying float candle;\n' : ''
     shader.vertexShader =
       spill +

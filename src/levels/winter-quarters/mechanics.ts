@@ -1,5 +1,6 @@
+import dimensions from './layout.json' with { type: 'json' }
 import { Pivot, clamp, g, step } from '../../world/motion.ts'
-import { score, complete } from './rules.ts'
+import { detents, aligned, start, stroke, wrap } from './rules.ts'
 
 // Euler–Bernoulli fundamental of a rectangular cantilever, fixed at one
 // end. The four brass tongues share a thickness, alloy and width.
@@ -7,11 +8,12 @@ const modulus = 100e9,
   density = 8530,
   thickness = 0.014
 const bending =
-  ((1.875104068711961 ** 2 / (2 * Math.PI)) * Math.sqrt(modulus / density) * thickness) / Math.sqrt(12)
+  ((1.875104068711961 ** 2 / (2 * Math.PI)) * Math.sqrt(modulus / density) * thickness) /
+  Math.sqrt(12)
 export const lengths = [0.162383, 0.13266, 0.144667, 0.114822]
 export const pitch = (i: number) => bending / lengths[i]! ** 2
 export const interval = 0.684
-export const keyThrow = 0.129
+export const keyThrow = dimensions.palm.throw
 
 // The bar response is sampled analytically, not stepped at the much slower
 // simulation rate. Damping and eigenfrequency also drive its audio modes.
@@ -19,47 +21,53 @@ export function vibration(key: number, age: number) {
   if (age < 0 || age > 2.5) return 0
   return 0.00375 * Math.sin(2 * Math.PI * pitch(key) * age) * Math.exp(-3.45 * age)
 }
+// Physical clicks move the indices by one detent. Angles are unwrapped
+// until the last spring settles, including when a wheel crosses north.
 export class Carillon {
-  notes: number[] = []
-  fingers = Array.from({ length: 4 }, () => new Pivot(0, 16, 172, keyThrow, 0))
+  settings: number[] = Array.from(start)
+  readonly fingers = start.map(() => new Pivot(0, 16, 172, keyThrow, 0))
+  readonly dials = start.map((index) => {
+    const dial = new Pivot(0, 24, 161, Infinity)
+    dial.stop(index)
+    return dial
+  })
   age = [5, 5, 5, 5]
-  rewind = 0
   won = false
   time = 0
   readonly bell = new Pivot(0.346, 0.83, 0, 0.82)
-  get busy() {
-    return this.won || this.rewind > 0
-  }
-  reset(notes: number[] = []) {
-    this.notes = notes.slice()
-    this.won = complete(notes)
+  reset(settings: readonly number[] = start) {
+    this.settings = settings.slice()
+    this.won = aligned(settings)
     this.age.fill(5)
-    this.rewind = this.time = 0
+    this.time = 0
     this.bell.stop()
     this.fingers.forEach((p) => p.stop())
+    this.dials.forEach((p, i) => p.stop(settings[i]!))
   }
-  push(key: number, still: boolean) {
-    if (this.busy || !Number.isInteger(key) || !this.fingers[key]) return false
+  push(key: number, still: boolean, dir: 1 | -1 = 1) {
+    if (this.won || !Number.isInteger(key) || !this.fingers[key]) return false
+    this.settings = stroke(this.settings, key, dir)
     this.age[key] = 0
-    const p = this.fingers[key]!
-    p.push(3.2)
-    this.bell.push(0.29 * (key - 1.5))
-    this.notes.push(key)
-    if (this.notes.length === score.length) {
-      if (complete(this.notes)) this.won = true
-      else this.rewind = 0.983
-    }
+    this.fingers[key]!.push(3.2)
+    this.bell.push(0.29 * dir * (key - 1.5))
+    this.dials[key]!.target += dir
+    const next = this.dials[key + 1]
+    if (next) next.target -= dir
+    this.won = aligned(this.settings)
     if (still) this.settle()
     return true
   }
   clear() {
     if (this.won) return
-    this.rewind = 0
-    this.notes = []
+    this.settings = Array.from(start)
+    this.dials.forEach((p, i) => {
+      const delta = wrap(start[i]! - p.target)
+      p.target += delta > detents / 2 ? delta - detents : delta
+    })
   }
   settle() {
-    if (this.rewind > 0) this.clear()
-    this.fingers.forEach((b) => b.stop())
+    this.fingers.forEach((p) => p.stop())
+    this.dials.forEach((p) => p.stop(p.target))
     this.age.fill(5)
     this.bell.stop()
     if (this.won) this.time = 6.5
@@ -69,11 +77,8 @@ export class Carillon {
     this.fingers.forEach((p, i) => {
       this.age[i] = this.age[i]! + dt
       p.advance(dt)
+      this.dials[i]!.advance(dt)
     })
-    if (this.rewind > 0) {
-      this.rewind = Math.max(0, this.rewind - dt)
-      if (!this.rewind) this.clear()
-    }
     if (this.won) this.time += dt
   }
 }
@@ -125,43 +130,6 @@ export class Suspension {
       this.b = clamp(this.b, -0.703, 0.703)
       this.vb *= -0.11
     }
-  }
-}
-
-// A slab floats at the displacement required by its density. Submerged
-// volume is bounded so a forced dunk never adds more than full buoyancy.
-export class Floe {
-  width = 1.16
-  depth = 0.89
-  height = 0.256
-  density = 917
-  water = 1000
-  y = this.rest
-  vy = 0
-  roll = new Pivot(0, 2.3, 27, 0.248)
-  get rest() {
-    return this.height * (0.5 - this.density / this.water)
-  }
-  get mass() {
-    return this.width * this.depth * this.height * this.density
-  }
-  get force() {
-    const depth = clamp(this.height / 2 - this.y, 0, this.height)
-    return g * (this.water * this.width * this.depth * depth - this.mass) - this.mass * 2.85 * this.vy
-  }
-  push(x: number) {
-    this.vy = Math.max(-0.496, this.vy - 52 / this.mass)
-    this.roll.push(1.6 * clamp(x, -1, 1))
-  }
-  reset() {
-    this.y = this.rest
-    this.vy = 0
-    this.roll.stop()
-  }
-  advance(dt: number) {
-    this.vy += (this.force / this.mass) * dt
-    this.y += this.vy * dt
-    this.roll.advance(dt)
   }
 }
 

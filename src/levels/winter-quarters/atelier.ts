@@ -1,6 +1,17 @@
 import { contour, radius } from './gearing'
 import * as T from 'three'
-import { Craft, PI, tau, cos, sin, v, mat, sequence, type Point, type Surface } from '../../world/craft'
+import {
+  Craft,
+  PI,
+  tau,
+  cos,
+  sin,
+  v,
+  mat,
+  sequence,
+  type Point,
+  type Surface,
+} from '../../world/craft'
 import { noiseMap } from '../../world/materials'
 
 export const brass = 0xcd9147,
@@ -70,7 +81,11 @@ const polish: Record<Paint, string> = {
   plumage: `diffuseColor.rgb*=.586+.54*coarse.g+.433*grains.r;`,
 }
 function surface(kind: Paint) {
-  const solid = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.862, side: T.DoubleSide })
+  const solid = new T.MeshStandardMaterial({
+    vertexColors: true,
+    roughness: 0.862,
+    side: T.DoubleSide,
+  })
   solid.customProgramCacheKey = () => 'winter-' + kind
   solid.onBeforeCompile = (shader) => {
     shader.uniforms.pores = { value: noiseMap }
@@ -207,7 +222,12 @@ function rough(seed: number, detail: number, amount: number) {
   if (amount > 0.105) g.computeVertexNormals()
   return g
 }
-export const clumps = [rough(8, 1, 0.097), rough(17, 1, 0.083), rough(4, 1, 0.093), rough(22, 0, 0.096)]
+export const clumps = [
+  rough(8, 1, 0.097),
+  rough(17, 1, 0.083),
+  rough(4, 1, 0.093),
+  rough(22, 0, 0.096),
+]
 export const debris = [rough(1, 1, 0.228), rough(3, 1, 0.175), rough(12, 1, 0.21)]
 export function cap(c: Craft, p: Point, size: Point, tint = white, rotation: Point = [0, 0, 0]) {
   const i = Math.floor(Math.abs(p[0] * 85 + p[1] * 241 + p[2] * 104)) % 3
@@ -244,9 +264,16 @@ export function wheel(c: Craft, num: number) {
     curveSegments: 36,
   })
   c.part(g, [0, 0, -0.044], [1, 1, 1], brass, mat.gold)
-  c.ring([0, 0, 0.047], r * 0.753, 0.011, bronze)
-  c.rod([0, 0, -0.092], [0, 0, 0.081], r * 0.276, bronze)
-  c.ring([0, 0, 0.084], r * 0.226, r * 0.036, brass)
+  const edge = r - 0.069
+  c.ring([0, 0, 0.049], r * 0.724, 0.009, bronze)
+  if (num > 12) c.ring([0, 0, 0.049], edge - 0.014, 0.006, 0xffc87b)
+  for (let i = 0; i < num; i += 2) {
+    const a = (tau * i) / num
+    rivet(c, [r * 0.811 * cos(a), r * 0.811 * sin(a), 0.054], num > 12 ? 0.019 : 0.009, iron)
+  }
+  c.rod([0, 0, -0.066], [0, 0, 0.081], r * 0.276, bronze)
+  c.ring([0, 0, 0.082], r * 0.239, r * 0.034, brass)
+  c.ring([0, 0, 0.044], r * 0.271, r * 0.029, 0xe9b174)
   c.rod([0, 0, 0.073], [0, 0, 0.125], 0.047, iron, mat.gold, 0.044, 6)
   for (let j = 0; j < 6; j++) {
     const a = (tau * j) / 6
@@ -259,7 +286,16 @@ export function wheel(c: Craft, num: number) {
       r * 0.055,
       8,
     )
-    rivet(c, [0.764 * r * cos(a), 0.764 * r * sin(a), 0.059], r * 0.029)
+    rivet(c, [0.753 * r * cos(a), 0.753 * r * sin(a), 0.051], r * 0.029)
+    c.rod(
+      [0.261 * r * cos(a), 0.261 * r * sin(a), 0.019],
+      [0.701 * r * cos(a), 0.701 * r * sin(a), 0.016],
+      r * 0.025,
+      0xf6c181,
+      mat.gold,
+      r * 0.017,
+      6,
+    )
   }
 }
 export function coin(

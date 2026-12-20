@@ -4,7 +4,6 @@ into Blender's right-handed frame. glTF restores the Y-up convention.
 """
 
 import bpy
-import json
 from math import pi, tau, sin, cos
 from pathlib import Path
 from random import Random
@@ -12,7 +11,7 @@ from mathutils import Vector as V, Matrix as M, Quaternion as Q
 from paint import linear
 
 ROOT = Path(__file__).resolve().parents[2]
-dims = json.loads((ROOT / "src/levels/still-water/dimensions.json").read_text())
+dims = {}
 rng = Random(855)
 materials = {}
 X, Y, Z = (V((1, 0, 0)), V((0, 1, 0)), V((0, 0, 1)))

@@ -1,5 +1,14 @@
 import * as T from 'three'
-import { noiseMap, skyPattern, skyTime, autumn, afternoon, twilight, polarLight } from './materials'
+import {
+  noiseMap,
+  skyPattern,
+  skyTime,
+  autumn,
+  afternoon,
+  twilight,
+  polarLight,
+  hearths,
+} from './materials'
 
 const vertexShader = `varying vec2 coord;
 void main(){coord=uv;gl_Position=vec4(position.xy,0.,1.);}`
@@ -22,6 +31,7 @@ uniform mat4 lightMatrix, inverseCamera;
 uniform vec3 eye,forward;
 uniform vec3 towardsSun;
 uniform float twilight;
+uniform vec4 hearths[4];
 void main(){
  vec4 farP=inverseCamera*vec4(coord*2.-1.,1.,1.);
  vec3 ray=normalize(farP.xyz/farP.w-eye);
@@ -55,10 +65,23 @@ void main(){
  }
  float angle=dot(ray,towardsSun);
  float glow=sum*stepSize*(.0041+.008*pow(max(0.,angle),2.));
- vec3 haze=mix(vec3(1.,.84,.55),vec3(.32,.613,1.),twilight)*glow;
+ vec3 haze=mix(vec3(1.,.84,.55),vec3(.207,.468,.817),twilight)*glow;
+ if(twilight>.5){
+   // A line integral through airborne ice crystals, bounded by the nearest
+   // opaque surface. The lamp halos cannot shine through the shell.
+   for(int light=0;light<4;light++){
+     vec3 v=hearths[light].xyz-eye;
+     float at=dot(v,ray);
+     float radius=length(v-at*ray);
+     float visible=smoothstep(at-1.09,at+.79,opaque);
+     float dust=textureLod(weatherNoise,(eye+at*ray).xy*.171+skyTime*.016,1.).g;
+     float scatter=visible*exp(-radius*(light==0?.773:1.141))*(.811+.44*dust);
+     haze+=vec3(.243,.083,.018)*scatter*hearths[light].w*step(.1,at);
+   }
+ }
  // Restrict lake mist to a shallow layer above the waves. Rays terminate
  // at scene depth, so a wisp behind the boat never softens its silhouette.
- if(autumn>.5&&ray.y<-.003){
+ if(autumn+twilight>.5&&ray.y<-.003){
    float enter=max(0.,(eye.y-1.49)/-ray.y);
    float leave=min(opaque,(eye.y-.016)/-ray.y);
    float stride=clamp(leave-enter,0.,19.)/6.;
@@ -70,9 +93,15 @@ void main(){
         float r=textureLod(weatherNoise,uv*2.13+.073*n,1.).a;
         float radius=length(samplePoint.xz);
         float band=smoothstep(3.8,11.5,radius)*(1.-smoothstep(17.,28.,radius));
+        if(twilight>.5){
+           // A low layer of blown powder over the outer skerries.
+           float sweep=.5+.5*sin(.417*skyTime+.316*sin(skyTime*.892));
+           float plume=textureLod(weatherNoise,samplePoint.xz*vec2(.076,.436)-skyTime*vec2(.067,.011),.5).r;
+           n+=pow(sweep,5.)*smoothstep(.23,.79,plume)*.318;
+        }
         float wisp=smoothstep(.29,.88,.68*n+.418*r-.25*samplePoint.y);
         float height=1.-smoothstep(.023,1.4,samplePoint.y);
-        haze+=vec3(.0039,.0063,.0065)*wisp*height*band*stride;
+        haze+=mix(vec3(.0039,.0063,.0065),vec3(.007,.016,.026),twilight)*wisp*height*band*stride;
         samplePoint+=ray*stride;
      }
    }
@@ -156,7 +185,7 @@ void main(){
    vec2 delta=dir*pixel;
    float diff=z-distanceAt(coord+delta*(1.35+f*f*19.)*min(2.,22./z));
    occ+=smoothstep(.018,.132,diff)*(1.-smoothstep(.12,1.1,diff));
-   if(autumn<.5){
+   if(autumn+twilight<.5){
      vec3 c=texture2D(image,coord+delta*(1.+30.*f*f)).rgb;
      halo+=min(c,vec3(2.))*smoothstep(.68,1.65,max(c.r,c.g));
      soft+=texture2D(image,coord+delta*(.65+f*lens)).rgb;
@@ -166,12 +195,12 @@ void main(){
  halo*=ratio;occ*=ratio;
  vec3 color=mix(original,soft/float(LENS_SAMPLES),.165+.82*blur);
  color=mix(color,vec3(.01,.023,.024),.74*smoothstep(25.,44.,z-focus)*(1.-autumn));
- if(autumn>.5){
+ if(autumn+twilight>.5){
    float falloff=.092+.877*blur;
    vec3 blurred=blur<.107?textureLod(defocus,coord,0.).rgb:bokeh(max(1.05,lens*.764));
    color=mix(original,blurred,falloff);
    float distant=smoothstep(8.,36.,z-focus);
-   color=mix(color,vec3(.006,.016,.016),distant*.598);
+   color=mix(color,vec3(.006,.016,.016),distant*.598*autumn);
  }
  // The far shore disappears into humid air behind the station. Depth
  // keeps the distant colour gradient off buildings and close foliage.
@@ -179,24 +208,16 @@ void main(){
  float shine=pow(max(0.,1.-distance(coord,vec2(.21,.79))),2.);
  color=mix(color,vec3(.016,.032,.029)+vec3(.048,.056,.033)*shine,farShore);
  if(twilight>.5){
-    vec4 farP=inverseCamera*vec4(coord*2.-1.,1.,1.);
-    vec3 site=farP.xyz/farP.w;
-    float damp=texture2D(weatherNoise,site.xz*.003).r;
-    vec3 night=vec3(.006,.019,.045)+vec3(.018,.037,.058)*(coord.y*.56+damp*.46);
-    float veil=smoothstep(10.5,32.,z-focus);
-    // Flakes are translucent and share the depth of the distant sky.
-    // Keep their forward scatter when the shore is immersed in fog.
-    vec3 scatter=max(vec3(0.),original-vec3(.066,.126,.191));
-    color=mix(color*vec3(.77,.885,1.)+vec3(.002,.006,.015),night+scatter*.64,veil);
-    color+=vec3(.006,.013,.025)*smoothstep(3.,15.,z-focus);
+    float veil=smoothstep(6.,32.,z-focus);
+    float l=dot(color,vec3(.194,.744,.062));
+    float warmth=smoothstep(.076,.331,color.r-color.b);
+    vec3 night=mix(vec3(.653,.811,.953),vec3(.861,.963,1.017),smoothstep(.027,.291,l));
+    color*=mix(night,vec3(1.164,.962,.864),warmth);
+    vec3 snowGleam=max(vec3(0.),original-vec3(.154,.217,.285));
+    color+=snowGleam*veil*.403;
+    color+=vec3(.002,.0068,.014)*veil;
+    color+=vec3(.0013,.0042,.0061)*(1.-smoothstep(.021,.124,l));
     farShore=veil;
-    if(polarLight>.001){
-      float lane=site.x*.045+site.z*.017;
-      float top=.79+.093*sin(lane*1.7+skyTime*.326)+.07*sin(lane*4.-.357*skyTime);
-      float curtain=exp(-abs(coord.y-top)*9.)*smoothstep(.62,.936,coord.y);
-      float f=texture2D(weatherNoise,vec2(lane*.547,skyTime*.062)).r;
-      color+=mix(vec3(.183,.073,.32),vec3(.034,.638,.394),.58+.42*sin(lane*4.))*curtain*veil*polarLight*(.48+f);
-    }
  }
  farShore=max(farShore,autumn*smoothstep(4.,15.,z-focus));
  color*=max(.31,1.-(.072+autumn*.016)*occ*(1.-farShore));
@@ -207,11 +228,11 @@ void main(){
    float amount=exteriorWeight*smoothstep(.004,.061,diff)*(1.-farShore);
    color=mix(color,outside,amount);
  }
- if(autumn>.5){
+ if(autumn+twilight>.5){
     float scale=clamp(min(size.x,size.y)/1000.,.43,2.25);
     vec3 glow=textureLod(bloom,coord,max(0.,log2(2.29*scale))).rgb*.094+gather(bloom,11.8*scale)*.125
              +gather(bloom,29.4*scale)*.194+gather(bloom,68.2*scale)*.219;
-    color+=glow*vec3(1.,.93,.808)*mix(.36,.769,smoothstep(5.,22.,focus));
+    color+=glow*mix(vec3(1.,.93,.808),vec3(1.208,.898,.674),twilight)*mix(.36,.769,smoothstep(5.,22.,focus));
  }else color+=halo*(.009-.0021*afternoon);
  vec2 off=coord-.5;
  color*=1.0-1.1*dot(off,off);
@@ -228,7 +249,7 @@ void main(){
  color=color*(1.25+.104*color)/(1.+.82*color);
  float luminance=dot(color,vec3(.21,.72,.07));
  color=mix(vec3(luminance),color,.94+.058*afternoon-.014*autumn);
- if(autumn>.5){
+ if(autumn+twilight>.5){
    // Retain colour and detail in the brightest illuminated fibres.
    vec3 high=max(vec3(0.),color-.806);
    color-=high*high/(.194+high);
@@ -296,6 +317,7 @@ export function finish(
     autumn,
     twilight,
     polarLight,
+    hearths,
     weatherNoise: { value: noiseMap },
     image: { value: target.texture },
     light: { value: haze.texture },
@@ -355,7 +377,7 @@ export function finish(
       renderer.getDrawingBufferSize(uniforms.size.value)
       const { x, y } = uniforms.size.value
       target.setSize(x, y)
-      if (autumn.value) glow.setSize(Math.ceil(x / 2), Math.ceil(y / 2))
+      if (autumn.value || twilight.value) glow.setSize(Math.ceil(x / 2), Math.ceil(y / 2))
       const scale = software ? 5 : 3
       haze.setSize(Math.ceil(x / scale), Math.ceil(y / scale))
       uniforms.focus.value = range
@@ -365,8 +387,11 @@ export function finish(
     end() {
       uniforms.occluders.value = sun.shadow.map!.depthTexture
       camera.getWorldDirection(uniforms.forward.value)
-      uniforms.inverseCamera.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse)
-      if (autumn.value) {
+      uniforms.inverseCamera.value.multiplyMatrices(
+        camera.matrixWorld,
+        camera.projectionMatrixInverse,
+      )
+      if (autumn.value || twilight.value) {
         renderer.setRenderTarget(glow)
         renderer.render(diffusion, flat)
       }

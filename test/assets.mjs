@@ -1,9 +1,9 @@
 import * as T from 'three'
 import { MeshBVH } from 'three-mesh-bvh'
-import { geometry } from '../art/still-water/geometry.mjs'
+import { geometry } from '../art/common/geometry.mjs'
 
-export async function meshes() {
-  const scene = await geometry()
+export async function meshes(file) {
+  const scene = await geometry(file)
   const cache = new Map()
   function group(name) {
     const node = scene.getObjectByName(name)

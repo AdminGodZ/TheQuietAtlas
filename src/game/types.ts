@@ -66,7 +66,10 @@ export interface World {
 
 export interface Level extends World {
   views?: { id: string; label: string }[]
+  upgrade?: (state: string) => string
   valid: (state: string) => boolean
   solved: (state: string) => boolean
-  controls: (state: string) => { id: string; label: string; pressed?: boolean }[]
+  controls: (
+    state: string,
+  ) => { id: string; label: string; pressed?: boolean; description?: string }[]
 }

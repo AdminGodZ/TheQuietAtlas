@@ -100,7 +100,7 @@ export function wreck(root: T.Group) {
     0.078,
     0x704021,
   )
-  const servo = new Craft(chassis.root, 'Broken shoulder', [1.741, 1.558, -4.85])
+  const servo = new Craft(chassis.root, 'Broken shoulder', [1.785, 1.476, -5.621])
   servo.root.rotation.set(0.247, 0.813, -0.3)
   servo.rod([-0.842, 0, 0], [0.686, 0, 0], 0.982, 0x345355, shell, 1.118, 30)
   for (const x of [-0.653, -0.483, 0.354, 0.517])
@@ -115,7 +115,8 @@ export function wreck(root: T.Group) {
   }
   servo.rod([0.869, 0, 0], [1.214, 0, 0], 0.394, iron, mat.gold, 0.351, 12)
   servo.ring([1.149, 0, 0], 0.355, 0.031, brass, mat.gold, side)
-  for (let j = 0; j < 12; j++) cap(servo, [(r() - 0.5) * 1.242, 0.865, r() - 0.5], [0.448, 0.263, 0.572])
+  for (let j = 0; j < 12; j++)
+    cap(servo, [(r() - 0.5) * 1.242, 0.865, r() - 0.5], [0.448, 0.263, 0.572])
   servo.build()
   // Broken hoops and a lace of frozen cable along the western bank.
   const part = new Craft(chassis.root, 'Half-buried ring', [0.388, height(0.388, 1.57) - 0.16, 1.57])

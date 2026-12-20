@@ -45,7 +45,8 @@ export function readSave(text: string, importing = false): Profile {
     const first = findLevel('still-water')!
     if (typeof item.lamps !== 'string' || (item.lamps && !first.valid(item.lamps)))
       throw new Error('Invalid lantern arrangement')
-    if (item.lamps && item.lamps !== '000000') result.entries[first.id] = normalized(first, item.lamps)
+    if (item.lamps && item.lamps !== '000000')
+      result.entries[first.id] = normalized(first, item.lamps)
     return result
   }
   if (!item.entries || typeof item.entries !== 'object' || Array.isArray(item.entries))
@@ -54,17 +55,19 @@ export function readSave(text: string, importing = false): Profile {
     throw new Error('Unknown file version')
   for (const [id, entry] of Object.entries(item.entries as Record<string, Partial<Entry>>)) {
     const level = findLevel(id)
+    const state =
+      typeof entry?.state === 'string' ? (level?.upgrade?.(entry.state) ?? entry.state) : undefined
     if (
       !level ||
       !entry ||
       typeof entry.completed !== 'boolean' ||
-      typeof entry.state !== 'string' ||
-      (entry.state && !level.valid(entry.state))
+      state === undefined ||
+      (state && !level.valid(state))
     ) {
       if (importing) throw new Error('Unrecognized level or progress')
       continue
     }
-    result.entries[id] = normalized(level, entry.state, entry.completed)
+    result.entries[id] = normalized(level, state, entry.completed)
   }
   return result
 }

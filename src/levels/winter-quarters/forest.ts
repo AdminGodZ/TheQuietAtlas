@@ -1,5 +1,17 @@
 import * as T from 'three'
-import { Craft, action, panel, sequence, tau, cos, sin, v, PI, type Point, mat } from '../../world/craft'
+import {
+  Craft,
+  action,
+  panel,
+  sequence,
+  tau,
+  cos,
+  sin,
+  v,
+  PI,
+  type Point,
+  mat,
+} from '../../world/craft'
 import { snow, white, wood, birch, feather, icicle, cap, randColor, clumps } from './atelier'
 import { height, river } from './terrain'
 
@@ -41,24 +53,53 @@ function spray(seed: number) {
   const random = sequence(seed),
     group = new T.Group()
   const b = new Craft(group, 'Fir bough')
-  const bow = (z: number) => -0.207 * z + 0.208 * z ** 5 - 0.069 * sin(z * PI)
-  const width = (u: number) => 0.183 * (0.51 + 0.64 * sin(u * 2.861)) * (1 - u ** 4)
-  const p: number[] = [],
-    idx: number[] = []
-  const high = (s: number, t: number) => bow(t) + 0.065 + 0.103 * (1 - t * t) - 0.122 * s * s
-  for (let j = 0; j <= 23; j++) {
-    const u = j / 23
-    const r = width(u)
-    for (let k = 0; k <= 8; k++) {
-      const d = k / 4 - 1
-      const x = d * r * (0.78 + 0.223 * cos(31 * u + (d > 0 ? 1 : 3)) + 0.086 * random())
-      const y = high(d, u) + 0.024 * sin(u * 31 + d * 2) + 0.011 * random()
-      p.push(x, y, u)
-      const n = j * 9 + k
-      if (k && j) idx.push(n - 10, n - 1, n, n - 10, n, n - 9)
+  const bow = (z: number) => -0.292 * z + 0.204 * z ** 5 - 0.069 * sin(z * PI)
+  const width = (u: number) => 0.212 * (0.57 + 0.681 * sin(u * 2.861)) * (1 - u ** 4)
+  const points: number[] = [],
+    triangles: number[] = [],
+    tone: number[] = []
+  // A closed quilt tapers at the tip. Its lobes follow the staggered sprays
+  // below and tuck back into the needles instead of ending in a flat edge.
+  const rows = 18,
+    cols = 10
+  for (let j = 0; j <= rows; j++) {
+    const u = j / rows
+    const lift = 0.128 - 0.011 * cos(seed + u * 14) - 0.031 * sin(22 * u + 0.09 * seed)
+    const broad = width(u) * (0.736 + 0.193 * sin(7.45 * u + seed) + 0.046 * sin(u * 9.3))
+    const drop = 0.83 + 0.13 * cos(seed * 0.11 + 18.1 * u)
+    for (let k = 0; k < cols; k++) {
+      const a = (2 * PI * k) / cols
+      const crest = cos(a)
+      const shoulder = sin(a)
+      const lobe =
+        0.112 * sin(27.1 * u + 3.13 * shoulder + seed) + 0.061 * cos(38 * u + 2.71 * shoulder)
+      const radius = broad * (1 + lobe)
+      const x = shoulder * (radius + 0.007) + 0.022 * sin(seed + 6.46 * u)
+      const y =
+        bow(u) +
+        0.047 * drop +
+        (((0.079 * lift) / 0.143) * crest -
+          0.057 * shoulder * shoulder * drop +
+          0.016 * sin(12 * u + a) +
+          0.014 * random()) *
+          (1 - 0.953 * u ** 5)
+      points.push(x, y, u + 0.019 * cos(a + seed + 18 * u))
+      const l = 0.619 + 0.36 * crest + 0.087 * random()
+      tone.push(l, l, l)
+      if (j) {
+        const s = (j - 1) * cols + k,
+          t = (j - 1) * cols + ((k + 1) % cols)
+        triangles.push(s, s + cols, t, t, s + cols, t + cols)
+      }
     }
   }
-  b.part(panel(p, idx), [0, 0, 0], scale, seed % 2 ? 0xc2d9e2 : 0xd5e8f0, snow)
+  for (let i = 1; i < cols - 1; i++) {
+    const k = rows * cols
+    triangles.push(0, i, i + 1, k, k + i + 1, k + i)
+  }
+  const drift = panel(points, triangles)
+  drift.setAttribute('color', new T.Float32BufferAttribute(tone, 3))
+  b.part(drift, [0, 0, 0], scale, seed % 2 ? 0xd1e4f4 : 0xedf5fe, snow)
   const outline: Point[] = [
     [0, 0.026, 0],
     [0, bow(0.45), 0.45],
@@ -67,46 +108,53 @@ function spray(seed: number) {
   ]
   limb(b, outline, 0.039, 0.006, 0x503822, wood)
   const leaf: number[] = [],
-    tri: number[] = []
-  for (let j = 0; j < 13; j++) {
+    tri: number[] = [],
+    shades: number[] = []
+  function spine(pt: T.Vector3, to: T.Vector3, tint: number, w: number) {
+    const n = leaf.length / 3
+    const b = Math.atan2(to.x - pt.x, to.z - pt.z)
+    const dx = cos(b) * w,
+      dz = -sin(b) * w
+    leaf.push(pt.x - dx, pt.y, pt.z - dz, pt.x + dx, pt.y, pt.z + dz, to.x, to.y, to.z)
+    tri.push(n, n + 2, n + 1)
+    const c = new T.Color(tint)
+    shades.push(
+      c.r * 0.441,
+      c.g * 0.477,
+      c.b * 0.463,
+      c.r,
+      c.g,
+      c.b,
+      c.r * 1.34,
+      c.g * 1.45,
+      c.b * 1.46,
+    )
+  }
+  for (let j = 0; j < 15; j++)
     for (const s of [-1, 1]) {
-      const u = 0.04 + j * 0.069
-      const d = (0.92 + 0.46 * random()) * width(u)
-      const a = v(0, bow(u), u),
-        q = v(d * s, bow(u) - random() * 0.087, u + 0.16)
-      b.rod(a.toArray(), q.toArray(), 0.016, randColor(needles, random), mat.paint, 0.003, 4)
-      for (let i = 0; i < 10; i++) {
-        const z = a.clone().lerp(q, i * 0.103)
-        const dx = 0.041 + 0.07 * random()
-        const n = leaf.length / 3
-        leaf.push(
-          z.x - 0.017,
-          z.y,
-          z.z,
-          z.x + 0.017,
-          z.y,
-          z.z,
-          z.x + dx * s,
-          z.y + random() * 0.175 - 0.056,
-          z.z + 0.088,
-        )
-        tri.push(n, n + 1, n + 2)
-      }
-      if (j % 2 === 1) {
-        const x = s * d * 0.69
-        b.part(clumps[3]!, [x, high(0.756, u) + 0.001, u + 0.044], [0.093, 0.086, 0.143], white, snow)
+      const u = 0.017 + j * 0.064
+      const d = (0.89 + 0.407 * random()) * width(u)
+      const a = v(0, bow(u), u)
+      const q = v(d * s, bow(u) - random() * 0.069, u + 0.115)
+      spine(a, q, 0x614230, 0.021)
+      for (let i = 0; i < 13; i++) {
+        const pt = a.clone().lerp(q, i / 12)
+        const t = pt
+          .clone()
+          .add(v((0.053 + 0.077 * random()) * s, 0.128 * random() - 0.117, 0.042 + random() * 0.071))
+        const frost = i > 8 && random() > 0.732
+        spine(pt, t, frost ? 0xaeccd8 : randColor(needles, random), frost ? 0.012 : 0.008)
       }
     }
-  }
-  b.part(panel(leaf, tri), [0, 0, 0], scale, randColor(needles, random), feather)
-  if (random() > 0.21)
-    for (let j = 0; j < 3; j++)
-      icicle(
-        b,
-        [(random() - 0.5) * 0.118, bow(0.8), 0.74 + random() * 0.14],
-        0.093 + random() * 0.248,
-        0.015 + 0.015 * random(),
-      )
+  const branch = panel(leaf, tri)
+  branch.setAttribute('color', new T.Float32BufferAttribute(shades, 3))
+  b.part(branch, [0, 0, 0], scale, 0xffffff, feather)
+  if (random() > 0.294)
+    for (let i = 0; i < 3; i++) {
+      const z = 0.413 + random() * 0.397
+      const x = (random() - 0.5) * width(z) * 1.168
+      icicle(b, [x, bow(z) + 0.014, z], 0.035 + 0.231 * random() ** 2, 0.009 + 0.012 * random())
+    }
   return b.build().children as T.Mesh<T.BufferGeometry, T.Material>[]
 }
 
@@ -120,7 +168,7 @@ export function forest(root: T.Group) {
   function fir(x: number, z: number, h: number, width: number, base = 0.192) {
     const y = height(x, z)
     const tint = randColor([0x47312a, 0x553d2b, 0x524437], r)
-    const slant = (r() - 0.5) * 0.71
+    const slant = (r() - 0.5) * 1.162
     const top = [x + slant, y + h, z] as Point
     trunks.push(top)
     limb(
@@ -155,20 +203,29 @@ export function forest(root: T.Group) {
       const count = Math.round(5.61 - 1.35 * u + r() * 2.2)
       for (let i = 0; i < count; i++) {
         const angle = (tau * i) / count + j * 2.123 + r() * 0.33
-        let l = width * (0.75 + 0.47 * r()) * (1 - 0.794 * u)
+        let l = width * (0.579 + 0.587 * r()) * (1 - 0.746 * u)
         temp.position.set(
           x + slant * t ** 1.69,
           y + h * (t + (r() - 0.5) * 0.044),
           z + 0.113 * sin(2 * PI * t),
         )
         const { x: px, y: py, z: pz } = temp.position
-        const clear = 4.25 * Math.sqrt(Math.max(0, 1 - ((py - 4.38) / 4.39) ** 2))
-        while (
-          l > 0.13 &&
-          Math.hypot(px + 1.76 + l * sin(angle), pz + 1.751 + l * cos(angle)) < clear + l * 0.27
-        )
-          l *= 0.74
-        temp.rotation.set(-0.071 - 0.831 * u ** 6 + 0.124 * r(), angle, r() * 0.36 - 0.18, 'YXZ')
+        const clear = 4.421 * Math.sqrt(Math.max(0, 1 - ((py - 4.38) / 4.744) ** 2))
+        // Trim branches to leave space for the curved shell and the exhaust,
+        // even at the outside of a gust. Don't move a branch off its trunk.
+        while (l > 0.12) {
+          const tx = px + l * sin(angle),
+            tz = pz + l * cos(angle)
+          const vent = Math.hypot(tx + 4.748, tz + 4.914, py - 4.241)
+          if (
+            Math.hypot(tx + 1.76, tz + 1.751) > clear + l * 0.456 &&
+            vent > 1.614 + 0.462 * l &&
+            (px < 6 || py > 4.807 || tz < -4.266 || tz > -0.867 || tx > 9.072 + l * 0.391)
+          )
+            break
+          l *= 0.77
+        }
+        temp.rotation.set(0.047 - 0.87 * u ** 6 - 0.227 * r(), angle, r() * 0.36 - 0.18, 'YXZ')
         temp.scale.set(l * 1.248, l * (0.83 + 0.251 * r()), l)
         temp.updateMatrix()
         matrices[(i + j) % 3]!.push(temp.matrix.clone())
@@ -180,100 +237,165 @@ export function forest(root: T.Group) {
       cap(
         trees,
         [x + slant + 0.031 * cos(i * 7), y + h - t * 0.611, z + 0.036 * sin(i * 4)],
-        [0.091 + t * 0.149, 0.195, 0.111 + t * 0.19],
+        [0.045 + t * 0.116, 0.104, 0.051 + t * 0.156],
       )
     }
   }
-  fir(-7.218, -2.298, 8.414, 2.108)
-  fir(-5.847, -5.011, 9.12, 2.138, 0.22)
+  fir(-7.631, -2.728, 8.821, 2.27)
+  fir(-6.779, -5.385, 9.94, 2.332, 0.22)
   fir(-8.153, 0.331, 5.107, 1.237)
-  fir(-3.85, -6.268, 7.883, 1.726)
-  fir(-0.534, -6.402, 6.39, 1.224)
-  fir(1.186, -5.441, 4.946, 1.34)
-  fir(7.456, -3.912, 6.625, 1.53, 0.265)
-  fir(8.977, -1.927, 3.711, 0.934)
-  fir(7.304, -5.734, 4.514, 1.22)
-  fir(-8.211, -3.976, 4.31, 1.06)
-  fir(-7.963, 4.107, 2.94, 0.881)
-  fir(9.264, 2.618, 2.424, 0.723)
+  fir(-4.62, -6.575, 5.613, 1.427)
+  fir(-0.064, -6.909, 1.864, 0.78)
+  fir(0.138, -7.064, 2.338, 0.711)
+  fir(8.479, -5.622, 6.879, 1.688, 0.214)
+  fir(9.372, -2.514, 3.711, 0.868)
+  fir(7.683, -6.448, 4.289, 1.074)
+  fir(-8.721, -3.976, 4.53, 1.256)
+  fir(-9.248, 3.973, 3.011, 0.849)
+  fir(9.434, 2.778, 2.871, 1.009)
   const cluster = new T.Group()
+  cluster.name = 'Snowy fir branches'
   root.add(cluster)
   const boughs: { object: T.InstancedMesh; poses: T.Matrix4[] }[] = []
   for (const [id, batch] of parts.entries()) {
     const poses = matrices[id]!
+    let carrier: T.InstancedMesh | undefined
     for (const item of batch) {
       const mesh = new T.InstancedMesh(item.geometry, item.material, poses.length)
       mesh.castShadow = mesh.receiveShadow = true
+      mesh.userData.catchesWeather = item.material === snow
       mesh.raycast = () => {}
-      for (const [i, m] of poses.entries()) mesh.setMatrixAt(i, m)
+      if (!carrier) {
+        carrier = mesh
+        carrier.instanceMatrix.setUsage(T.DynamicDrawUsage)
+        for (const [i, m] of poses.entries()) mesh.setMatrixAt(i, m)
+        boughs.push({ object: mesh, poses })
+      } else mesh.instanceMatrix = carrier.instanceMatrix
       cluster.add(mesh)
-      boughs.push({ object: mesh, poses })
     }
   }
-  function snag(x: number, z: number, H: number, angle: number, scale: number) {
-    const y = height(x, z),
-      k = H / 7.83
-    const a = (u: number) =>
-      [x + u * angle + 0.12 * sin(5 * u), y + H * u, z + 0.18 * cos(u * 5)] as Point
-    limb(trees, [a(-0.031), a(0.18), a(0.41), a(0.689), a(0.839), a(1)], scale, scale * 0.47, 0xafa69c)
-    cap(trees, a(1), [scale * 0.73, 0.134, scale * 0.792])
-    for (let i = 0; i < 16; i++) {
-      const u = 0.071 + 0.913 * r(),
-        w = scale * (1 - 0.53 * u),
-        [xx, yy, zz] = a(u)
-      const dir = r() * tau,
-        len = (0.41 + r() * 1.14) * k
-      const end: Point = [xx + len * cos(dir), yy + 0.119 + r() * 0.423, zz + len * sin(dir)]
-      const mid = v(xx, yy, zz).lerp(v(...end), 0.483)
-      mid.y -= 0.094
-      const d = mid.toArray()
-      limb(trees, [[xx, yy, zz], d, end], w * 0.389, 0.019, 0x887f73)
-      if (i % 3 !== 2)
-        cap(trees, [mid.x, mid.y + 0.101, mid.z], [0.19 + r() * 0.086, 0.095 + r() * 0.078, 0.196])
-      let prev = end
-      for (let j = 0; j < 4; j++) {
-        const len = 0.151 + 0.296 * r()
-        const tip: Point = [
-          prev[0] + len * cos(dir + 0.412),
-          prev[1] + 0.049 + r() * 0.32,
-          prev[2] + len * sin(dir + 0.412),
-        ]
-        trees.rod(prev, tip, 0.019 - j * 0.003, 0x86756b, birch, 0.009, 5)
-        trees.rod(
-          prev,
-          [prev[0] + 0.237 * cos(dir - 1.21), prev[1] + 0.241, prev[2] + 0.278 * sin(dir - 1.21)],
-          0.014,
-          0xa5978e,
-          birch,
-          0.004,
-          4,
-        )
-        prev = tip
+  // Storm-broken mountain birch. Long forks divide into fine dark twigs.
+  // Upper branches carry narrow strips of snow and frozen drips.
+  function birches(x: number, z: number, H: number, angle: number, thickness: number) {
+    const base = height(x, z)
+    const azimuth = 5.827 * r()
+    const stem = (t: number) =>
+      v(x + t * angle + 0.147 * sin(4.618 * t + azimuth), base + H * t, z + 0.153 * cos(4 * t))
+    const bark = 0x837971
+    const rad = (t: number) => thickness * (1 - 0.71 * t)
+    const clear = (p: T.Vector3) =>
+      !(p.x > 6.1 && p.x < 7.792 && p.z > -3.156 && p.z < -2.137 && p.y > 3.77 && p.y < 5.115) &&
+      Math.hypot((p.x + 1.76) / 4.32, (p.y - 4.38) / 4.45, (p.z + 1.751) / 4.078) > 1.031
+    limb(
+      trees,
+      [-0.037, 0.106, 0.24, 0.434, 0.59, 0.71, 0.89, 1].map((t) => stem(t).toArray()),
+      thickness,
+      rad(1),
+      bark,
+    )
+    const crown = stem(1)
+    trees.rod(stem(0.985).toArray(), crown.toArray(), rad(0.987), 0x584333, wood, rad(1))
+    cap(trees, crown.toArray(), [rad(1) * 1.51, 0.063, rad(1) * 1.42])
+    for (let i = 0; i < 72; i++) {
+      const u = 0.087 + 0.888 * r(),
+        p = stem(u),
+        a = r() * tau,
+        w = rad(u)
+      const q = p.clone().add(v(w * cos(a), 0, w * sin(a)))
+      const len = 0.173 + 0.846 * r(),
+        other = p.clone().add(v(w * cos(a + len), w * 0.119, w * sin(a + len)))
+      trees.rod(q.toArray(), other.toArray(), 0.023 * r() + 0.006, 0x392b29, mat.paint, 0.008, 4)
+      if (i % 6 === 0) {
+        const s = 0.045 + 0.176 * r()
+        trees.rod(q.toArray(), [q.x - 0.062, q.y + s, q.z + 0.024], 0.024, 0x3c2f28, wood, 0.018, 5)
       }
-      const t = dir - 0.476
-      trees.rod(
-        [xx + 0.932 * w * cos(t), yy, zz + 0.932 * w * sin(t)],
-        [xx + 0.891 * w * cos(t + 0.72), yy + 0.057, zz + 0.891 * w * sin(t + 0.72)],
-        0.026,
-        0x463b32,
-        mat.paint,
-      )
-      if (i % 5 === 0) icicle(trees, [mid.x, mid.y - 0.05, mid.z], 0.233 + 0.31 * r(), 0.042)
     }
-    for (let i = 0; i < 18; i++) {
-      const u = 0.049 + r() * 0.871,
-        w = scale * (1 - 0.522 * u)
-      const [x1, y1, z1] = a(u)
-      cap(trees, [x1 - 0.72 * w, y1, z1 - 0.5 * w], [w * 0.531, 0.327 * r() + 0.19, w * 0.69], 0xb6cede)
+    function fork(from: T.Vector3, rot: number, len: number, w: number, level: number) {
+      const reach = len * (0.691 + 0.413 * r())
+      const dir = v(Math.cos(rot), 0.329 + 0.641 * r(), Math.sin(rot))
+      const to = from.clone().addScaledVector(dir, reach)
+      if (!clear(to)) return
+      const middle = from.clone().lerp(to, 0.531)
+      middle.y -= 0.176 * len
+      middle.x += 0.106 * len * sin(rot * 9.54)
+      if (!clear(middle)) return
+      if (level > 1) {
+        limb(trees, [from.toArray(), middle.toArray(), to.toArray()], w, w * 0.442, bark)
+        if (r() > 0.237) {
+          const samples = [from.clone().lerp(middle, 0.303), middle, middle.clone().lerp(to, 0.58)]
+          samples.forEach((s) => (s.y += w * 0.697))
+          const radius = w * (0.688 + 0.739 * r())
+          trees.line(
+            samples.map((p) => p.toArray()),
+            radius,
+            0xc2dfea,
+            snow,
+            6,
+          )
+          if (level > 2 && r() > 0.266) {
+            for (let i = 0; i < 3; i++) {
+              const here = middle.clone().lerp(to, 0.32 * r())
+              icicle(trees, here.toArray(), len * (0.139 + 0.177 * r()), 0.017 + 0.019 * r())
+            }
+          }
+        }
+      } else {
+        trees.rod(from.toArray(), middle.toArray(), w, bark, birch, w * 0.762, 4)
+        trees.rod(middle.toArray(), to.toArray(), w * 0.734, bark, birch, 0.0037, 4)
+        if (r() > 0.498)
+          trees.rod(
+            middle.toArray(),
+            to
+              .clone()
+              .add(v(0.14 * sin(rot), 0.124, 0.14 * cos(rot)))
+              .toArray(),
+            w * 0.67,
+            0xb4b8bf,
+            birch,
+            0.003,
+            4,
+          )
+      }
+      if (level > 0) {
+        fork(to, rot + 0.731 * r() - 0.311, len * 0.633, w * 0.654, level - 1)
+        fork(
+          middle.clone().lerp(to, 0.41),
+          rot + 1.051 + 1.039 * r(),
+          len * 0.649,
+          w * 0.519,
+          level - 1,
+        )
+        if (level === 2) fork(middle, rot - 1.158, len * 0.514, w * 0.458, level - 1)
+      }
+    }
+    for (let i = 0; i < 13; i++) {
+      const f = 0.207 + (0.784 * (i + r() * 0.72)) / 13
+      fork(
+        stem(f),
+        i * 2.39 + azimuth,
+        (1.162 + 0.777 * r()) * (1 - f * 0.478),
+        0.087 - 0.046 * f,
+        i % 3 === 0 ? 3 : 2,
+      )
+    }
+    for (const s of [-1, 1]) {
+      const u = 0.52 + r() * 0.21
+      const a = stem(u),
+        b = stem(u + 0.13).add(v(0.46 * s, 0.031, -0.177)),
+        c = b.clone().add(v(0.489 * s, 0.719, 0.116))
+      if (clear(c)) {
+        limb(trees, [a.toArray(), b.toArray(), c.toArray()], rad(u) * 0.77, 0.043, 0x927867)
+        fork(c, azimuth * s, 1.41, 0.048, 3)
+      }
     }
   }
-  snag(-7.572, 1.617, 7.67, -0.553, 0.298)
-  snag(-6.49, -0.374, 6.794, 0.118, 0.243)
-  snag(-8.61, -1.321, 8.18, 0.65, 0.282)
-  snag(-5.31, -5.51, 9.629, -0.371, 0.19)
-  snag(8.301, -2.448, 7.987, -0.373, 0.234)
-  snag(8.816, 0.335, 5.579, 0.377, 0.178)
-  snag(1.988, -4.365, 6.784, 0.301, 0.19)
+  birches(-7.814, 1.372, 7.189, -0.593, 0.272)
+  birches(-6.646, -0.577, 6.032, 0.124, 0.176)
+  birches(-8.681, -1.42, 8.291, 0.388, 0.208)
+  birches(-5.15, -5.613, 8.785, -0.273, 0.173)
+  birches(9.078, -3.478, 8.191, -0.217, 0.183)
+  birches(8.947, 0.151, 5.145, 0.086, 0.129)
+  birches(0.057, -6.437, 5.175, 0.211, 0.13)
   action(trees.build(), 'spruce', 'Snowy trees')
   // Static broad-phase envelopes keep the individual needles out of picking.
   const nullMaterial = new T.MeshBasicMaterial({
@@ -331,16 +453,16 @@ export function forest(root: T.Group) {
   }
   for (const [x, z, h] of [
     [-6.1, 1.393, 1.664],
-    [-8.251, 2.466, 1.284],
-    [-3.404, 1.871, 1.256],
-    [0.181, 2.335, 1.318],
-    [1.076, 4.937, 0.88],
-    [3.979, 4.924, 0.768],
+    [-9.083, 2.332, 1.184],
+    [-4.207, 2.289, 0.862],
+    [0.461, 2.844, 0.931],
+    [-0.254, 5.868, 0.831],
+    [4.313, 4.928, 0.746],
     [8.897, 1.128, 1.355],
     [8.501, 5.446, 0.613],
-    [-5.43, 6.56, 0.83],
+    [-7.759, 6.241, 0.962],
     [-2.906, -6.511, 1.056],
-    [1.292, -5.666, 1.155],
+    [-0.962, -6.841, 0.803],
     [6.241, -4.672, 1.087],
   ] as const)
     thorn(x, z, h, r() > 0.36)
@@ -351,8 +473,9 @@ export function forest(root: T.Group) {
       Math.hypot(x + 1.76, z + 1.75) < 4.07 ||
       Math.abs(x - river(z)) < 1.6 ||
       height(x, z) < 0.55 ||
-      (x > 3.8 && z > 1 && z < 5.22 && x < 8.704) ||
-      (x < -0.458 && x > -6.91 && z > 2.26 && z < 6.31)
+      (x > 3.8 && z > -4.064 && z < 6.865 && x < 9.017) ||
+      (x > 0.179 && x < 3.751 && z < -3.923) ||
+      (x < 1.044 && x > -8.182 && z > 1.751 && z < 7.19)
     )
       continue
     const y = height(x, z)
@@ -371,7 +494,7 @@ export function forest(root: T.Group) {
   let next = 0
   return (time: number, wind: number) => {
     if (time < next && time > next - 0.154) return
-    next = time + 0.052
+    next = time + (wind > 0.028 ? 0.013 : 0.029)
     for (const batch of boughs) {
       for (let i = 0; i < batch.poses.length; i++) {
         const pose = batch.poses[i]!

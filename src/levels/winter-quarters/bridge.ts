@@ -20,14 +20,14 @@ import { lantern } from './lantern'
 import { Suspension } from './mechanics'
 
 const rope = 0x987352
-const crossing = -2.628,
-  deck = 2.874
+export const crossing = -3.259
+const deck = 2.874
 export function bridge(root: T.Group) {
   const h = new Craft(root, 'The washed-out bridge', [0, deck, crossing])
   const random = sequence(9222)
   for (const side of [-1, 1]) {
     const z = side * 0.672
-    for (const [index, x] of [1.628, 2.744, 5.774, 6.981].entries()) {
+    for (const [index, x] of [2.553, 2.832, 5.774, 6.981].entries()) {
       const base = Math.min(0.025, height(x, crossing + z) - 0.273)
       h.rod([x, base - deck, z], [x, 1.022, z], 0.091, walnut, wood, 0.079, 9)
       cap(h, [x, 1.049, z], [0.153, 0.126, 0.146])
@@ -36,12 +36,12 @@ export function bridge(root: T.Group) {
           h.ring([x, p + j * 0.031, z], 0.098, 0.023, p < 0 ? iron : rope, mat.wood, [PI / 2, 0, 0])
       }
       const s = index % 2 === 0 ? 1 : -1
-      strut(h, [x, -1.343, z], [x + s * 0.841, -0.164, z], 0.137, 0.147, pine)
+      strut(h, [x, -1.343, z], [x + s * (index < 2 ? 0.237 : 0.841), -0.164, z], 0.137, 0.147, pine)
       h.box([x, -0.251, z], [0.176, 0.165, 0.189], iron, mat.gold)
       h.rod([x, -0.244, z], [x, -0.244, z + side * 0.157], 0.051, brass, mat.gold, 0.051, 6)
     }
     for (const [x, w] of [
-      [2.436, 1.832],
+      [2.943, 1.057],
       [6.217, 2.184],
     ] as const) {
       h.box([x, -0.151, z], [w, 0.19, 0.142], walnut)
@@ -49,7 +49,7 @@ export function bridge(root: T.Group) {
     }
     // Catenary profile under its own weight between surviving posts.
     for (const [x1, x2] of [
-      [1.61, 2.75],
+      [2.553, 2.832],
       [5.747, 6.99],
     ] as const) {
       const a = 1.611
@@ -69,7 +69,7 @@ export function bridge(root: T.Group) {
     for (let i = 0; i < 3; i++) {
       h.line(
         [
-          [2.731, 0.914 - i * 0.027, z],
+          [2.792, 0.914 - i * 0.027, z],
           [2.863, 0.639 - i * 0.031, z],
           [3.129, 0.351 - i * 0.056, z + 0.027 * i],
           [3.324, -0.124 - i * 0.041, z + i * 0.023],
@@ -104,7 +104,7 @@ export function bridge(root: T.Group) {
     }
   }
   for (const [x1, n] of [
-    [1.657, 8],
+    [2.541, 5],
     [5.18, 10],
   ] as const) {
     for (let i = 0; i < n; i++) {
@@ -155,10 +155,15 @@ export function bridge(root: T.Group) {
   // Scraps of an old painted safety rail hang at the broken edge.
   for (let j = 0; j < 8; j++) {
     const x = 2.689 + 0.088 * j
-    h.box([x, 0.318, 0.656], [0.072, 0.133, 0.043], j % 2 ? ivory : oxblood, mat.paint, [0, 0, -0.251])
+    h.box(
+      [x, 0.318, 0.656],
+      [0.072, 0.133, 0.043],
+      j % 2 ? ivory : oxblood,
+      mat.paint,
+      [0, 0, -0.251],
+    )
   }
   h.rod([2.719, 0.179, 0.656], [3.354, 0.438, 0.656], 0.022, iron)
-  action(h.build(), 'bridge', 'Old crossing')
 
   const signal = new Craft(root, 'Pole light', [5.774, deck + 0.965, crossing + 0.661])
   signal.rod([0, -0.044, 0], [0, 1.158, 0], 0.034, iron)
@@ -168,15 +173,47 @@ export function bridge(root: T.Group) {
   const glow = lantern(signal.root, [-0.436, 1.142, 0], 1.014, 'lamp-bridge', 4.281)
   action(signal.build(), 'lamp-bridge', 'Pole light')
   const physics = new Suspension()
-  const timber = new Craft(root, 'Suspended boards', [5.157, deck - 0.13, crossing])
+  // Two outboard iron straps carry the axle beyond the damaged span.
+  // The crank clears the posts at both swing limits, even when the lamp
+  // swings in phase with the boards.
+  const fork = 4.694
+  for (const s of [-1, 1]) {
+    const z = 0.848 * s
+    strut(h, [fork, -0.171, z], [5.796, -0.171, z], 0.119, 0.119, walnut)
+    strut(h, [fork + 0.023, -0.172, z], [5.778, -0.761, 0.676 * s], 0.076, 0.079, iron)
+    h.ring([fork, -0.171, z], 0.083, 0.02, brass)
+    h.rod([fork, -0.171, z + 0.09 * s], [fork, -0.171, 0.712 * s], 0.034, iron)
+    h.rod(
+      [fork, -0.171, z + 0.061 * s],
+      [fork, -0.171, z + 0.083 * s],
+      0.048,
+      brass,
+      mat.gold,
+      0.048,
+      6,
+    )
+    h.line(
+      [
+        [5.754, 0.947, 0.676 * s],
+        [5.559, 0.358, s * 0.78],
+        [fork + 0.395, 0.154, s * 0.832],
+        [fork, -0.151, z],
+      ],
+      0.023,
+      rope,
+      wood,
+    )
+  }
+  action(h.build(), 'bridge', 'Old crossing')
+  const timber = new Craft(root, 'Suspended boards', [fork, deck - 0.171, crossing])
   for (const s of [-1, 1]) {
     timber.rod([0, 0, 0.554 * s], [0, -physics.l1, 0.554 * s], 0.036, rope, wood)
     timber.ring([0, 0, 0.554 * s], 0.075, 0.024, bronze)
   }
-  timber.rod([0, 0, -0.712], [0, 0, 0.712], 0.071, bronze)
+  timber.rod([0, 0, -0.707], [0, 0, 0.707], 0.071, bronze)
   for (let j = 0; j < 6; j++) {
     if (j === 3) continue
-    const y = -0.191 - 0.249 * j
+    const y = -0.193 - 0.226 * j
     timber.box([0, y, 0], [0.079, 0.225, 1.228 + random() * 0.289], j % 2 ? 0x886045 : pine, wood, [
       0.044 * sin(j * 7),
       0,
@@ -194,11 +231,11 @@ export function bridge(root: T.Group) {
       )
   }
   timber.rod([0, -physics.l1, -0.619], [0, -physics.l1, 0.617], 0.046, iron)
-  const ring = new Craft(timber.root, 'Pendant', [0, -physics.l1, 0.447])
+  const ring = new Craft(timber.root, 'Pendant', [0, -physics.l1, 0])
   ring.ring([0, 0, 0], 0.067, 0.013, brass)
   const size = 0.974
   const anchor = -physics.l2 + 0.443 * size
-  ring.rod([0, -0.049, 0], [0, anchor - 0.026, 0], 0.022, bronze)
+  ring.rod([0, -0.063, 0], [0, anchor - 0.026, 0], 0.022, bronze)
   const lamp = lantern(ring.root, [0, anchor, 0], size, 'lamp-bridge', 3.437)
   ring.build()
   action(timber.build(), 'bridge', 'Swinging boards')
@@ -227,6 +264,7 @@ export function bridge(root: T.Group) {
   action(sign.build(), 'bridge', 'Waypost')
   return {
     physics,
+    bulb: glow.bulb,
     animate(t: number, on: boolean) {
       timber.root.rotation.z = physics.a
       ring.root.rotation.z = physics.b - physics.a

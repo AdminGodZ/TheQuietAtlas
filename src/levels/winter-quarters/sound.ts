@@ -17,7 +17,6 @@ type Cue =
   | 'large'
   | 'echo'
   | 'catch'
-  | 'rewind'
   | 'arc'
 type Stroke = (kind: Cue, index?: number, delay?: number) => void
 
@@ -170,9 +169,6 @@ export function winterSounds() {
         case 'burn':
           for (let i = 0; i < 9; i++) tap(0.084 * i, 551 + 3216 * Math.random(), 0.289, 0.108, pan)
           break
-        case 'rewind':
-          for (let j = 0; j < 6; j++) tap(d + 0.046 * j, 801 + 251 * j, 0.35, 0.101, 0.3)
-          break
         case 'lamp':
         case 'catch':
         case 'wood':
@@ -233,7 +229,7 @@ export function winterSounds() {
       fire = Math.min(1.1, 1.814 / (1 + range * 0.616))
       stream = 1 / (1 + 0.241 * Math.hypot(4 - at.x, 2 - at.y, at.z + 1))
       draft = wind
-      indoors = place === 'refuge'
+      indoors = place === 'refuge' || place === 'chart'
       warm = lit
       update?.()
     },

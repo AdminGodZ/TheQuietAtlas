@@ -45,6 +45,7 @@ export const levels: readonly Level[] = [
     id: 'winter-quarters',
     name: 'Winter Quarters',
     valid: winter.valid,
+    upgrade: winter.upgrade,
     solved: winter.solved,
     controls: winter.controls,
     views: [
@@ -54,7 +55,7 @@ export const levels: readonly Level[] = [
       { id: 'hand', label: 'Giant’s hand' },
       { id: 'works', label: 'Clockworks' },
     ],
-    load: async () => (await import('../levels/winter-quarters/island')).build,
+    load: async () => (await import('../levels/winter-quarters/island')).load(),
   },
 ]
 

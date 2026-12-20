@@ -1,4 +1,5 @@
 import * as T from 'three'
+import type { Models } from '../../world/models'
 import { action, Craft, mat, sequence, cos, sin, PI, tau, panel, type Point } from '../../world/craft'
 import {
   wood,
@@ -7,14 +8,11 @@ import {
   pine,
   walnut,
   oxblood,
-  brass,
   bronze,
-  ink,
   cap,
   snow,
   white,
   light,
-  rivet,
   icicle,
   iron,
 } from './atelier'
@@ -82,7 +80,12 @@ function tarp(c: Craft, s: number, r: () => number) {
   c.box([s * (half - 0.021), 0.248, 0], [0.039, 0.477, 2 * span], oxblood, cloth)
   for (const z of [-span, 0, span]) {
     c.rod([s * half, 0.082, z], [s * half, 0.567, z], 0.029, walnut)
-    c.rod([s * (half + 0.464), -0.062, z + 0.172], [s * (half + 0.532), 0.237, z + 0.172], 0.032, walnut)
+    c.rod(
+      [s * (half + 0.464), -0.062, z + 0.172],
+      [s * (half + 0.532), 0.237, z + 0.172],
+      0.032,
+      walnut,
+    )
     c.rod([s * half, 0.446, z], [s * (half + 0.497), 0.172, z + 0.172], 0.012, ivory)
   }
 }
@@ -123,7 +126,8 @@ function fly(parent: T.Group, s: number) {
         const u = i / n
         const drape = (1 - u) * sin(f * PI)
         const x = s * (edge * (u + open * (1 - u) * (0.764 + 0.151 * sin(f * 3.029))) + 0.016)
-        const wave = sin(27 * u + 1.212 * f) * (0.024 + 0.134 * open) + 0.053 * sin(t * 1.958 + f * 2.13)
+        const wave =
+          sin(27 * u + 1.212 * f) * (0.024 + 0.134 * open) + 0.053 * sin(t * 1.958 + f * 2.13)
         const z = span + 0.043 + drape * wave
         attr.setXYZ(j * (n + 1) + i, x, y + 0.046 * open * drape, z)
       }
@@ -140,7 +144,7 @@ function fly(parent: T.Group, s: number) {
   }
   return animate
 }
-export function tent(parent: T.Group) {
+export function tent(parent: T.Group, parts: Models) {
   const base = new Craft(parent, 'Canvas bivouac', [-1.097, 0.046, -0.621])
   const r = sequence(573)
   const covering = new Craft(base.root, 'Flysheet')
@@ -170,49 +174,11 @@ export function tent(parent: T.Group) {
   )
   const flaps = [fly(covering.root, -1), fly(covering.root, 1)]
   const lamp = light(base.root, [0.189, 1.18, -0.149], 6.391, 3.489, 0xff9842)
-  const cot = new Craft(base.root, 'Sleeping bag', [-0.503, 0.124, -0.187])
-  cot.box([0, 0.088, 0], [0.992, 0.154, 1.901], 0x673225, wood, [0, 0, 0], true)
-  cot.box([0, 0.163, 0], [0.914, 0.196, 1.821], 0xe8c397, cloth, [0, 0, 0], true)
-  cot.box([0, 0.271, 0.154], [1.012, 0.171, 1.502], 0x195264, cloth, [0, 0, 0], true)
-  for (let i = 0; i < 4; i++) {
-    const z = 0.523 + 0.074 * i
-    cot.box([0, 0.361, z], [1.013, 0.012, 0.035], i % 2 ? oxblood : ivory, cloth)
-  }
-  cot.ball([0, 0.275, -0.683], [0.388, 0.117, 0.242], 0xd6c8ab, cloth)
-  cot.build()
-  for (const s of [-1, 1]) {
-    const x = 0.513 + 0.129 * s
-    base.ball([x, 0.186, 0.503], [0.128, 0.089, 0.243], 0x5b2c1c, wood)
-    base.rod([x, 0.147, 0.403], [x, 0.476, 0.403], 0.104, walnut, wood, 0.124)
-    base.ring([x, 0.459, 0.403], 0.116, 0.024, ivory, cloth, [PI / 2, 0, 0])
-    for (let j = 0; j < 4; j++)
-      base.rod(
-        [x - 0.055, 0.238 + j * 0.052, 0.498],
-        [x + 0.055, 0.241 + j * 0.052, 0.498],
-        0.009,
-        bronze,
-      )
-  }
-  const pack = new Craft(base.root, 'Rucksack', [0.627, 0.117, -0.673])
-  pack.box([0, 0.34, 0], [0.606, 0.691, 0.418], 0x5a714b, cloth, [0.084, 0.016, 0], true)
-  pack.box([0, 0.239, 0.213], [0.491, 0.329, 0.182], 0x354b31, cloth, [0, 0, 0], true)
-  pack.rod([-0.426, 0.753, -0.016], [0.426, 0.753, -0.016], 0.127, 0x5c837c, cloth, 0.127, 21)
-  for (const x of [-0.183, 0.183]) {
-    pack.box([x, 0.591, 0.221], [0.041, 0.311, 0.079], walnut)
-    pack.ring([x, 0.748, -0.016], 0.132, 0.018, walnut, wood, [0, PI / 2, 0])
-    rivet(pack, [x, 0.416, 0.274])
-  }
-  pack.build()
+  parts.piece('Outfit', base.root)
   for (let j = 0; j < 7; j++) {
     const a = (j * tau) / 7
     base.box([1.79 * cos(a), 0.02, 1.32 * sin(a)], [0.228, 0.068, 0.084], iron, mat.gold)
   }
-  const boots = new Craft(base.root, 'Field mug', [0.563, 0.123, -0.126])
-  boots.rod([0, 0, 0], [0, 0.201, 0], 0.113, 0x314345, mat.gold, 0.116, 20)
-  boots.ring([0, 0.201, 0], 0.113, 0.012, ivory, mat.paint, [PI / 2, 0, 0])
-  boots.ring([0.12, 0.114, 0], 0.057, 0.017, brass)
-  boots.rod([0, 0.173, 0], [0, 0.182, 0], 0.105, ink)
-  boots.build()
   action(covering.build(), 'awning', 'Canvas awning')
   action(base.build(), 'awning', 'Tent')
   return {

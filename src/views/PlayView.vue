@@ -78,6 +78,7 @@ function restart() {
         v-for="object in controls"
         :key="object.id"
         :aria-pressed="object.pressed"
+        :aria-description="object.description"
         :class="object.pressed !== undefined ? 'switch' : 'instrument'"
         :disabled="solved && object.pressed !== undefined"
         @click="stage?.interact(object.id)"

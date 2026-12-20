@@ -1,4 +1,4 @@
-import { autumn } from './materials'
+import { autumn, twilight, polarLight } from './materials'
 import { WaveField, waveSource, rippleSpeed, disturbances, maxSections } from '../physics/waves'
 import * as T from 'three'
 import { cos, sin, sequence, v, tau } from './craft'
@@ -67,7 +67,12 @@ function mountains(scene: T.Scene) {
     g.setAttribute('color', new T.Float32BufferAttribute(shade, 3))
     const hills = new T.Mesh(
       g,
-      new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide, fog: false, toneMapped: false }),
+      new T.MeshBasicMaterial({
+        vertexColors: true,
+        side: T.DoubleSide,
+        fog: false,
+        toneMapped: false,
+      }),
     )
     scene.add(hills)
   }
@@ -103,7 +108,7 @@ uniform mat4 hullSpace;
 uniform vec4 sections[${maxSections}];
 uniform vec2 vessel;
 ${waveSource()}
-uniform float autumn;
+uniform float autumn,twilight,polar;
 uniform vec4 splashes[8];
 uniform float time;
 uniform vec3 impacts[6];
@@ -135,13 +140,13 @@ void main(){
  float wave=(a-.5)+.43*(b-.5)+.61*(swell-.5);
  float ripple=0.;
  vec2 normalSlope=vec2(0.);
- if(autumn<.5)for(int i=0;i<6;i++){
+ if(autumn+twilight<.5)for(int i=0;i<6;i++){
   float age=time-impacts[i].z;
   float dist=length(p-impacts[i].xy);
   float off=dist-1.72*age;
   ripple+=cos(off*22.)*exp(-off*off*5.)*max(0.,1.-age*.39);
  }
- if(autumn>.5){
+ if(autumn+twilight>.5){
    normalSlope=swellSlope(p,time);
    for(int i=0;i<8;i++){
      float age=time-splashes[i].z;
@@ -158,68 +163,96 @@ void main(){
  }
  vec2 coord=projection.xy/projection.w*.5+.5;
  coord+=vec2(.005*(a-.5)+.004*ripple,.02*wave+.024*ripple)*min(1.45,16./range);
- if(autumn>.5){
+ if(autumn+twilight>.5){
     coord=projection.xy/projection.w*.5+.5;
     vec2 slope=-vec2(dot(normalSlope,sideways),dot(normalSlope,d));
     coord+=(.098*slope+vec2(.004*(a-.5)+.002*ripple,.012*wave+.008*ripple))*min(1.083,16./range);
  }
  vec3 mirrored=texture2D(reflection,clamp(coord,.001,.999)).rgb;
- vec3 base=vec3(.007,.018,.016)+vec3(.021,.044,.029)*swell;
- float edge=length(p/vec2(5.3,3.55))-.985;
- base*=.42+.58*smoothstep(-.1,.46,edge);
- float fresnel=.275+.54*pow(1.-clamp(eye.y/range,0.,1.),2.);
- vec3 color=mix(base,mirrored*vec3(.84,.95,.91),fresnel);
- color*=1.-.65*smoothstep(4.5,13.,length(p));
- color*=1.-.36*min(abs(wave),.7);
- float sunlight=exp(-.06*pow(abs(p.x+p.y*.52+6.3),2.));
- float sparkle=smoothstep(.36,.89,wave+.17*cos(a*17.+p.x*6.));
- color+=vec3(1.,.86,.53)*sunlight*(.008+sparkle*.133)*(1.-smoothstep(8.,19.,length(p)));
- color+=vec3(.15,.35,.48)*max(0.,ripple*.45);
- color+=pow(max(0.,wave+.03),7.)*vec3(.042,.076,.094);
  float radial=length(p);
- float glint = sin(wave*6.+radial*9.-time*1.6);
- color+=vec3(.044,.092,.112)*smoothstep(.86,.99,glint)*(.19+a*.4)*exp(-abs(radial-5.));
- float strip=abs(edge+.013*wave);
- color+=.18*vec3(.35,.6,.65)*(1.-smoothstep(.0,.009,strip))*max(0.,sin(time+24.*strip)+wave);
- if(autumn>.5){
-   float horizon=smoothstep(7.,34.,radial);
-   // Preserve the hull and reflected canopy near the quay. The far shore
-   // spreads out in the rougher water across the open lake.
-   float bay=smoothstep(6.72,13.54,radial);
-   vec2 blur=vec2(.0045,.0078)*bay;
-   vec3 reflectionBlur=texture2D(reflection,clamp(coord+blur,.001,.999)).rgb+
-                       texture2D(reflection,clamp(coord-blur,.001,.999)).rgb+
-                       texture2D(reflection,clamp(coord+vec2(-blur.x,blur.y),.001,.999)).rgb+
-                       texture2D(reflection,clamp(coord+vec2(blur.x,-blur.y),.001,.999)).rgb;
-   mirrored=mix(mirrored,.25*reflectionBlur,bay*.786);
-   vec3 deep=mix(vec3(.004,.016,.017),vec3(.008,.021,.022),horizon);
-   float flakes=noise(p*vec2(17.,63.)+time*.37);
-   float dawn=exp(-.021*pow(abs(p.x+.516*p.y+6.01),2.));
-   float facing=pow(1.-clamp(eye.y/range,0.,1.),3.);
-   float shore=smoothstep(-.014,.338,edge);
-   vec3 sky=mix(vec3(.009,.028,.031),vec3(.04,.079,.093),.46+wave*.29);
-   vec3 reflectionColor=mix(mirrored*vec3(.871,.942,.978),sky,.036+.435*bay+.188*horizon);
-   color=mix(deep,reflectionColor,.376+.364*facing)*(.616+.384*shore);
-   color+=vec3(.116,.183,.181)*(.042+.134*facing)*(wave+.18*ripple+.32);
-   color+=vec3(.211,.173,.104)*dawn*(.024+pow(max(0.,wave+.24*flakes),4.)*1.21);
-   color+=vec3(.237,.437,.46)*(.132*abs(ripple)+foam*.179*flakes);
-   color=mix(color,vec3(.009,.026,.028),.622*horizon);
-   color+=vec3(.011,.021,.021)*smoothstep(7.,19.,radial)*smoothstep(.33,.87,noise(p*vec2(.062,.21)+vec2(time*.013,0.)));
-   color=mix(color,vec3(.014,.028,.029),smoothstep(16.,23.,radial));
+ vec3 color;
+ if(twilight>.5){
+    float centre=3.54-.29*p.y+.338*sin(.94*p.y+.46);
+    float lead=(1.-smoothstep(1.04,1.41,abs(p.x-centre)))*(1.-smoothstep(7.1,8.61,abs(p.y)));
+    vec2 flow=vec2((p.x-centre)*2.1,p.y*.934-time*.323);
+    float froth=noise(flow*vec2(4.,1.761)+a*.237);
+    float silt=noise(flow*vec2(9.741,5.642)+.3*froth);
+    float horizon=smoothstep(10.,24.,radial);
+    float waterline=pow(1.-max(.0,eye.y/range),3.);
+    float daylight=smoothstep(-.07,.667,wave+a*.113);
+    vec3 lake=mix(vec3(.008,.027,.048),vec3(.021,.054,.096),horizon);
+    lake+=vec3(.021,.043,.067)*(wave+.085)*(.51+waterline);
+    lake+=vec3(.08,.18,.24)*pow(daylight,3.)*.117;
+    vec3 sheet=mirrored*vec3(.94,1.,1.076);
+    lake=mix(lake,sheet,(.316+.29*waterline)*(1.-horizon*.792));
+    vec3 river=vec3(.012,.061,.107)*(.462+.557*froth+.219*silt);
+    river+=vec3(.168,.46,.611)*smoothstep(.69,.994,.618*froth+.52*silt)*.382;
+    river+=sheet*(.259+.353*waterline);
+    float streak=noise(flow*vec2(12.,13.)-.673*time);
+    float lacy=pow(max(.0,.412*froth+.63*silt+.43*streak-.323),5.);
+    river+=vec3(.361,.66,.816)*lacy*(.419+.52*smoothstep(.37,.8,abs(flow.x*.5)));
+    color=mix(lake,river,lead);
+    color+=vec3(.143,.363,.492)*abs(ripple)*.221;
+    color+=vec3(.029,.237,.193)*polar*(.54+.444*cos(3.625*flow.y+3.*p.x))*max(.16,lead);
+    color=mix(color,vec3(.023,.063,.11),horizon*.914);
+ }else{
+   vec3 base=vec3(.007,.018,.016)+vec3(.021,.044,.029)*swell;
+   float edge=length(p/vec2(5.3,3.55))-.985;
+   base*=.42+.58*smoothstep(-.1,.46,edge);
+   float fresnel=.275+.54*pow(1.-clamp(eye.y/range,0.,1.),2.);
+   color=mix(base,mirrored*vec3(.84,.95,.91),fresnel);
+   color*=1.-.65*smoothstep(4.5,13.,length(p));
+   color*=1.-.36*min(abs(wave),.7);
+   float sunlight=exp(-.06*pow(abs(p.x+p.y*.52+6.3),2.));
+   float sparkle=smoothstep(.36,.89,wave+.17*cos(a*17.+p.x*6.));
+   color+=vec3(1.,.86,.53)*sunlight*(.008+sparkle*.133)*(1.-smoothstep(8.,19.,length(p)));
+   color+=vec3(.15,.35,.48)*max(0.,ripple*.45);
+   color+=pow(max(0.,wave+.03),7.)*vec3(.042,.076,.094);
+
+   float glint = sin(wave*6.+radial*9.-time*1.6);
+   color+=vec3(.044,.092,.112)*smoothstep(.86,.99,glint)*(.19+a*.4)*exp(-abs(radial-5.));
+   float strip=abs(edge+.013*wave);
+   color+=.18*vec3(.35,.6,.65)*(1.-smoothstep(.0,.009,strip))*max(0.,sin(time+24.*strip)+wave);
+   if(autumn>.5){
+     float horizon=smoothstep(7.,34.,radial);
+     // Preserve the hull and reflected canopy near the quay. The far shore
+     // spreads out in the rougher water across the open lake.
+     float bay=smoothstep(6.72,13.54,radial);
+     vec2 blur=vec2(.0045,.0078)*bay;
+     vec3 reflectionBlur=texture2D(reflection,clamp(coord+blur,.001,.999)).rgb+
+                         texture2D(reflection,clamp(coord-blur,.001,.999)).rgb+
+                         texture2D(reflection,clamp(coord+vec2(-blur.x,blur.y),.001,.999)).rgb+
+                         texture2D(reflection,clamp(coord+vec2(blur.x,-blur.y),.001,.999)).rgb;
+     mirrored=mix(mirrored,.25*reflectionBlur,bay*.786);
+     vec3 deep=mix(vec3(.004,.016,.017),vec3(.008,.021,.022),horizon);
+     float flakes=noise(p*vec2(17.,63.)+time*.37);
+     float dawn=exp(-.021*pow(abs(p.x+.516*p.y+6.01),2.));
+     float facing=pow(1.-clamp(eye.y/range,0.,1.),3.);
+     float shore=smoothstep(-.014,.338,edge);
+     vec3 sky=mix(vec3(.009,.028,.031),vec3(.04,.079,.093),.46+wave*.29);
+     vec3 reflectionColor=mix(mirrored*vec3(.871,.942,.978),sky,.036+.435*bay+.188*horizon);
+     color=mix(deep,reflectionColor,.376+.364*facing)*(.616+.384*shore);
+     color+=vec3(.116,.183,.181)*(.042+.134*facing)*(wave+.18*ripple+.32);
+     color+=vec3(.211,.173,.104)*dawn*(.024+pow(max(0.,wave+.24*flakes),4.)*1.21);
+     color+=vec3(.237,.437,.46)*(.132*abs(ripple)+foam*.179*flakes);
+     color=mix(color,vec3(.009,.026,.028),.622*horizon);
+     color+=vec3(.011,.021,.021)*smoothstep(7.,19.,radial)*smoothstep(.33,.87,noise(p*vec2(.062,.21)+vec2(time*.013,0.)));
+     color=mix(color,vec3(.014,.028,.029),smoothstep(16.,23.,radial));
+   }
+   for(int i=0;i<3;i++){
+    vec2 delta=p-vec2(clues[i],3.29);
+    float across=dot(delta,sideways)+wave*.305;
+    float along=dot(delta,d);
+    float lengthScale=clamp(.084*range,1.19,2.24);
+    float lobe=exp(-across*across*14.)*smoothstep(.12,.7,along)*(1.-smoothstep(.64,1.4,along/lengthScale));
+    float jitter=noise(vec2(dot(p,sideways)*4.,dot(p,d)*29.+time*1.4)+swell);
+    color+=vec3(2.55,.98,.213)*lobe*(.068+smoothstep(.41,.85,jitter))*
+       (.72+.28*cos(dot(p,d)*101.+time*3.+b*2.));
+   }
+   float veil=noise(vec2(p.x*.11+time*.016,p.y*.27));
+   color=mix(color,vec3(.0097,.0242,.0232),smoothstep(7.,38.,length(p))*(1.-autumn));
+   color+=vec3(.011,.018,.016)*(1.-autumn)*veil*veil*smoothstep(9.,18.,radial)*(1.-smoothstep(24.,48.,radial));
  }
- for(int i=0;i<3;i++){
-  vec2 delta=p-vec2(clues[i],3.29);
-  float across=dot(delta,sideways)+wave*.305;
-  float along=dot(delta,d);
-  float lengthScale=clamp(.084*range,1.19,2.24);
-  float lobe=exp(-across*across*14.)*smoothstep(.12,.7,along)*(1.-smoothstep(.64,1.4,along/lengthScale));
-  float jitter=noise(vec2(dot(p,sideways)*4.,dot(p,d)*29.+time*1.4)+swell);
-  color+=vec3(2.55,.98,.213)*lobe*(.068+smoothstep(.41,.85,jitter))*
-     (.72+.28*cos(dot(p,d)*101.+time*3.+b*2.));
- }
- float veil=noise(vec2(p.x*.11+time*.016,p.y*.27));
- color=mix(color,vec3(.0097,.0242,.0232),smoothstep(7.,38.,length(p))*(1.-autumn));
- color+=vec3(.011,.018,.016)*(1.-autumn)*veil*veil*smoothstep(9.,18.,radial)*(1.-smoothstep(24.,48.,radial));
  gl_FragColor=vec4(color,1.);
  #include <colorspace_fragment>
 }
@@ -252,6 +285,8 @@ export function lake(scene: T.Scene, renderer: T.WebGLRenderer, software = false
       uniforms: {
         time: { value: 0 },
         autumn,
+        twilight,
+        polar: polarLight,
         hullSpace: { value: new T.Matrix4() },
         sections: { value: Array.from({ length: maxSections }, () => new T.Vector4()) },
         vessel: { value: new T.Vector2() },
@@ -261,13 +296,13 @@ export function lake(scene: T.Scene, renderer: T.WebGLRenderer, software = false
         impacts: { value: impacts },
         clues: { value: new T.Vector3().setScalar(1000) },
       },
-      vertexShader: `uniform mat4 viewMirror;uniform float time,autumn;
+      vertexShader: `uniform mat4 viewMirror;uniform float time,autumn,twilight;
    uniform vec4 splashes[8];
    ${waveSource()}
    varying vec4 projection; varying vec3 world;
    void main(){
      vec4 coord=modelMatrix*vec4(position,1.);
-     if(autumn>.5){
+     if(autumn+twilight>.5){
        coord.y+=swellAt(coord.xz,time);
        for(int i=0;i<8;i++){
          float age=time-splashes[i].z;
@@ -291,7 +326,7 @@ export function lake(scene: T.Scene, renderer: T.WebGLRenderer, software = false
     const point = v()
     let depth = -ray.ray.origin.y / d.y
     ray.ray.at(depth, point)
-    if (autumn.value) {
+    if (autumn.value || twilight.value) {
       depth = (field.height(point.x, point.z) - ray.ray.origin.y) / d.y
       ray.ray.at(depth, point)
       if (field.hull?.contains(point)) return
@@ -310,7 +345,7 @@ export function lake(scene: T.Scene, renderer: T.WebGLRenderer, software = false
       grid.dispose()
     },
     ripple(x: number, z: number, time: number) {
-      if (autumn.value) field.strike(x, z)
+      if (autumn.value || twilight.value) field.strike(x, z)
       impacts[next]!.set(x, z, time)
       next = (next + 1) % impacts.length
     },
@@ -321,8 +356,8 @@ export function lake(scene: T.Scene, renderer: T.WebGLRenderer, software = false
       else uniform.setScalar(1000)
     },
     draw(camera: T.PerspectiveCamera, target: T.Vector3, time: number, reflect: boolean) {
-      surface.geometry = autumn.value ? grid : base
-      surface.material.uniforms.time!.value = autumn.value ? field.time : time
+      surface.geometry = autumn.value || twilight.value ? grid : base
+      surface.material.uniforms.time!.value = autumn.value || twilight.value ? field.time : time
       const hull = field.hull
       const u = surface.material.uniforms
       u.vessel!.value.set(hull?.halfLength ?? 0, hull?.segments ?? 0)
@@ -330,7 +365,8 @@ export function lake(scene: T.Scene, renderer: T.WebGLRenderer, software = false
         u.hullSpace!.value.copy(hull.toLocal)
         u.sections!.value = hull.sections
       }
-      if (autumn.value) field.events.forEach((e, i) => splashes[i]!.set(e.x, e.z, e.at, e.gain))
+      if (autumn.value || twilight.value)
+        field.events.forEach((e, i) => splashes[i]!.set(e.x, e.z, e.at, e.gain))
       if (reflect) {
         const w = Math.min(
           software ? 386 : autumn.value ? 1536 : 1024,
@@ -343,7 +379,7 @@ export function lake(scene: T.Scene, renderer: T.WebGLRenderer, software = false
         mirror.updateMatrixWorld()
         // Move the reflection camera's near plane onto the waterline. Pilings
         // and the underside of the hull must never appear in the reflection.
-        if (autumn.value) {
+        if (autumn.value || twilight.value) {
           waterline.normal.set(0, 1, 0)
           waterline.constant = 0.029
           waterline.applyMatrix4(mirror.matrixWorldInverse)

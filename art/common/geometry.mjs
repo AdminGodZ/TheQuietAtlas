@@ -6,8 +6,8 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 // Decode the shipping GLB in Node for the geometric tests and the optional
 // studio assembly. Image decoding requires a browser and does not affect
 // vertex positions, normals, material names or the mechanical pivots.
-export async function geometry() {
-  const bytes = await readFile(new URL('../../src/assets/still-water/boathouse.glb', import.meta.url))
+export async function geometry(file = 'still-water/boathouse.glb') {
+  const bytes = await readFile(new URL('../../src/assets/' + file, import.meta.url))
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
   loader.register((parser) => ({
     name: 'geometry-only',

@@ -30,7 +30,7 @@ Publish the **contents of `dist/`** together on a static host. Set the build com
 
 Click or tap objects. Drag the background or use the right mouse button to orbit. Scroll or pinch to zoom. Shift-drag or use two fingers to pan. Double-click to inspect a detail. With the canvas focused, Space recenters the view. The crosshair does the same. Escape backs out of a close view, then returns to the atlas and the title.
 
-**Explore** offers six viewpoints in Still Water, four in The Blossom Line and five in Winter Quarters. In Still Water, choose **Boathouse** to step inside or **Quay** to reach the dock easily on a phone. Try pulling a boat by the bow, moving a drawer or swinging a pendulum. Right-drag or drag empty space to move the camera while inspecting an object. **Slow orbit** keeps all of Still Water in view on a continuous 12-second arc. The **Scenic tour** in that menu is optional. It hides the controls for a slow camera pass. Click, tap or press Escape to leave it. Reduced motion skips camera flights and shows a new pose after each gesture. Both camera moves are available with reduced motion off.
+**Explore** offers six viewpoints in Still Water, four in The Blossom Line and five in Winter Quarters. In Still Water, choose **Boathouse** to step inside or **Quay** to reach the dock easily on a phone. Try pulling a boat by the bow, moving a drawer or swinging a pendulum. Right-drag or drag empty space to move the camera while inspecting an object. Still Water and Winter Quarters both have a **Slow orbit** that keeps the island in view on a continuous 12-second arc. The **Scenic tour** in that menu is optional. It hides the controls for a slow camera pass. Click, tap or press Escape to leave it. Reduced motion skips camera flights and shows a new pose after each gesture. Both camera moves are available with reduced motion off.
 
 Tab and Enter offer keyboard interaction. Arrow keys navigate the level index. With the scene focused, arrows orbit and plus and minus zoom. The settings panel includes sound, volume and reduced motion.
 
@@ -51,13 +51,26 @@ The Blender scripts and Rapier bodies use metres and share dimensions in `src/le
 
 Sound starts on request. The local mix combines Web Audio with a trimmed, filtered loop of [Water lapping at shore on McClintock Bay](https://freesound.org/people/SoundsLikeYukon/sounds/758708/) by SoundsLikeYukon, released under [CC0](https://creativecommons.org/publicdomain/zero/1.0/).
 
+## Winter Quarters assets and physics
+
+The revised third island keeps previous completion seals. An unfinished attempt from the earlier version starts with the new puzzle in its initial position. Play with sound on or off. Try moving the sledge, swinging the bridge or nudging a piece of floating ice. Each inspection view also supports touch.
+
+The browser loads the checked-in `src/assets/winter-quarters/north.glb`. The optional Blender build uses the same workflow as Still Water.
+
+```sh
+npm run art:winter
+npm run art:winter -- --source "/path/to/Winter Quarters Studio.blend"
+```
+
+The Blender file is an editable still scene. The browser runs the animation, sound, ice, snowfall, shadows and changing sky. The geometry scripts and the game share the pivots and clearances in `src/levels/winter-quarters/layout.json`. Rapier handles collisions on the river and the moving sledge and trunk. The river calculates buoyancy from the submerged part of each ice floe. The suspension and clockwork use separate mechanical models.
+
 ## Add an island
 
 1. Add its rules and Three.js builder under `src/levels/<id>/`. See `src/levels/still-water/` and the contracts in `src/game/types.ts`. Keep the saved state compact and validate it before use.
 2. Register a stable ID, title, validation and keyboard controls in `src/game/atlas.ts`. Load the builder with a dynamic import. Catalogue order sets the displayed level number. Saves and URLs use the ID.
 3. Call `world.checkpoint` on puzzle changes. The preview uses the same model, disables puzzle actions and hides the puzzle reflections. The stage owns the camera, input, animation loop and WebGL resources.
 
-The paintings in `src/art/` are concept references. The observatory and all three islands are rendered in real time. All three islands use fixed 120 Hz simulation steps. Still Water uses the shared Rapier world. The other two retain their own mechanics.
+The paintings in `src/art/` are concept references. The observatory and all three islands are rendered in real time. All three islands use fixed 120 Hz simulation steps. Still Water and Winter Quarters each create a separate Rapier world from the shared physics module.
 
 ## Verification
 
@@ -66,4 +79,4 @@ npx playwright install chromium webkit
 npm test
 ```
 
-The tests build the app and exercise it on a static server, including a subdirectory with no fallback rewrites. They cover navigation, preview isolation, touch picking, keyboard interaction, camera transitions, puzzle completion, replays, legacy saves and direct links. The mechanics tests also check energy loss, momentum transfer, motion limits, buoyancy, gear clearance and frame-rate independence. Still Water tests decode the shipping GLB and check triangle intersections over the travel of the moving parts.
+The tests build the app and exercise it on a static server, including a subdirectory with no fallback rewrites. They cover navigation, preview isolation, touch picking, keyboard interaction, camera transitions, puzzle completion, replays, legacy saves and direct links. The mechanics tests also check energy loss, momentum transfer, motion limits, buoyancy, gear clearance and frame-rate independence. The Still Water and Winter Quarters tests use the shipping GLBs to check triangle intersections over the travel of moving parts. Winter Quarters also tests the full set of puzzle states and saved positions.

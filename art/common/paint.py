@@ -1,4 +1,4 @@
-"""Locally generated, tileable surface maps for the Still Water miniatures."""
+"""Locally generated, tileable surface maps for the island miniatures."""
 
 import bpy
 import numpy as np
@@ -157,7 +157,7 @@ def bark():
     )
 
 
-def palette():
+def create_palette():
     materials = {}
 
     def surface(
@@ -197,6 +197,11 @@ def palette():
             links.new(sep.outputs[2], bs.inputs["Metallic"])
         materials[key] = m
 
+    return materials, surface
+
+
+def palette():
+    materials, surface = create_palette()
     surface("Timber", textures=cedar(), strength=0.94)
     surface("Bronze", textures=burnished())
     surface("Kawara", textures=ceramic(), strength=0.77)

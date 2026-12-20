@@ -1,25 +1,57 @@
-// The strip in the scene, the sound and the latch all use the same score.
-// Save only completed strokes. A partial phrase can be resumed at any speed.
-export const score = [1, 3, 0, 2, 3] as const
-export const notation = ['Crescent', 'Sun', 'Peak', 'Star']
-export const complete = (notes: readonly number[]) =>
-  notes.length === score.length && notes.every((n, i) => n === score[i])
-export function valid(state: string) {
-  if (!/^w[01][0-3]{0,5}~?$/.test(state)) return false
-  const queued = state.endsWith('~')
-  const notes = state.slice(2, queued ? -1 : undefined)
-  return notes.length < score.length ? !queued : complete(Array.from(notes, Number))
+// Five detents per wheel. Each stroke steps its own index and the
+// neighbouring escapement in reverse. The observations are the sole source
+// for the artwork, the accessible descriptions and the win condition.
+export const detents = 5
+export const notation = ['Crescent', 'Sun', 'Peak', 'Star'] as const
+export const start = [1, 2, 2, 3] as const
+export const observations = {
+  field: [
+    { key: 2, bearing: 4 },
+    { key: 0, bearing: 3 },
+  ],
+  library: [
+    { key: 3, bearing: 2 },
+    { key: 1, bearing: 1 },
+  ],
+} as const
+const bearings = [...observations.field, ...observations.library]
+export const wrap = (x: number) => ((x % detents) + detents) % detents
+export const aligned = (values: readonly number[]) =>
+  values.length === start.length && bearings.every(({ key, bearing }) => values[key] === bearing)
+export function stroke(values: readonly number[], key: number, dir: 1 | -1 = 1) {
+  return values.map((v, i) => wrap(v + dir * (i === key ? 1 : i === key + 1 ? -1 : 0)))
 }
-export const solved = (state: string) => state.length === score.length + 2 && valid(state)
-export function pack(open: boolean, notes: readonly number[], pending = false) {
-  return !open && notes.length === 0
-    ? ''
-    : 'w' + (open ? '1' : '0') + notes.join('') + (pending ? '~' : '')
+
+export function pack(open: boolean, settings: readonly number[], pending = false) {
+  if (!open && start.every((v, i) => v === settings[i])) return ''
+  return 'n' + Number(open) + settings.join('') + (pending ? '~' : '')
 }
-export const unpack = (s: string) => ({
-  open: s[1] === '1',
-  notes: Array.from(s.slice(2).replace('~', ''), Number),
+export const unpack = (state: string) => ({
+  open: state[1] === '1',
+  settings: state ? Array.from(state.slice(2, 6), Number) : ([...start] as number[]),
 })
+export function valid(state: string) {
+  return /^n[01][0-4]{4}~?$/.test(state) && (!state.endsWith('~') || aligned(unpack(state).settings))
+}
+export const solved = (state: string) =>
+  valid(state) && !state.endsWith('~') && aligned(unpack(state).settings)
+
+// A played melody has no equivalent position on the new mechanism. Keep
+// the discovered case and honour completed runs, including their final animation.
+export function upgrade(state: string) {
+  if (/^w[01]13023~?$/.test(state)) {
+    const result: number[] = Array.from(start)
+    for (const { key, bearing } of bearings) result[key] = bearing
+    return pack(state[1] === '1', result)
+  }
+  if (/^w[01][0-3]{0,4}$/.test(state)) return pack(state[1] === '1', start)
+  return state
+}
+
+const direction = ['top', 'upper right', 'lower right', 'lower left', 'upper left']
+const observed = (source: keyof typeof observations) =>
+  observations[source].map(({ key, bearing }) => notation[key] + ', ' + direction[bearing]).join('. ')
+
 const inventory = [
   ['refuge', 'Look inside the shelter'],
   ['camp', 'View the expedition camp'],
@@ -36,6 +68,8 @@ const inventory = [
   ['dial', 'Survey gauge'],
   ['awning', 'Tent flaps'],
   ['box', 'Field instrument'],
+  ['lid', 'Carved lid'],
+  ['map', 'Celestial chart'],
   ['stove', 'Camp stove'],
   ['fire', 'Watch fire'],
   ['lamp', 'Storm lantern'],
@@ -52,4 +86,16 @@ const inventory = [
   ['pendulum', 'Hanging talisman'],
   ['bin', 'Supply chest'],
 ]
-export const controls = (_state: string) => inventory.map(([id, label]) => ({ id: id!, label: label! }))
+export function controls(state: string) {
+  const { open, settings } = unpack(state)
+  return inventory.map(([id, label]) => {
+    const description = id!.startsWith('key-')
+      ? 'Index at ' + direction[settings[Number(id!.slice(4))]!]
+      : id === 'box' && open
+        ? observed('field')
+        : id === 'map'
+          ? observed('library')
+          : undefined
+    return { id: id!, label: label!, description }
+  })
+}

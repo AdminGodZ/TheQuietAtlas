@@ -11,6 +11,7 @@
   },
   "scripts": {
     "dev": "vite",
+    "art:winter": "blender -b --factory-startup --disable-autoexec --python-exit-code 1 -P art/winter-quarters/build.py --",
     "art:water": "blender -b --factory-startup --disable-autoexec --python-exit-code 1 -P art/still-water/build.py --",
     "check": "vue-tsc --noEmit",
     "build": "npm run check && vite build",

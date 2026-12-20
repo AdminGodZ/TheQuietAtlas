@@ -1,6 +1,6 @@
 """Short-range cosine-weighted sky visibility, stored with the vertex tint.
 Bake in local mechanical groups. Moving objects must not leave baked shadows
-behind on the pier or pick up a permanent shadow from an open shutter.
+on the fixed scenery.
 """
 
 import bpy
@@ -11,29 +11,10 @@ from mathutils import Vector as V
 from mathutils.bvhtree import BVHTree
 
 
-def bake():
+def bake(fixed, joints=(), unshaded=()):
     start = time.monotonic()
     bpy.context.view_layer.update()
     groups = {}
-    fixed = {
-        "Eaves",
-        "Wall0",
-        "Wall1",
-        "Wall2",
-        "Wall3",
-        "HouseFloor",
-        "Mast",
-        "MillMount",
-        "Alcove",
-        "Workshop",
-        "Jetty",
-        "BellMount",
-        "CabinetL",
-        "CabinetR",
-        "Cradle",
-        "MountainMaple",
-        "Harness",
-    }
     for obj in bpy.context.scene.objects:
         if obj.type != "MESH":
             continue
@@ -41,11 +22,11 @@ def bake():
         parent = obj
         while parent.parent:
             parent = parent.parent
-            if parent.name.startswith("Shutter") or parent.name == "Knocker":
+            if parent.name.startswith(joints):
                 break
-        if parent.name == "Fox":
+        if parent.name in unshaded:
             continue
-        name = "boathouse" if parent.name in fixed else parent.name
+        name = "static" if parent.name in fixed else parent.name
         groups.setdefault(name, []).append(obj)
     count = 26
     directions = []
@@ -64,7 +45,7 @@ def bake():
             positions.extend(obj.matrix_world @ v.co for v in geom.vertices)
             faces.extend(tuple(base + i for i in f.vertices) for f in geom.polygons)
         tree = BVHTree.FromPolygons(positions, faces, epsilon=0.00001)
-        radius = 0.719 if group == "boathouse" else 0.301
+        radius = 0.719 if group == "static" else 0.301
         cache = {}
         for obj in objs:
             geom = obj.data

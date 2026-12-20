@@ -1,21 +1,16 @@
 import * as T from 'three'
-import { action, Craft, PI, tau, sin, cos, sequence, radiance, mat, type Point } from '../../world/craft'
+import { action, Craft, tau, sin, cos, sequence, radiance, mat, type Point } from '../../world/craft'
 import {
   shell,
   cap,
   wood,
-  pine,
   walnut,
   brass,
   bronze,
   ink,
   iron,
-  loden,
   cloth,
-  parchment,
   oxblood,
-  rivet,
-  strut,
   up,
   light,
   glow,
@@ -24,15 +19,18 @@ import {
   rock,
 } from './atelier'
 import { tent } from './tent'
-import { fieldInstrument, tablePosition } from './instrument'
+import { fieldInstrument } from './instrument'
+import type { Models } from '../../world/models'
+import type { Workings } from './workings'
+import dims from './layout.json' with { type: 'json' }
 import { lantern } from './lantern'
 import { Pivot } from '../../world/motion'
 import { noiseMap, skyTime } from '../../world/materials'
 
-const campOrigin: Point = [-4.87, 1.299, 4.024]
+const campOrigin = dims.camp.at as Point
 
-function woodstove(parent: T.Group) {
-  const c = new Craft(parent, 'Portable iron stove', [1.289, 0.017, -0.464])
+function woodstove(parent: T.Group, parts: Models) {
+  const c = new Craft(parent, 'Portable iron stove', dims.camp.stove as Point)
   const matFire = new T.MeshBasicMaterial()
   for (const x of [-0.267, 0.267])
     for (const z of [-0.231, 0.231]) {
@@ -46,7 +44,8 @@ function woodstove(parent: T.Group) {
   }
   c.box([0, 0.581, 0.364], [0.723, 0.434, 0.056], bronze, mat.gold)
   c.box([0, 0.571, 0.407], [0.622, 0.337, 0.046], 0xffffff, matFire)
-  for (const z of [-0.124, 0, 0.124]) c.box([0, 0.574 + z, 0.449], [0.632, 0.017, 0.022], ink, mat.gold)
+  for (const z of [-0.124, 0, 0.124])
+    c.box([0, 0.574 + z, 0.449], [0.632, 0.017, 0.022], ink, mat.gold)
   for (let i = -2; i < 3; i++) c.rod([0.103 * i, 0.382, 0.446], [0.103 * i, 0.787, 0.446], 0.016, ink)
   c.rod([-0.338, 0.474, 0.414], [-0.517, 0.474, 0.472], 0.026, bronze)
   c.ball([-0.512, 0.476, 0.478], [0.054, 0.055, 0.047], walnut)
@@ -66,24 +65,7 @@ function woodstove(parent: T.Group) {
   for (const s of [-1, 1])
     c.rod([0.26 + 0.081 * s, 2.98, -0.139], [0.26 + 0.081 * s, 3.17, -0.139], 0.011, ink)
   c.ball([0.26, 3.229, -0.139], [0.046, 0.043, 0.046], brass)
-  const kettle = new Craft(c.root, 'Kettle', [-0.178, 1.034, 0.049])
-  kettle.rod([0, -0.066, 0], [0, 0.118, 0], 0.186, ink, mat.gold, 0.208, 24)
-  kettle.ball([0, 0.092, 0], [0.208, 0.168, 0.196], 0x6e4728, mat.gold)
-  kettle.rod([0, 0.211, 0], [0, 0.237, 0], 0.149, brass)
-  kettle.ball([0, 0.287, 0], [0.046, 0.045, 0.037], ink)
-  kettle.ring([0, 0.216, 0], 0.206, 0.016, iron, mat.gold, [0, 0, 0], PI)
-  kettle.line(
-    [
-      [-0.137, 0.061, 0.04],
-      [-0.284, 0.115, 0.06],
-      [-0.307, 0.228, 0.077],
-      [-0.387, 0.265, 0.089],
-    ],
-    0.043,
-    bronze,
-    mat.gold,
-  )
-  action(kettle.build(), 'pan', 'Kettle')
+  const kettle = action(parts.piece('CopperPot', c.root), 'pan', 'Kettle')
   const flare = radiance(c.root, [0, 0.539, 0.497], 2.596, 0xff8116, 1.55)
   const fire = light(c.root, [0, 0.558, 0.641], 6.027, 3.687, 0xff8329)
   const fume = new T.PlaneGeometry(1, 1)
@@ -119,7 +101,7 @@ function woodstove(parent: T.Group) {
   const transform = new T.Matrix4()
   action(c.build(), 'stove', 'Stove')
   return (t: number, on: boolean, angle: number, wind: number) => {
-    kettle.root.rotation.y = angle
+    kettle.rotation.y = angle
     fire.intensity = on ? 5.89 + 0.463 * sin(t * 6.18) + 0.34 * cos(11.168 * t) : 0
     flare.visible = on
     flare.material.opacity = 1.21 + 0.119 * sin(t * 5.139)
@@ -144,104 +126,6 @@ function woodstove(parent: T.Group) {
     }
     vapour.instanceMatrix.needsUpdate = true
   }
-}
-function freight(parent: T.Group) {
-  const h = new Craft(parent, 'Sledge', [-1.52, 0.128, 1.985])
-  h.root.rotation.y = -0.214
-  for (const s of [-1, 1]) {
-    const z = 0.418 * s
-    h.line(
-      [
-        [-1.135, 0.087, z],
-        [0.843, 0.087, z],
-        [1.16, 0.146, z],
-        [1.342, 0.343, z],
-        [1.318, 0.551, z],
-        [1.139, 0.646, z],
-      ],
-      0.037,
-      iron,
-      mat.gold,
-      29,
-    )
-    for (let i = -1; i <= 1; i++) h.rod([0.849 * i, 0.092, z], [0.849 * i, 0.324, z], 0.032, bronze)
-    h.box([0, 0.267, z], [1.943, 0.082, 0.063], walnut, wood)
-  }
-  for (let i = 0; i < 6; i++) h.box([0, 0.337, (i - 2.5) * 0.168], [2.128, 0.071, 0.156], pine)
-  for (const x of [-0.853, 0.829]) {
-    h.rod([x, 0.375, -0.461], [x, 0.376, 0.466], 0.029, bronze)
-    h.rod([x, 0.371, 0.439], [x, 0.562, 0.439], 0.031, iron)
-  }
-  const chest = new Craft(h.root, 'Field trunk', [-0.376, 0.374, -0.012])
-  chest.box([0, 0.038, 0], [1.11, 0.079, 0.763], walnut, wood)
-  for (const s of [-1, 1]) {
-    chest.box([s * 0.525, 0.312, 0], [0.061, 0.532, 0.748], loden, shell)
-    chest.box([0, 0.311, s * 0.352], [1.103, 0.53, 0.058], loden, shell)
-    chest.box([0, 0.567, s * 0.352], [1.121, 0.028, 0.064], bronze, mat.gold)
-    for (let j = 0; j < 3; j++) rivet(chest, [s * 0.488, 0.114 + 0.186 * j, 0.387], 0.023)
-  }
-  chest.box([0, 0.014, 0.393], [1.073, 0.026, 0.027], brass, mat.gold)
-  for (let j = 0; j < 4; j++)
-    chest.box(
-      [-0.12, 0.114 + j * 0.086, 0.021],
-      [0.728, 0.097, 0.452],
-      [0x466969, 0x6a3b31, 0x363c56, 0x8a5731][j]!,
-      cloth,
-      [0, j * 0.044, 0],
-      true,
-    )
-  for (let j = 0; j < 3; j++) {
-    chest.box(
-      [-0.058 + j * 0.038, 0.418 + j * 0.026, -0.016],
-      [0.51, 0.023, 0.337],
-      j % 2 ? parchment : 0xd9b577,
-      cloth,
-      [0, 0.24 * j, 0],
-    )
-  }
-  chest.ball([0.074, 0.501, -0.106], [0.059, 0.013, 0.057], oxblood, mat.paint)
-  chest.rod([0.393, 0.08, 0.014], [0.393, 0.497, 0.014], 0.095, bronze, mat.gold, 0.093, 16)
-  chest.rod([0.393, 0.495, 0.014], [0.393, 0.546, 0.014], 0.067, walnut, wood, 0.069, 16)
-  const lid = new Craft(chest.root, 'Lid', [0, 0.562, -0.367])
-  lid.box([0, 0.097, 0.369], [1.157, 0.214, 0.804], 0x7b3727, wood, [0, 0, 0], true)
-  for (const s of [-1, 1]) {
-    lid.box([s * 0.386, 0.088, 0.371], [0.068, 0.233, 0.823], bronze, mat.gold)
-    chest.box([s * 0.386, 0.279, 0], [0.069, 0.548, 0.778], bronze, mat.gold)
-    rivet(chest, [s * 0.387, 0.439, 0.398], 0.041, brass)
-    cap(lid, [s * 0.319, 0.236, 0.257], [0.231, 0.084, 0.233])
-  }
-  lid.box([0, -0.017, 0.366], [0.923, 0.036, 0.552], walnut, wood)
-  lid.box([0, -0.039, 0.363], [0.677, 0.015, 0.435], parchment, cloth)
-  for (let j = -2; j <= 2; j++)
-    lid.rod(
-      [-0.226, -0.049, 0.361 + j * 0.049],
-      [0.18 - 0.019 * j, -0.049, 0.361 + j * 0.049],
-      0.005,
-      0x65503a,
-    )
-  lid.box([0, 0.009, 0.808], [0.119, 0.132, 0.033], brass, mat.gold)
-  lid.build()
-  action(chest.build(), 'bin', 'Field trunk')
-  for (let j = 0; j < 3; j++) {
-    const x = 0.547 + (j === 0 ? -0.139 : j === 2 ? 0.114 : 0)
-    const y = j === 1 ? 0.826 : 0.551
-    h.rod([x, y, -0.296], [x, y, 0.369], 0.159, j === 1 ? oxblood : 0x356257, cloth, 0.159, 16)
-    for (const z of [-0.248, 0.256]) h.ring([x, y, z], 0.166, 0.03, walnut, wood)
-    h.ring([x, y, 0.372], 0.114, 0.011, parchment, cloth)
-  }
-  h.line(
-    [
-      [1.14, 0.646, -0.412],
-      [1.339, 0.344, -0.165],
-      [1.368, 0.039, 0.056],
-      [1.156, 0.596, 0.412],
-    ],
-    0.018,
-    0xb7a473,
-    wood,
-  )
-  action(h.build(), 'sled', 'Sledge')
-  return { root: h.root, lid: lid.root }
 }
 function pennant(parent: T.Group) {
   const pole = new Craft(parent, 'Survey flag', [-3.023, 0.164, -1.011])
@@ -283,24 +167,17 @@ function pennant(parent: T.Group) {
     banner.computeBoundingBox()
   }
 }
-export function camp(root: T.Group) {
+export function camp(root: T.Group, parts: Models) {
   const h = new Craft(root, 'Expedition camp', campOrigin)
-  h.root.rotation.y = 0.311
-  const fly = tent(h.root),
-    stove = woodstove(h.root),
-    cargo = freight(h.root),
+  h.root.rotation.y = dims.camp.heading
+  const fly = tent(h.root, parts),
+    stove = woodstove(h.root, parts),
     flag = pennant(h.root)
-  const instrument = fieldInstrument(h.root)
+  const cargo = action(parts.piece('Sledge', h.root), 'sled', 'Sledge')
+  const chest = action(cargo.getObjectByName('Trunk')!, 'bin', 'Supply chest')
+  const lid = chest.getObjectByName('TrunkLid')!
+  const instrument = fieldInstrument(h.root, parts)
   const r = sequence(7754)
-  const [cx, y, cz] = tablePosition
-  for (let j = -2; j <= 2; j++)
-    h.box([cx, y - 0.061, cz + 0.207 * j], [2.519, 0.122, 0.201], j % 2 ? walnut : pine)
-  for (const x of [cx - 1.03, cx + 1.037]) {
-    for (const s of [-1, 1])
-      strut(h, [x, -0.297, cz + 0.615 * s], [x, y - 0.073, cz - 0.334 * s], 0.119, 0.088, walnut)
-    h.rod([x - 0.064, 0.403, cz], [x + 0.064, 0.403, cz], 0.062, bronze)
-  }
-  h.rod([cx - 1.034, 0.404, cz], [cx + 1.033, 0.404, cz], 0.033, iron)
   const bracket = new Craft(h.root, 'Storm light', [-0.046, 1.797, 1.136])
   bracket.rod([-0.198, -1.906, 0], [-0.198, 0.006, 0], 0.039, walnut)
   bracket.rod([-0.238, 0.019, 0], [0.084, 0.019, 0], 0.037, iron)
@@ -326,22 +203,26 @@ export function camp(root: T.Group) {
   cap(h, [2.841, 0.793, -1.093], [0.477, 0.174, 0.623], white)
   action(h.build(), 'camp', 'Camp')
   const door = new Pivot(0, 9, 37, 1, 0),
-    trunk = new Pivot(0, 8, 38, 1.676, 0),
     pan = new Pivot(0, 5, 31, 1.33)
-  const sled = new Pivot(0, 7.28, 22, 0.282, -0.288)
   return {
     root: h.root,
     fly,
+    bulb: bulb.bulb,
     door,
-    trunk,
     pan,
-    sled,
     instrument,
-    animate(t: number, wind: number, lit: boolean, lamp: boolean, still: boolean) {
+    animate(
+      t: number,
+      wind: number,
+      lit: boolean,
+      lamp: boolean,
+      still: boolean,
+      freight: Workings['freight'],
+    ) {
       fly.animate(door.angle, t, lit)
       stove(t, lit, pan.angle, wind)
-      cargo.lid.rotation.x = -trunk.angle
-      cargo.root.position.x = -1.52 + sled.angle
+      lid.rotation.x = -(still ? freight.angle : freight.tilt)
+      cargo.position.x = dims.camp.sledge[0]! + (still ? freight.target : freight.distance)
       flag(t, wind)
       instrument.draw(still)
       bulb.set(t, lamp)

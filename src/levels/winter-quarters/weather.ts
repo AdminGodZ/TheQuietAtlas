@@ -1,18 +1,23 @@
 import * as T from 'three'
 import { sequence, mat, cos, sin, tau } from '../../world/craft'
+import type { Workings } from './workings'
+import { river } from './river'
+import { hearths, skyTime } from '../../world/materials'
 import { SurfaceField } from '../../world/surface'
 import { step, clamp } from '../../world/motion'
 import { shadeSnow } from './occlusion'
 import { flakeFall } from './mechanics'
-import { snow, rock, shell, wood, ice, cloth, birch } from './atelier'
+import { snow, rock, shell, wood, ice, rime, cloth, birch } from './atelier'
 
 // The trees release short showers of heavier snow when their limbs bend.
 // Individual flakes get a wind-relative velocity, a terminal fall speed
 // and a short resting life at their first solid surface.
-export function snowfall(root: T.Group) {
+export function snowfall(root: T.Group, lamps: T.PointLight[]) {
+  const centre = new T.Vector3()
+  const flux = [0.087, 0.136, 0.103, 0.125]
   const rand = sequence(22762),
-    surface = new SurfaceField()
-  const soft = 5850,
+    surface = new SurfaceField(352)
+  const soft = 5680,
     count = soft + 222
   const pos = new Float32Array(count * 3)
   const weights = new Float32Array(count * 2)
@@ -20,26 +25,39 @@ export function snowfall(root: T.Group) {
   geo.setAttribute('position', new T.BufferAttribute(pos, 3).setUsage(T.DynamicDrawUsage))
   geo.setAttribute('weight', new T.BufferAttribute(weights, 2).setUsage(T.DynamicDrawUsage))
   const matSnow = new T.ShaderMaterial({
-    uniforms: { screenHeight: { value: 900 } },
+    uniforms: { screenHeight: { value: 900 }, hearths, skyTime, focus: { value: 30 } },
     vertexShader: `
-    uniform float screenHeight;
-    attribute vec2 weight;varying float intensity;
+    uniform float screenHeight,focus,skyTime;
+    uniform vec4 hearths[4];
+    attribute vec2 weight;
+    varying float intensity,blur;
+    varying vec3 colour;
     void main(){
       vec4 p=modelViewMatrix*vec4(position,1.);
       float d=-p.z;
-      float focus=clamp(4.41/max(.1,d),.1,1.);
-      intensity=weight.y*smoothstep(1.6,4.6,d);
+      float warm=0.;
+      for(int i=0;i<4;i++){
+         vec3 delta=position-hearths[i].xyz;
+         warm+=hearths[i].w/(.23+.562*dot(delta,delta));
+      }
+      float gleam=pow(.5+.5*sin(2.84*skyTime+position.x*5.3+position.y*.766+weight.x*157.),6.);
+      float near=smoothstep(1.5,4.9,d);
+      blur=smoothstep(3.,16.,abs(focus-d))*smoothstep(.03,.112,weight.x);
+      colour=mix(vec3(.687,.837,1.),vec3(1.87,.918,.351),smoothstep(.048,.823,warm));
+      intensity=near*weight.y*(1.+.258*gleam+.384*warm)*(1.-blur*.52);
       gl_Position=projectionMatrix*p;
-      float pixels=screenHeight*projectionMatrix[1][1]*.726;
-      gl_PointSize=clamp(weight.x*pixels/max(.03,d),1.45,14.)+focus*1.69;
+      float pixels=screenHeight*projectionMatrix[1][1]*.732;
+      gl_PointSize=clamp(weight.x*pixels/max(.03,d)+blur*screenHeight*.0095,1.61,29.);
     }`,
     fragmentShader: `
-    varying float intensity;
+    varying float intensity,blur;
+    varying vec3 colour;
     void main(){
       vec2 p=gl_PointCoord-.5;
       float radius=dot(p,p);
-      float f=.326*exp(-13.*radius)+.52*exp(-43.*radius);
-      gl_FragColor=vec4(.633,.85,1.,f*intensity*1.26);
+      float f=.282*exp(-13.*radius)+.693*exp(-37.*radius);
+      f=mix(f,.36*(1.-smoothstep(.061,.239,radius)),blur);
+      gl_FragColor=vec4(colour,f*intensity);
     }`,
     transparent: true,
     depthWrite: false,
@@ -64,8 +82,8 @@ export function snowfall(root: T.Group) {
     phase: rand() * tau,
     age: 0,
     end: 0,
-    size: i % 13 === 0 ? 0.061 + 0.04 * rand() : 0.021 + 0.038 * rand(),
-    tint: 0.24 + rand() * 0.71,
+    size: i % 19 === 0 ? 0.068 + 0.061 * rand() : 0.019 + 0.038 * rand(),
+    tint: 0.332 + rand() * 0.656,
     terminal: i >= soft ? 2.566 + rand() : 0.746 + 0.733 * rand(),
   }))
   let clock = 0,
@@ -82,17 +100,30 @@ export function snowfall(root: T.Group) {
     } else {
       a.x = rand() * 38 - 19
       a.z = rand() * 34 - 18
-      a.y = scatter ? rand() * 42 : 39.5 + rand() * 4.32
+      a.y = scatter ? rand() * 24 : 21.15 + rand() * 4.32
       a.dx = 0.57 + 0.13 * rand()
       a.dz = 0.235 + 0.19 * rand()
       a.dy = a.terminal
     }
     a.end = 0
     a.age = scatter ? rand() * 3 : -0.04 * rand()
-    if (scatter && a.y < surface.sample(a.x, a.z)) a.y = surface.sample(a.x, a.z) + 0.234 + rand() * 4.26
+    if (scatter && a.y < surface.sample(a.x, a.z))
+      a.y = surface.sample(a.x, a.z) + 0.234 + rand() * 4.26
   }
   function reset() {
+    clock = 0
+    const material = new Set<T.Material>()
+    root.traverseVisible((mesh) => {
+      if (
+        mesh instanceof T.Mesh &&
+        mesh.material instanceof T.MeshStandardMaterial &&
+        mesh.material.name
+      )
+        material.add(mesh.material)
+    })
     surface.bake(root, [
+      ...material,
+      rime,
       snow,
       rock,
       shell,
@@ -114,7 +145,7 @@ export function snowfall(root: T.Group) {
       if (i >= soft) a.age = -99
     })
   }
-  function advance(gust: number) {
+  function advance(gust: number, sim: Workings) {
     clock += step
     for (let i = 0; i < count; i++) {
       const a = particles[i]!
@@ -128,9 +159,13 @@ export function snowfall(root: T.Group) {
         continue
       }
       const air =
-        0.58 + 0.433 * sin(0.936 * clock - 0.469 * a.z + 0.44 * a.y) + 0.25 * cos(3.47 * clock + a.phase)
+        0.58 +
+        0.433 * sin(0.936 * clock - 0.469 * a.z + 0.44 * a.y) +
+        0.25 * cos(3.47 * clock + a.phase)
       const cross =
-        0.29 + 0.314 * sin(1.89 * clock + 0.69 * a.x + 0.39 * a.y) + 0.158 * sin(4.02 * clock + a.phase)
+        0.29 +
+        0.314 * sin(1.89 * clock + 0.69 * a.x + 0.39 * a.y) +
+        0.158 * sin(4.02 * clock + a.phase)
       a.dx += (air + gust * 2.014 - a.dx) * step * 3.126
       a.dz += (cross + gust * 0.59 - a.dz) * step * 2.851
       a.dy = flakeFall(a.dy, a.terminal)
@@ -139,7 +174,9 @@ export function snowfall(root: T.Group) {
       a.z += step * a.dz
       if (a.x > 19) a.x -= 38
       if (a.z > 18) a.z -= 36
-      const stop = surface.sample(a.x, a.z)
+      let stop = surface.sample(a.x, a.z)
+      if (a.y < 0.134 && Math.abs(a.x - river(a.z)) < 1.08 && Math.abs(a.z) < 7.64)
+        stop = Math.max(stop, sim.physics.surface(a.x, a.z))
       if (a.y <= stop + 0.015) {
         if (stop - a.y > 0.093 || a.y < 0.016) a.end = a.age + 0.021
         else {
@@ -156,7 +193,17 @@ export function snowfall(root: T.Group) {
       const at = p?.lengthSq() ? p : new T.Vector3(-6.87, 6.481, 0.537)
       for (let i = soft; i < count; i++) spawn(i, false, at)
     },
-    draw() {
+    draw(visor: boolean, distance: number) {
+      matSnow.uniforms.focus!.value = distance
+      lamps.forEach((lamp, i) => {
+        lamp.getWorldPosition(centre)
+        hearths.value[i]!.set(
+          centre.x,
+          centre.y,
+          centre.z,
+          !visor && i === 1 ? 0 : lamp.intensity * flux[i]!,
+        )
+      })
       particles.forEach((a, i) => {
         pos[3 * i] = a.x
         pos[3 * i + 1] = a.y

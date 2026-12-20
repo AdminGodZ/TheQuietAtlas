@@ -27,7 +27,11 @@ function release(root: T.Object3D) {
 export function makeStage(sound: Soundscape) {
   const canvas = document.createElement('canvas')
   if (
-    !canvas.getContext('webgl2', { alpha: true, antialias: false, powerPreference: 'high-performance' })
+    !canvas.getContext('webgl2', {
+      alpha: true,
+      antialias: false,
+      powerPreference: 'high-performance',
+    })
   ) {
     throw new Error('This game needs WebGL 2. Check that hardware acceleration is enabled.')
   }
@@ -91,13 +95,13 @@ export function makeStage(sound: Soundscape) {
     scene.fog = new T.FogExp2(winter ? 0x385471 : 0x557fa0, winter ? 0.008 : 0.006)
     if (winter) {
       sun.position.set(-14.08, 16, 4.96)
-      sun.intensity = 4.52
-      sun.color.set(0xbadfff)
+      sun.intensity = 4.89
+      sun.color.set(0xaedaff)
       rim.position.set(4, 7, -7)
-      rim.intensity = 2.05
-      rim.color.set(0x97cfff)
+      rim.intensity = 2.57
+      rim.color.set(0x72e4ff)
       fill.color.set(0xceebff)
-      fill.intensity = 0.34
+      fill.intensity = 0.294
       sky.color.set(0xb4dcff)
       sky.groundColor.set(0x7289a1)
       sky.intensity = 0.744
@@ -284,7 +288,8 @@ export function makeStage(sound: Soundscape) {
     // The previous mirror projection stays paired with its texture. The
     // wave mesh and camera still advance every frame. Keep both passes
     // current when entering the orbit or after a long frame.
-    const cruising = film && film.path === island.orbit && film.elapsed > dt && dt < 0.027 && !software
+    const cruising =
+      film && film.path === island.orbit && film.elapsed > dt && dt < 0.027 && !software
     const mirror = cruising
       ? t - prevMirror >= 1 / 30 - 0.004
       : changed || t - prevMirror > (software ? 0.821 : 0.077) || dirtyShadow

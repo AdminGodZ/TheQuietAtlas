@@ -8,7 +8,7 @@ function pinion(angle: number) {
     d = radius(teeth) + radius(drive.teeth)
   return { x: drive.x + d * Math.cos(angle), y: drive.y + d * Math.sin(angle), teeth, axis: angle }
 }
-export const train = [drive, pinion(0.352), pinion(1.695)]
+export const train = [drive, pinion(0.178), pinion(1.037)]
 export function rotationAt(index: number, turn: number) {
   if (index === 0) return turn
   const { axis, teeth } = train[index]!

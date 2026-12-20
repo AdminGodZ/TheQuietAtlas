@@ -1,9 +1,20 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { ready, position, rotation, yAxis, vec } from '../src/physics/world.ts'
+import { winterWorld } from '../src/levels/winter-quarters/workings.ts'
+import {
+  pieces,
+  freeboard,
+  iceThickness,
+  rim,
+  waterplaneArea,
+  lead,
+  river,
+} from '../src/levels/winter-quarters/river.ts'
+import { WaveField } from '../src/physics/waves.ts'
 import { step, fixedClock, g } from '../src/world/motion.ts'
 import {
   Suspension,
-  Floe,
   Carillon,
   flakeFall,
   pitch,
@@ -12,8 +23,23 @@ import {
   keyThrow,
 } from '../src/levels/winter-quarters/mechanics.ts'
 import { train, contour, rotationAt, radius } from '../src/levels/winter-quarters/gearing.ts'
-import { score, valid, pack, unpack, solved } from '../src/levels/winter-quarters/rules.ts'
-import { opening, tour } from '../src/levels/winter-quarters/tour.ts'
+import { reachable } from './navigation.mjs'
+import {
+  start,
+  aligned,
+  stroke,
+  detents,
+  valid,
+  pack,
+  unpack,
+  solved,
+  upgrade,
+  observations,
+  wrap,
+} from '../src/levels/winter-quarters/rules.ts'
+import layout from '../src/levels/winter-quarters/layout.json' with { type: 'json' }
+import { cameraClearance } from '../src/levels/winter-quarters/camera.ts'
+import { opening, tour, orbit, orbitDuration } from '../src/levels/winter-quarters/tour.ts'
 
 const near = (a, b, accuracy = 1e-8) => assert.ok(Math.abs(a - b) < accuracy, 'Tolerance exceeded')
 
@@ -36,27 +62,84 @@ test('The bridge exchanges energy between its two pendulums and damps at rest', 
   }
 })
 
-test('Buoyancy equals displaced water weight, and a disturbed slab returns to its waterline', () => {
-  const f = new Floe()
-  near(f.force, 0)
-  near(f.height / 2 + f.y, f.height * (1 - 917 / 1000))
-  f.y = f.height
-  near(f.force, -g * f.mass)
-  f.y = -f.height
-  near(f.force, g * f.width * f.depth * f.height * (1000 - 917))
-  f.reset()
-  f.push(0.462)
-  assert.ok(f.vy < 0)
+test('Each floating hull displaces its weight in still water and recovers after a dunk', async (t) => {
+  await ready()
+  const water = new WaveField()
+  water.height = () => 0
+  const sim = winterWorld(water)
+  t.after(() => sim.dispose())
+  const base = freeboard - iceThickness / 2
+  const b = sim.ice.bodies[0]
+  for (const [i, part] of sim.ice.bodies.entries()) {
+    const s = pieces[i].size
+    near(part.mass(), 917 * waterplaneArea * iceThickness * s ** 3, 0.00027)
+    near(position(part).y + (s * iceThickness) / 2, 0.083 * s * iceThickness, 1e-7)
+  }
+  sim.advance()
+  near(b.linvel().y, 0, 1e-5)
+  for (const [y, f] of [
+    [iceThickness, -g],
+    [-iceThickness, g * (1000 / 917 - 1)],
+  ]) {
+    b.setTranslation(vec(river(3.26), y, 3.26), true)
+    b.setLinvel(vec(), true)
+    sim.advance()
+    near(b.linvel().y / step, f, 0.012)
+  }
+  b.setTranslation(vec(river(3.26), base, 3.26), true)
+  b.setLinvel(vec(), true)
+  sim.ice.tap(0)
+  assert.ok(b.linvel().y < 0)
   let max = 0
-  for (let j = 0; j < 1800; j++) {
-    f.advance(step)
-    max = Math.max(max, Math.abs(f.rest - f.y))
+  for (let j = 0; j < 840; j++) {
+    sim.advance()
+    max = Math.max(max, Math.abs(base - position(b).y))
   }
   assert.ok(max > 0.017)
-  near(f.y, f.rest, 1e-6)
-  near(f.roll.angle, 0, 0.001)
+  near(position(b).y, base, 0.001)
+  near(yAxis.clone().applyQuaternion(rotation(b)).y, 1, 0.001)
 })
 
+test('Dragged floes hit the banks and each other and stay right side up', async (t) => {
+  await ready()
+  const sim = winterWorld(),
+    p = sim.physics
+  t.after(() => sim.dispose())
+  let seed = 54321,
+    impacts = 0,
+    shore = 0
+  const random = () => (seed = (1664525 * seed + 1013904223) >>> 0) / 4294967296
+  p.onImpact = ({ a, b }) => {
+    if ([a, b].every((n) => n.startsWith('ice-'))) impacts++
+    else if ([a, b].includes('frozen shelf')) shore++
+  }
+  for (let j = 0; j < 5400; j++) {
+    const k = Math.floor(random() * pieces.length)
+    const part = sim.ice.bodies[k]
+    if (j % 91 === 0) {
+      p.release()
+      const anchor = position(part).add(vec(0.138, 0, -0.086).multiplyScalar(pieces[k].size))
+      p.take(part, anchor, 4.313)
+      p.move(vec((random() - 0.5) * 21, 0, (random() - 0.5) * 20))
+    }
+    if (random() < 0.113) sim.ice.tap(k, position(part).add(vec(random() - 0.5, 0, random() - 0.5)))
+    sim.advance()
+    sim.ice.bodies.forEach((b, i) => {
+      const up = yAxis.clone().applyQuaternion(rotation(b))
+      assert.ok(up.y > 0.5)
+      const pos = position(b),
+        size = pieces[i].size
+      assert.ok(pos.y > -0.26 && pos.y < 0.08)
+      for (const [x, z] of rim) {
+        const c = vec(x * size, 0, z * size)
+          .applyQuaternion(rotation(b))
+          .add(pos)
+        assert.ok(Math.abs(c.x - river(c.z)) <= lead(c.z))
+      }
+    })
+  }
+  assert.ok(shore > 0 && impacts > 0)
+})
 test('Quadratic drag converges to terminal speed from rest and after an upward gust', () => {
   for (const speed of [0.746, 0.91, 1.392, 3.44]) {
     for (const initial of [0, 1.6, -1.72]) {
@@ -74,65 +157,100 @@ test('The cantilevers follow the inverse-square law and their free motion decays
     near(vibration(i, 3), 0)
   }
 })
-test('One stable ending, every other input reversible, including after a refresh', () => {
-  let total = 0,
-    solutions = 0
-  function visit(prefix) {
-    const validPrefix = prefix.length < score.length
-    if (validPrefix) {
-      for (const flag of [true, false]) {
-        const save = pack(flag, prefix)
-        if (save) assert.ok(valid(save) && !solved(save))
-        assert.deepEqual(unpack(save), { open: flag, notes: prefix })
+test('One stable ending, meaningful coupling and reversible moves, even across refreshes', () => {
+  const all = reachable()
+  assert.equal(all.length, detents ** start.length)
+  const winners = all.filter(({ state }) => aligned(state))
+  assert.equal(winners.length, 1)
+  const [{ path, state: goal }] = winners
+  assert.ok(path.length >= 6 && path.length <= 10)
+  assert.ok(reachable([1, -1]).find((s) => aligned(s.state)).path.length >= 5)
+  assert.ok(!aligned(start))
+  const markers = [...observations.field, ...observations.library]
+  assert.equal(new Set(markers.map((m) => m.key)).size, start.length)
+  assert.ok(markers.every((m) => m.bearing === goal[m.key]))
+  for (const { state, path } of all) {
+    for (const open of [true, false]) {
+      const saved = pack(open, state)
+      if (saved) assert.ok(valid(saved))
+      assert.deepEqual(unpack(saved), { open, settings: state })
+      assert.equal(solved(saved), aligned(state))
+      const pending = pack(open, state, true)
+      assert.equal(valid(pending), aligned(state))
+      assert.ok(!solved(pending))
+    }
+    const normal = new Carillon(),
+      quick = new Carillon()
+    for (const i of path) {
+      assert.ok(normal.push(i, false))
+      assert.ok(quick.push(i, true))
+    }
+    const resumed = new Carillon()
+    resumed.reset(unpack(pack(true, state, normal.won)).settings)
+    for (let i = 0; i < 280; i++) {
+      normal.tick(step)
+      resumed.tick(step)
+    }
+    for (const unit of [quick, normal, resumed]) {
+      assert.deepEqual(unit.settings, state)
+      assert.equal(unit.won, aligned(state))
+      for (const [key, wheel] of unit.dials.entries()) near(wrap(wheel.angle), state[key])
+      if (unit.won) {
+        assert.ok(!unit.push(1, true))
+        unit.clear()
+        assert.ok(unit.won)
       }
-      for (let i = 0; i < lengths.length; i++) visit([...prefix, i])
-      return
     }
-    ++total
-    const c = new Carillon()
-    for (const v of prefix) assert.ok(c.push(v, false))
-    assert.ok(c.busy)
-    assert.ok(!c.push(0, false))
-    const normal = pack(false, prefix)
-    const pending = pack(false, prefix, true)
-    assert.equal(valid(pending), c.won)
-    assert.ok(!solved(pending))
-    assert.equal(solved(normal), c.won)
-    if (c.won) {
-      ++solutions
-      c.reset(unpack(pending).notes)
-      assert.ok(c.won)
+    if (!normal.won) {
+      for (let key = 0; key < start.length; key++)
+        assert.deepEqual(stroke(stroke(state, key), key, -1), state)
+      normal.clear()
+      normal.settle()
+      assert.deepEqual(normal.settings, start)
+      normal.dials.forEach((dial, i) => near(wrap(dial.angle), start[i]))
     }
-    for (let j = 0; j < 181; j++) c.tick(step)
-    if (!c.won) assert.ok(!c.busy && c.notes.length === 0)
-    const quick = new Carillon()
-    for (const v of prefix) quick.push(v, true)
-    assert.equal(quick.won, c.won)
-    assert.equal(quick.notes.length, c.notes.length)
   }
-  visit([])
-  assert.equal(total, 4 ** score.length)
-  assert.equal(solutions, 1)
-  for (const file of ['w', 'w4', 'w0~', 'w023~', 'w13a', 'w1111111', 'b0', 'w0+'])
-    assert.ok(!valid(file))
 })
-test('The winter mechanisms follow the same path over irregular frames', () => {
+test('Historic accomplishments survive. Partial melodies cannot bypass a new puzzle', () => {
+  for (const lid of [0, 1]) {
+    for (const suffix of ['', '~']) assert.ok(solved(upgrade('w' + lid + '13023' + suffix)))
+    assert.deepEqual(unpack(upgrade('w' + lid + '130')), { open: !!lid, settings: [...start] })
+  }
+  for (const file of [
+    'w',
+    'w4',
+    'w0~',
+    'w023~',
+    'w13a',
+    'w1111111',
+    'b0',
+    'w0+',
+    'n1',
+    'n134256',
+    'n10000~',
+    'n11111!!',
+    'n00000\n',
+  ])
+    assert.ok(!valid(upgrade(file)))
+})
+test('The winter mechanisms follow the same path over irregular frames', async () => {
+  await ready()
   function trace(schedule) {
     const bridge = new Suspension(),
-      floe = new Floe(),
+      field = winterWorld(),
       organ = new Carillon()
     bridge.reset()
     const history = []
     let max = 0
     const advance = fixedClock((dt) => {
       bridge.advance(dt)
-      floe.advance(dt)
+      field.advance()
       organ.tick(dt)
       max = Math.max(max, ...organ.fingers.map((f) => f.angle))
     })
     for (let j = 0; j < 4; j++) {
       bridge.push(!!(j % 2), 0.74)
-      floe.push(j % 2 ? 0.88 : -0.51)
+      field.ice.tap(j)
       organ.push(j, false)
       for (const dt of schedule) advance.step(dt)
       history.push([
@@ -140,13 +258,14 @@ test('The winter mechanisms follow the same path over irregular frames', () => {
         bridge.b,
         bridge.va,
         bridge.vb,
-        floe.roll.angle,
-        floe.y,
+        ...field.ice.bodies.flatMap((f) => [...position(f).toArray(), ...rotation(f).toArray()]),
         max,
         ...organ.fingers.map((p) => p.angle),
+        ...organ.dials.map((p) => p.angle),
       ])
     }
     assert.ok(max > 0.095 && max <= keyThrow)
+    field.dispose()
     return history
   }
   const expected = trace([1])
@@ -177,7 +296,10 @@ test('The actual tooth profiles stay clear across a full meshing cycle', () => {
   const driver = train[0]
   for (let i = 1; i < train.length; i++) {
     const wheel = train[i]
-    near(radius(driver.teeth) + radius(wheel.teeth), Math.hypot(driver.x - wheel.x, driver.y - wheel.y))
+    near(
+      radius(driver.teeth) + radius(wheel.teeth),
+      Math.hypot(driver.x - wheel.x, driver.y - wheel.y),
+    )
     near((rotationAt(i, 1) - rotationAt(i, 0)) * wheel.teeth, -driver.teeth)
     for (let j = 0; j <= 72; j++) {
       const a = (j * 2 * Math.PI) / driver.teeth / 72
@@ -185,6 +307,37 @@ test('The actual tooth profiles stay clear across a full meshing cycle', () => {
     }
   }
 })
+test('The exterior resists zooming through the shell and the interior stays accessible', () => {
+  const guard = cameraClearance(() => 1.24)
+  const target = vec(...layout.head.at)
+  for (let j = 0; j < 90; j++) {
+    const eye = target.clone().add(vec(Math.cos(j * 0.137), Math.sin(j * 0.448), Math.sin(j * 0.137)))
+    guard(eye, target, false)
+    assert.ok(eye.y >= 1.414 - 1e-6)
+    if (eye.y > 1.415) assert.ok(eye.distanceTo(target) > 3.99)
+  }
+  const front = target.clone().add(vec(0.18, -0.1, 1.2)),
+    before = front.clone()
+  guard(front, target, true)
+  near(front.distanceTo(before), 0)
+})
+
+test('The orbit repeats smoothly with no step in its position or velocity', () => {
+  const nearEdge = 0.0001
+  for (let i = 0; i <= 144; i++) {
+    const a = orbit(i / 12),
+      b = orbit(i / 12 + orbitDuration)
+    for (const key of ['yaw', 'pitch', 'width', 'height']) near(a[key], b[key])
+    a.target.forEach((x, j) => near(x, b.target[j]))
+  }
+  for (const key of ['yaw', 'pitch', 'width', 'height']) {
+    const before = orbit(orbitDuration - nearEdge)[key],
+      after = orbit(nearEdge)[key]
+    near(orbit(0)[key], opening[key])
+    near(orbit(0)[key] - before, after - orbit(0)[key])
+  }
+})
+
 test('The tour returns continuously to its opening frame in landscape and portrait', () => {
   assert.deepEqual(tour(0), opening)
   const end = tour(38.4 - 0.00001)
