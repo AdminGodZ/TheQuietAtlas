@@ -3,19 +3,8 @@ export { g, step, Pivot, fixedClock } from '../../world/motion.ts'
 
 // SI units. One taut, inextensible cable leaves one translational degree
 // of freedom, with the rotary inertia of two sheaves reflected onto it.
-export const railway = {
-  lower: 0.87,
-  landing: 3.67,
-  counter: 4.26,
-  shelf: 0.73,
-  radius: 0.28,
-  track: 3.4,
-  masses: [4, 8, 12],
-  cableDepth: 3.58,
-  axle: 6.03,
-  left: 3.38,
-  right: 5.86,
-}
+import layout from './layout.json' with { type: 'json' }
+export const railway = layout.lift
 const tare = 12 // balanced empty supports, including the passenger
 const flywheel = 0.134 // kg m² per wheel
 // Rotary damper and wound spring keyed to the sheave shafts. With
@@ -28,11 +17,7 @@ export const positionFor = (m: number) => clamp((m * g) / rate, 0, railway.track
 export const massOf = (mask: number) =>
   railway.masses.reduce((m, value, i) => m + ((mask >> i) & 1) * value, 0)
 export const docked = (q: number) => Math.abs(q - landing) < 0.047
-export const slots = [-0.695, 0, 0.695] as const
-export const heights = [0.342, 0.467, 0.597] as const
-export const shelfZ = 5.18
-export const bridgeZ = 4.45
-const stow = 5.396
+export const { slots, heights, shelfZ, bridgeZ, stow } = railway
 
 interface Transfer {
   index: number

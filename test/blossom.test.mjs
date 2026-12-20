@@ -1,8 +1,15 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { webkit, chromium } from 'playwright'
-import { Carriers, step, railway, heights, slots, shelfZ } from '../src/levels/blossom-line/mechanics.ts'
-import { opening } from '../src/levels/blossom-line/tour.ts'
+import {
+  Carriers,
+  step,
+  railway,
+  heights,
+  slots,
+  shelfZ,
+} from '../src/levels/blossom-line/mechanics.ts'
+import { opening, shots } from '../src/levels/blossom-line/tour.ts'
 import { serve } from './site.mjs'
 
 async function session(t, engine = webkit, reduce = true) {
@@ -92,7 +99,7 @@ test('The second island opens from the atlas, supports touch, and keeps separate
   assert.equal(await page.locator('#tour').count(), 0)
   await page.keyboard.press('Escape')
   assert.equal(await page.locator('.trigger').getAttribute('aria-expanded'), 'false')
-  for (const id of ['tram', 'station', 'passage', 'platform']) {
+  for (const id of Object.keys(shots)) {
     await focus(id)
     await page.keyboard.press('Escape')
     assert.equal(page.url(), link)
@@ -191,7 +198,7 @@ test('Live motion, sound, interruptible camera, queued input and return', async 
   await page.getByRole('button', { name: 'Mute sound' }).waitFor()
   for (const exit of ['keyboard', 'pointer']) {
     await page.click('.trigger')
-    await page.click('#tour')
+    await page.click(exit === 'pointer' ? '#orbit' : '#tour')
     await page.waitForSelector('#leave-tour')
     await frame()
     if (exit === 'keyboard') await page.keyboard.press('Escape')
@@ -209,6 +216,10 @@ test('Live motion, sound, interruptible camera, queued input and return', async 
     'Sluice wheel',
     'Destination drum',
     'Glass wind bell',
+    'Waterwheel',
+    'Moored wherry',
+    'Rooftop garden',
+    'Red panda',
   ]) {
     await page.getByRole('button', { name: label, exact: true }).press('Enter')
     await frame()
@@ -238,4 +249,62 @@ test('The second island loads directly in Chromium on a static subpath', async (
       performance.getEntriesByType('resource').some((r) => r.name.includes('/title-')),
     )),
   )
+})
+
+test('Historical saves and the existing completion seal survive a stop at the fifth island', async (t) => {
+  const { page, site, link, ready, frame, focus, pressed } = await session(t)
+  const save = {
+    version: 2,
+    game: 'the-quiet-atlas',
+    volume: 32,
+    still: true,
+    last: 'blossom-line',
+    entries: {
+      'blossom-line': { state: 'b1', completed: true },
+      'winter-quarters': { state: 'n10134', completed: false },
+      'velvet-tide': { state: '', completed: true },
+    },
+  }
+  await page.addInitScript((value) => {
+    if (!localStorage.getItem('quiet-atlas.v2'))
+      localStorage.setItem('quiet-atlas.v2', JSON.stringify(value))
+  }, save)
+  await page.goto(link)
+  await ready()
+  assert.equal(await pressed(), 1)
+  const resources = async () =>
+    page.evaluate(() =>
+      performance
+        .getEntriesByType('resource')
+        .map((r) => r.name)
+        .filter((p) => p.endsWith('.glb')),
+    )
+  assert.equal((await resources()).length, 1)
+  assert.match((await resources())[0], /railway-/)
+  for (const view of ['mill', 'jetty', 'sleeper']) {
+    await focus(view)
+    await page.click('#recenter')
+    await frame()
+  }
+  await page.click('#home-button')
+  await page.waitForSelector('#atlas .loaded')
+  await page.getByRole('button', { name: 'Next page' }).click()
+  await page.waitForURL(site + '#/atlas/porcelain-spring')
+  await page.waitForSelector('#atlas .loaded')
+  await page.click('#enter')
+  await ready()
+  await page.click('#home-button')
+  await page.waitForSelector('#atlas .loaded')
+  await page.locator('.row.current').press('Home')
+  await page.waitForURL(site + '#/atlas/still-water')
+  await page.locator('.row.current').press('ArrowRight')
+  await page.waitForURL(site + '#/atlas/blossom-line')
+  await page.waitForSelector('#atlas .loaded')
+  assert.match(await page.locator('#enter').innerText(), /continue/i)
+  await page.click('#enter')
+  await ready()
+  assert.equal(await pressed(), 1)
+  const after = await page.evaluate(() => JSON.parse(localStorage.getItem('quiet-atlas.v2')))
+  for (const id of Object.keys(save.entries)) assert.deepEqual(after.entries[id], save.entries[id])
+  assert.equal(after.volume, save.volume)
 })

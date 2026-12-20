@@ -1,8 +1,55 @@
 import type { Vector3 } from 'three'
 import type { SoundEnvironment } from '../../sound'
 
-type Effect = 'gong' | 'bell' | 'contact' | 'switch' | 'phone' | 'latch' | 'wood' | 'chime'
-type Mix = { water: number; pan: number; engine: number; wind: number; indoor: boolean; valve: number }
+// A little three-beat tune for the evening train. Each pair of bars lasts
+// as long as one camera key. The sound clock also runs during exploration.
+const bars = [
+  [38, 54, 57, 69, 73, 74],
+  [45, 54, 62, 78, 76, 0],
+  [47, 54, 62, 74, 71, 69],
+  [42, 57, 61, 66, 0, 0],
+  [43, 55, 59, 67, 71, 74],
+  [50, 54, 62, 78, 81, 78],
+  [40, 55, 62, 76, 74, 71],
+  [45, 55, 61, 73, 0, 0],
+  [38, 57, 62, 66, 69, 73],
+  [42, 57, 61, 76, 74, 0],
+  [43, 55, 59, 71, 74, 76],
+  [50, 57, 66, 78, 0, 69],
+  [47, 54, 62, 74, 73, 69],
+  [40, 55, 59, 71, 66, 64],
+  [45, 52, 62, 62, 64, 69],
+  [45, 55, 61, 73, 0, 0],
+  [43, 55, 59, 74, 71, 67],
+  [42, 57, 61, 73, 69, 66],
+  [40, 55, 59, 71, 74, 76],
+  [47, 54, 62, 78, 74, 71],
+  [43, 55, 59, 67, 71, 74],
+  [45, 55, 61, 76, 73, 69],
+  [38, 54, 57, 62, 66, 69],
+  [38, 57, 62, 74, 0, 0],
+] as const
+const frequency = (note: number) => 440 * 2 ** ((note - 69) / 12)
+type Effect =
+  | 'boat'
+  | 'wheel'
+  | 'panda'
+  | 'gong'
+  | 'bell'
+  | 'contact'
+  | 'switch'
+  | 'phone'
+  | 'latch'
+  | 'wood'
+  | 'chime'
+type Mix = {
+  water: number
+  pan: number
+  engine: number
+  wind: number
+  indoor: boolean
+  valve: number
+}
 
 // Layers live only while this island is open and the player has enabled sound.
 // Audio-clock scheduling keeps birds and echoes independent of the frame rate.
@@ -61,10 +108,10 @@ export function soundField() {
       previous = ctx.currentTime
       const { water, pan, engine, wind, indoor, valve } = mix
       const air = indoor ? 0.32 : 1
-      timer(stream.amp, (0.129 + 0.34 * water) * (indoor ? 0.67 : 1))
+      timer(stream.amp, (0.072 + 0.226 * water) * (indoor ? 0.67 : 1))
       timer(stream.pan, pan)
       timer(spray.pan, pan * 0.83)
-      timer(spray.amp, (0.014 + 0.051 * water) * air)
+      timer(spray.amp, (0.009 + 0.031 * water) * air)
       timer(rustle.amp, (0.042 + 0.109 * wind) * air)
       timer(rustle.band.frequency, 863 + 1200 * wind)
       timer(motor.amp, 0.235 * engine, 0.044)
@@ -74,7 +121,14 @@ export function soundField() {
     }
     update()
 
-    function partial(when: number, hz: number, peak: number, life: number, pan: number, arc?: number[]) {
+    function partial(
+      when: number,
+      hz: number,
+      peak: number,
+      life: number,
+      pan: number,
+      arc?: number[],
+    ) {
       const osc = ctx.createOscillator(),
         gain = ctx.createGain(),
         source = ctx.createStereoPanner()
@@ -104,12 +158,56 @@ export function soundField() {
       }
       partial(at, hz * 1.0037, size * 0.42, life * 0.89, pan)
     }
+    let bar = 0
+    let next = ctx.currentTime + 0.261
+    function key(at: number, note: number, amp: number, place: number, life: number) {
+      const hz = frequency(note)
+      partial(at, hz, amp, life, place)
+      partial(at + 0.011, hz * 1.00137, amp * 0.371, life * 1.073, place + 0.033)
+      partial(at, hz * 2.003, amp * 0.266, life * 0.82, place)
+      partial(at, hz * 3.008, amp * 0.079, life * 0.474, place)
+    }
+    function music() {
+      if (ctx.state !== 'running' || next - ctx.currentTime > 1.078) return
+      next = Math.max(ctx.currentTime + 0.039, next)
+      const [base, low, high, ...melody] = bars[bar % bars.length]!
+      const beat = 1.6 / 3
+      key(next, base, 0.039, -0.31, 3.116)
+      key(next + beat, low, 0.021, 0.13, 1.544)
+      key(next + beat + 0.021, high, 0.018, 0.266, 1.802)
+      if (bar % 2 === 0) key(next + 2 * beat, low + 12, 0.008, 0.284, 1.681)
+      for (const [j, n] of melody.entries()) {
+        if (n) key(next + 0.077 + beat * j, n, j === 0 ? 0.032 : 0.023, 0.163 + 0.066 * j, 2.167)
+      }
+      if (bar % 4 === 1)
+        partial(next, frequency(high), 0.013, 3.244, -0.17, [0.991, 1, 1.003, 0.997, 0.989])
+      bar = (bar + 1) % bars.length
+      next += 1.6
+    }
+    music()
+    const tempo = window.setInterval(music, 217)
     let last = -1
     dispatch = (kind) => {
       const at = ctx.currentTime + 0.007
       if (at - last < 0.042) return
       last = at
-      if (kind === 'phone') {
+      if (kind === 'panda') {
+        partial(at, 553, 0.037, 0.243, 0.18, [0.87, 1.192, 1.331, 1.087, 0.94])
+        partial(at + 0.146, 814, 0.022, 0.219, 0.18, [1.02, 1.268, 0.844, 0.72])
+      } else if (kind === 'boat' || kind === 'wheel') {
+        const x = kind === 'boat' ? -0.518 : 0.32
+        partial(at, 159, 0.071, 0.313, x, [1.03, 0.916, 0.84])
+        const w = ctx.createBufferSource(),
+          band = ctx.createBiquadFilter(),
+          v = ctx.createGain()
+        w.buffer = noise
+        band.type = 'bandpass'
+        band.frequency.value = 738
+        v.gain.setValueAtTime(0.181, at)
+        v.gain.exponentialRampToValueAtTime(0.0001, at + 0.747)
+        w.connect(band).connect(v).connect(bus)
+        w.start(at, 1.11, 0.751)
+      } else if (kind === 'phone') {
         for (let i = 0; i < 6; i++) strike(at + 0.083 * i, i % 2 ? 1029 : 1298, 0.043, 0.225, 0.23)
       } else if (kind === 'gong') strike(at, 271.4, 0.175, 3.461, -0.46)
       else if (kind === 'bell') strike(at, 618, 0.143, 3.224, 0.049)
@@ -165,6 +263,7 @@ export function soundField() {
     return () => {
       dispatch = update = undefined
       clearTimeout(birds)
+      window.clearInterval(tempo)
       for (const s of moving) s.stop()
       trail.disconnect()
       bus.disconnect()
@@ -185,8 +284,9 @@ export function soundField() {
     ) {
       const dx = camera.x - target.x,
         dz = camera.z - target.z
-      const x = -0.29 - target.x,
-        z = 2.14 - target.z
+      const mill = target.z < -4.24
+      const x = (mill ? -4.943 : -0.29) - target.x,
+        z = (mill ? -7.162 : 2.14) - target.z
       const distance = Math.hypot(x, z, target.y - 1.271)
       mix.pan = Math.max(
         -0.84,

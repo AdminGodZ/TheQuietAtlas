@@ -88,7 +88,15 @@ function arcade(h: Craft, rand: () => number) {
       const z = track.z + 0.65 * s
       h.box([x, 3.416, z], [0.116, 0.031, 0.246], ironGray, mat.gold)
       for (const side of [-1, 1])
-        h.rod([x, 3.43, z + side * 0.087], [x, 3.457, z + side * 0.087], 0.022, rail, mat.gold, 0.022, 6)
+        h.rod(
+          [x, 3.43, z + side * 0.087],
+          [x, 3.457, z + side * 0.087],
+          0.022,
+          rail,
+          mat.gold,
+          0.022,
+          6,
+        )
     }
   }
   for (const s of [-1, 1]) {
@@ -256,7 +264,19 @@ export function viaduct(root: T.Group) {
   const bridge = new Craft(root, 'Masonry viaduct')
   const land = new Craft(root, 'Wooded banks')
   banks(land, rand)
-  land.build()
+  // Cut the stone back below the stringers of the new jetty stairs.
+  land.build().traverse((o) => {
+    if (!(o instanceof T.Mesh)) return
+    const g = o.geometry as T.BufferGeometry,
+      p = g.attributes.position!
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i),
+        z = p.getZ(i)
+      if (Math.abs(x + 4.765) < 0.818 && z > 3.435)
+        p.setY(i, Math.min(p.getY(i), 0.318 + 0.486 * (5.089 - z)))
+    }
+    g.computeVertexNormals()
+  })
   arcade(bridge, rand)
   const deck = new Craft(root, 'Station landing')
   for (let i = 0; i < 41; i++) {
@@ -274,7 +294,11 @@ export function viaduct(root: T.Group) {
   deck.box([4.259, 3.376, 2.605], [8.937, 0.28, 0.211], chestnut)
   for (const x of [2.36, 3.72, 5.04, 6.51, 7.27, 8.51]) {
     const foot = x < 2 ? 0.18 : 0.58
-    deck.box([x, (foot + 3.4) / 2, 2.625], [3.4 - foot, 0.19, 0.194], darkWood, mat.wood, [0, 0, PI / 2])
+    deck.box([x, (foot + 3.4) / 2, 2.625], [3.4 - foot, 0.19, 0.194], darkWood, mat.wood, [
+      0,
+      0,
+      PI / 2,
+    ])
     beam(deck, [x, 2.59, 2.61], [x + (x < 5 ? 0.62 : -0.62), 3.36, 2.61], 0.131, 0.17, chestnut)
     deck.box([x, foot + 0.097, 2.625], [0.282, 0.26, 0.281], rail, mat.gold)
   }

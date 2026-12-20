@@ -67,7 +67,14 @@ void main(){
       gap=.274+1.04*shafts;
       density=(1.-smoothstep(8.,14.,distance(p,vec3(-1.13,4.4,1.5))))*(.616+.88*smoothstep(2.,8.,p.y));
    }
-   gap*=1.-.29*afternoon;
+   if(afternoon>.5){
+      vec2 across=vec2(p.x+.901*p.y,p.z-.411*p.y)-vec2(1.418,-1.142);
+      float r=length(across*vec2(1.644,.679));
+      float band=textureLod(weatherNoise,vec2(.133*across.x+.006*sin(.72*skyTime),.047*across.y+.003*skyTime),1.).g;
+      float cone=exp(-.097*r*r);
+      gap=.285+.49*lightGap(p)+(.728+cone*1.147)*smoothstep(.31,.796,band);
+      density=(1.-smoothstep(6.,13.5,length(p-vec3(-.8,4.17,.45))))*(.796+.55*smoothstep(2.,7.,p.y));
+   }
    float cloud=textureLod(weatherNoise,p.xz*.125+vec2(.01*skyTime,.028*p.y),1.).r;
    sum+=density*vis*gap*gap*(.33+cloud*.98);
    p+=ray*stepSize;
@@ -75,6 +82,7 @@ void main(){
  float angle=dot(ray,towardsSun);
  float glow=sum*stepSize*(.0041+.008*pow(max(0.,angle),2.));
  vec3 haze=mix(vec3(1.,.84,.55),vec3(.207,.468,.817),twilight)*glow;
+ if(afternoon>.5)haze*=vec3(.808,.668,.701);
  if(morning>.5)haze*=vec3(.916,1.02,.981);
  if(sunset>.5){
     haze*=vec3(.593,.524,.671);
@@ -100,7 +108,7 @@ void main(){
  }
  // Restrict lake mist to a shallow layer above the waves. Rays terminate
  // at scene depth, so a wisp behind the boat never softens its silhouette.
- if(autumn+twilight+sunset+morning>.5&&ray.y<-.003){
+ if(autumn+twilight+sunset+morning+afternoon>.5&&ray.y<-.003){
    float enter=max(0.,(eye.y-1.49)/-ray.y);
    float leave=min(opaque,(eye.y-.016)/-ray.y);
    float stride=clamp(leave-enter,0.,19.)/6.;
@@ -204,7 +212,7 @@ void main(){
    vec2 delta=dir*pixel;
    float diff=z-distanceAt(coord+delta*(1.35+f*f*19.)*min(2.,22./z));
    occ+=smoothstep(.018,.132,diff)*(1.-smoothstep(.12,1.1,diff));
-   if(autumn+twilight+sunset+morning<.5){
+   if(autumn+twilight+sunset+morning+afternoon<.5){
      vec3 c=texture2D(image,coord+delta*(1.+30.*f*f)).rgb;
      halo+=min(c,vec3(2.))*smoothstep(.68,1.65,max(c.r,c.g));
      soft+=texture2D(image,coord+delta*(.65+f*lens)).rgb;
@@ -214,18 +222,20 @@ void main(){
  halo*=ratio;occ*=ratio;
  vec3 color=mix(original,soft/float(LENS_SAMPLES),.165+.82*blur);
  color=mix(color,vec3(.01,.023,.024),.74*smoothstep(25.,44.,z-focus)*(1.-autumn));
- if(autumn+twilight+sunset+morning>.5){
+ if(autumn+twilight+sunset+morning+afternoon>.5){
    float falloff=.092+.877*blur;
    vec3 blurred=blur<.107?textureLod(defocus,coord,0.).rgb:bokeh(max(1.05,lens*.764));
    color=mix(original,blurred,falloff);
    float distant=smoothstep(8.,36.,z-focus);
    color=mix(color,vec3(.006,.016,.016),distant*.598*autumn);
  }
- // The far shore disappears into humid air behind the station. Depth
- // keeps the distant colour gradient off buildings and close foliage.
- float farShore=smoothstep(8.3,25.,z-focus)*afternoon;
- float shine=pow(max(0.,1.-distance(coord,vec2(.21,.79))),2.);
- color=mix(color,vec3(.016,.032,.029)+vec3(.048,.056,.033)*shine,farShore);
+ float farShore=0.;
+ if(afternoon>.5){
+   farShore=smoothstep(9.,31.,z-focus);
+   float lum=dot(color,vec3(.223,.692,.085));
+   color*=mix(vec3(.749,.923,1.114),vec3(1.088,.967,.979),smoothstep(.021,.272,lum));
+   color+=vec3(.0018,.0037,.0076)*(1.-smoothstep(.027,.123,lum));
+ }
  if(twilight>.5){
     float veil=smoothstep(6.,32.,z-focus);
     float l=dot(color,vec3(.194,.744,.062));
@@ -262,7 +272,7 @@ void main(){
    float amount=exteriorWeight*smoothstep(.004,.061,diff)*(1.-farShore);
    color=mix(color,outside,amount);
  }
- if(autumn+twilight+sunset+morning>.5){
+ if(autumn+twilight+sunset+morning+afternoon>.5){
     float scale=clamp(min(size.x,size.y)/1000.,.43,2.25);
     vec3 glow=textureLod(bloom,coord,max(0.,log2(2.29*scale))).rgb*.094+gather(bloom,11.8*scale)*.125
              +gather(bloom,29.4*scale)*.194+gather(bloom,68.2*scale)*.219;
@@ -283,7 +293,7 @@ void main(){
  color=color*(1.25+.104*color)/(1.+.82*color);
  float luminance=dot(color,vec3(.21,.72,.07));
  color=mix(vec3(luminance),color,.94+.058*afternoon-.014*autumn);
- if(autumn+twilight+sunset+morning>.5){
+ if(autumn+twilight+sunset+morning+afternoon>.5){
    // Retain colour and detail in the brightest illuminated fibres.
    vec3 high=max(vec3(0.),color-.806);
    color-=high*high/(.194+high);
@@ -413,7 +423,7 @@ export function finish(
       renderer.getDrawingBufferSize(uniforms.size.value)
       const { x, y } = uniforms.size.value
       target.setSize(x, y)
-      if (autumn.value || twilight.value || sunset.value || morning.value)
+      if (autumn.value || twilight.value || sunset.value || morning.value || afternoon.value)
         glow.setSize(Math.ceil(x / 2), Math.ceil(y / 2))
       const scale = software ? 5 : 3
       haze.setSize(Math.ceil(x / scale), Math.ceil(y / scale))
@@ -428,7 +438,7 @@ export function finish(
         camera.matrixWorld,
         camera.projectionMatrixInverse,
       )
-      if (autumn.value || twilight.value || sunset.value || morning.value) {
+      if (autumn.value || twilight.value || sunset.value || morning.value || afternoon.value) {
         renderer.setRenderTarget(glow)
         renderer.render(diffusion, flat)
       }

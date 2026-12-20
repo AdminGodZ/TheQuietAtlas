@@ -121,17 +121,37 @@ def organize(groups):
         folders[key].objects.link(obj)
 
 
+def cutout(water, hull):
+    """Leave the hull interior open at the equilibrium waterline."""
+    x, _, z = hull["at"]
+    t = hull["yaw"]
+    points = []
+    for sign in (1, -1):
+        for depth, width, keel, rail in hull["sections"][::sign]:
+            if keel > 0:
+                continue
+            a = width * (-keel / (rail - keel)) ** (1 / 2.18) * sign
+            points.append((a * cos(t) + depth * sin(t), a * sin(t) - depth * cos(t)))
+    n = len(points)
+    vertices = [(x + q * u, -z + q * v, 0) for q in (1, 2380) for u, v in points]
+    faces = [(i, (i + 1) % n, (i + 1) % n + n, i + n) for i in range(n)]
+    water.from_pydata(vertices, [], faces)
+
+
 def assemble(path, folder, setup, groups):
     preview_materials()
     data = json.loads((folder / "pose.json").read_text())
     arrange(data["actors"])
     landscape(folder)
     water = bpy.data.meshes.new(setup["water"])
-    water.from_pydata(
-        [(1832 * cos(tau * i / 64), 1832 * sin(tau * i / 64), 0) for i in range(64)],
-        [],
-        [tuple(range(64))],
-    )
+    if setup.get("hull"):
+        cutout(water, setup["hull"])
+    else:
+        water.from_pydata(
+            [(1832 * cos(tau * i / 64), 1832 * sin(tau * i / 64), 0) for i in range(64)],
+            [],
+            [tuple(range(64))],
+        )
     water.update()
     finish_water(water)
     photography(data["lights"], setup)

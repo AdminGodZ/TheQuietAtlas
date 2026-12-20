@@ -4,7 +4,7 @@ import { createServer } from 'vite'
 import * as T from 'three'
 import { geometry } from './geometry.mjs'
 
-export async function assemble(level, model, visit, still = true) {
+export async function assemble(level, model, visit, still = true, checkpoint) {
   const vite = await createServer({
     configFile: false,
     appType: 'custom',
@@ -42,9 +42,11 @@ export async function assemble(level, model, visit, still = true) {
       ripple() {},
       inspect() {},
       sound: { note() {} },
-      checkpoint() {
-        throw new Error('An ambient preview attempted to change the puzzle')
-      },
+      checkpoint:
+        checkpoint ??
+        (() => {
+          throw new Error('An ambient preview attempted to change the puzzle')
+        }),
     })
     try {
       stage.open('')

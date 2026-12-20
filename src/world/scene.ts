@@ -91,7 +91,7 @@ export function makeStage(sound: Soundscape) {
     autumn.value = style === 'autumn' ? 1 : 0
     polarLight.value = 0
     afternoon.value = soft ? 1 : 0
-    const reach = morning.value ? 14.8 : sunset.value ? 14.1 : winter ? 13.1 : soft ? 11 : 9
+    const reach = morning.value ? 14.8 : sunset.value ? 14.1 : winter ? 13.1 : soft ? 13.7 : 9
     sun.position.set(-8.8, 10, 3.1).multiplyScalar(soft ? 1.41 : 1)
     sun.intensity = soft ? 10.78 : 7.95
     sun.color.set(soft ? 0xffe5bc : 0xffeaca)
@@ -129,6 +129,20 @@ export function makeStage(sound: Soundscape) {
       sky.groundColor.set(0x7d614c)
       sky.intensity = 0.84
       scene.fog = new T.FogExp2(0x385651, 0.00798)
+    }
+    if (soft) {
+      sun.position.set(-14.3, 15.8, 6.49)
+      sun.color.set(0xffdda2)
+      sun.intensity = 6.733
+      rim.position.set(4.72, 9.137, -10.27)
+      rim.color.set(0xffb389)
+      rim.intensity = 2.687
+      fill.intensity = 0.852
+      fill.color.set(0xc6d9f7)
+      sky.color.set(0xffe5ea)
+      sky.groundColor.set(0x6e94a3)
+      sky.intensity = 0.981
+      scene.fog = new T.FogExp2(0x955761, 0.00687)
     }
     if (morning.value) {
       sun.position.set(-15.31, 18.44, 9.37)

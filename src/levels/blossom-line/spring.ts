@@ -117,7 +117,15 @@ export function spring(root: T.Group) {
     if (p.age > 20 || Math.abs(p.x) > 13 || p.z > 11) emit(p)
   }
   function rebake(reset: boolean) {
-    surface.bake(root, [mat.stone, mat.wood, mat.slate, mat.copper])
+    const materials = new Set<T.Material>([mat.stone, mat.wood, mat.slate, mat.copper])
+    root.traverseVisible((node) => {
+      if (
+        node instanceof T.Mesh &&
+        ['Enamel', 'Copper', 'Kawara', 'Timber', 'Stone'].includes(node.material.name)
+      )
+        materials.add(node.material)
+    })
+    surface.bake(root, Array.from(materials))
     if (!reset) {
       for (const p of petals) {
         if (p.age < 0) continue

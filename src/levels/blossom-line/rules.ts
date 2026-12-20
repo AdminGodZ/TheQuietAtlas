@@ -3,7 +3,9 @@ import { docked, massOf, positionFor } from './mechanics'
 export const pack = (value: number, arrived = false) => 'b' + value + (arrived ? 'a' : '')
 export const unpack = (state: string) => Number(state[1] ?? 0)
 export function valid(state: string) {
-  return /^b[0-7]a?$/.test(state) && (!state.endsWith('a') || docked(positionFor(massOf(unpack(state)))))
+  return (
+    /^b[0-7]a?$/.test(state) && (!state.endsWith('a') || docked(positionFor(massOf(unpack(state)))))
+  )
 }
 export const solved = (state: string) => state.endsWith('a') && valid(state)
 
@@ -13,6 +15,11 @@ const details = [
   ['station', 'Look inside the station'],
   ['passage', 'Look beneath the viaduct'],
   ['platform', 'View the platform'],
+  ['mill', 'Mill race'],
+  ['rotor', 'Waterwheel'],
+  ['jetty', 'Jetty'],
+  ['boat', 'Moored wherry'],
+  ['sleeper', 'Rooftop garden'],
   ['doors', 'Carriage doors'],
   ['bell', 'Platform bell'],
   ['whistle', 'Tram gong'],

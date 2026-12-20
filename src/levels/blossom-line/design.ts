@@ -1,4 +1,5 @@
 import * as T from 'three'
+import layout from './layout.json' with { type: 'json' }
 import { Craft, mat, panel, PI, tau, cos, sin, v, type Point, type Surface } from '../../world/craft'
 
 export const ink = 0x20242b,
@@ -7,14 +8,11 @@ export const ink = 0x20242b,
   gold = 0xe2aa54,
   burgundy = 0x912f26,
   forest = 0x114a3e,
-  spruce = 0x193a31,
   chestnut = 0x794229,
-  darkWood = 0x492d24,
-  porcelain = 0xede1ac
-export const eastWing = 1.22
-export const track = { x: -2.39, z: -0.22, y: 3.54 }
+  darkWood = 0x492d24
+export const eastWing = layout.eastWing
+export const track = { x: layout.track[0]!, y: layout.track[1]!, z: layout.track[2]! }
 export const glitter = new T.Color(0xffb139).multiplyScalar(3.9)
-export const pearl = new T.Color(0xffdf85).multiplyScalar(3.6)
 
 export function beam(
   c: Craft,
@@ -47,8 +45,8 @@ export function archBlock(inside: number, outside: number, a: number, b: number,
   const g = panel(
     points,
     [
-      0, 2, 1, 0, 3, 2, 4, 5, 6, 4, 6, 7, 0, 1, 5, 0, 5, 4, 1, 2, 6, 1, 6, 5, 2, 3, 7, 2, 7, 6, 3, 0, 4,
-      3, 4, 7,
+      0, 2, 1, 0, 3, 2, 4, 5, 6, 4, 6, 7, 0, 1, 5, 0, 5, 4, 1, 2, 6, 1, 6, 5, 2, 3, 7, 2, 7, 6, 3, 0,
+      4, 3, 4, 7,
     ],
   ).toNonIndexed()
   g.computeVertexNormals()
@@ -108,39 +106,6 @@ export function digits(
   }
 }
 
-export function rivets(c: Craft, a: Point, b: Point, count: number, r = 0.013, tint = gold) {
-  for (let i = 0; i < count; i++) {
-    const p = v(...a)
-      .lerp(v(...b), i / (count - 1))
-      .toArray()
-    c.ball(p, [r, r, r], tint, mat.gold)
-  }
-}
-
-export function clockFace(dial: Craft, at: Point, r: number) {
-  const [x, y, z] = at
-  dial.rod([x, y, z - 0.11], [x, y, z], r, ink, mat.gold, r, 48)
-  dial.rod([x, y, z], [x, y, z + 0.02], r * 0.91, porcelain, mat.paint, r * 0.91, 48)
-  dial.ring([x, y, z + 0.015], r * 0.94, r * 0.055, gold)
-  for (let j = 0; j < 60; j++) {
-    const t = (tau * j) / 60,
-      hr = j % 5 === 0
-    dial.box(
-      [x + 0.781 * r * sin(t), y + 0.781 * r * cos(t), z + 0.033],
-      [r * (hr ? 0.061 : 0.022), r * (hr ? 0.178 : 0.068), 0.016],
-      ink,
-      mat.paint,
-      [0, 0, -t],
-    )
-  }
-}
-export function clockHand(parent: T.Group, at: Point, r: number) {
-  const hand = new Craft(parent, 'Hand', at)
-  hand.box([0, r * 0.41, 0], [0.038, r * 1.07, 0.022], ink, mat.paint)
-  hand.ball([0, 0, 0], [0.054, 0.054, 0.026], gold, mat.gold)
-  hand.rod([0, r * 0.88, 0], [0, r * 1.07, 0], 0.044, ink, mat.paint, 0.002, 5)
-  return hand.build()
-}
 export function paperLantern(c: Craft, p: Point, s: number, light: Surface = mat.glow) {
   const [x, y, z] = p
   c.ball(p, [0.175 * s, 0.25 * s, 0.175 * s], glitter, light)

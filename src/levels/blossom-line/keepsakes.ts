@@ -29,7 +29,12 @@ export function scenicPlate(parent: T.Group, at: Point, size: number, angle = 0)
   p.rod([0.362, 0.181, 0.068], [0.362, 0.181, 0.081], 0.185, 0xe97747, mat.paint, 0.185, 32)
   for (const s of [-1, 1]) {
     for (let i = 0; i < 3; i++)
-      p.box([s * 0.564, 0.167 - i * 0.063, 0.086], [0.421 - i * 0.082, 0.016, 0.012], cream, mat.paint)
+      p.box(
+        [s * 0.564, 0.167 - i * 0.063, 0.086],
+        [0.421 - i * 0.082, 0.016, 0.012],
+        cream,
+        mat.paint,
+      )
   }
   const shapes = [
     [
@@ -87,7 +92,8 @@ export function scenicPlate(parent: T.Group, at: Point, size: number, angle = 0)
   }
   for (const x of [-0.789, 0.789])
     for (const y of [-0.391, 0.391]) p.ball([x, y, 0.125], [0.016, 0.016, 0.009], gold, mat.gold)
-  for (let i = 0; i < 3; i++) flowerSeal(p, [-0.198 + 0.198 * i, -0.29, 0.134], 0.064, bone, mat.paint)
+  for (let i = 0; i < 3; i++)
+    flowerSeal(p, [-0.198 + 0.198 * i, -0.29, 0.134], 0.064, bone, mat.paint)
   return p.build()
 }
 
@@ -204,7 +210,7 @@ export function officeTools(h: Craft, rear: T.Group) {
   leaf.build()
   action(page.build(), 'ledger', 'Ledger')
   const phone = brassTelephone(h)
-  h.box([0.679, 0.672, 0.728], [0.723, 0.06, 0.693], darkWood)
+  h.box([0.679, 0.612, 0.728], [0.723, 0.06, 0.693], darkWood)
   for (const s of [-1, 1]) h.box([0.685 + 0.339 * s, 0.759, 0.721], [0.041, 0.178, 0.643], darkWood)
   for (let i = 0; i < 3; i++) {
     const x = 0.5 + i * 0.124
@@ -227,7 +233,11 @@ export function officeTools(h: Craft, rear: T.Group) {
   for (let i = 0; i < 13; i++) {
     const x = -0.612 + i * 0.144
     for (const j of [-1, 1]) {
-      h.box([x, 0.019, -0.158 + j * 0.473], [0.084, 0.008, 0.084], 0xc38b57, mat.paint, [0, PI / 4, 0])
+      h.box([x, 0.019, -0.158 + j * 0.473], [0.084, 0.008, 0.084], 0xc38b57, mat.paint, [
+        0,
+        PI / 4,
+        0,
+      ])
     }
   }
   for (const x of [-0.62, 0.62]) {

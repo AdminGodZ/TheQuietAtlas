@@ -40,8 +40,11 @@ export const levels: readonly Level[] = [
       { id: 'station', label: 'Station' },
       { id: 'passage', label: 'Viaduct' },
       { id: 'platform', label: 'Platform' },
+      { id: 'sleeper', label: 'Roof garden' },
+      { id: 'mill', label: 'Mill race' },
+      { id: 'jetty', label: 'Jetty' },
     ],
-    load: async () => (await import('../levels/blossom-line/island')).build,
+    load: async () => (await import('../levels/blossom-line/island')).load(),
   },
   {
     id: 'winter-quarters',

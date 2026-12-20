@@ -50,10 +50,10 @@ export function undergrowth(root: T.Group) {
   }
   // A split, sinuous trunk grows toward the gap between the railway and the water.
   const base: Point[] = [
-    [-5.21, 0.837, 3.32],
-    [-5.383, 1.541, 3.514],
-    [-4.776, 2.346, 3.472],
-    [-4.623, 3.226, 3.147],
+    [-5.626, 0.837, 3.127],
+    [-5.658, 1.541, 3.209],
+    [-5.341, 2.346, 3.092],
+    [-5.109, 3.226, 2.961],
     [-5.048, 4.03, 2.773],
     [-4.975, 4.764, 2.029],
     [-4.277, 5.483, 1.63],
@@ -66,9 +66,9 @@ export function undergrowth(root: T.Group) {
       trees,
       [
         base[2]!,
-        [-5.285 + 0.213 * cos(a), 1.509, 3.44 + 0.253 * sin(a)],
-        [-5.342 + 0.89 * cos(a), 1.23, 3.36 + 1.11 * sin(a)],
-        [-5.42 + cos(a), 0.642, 3.4 + sin(a)],
+        [-5.667 + 0.163 * cos(a), 1.509, 3.139 + 0.253 * sin(a)],
+        [-5.82 + 0.371 * cos(a), 1.14, 3.21 + 0.676 * sin(a)],
+        [-5.814 + 0.419 * cos(a), 0.622, 3.334 + 0.814 * sin(a)],
       ],
       0.105,
       0.014,
@@ -109,7 +109,11 @@ export function undergrowth(root: T.Group) {
         5,
       )
       const size = 0.078 + 0.176 * r()
-      trees.part(blade, leaf.toArray(), [0.73 * size, size, size], tone(), mat.leaf, [r(), theta, -r()])
+      trees.part(blade, leaf.toArray(), [0.73 * size, size, size], tone(), mat.leaf, [
+        r(),
+        theta,
+        -r(),
+      ])
       last = leaf
     }
   }

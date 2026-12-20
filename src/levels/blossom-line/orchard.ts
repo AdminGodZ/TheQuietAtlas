@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { action, Craft, mat, v, tau, cos, sin, sequence, type Point } from '../../world/craft'
+import { groundHeight } from '../../world/botany'
 import { branch, flower } from '../../world/garden'
 import { blade, tuft } from '../../world/understory'
 import { track } from './design'
@@ -173,7 +174,11 @@ function cherry(parent: T.Group, base: Point, scale: number, yaw: number, seed: 
         petalsMesh.setMatrixAt(slot, tr.matrix)
         petalsMesh.setColorAt(slot++, shade)
         if (i % 13 === 0) {
-          shoot.part(leaf, pos.toArray(), [0.13, 0.24, 0.21], green[i % 7]!, mat.leaf, [0.19, a, 0.23])
+          shoot.part(leaf, pos.toArray(), [0.13, 0.24, 0.21], green[i % 7]!, mat.leaf, [
+            0.19,
+            a,
+            0.23,
+          ])
           shoot.rod(node.toArray(), pos.toArray(), 0.012, 0x53332a, mat.paint, 0.004, 4)
         }
         if (i % 6 === 0) shoot.part(thorn, pos.toArray(), [0.058, 0.043, 0.055], shade, mat.blossom)
@@ -209,7 +214,15 @@ export function orchard(root: T.Group) {
   }
 }
 
-function sow(c: Craft, r: () => number, x: number, y: number, z: number, size: number, count: number) {
+function sow(
+  c: Craft,
+  r: () => number,
+  x: number,
+  y: number,
+  z: number,
+  size: number,
+  count: number,
+) {
   const color = new T.Color()
   for (let i = 0; i < count; i++) {
     const a = tau * r(),
@@ -250,6 +263,11 @@ function ivy(c: Craft, r: () => number, x: number, y: number, z: number, drop: n
 export function wildflowers(root: T.Group, roof: T.Group, officeRoof: T.Group) {
   const r = sequence(2994)
   const patch = new Craft(root, 'Fern banks')
+  const stone: T.Mesh[] = []
+  root.traverse((o) => {
+    if (o instanceof T.Mesh && o.material === mat.stone) stone.push(o)
+  })
+  const soil = groundHeight(stone, 11, 21)
   // Root individual tufts on exposed ledges and in the crevices of the viaduct.
   const a = v(),
     b = v(),
@@ -281,12 +299,17 @@ export function wildflowers(root: T.Group, roof: T.Group, officeRoof: T.Group) {
           .addScaledVector(ab, u - w)
           .addScaledVector(ac, w)
         const { x, y, z } = p
+        if (Math.abs(x + 4.765) < 0.739 && z > 3.314) continue
         if (Math.abs(x + 0.29 + 0.165 * sin(1.77 * z)) < 1.03 && y < 2.13) continue
         if (y < 0.066 || y > 3.71 || (Math.abs(z - track.z) < 1.256 && y > 3.03)) continue
         if (x > 3.77 && x < 8.5 && z > 2.9 && z < 5.7) continue
         if (z > 1.518 && z < 2.5 && x < -0.96) continue
         if (x > 2.51 && z < -0.83 && y > 2.6) continue
         if (Math.abs(x - 5.74) < 2.317 && Math.abs(z + 3.163) < 2.12 && y > 2.386) continue
+        // The banks consist of interlocked stones. Avoid growing complete
+        // meadows on every buried layer where the same rocks overlap.
+        if (soil(x, z) > y + 0.129 && !(Math.abs(x + 0.52) < 2.242 && Math.abs(z + 0.22) < 1.862))
+          continue
         const d = Math.hypot(x + 0.32, z - 0.95)
         const s = 0.48 + 0.65 * r() + 0.079 * sin(4 * d)
         sow(patch, r, x, y, z, s, 12)
@@ -313,7 +336,7 @@ export function wildflowers(root: T.Group, roof: T.Group, officeRoof: T.Group) {
   }
   for (let i = 0; i < 65; i++) {
     const x = 0.01 + r() * 8.62
-    if (x < 1.4 || (x > 3.11 && x < 5.54)) continue
+    if (x < 1.4 || (x > 2.574 && x < 5.54)) continue
     sow(patch, r, x, 3.687, 2.7, 0.33 + r() * 0.31, 11)
     if (i % 3 === 0) ivy(patch, r, x, 3.69, 2.843, 0.28 + r() * 0.96)
   }

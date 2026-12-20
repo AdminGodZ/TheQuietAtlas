@@ -30,7 +30,7 @@ Publish the **contents of `dist/`** together on a static host. Set the build com
 
 Click or tap objects. Drag the background or use the right mouse button to orbit. Scroll or pinch to zoom. Shift-drag or use two fingers to pan. Double-click to inspect a detail. With the canvas focused, Space recenters the view. The crosshair does the same. Escape backs out of a close view, then returns to the atlas and the title.
 
-**Explore** offers six viewpoints each in Still Water, The Velvet Tide and The Porcelain Spring, four in The Blossom Line and five in Winter Quarters. In Still Water, choose **Boathouse** to step inside or **Quay** to reach the dock easily on a phone. Try pulling a boat by the bow, moving a drawer or swinging a pendulum. Right-drag or drag empty space to move the camera while inspecting an object. Still Water, Winter Quarters, The Velvet Tide and The Porcelain Spring have a **Slow orbit** that keeps the island in view on a continuous 12-second arc. The **Scenic tour** in that menu is optional. It hides the controls for a slow camera pass. Click, tap or press Escape to leave it. Reduced motion skips camera flights and shows a new pose after each gesture. Both camera moves are available with reduced motion off.
+**Explore** offers seven viewpoints in The Blossom Line, five in Winter Quarters and six on each other island. In Still Water, choose **Boathouse** to step inside or **Quay** to reach the dock easily on a phone. Try pulling a boat by the bow, moving a drawer or swinging a pendulum. Right-drag or drag empty space to move the camera while inspecting an object. All five islands have a **Slow orbit** that keeps the island in view on a continuous 12-second arc. The **Scenic tour** in that menu is optional. It hides the controls for a slow camera pass. Click, tap or press Escape to leave it. Reduced motion skips camera flights and shows a new pose after each gesture. Both camera moves are available with reduced motion off.
 
 Tab and Enter offer keyboard interaction. Arrow keys navigate the level index. With the scene focused, arrows orbit and plus and minus zoom. The settings panel includes sound, volume and reduced motion.
 
@@ -50,6 +50,19 @@ Each command runs a fresh background Blender process and regenerates the GLB. Th
 The Blender scripts and Rapier bodies use metres and share dimensions in `src/levels/still-water/dimensions.json`. The simulation advances at 120 Hz with smaller collision steps for fast contacts. A grab applies a bounded force. Visual geometry can be much finer than its contact shape. The moored hull and buoy sample the wave field that drives the water surface. Two ropes limit the skiff’s travel. Vegetation and spray use lighter contact calculations. Browser and Node bindings of Rapier are pinned to the same release.
 
 Sound starts on request. The local mix combines Web Audio with a trimmed, filtered loop of [Water lapping at shore on McClintock Bay](https://freesound.org/people/SoundsLikeYukon/sounds/758708/) by SoundsLikeYukon, released under [CC0](https://creativecommons.org/publicdomain/zero/1.0/).
+
+## The Blossom Line
+
+The second island keeps its original puzzle, in-progress saves and completion seals. In **Explore**, try **Roof garden** for the sleeping red panda, **Mill race** to reach the far bank or **Jetty** to pull the boat against its moorings.
+
+The game streams `src/assets/blossom-line/railway.glb`. Use the optional Blender commands to regenerate it or export a packed resting pose.
+
+```sh
+npm run art:blossom
+npm run art:blossom -- --source "/path/to/The Blossom Line Studio.blend"
+```
+
+The constrained lift and its collision stops run in metres at 120 Hz. The boat, wheel and hanging bells use Rapier. Hull sections shared by the model, water surface and buoyancy simulation are stored in `src/levels/blossom-line/layout.json`. Three.js adds the trees, drifting blossoms, moving water, lights and camera. Web Audio supplies the music, birds and mechanical sounds.
 
 ## Winter Quarters assets and physics
 
@@ -94,7 +107,7 @@ npm run art:spring -- --source "/path/to/The Porcelain Spring Studio.blend"
 2. Register a stable ID, title, validation and keyboard controls in `src/game/atlas.ts`. Load the builder with a dynamic import. Catalogue order sets the displayed level number. Saves and URLs use the ID.
 3. Call `world.checkpoint` on puzzle changes. The preview uses the same model, disables puzzle actions and hides the puzzle reflections. The stage owns the camera, input, animation loop and WebGL resources.
 
-The paintings in `src/art/` are concept references. The observatory and all five islands are rendered in real time. Each island uses fixed 120 Hz simulation steps. Still Water, Winter Quarters, The Velvet Tide and The Porcelain Spring each create a separate Rapier world from the shared physics module.
+The paintings in `src/art/` are concept references. The observatory and all five islands are rendered in real time. Each island uses fixed 120 Hz simulation steps. Each playable island runs its own Rapier simulation using the shared physics module.
 
 ## Verification
 
