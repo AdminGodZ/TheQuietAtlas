@@ -328,7 +328,10 @@ void main(){
    float dist=length(world.xz/(vec2(7.9,5.65)*footprint));
    vec2 grain=texture2D(weatherNoise,coord*2.2).rg;
    float ink=1.-smoothstep(.64,1.12,dist+.17*(grain.x-.5)+.09*(grain.y-.5));
-   float solid=smoothstep(.007,.06,world.y)*(1.-smoothstep(1.2,1.55,dist));
+   // A resolved depth can come from any subpixel sample. Reconstructing it
+   // at the pixel centre can lift the lake by up to half a pixel in world space.
+   float halfPixel=abs(inverseCamera[1].y)*pixel.y/p.w;
+   float solid=smoothstep(.007,.06,world.y-halfPixel)*(1.-smoothstep(1.2,1.55,dist));
    float coverage=max(solid,ink);
    vec2 edge=min(coord,1.-coord);
    coverage*=smoothstep(0.,.065,min(edge.x,edge.y));

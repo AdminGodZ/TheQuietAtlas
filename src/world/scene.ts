@@ -384,7 +384,8 @@ export function makeStage(sound: Soundscape) {
       : changed || t - prevMirror > (software ? 0.821 : 0.077) || dirtyShadow
     if (cruising ? !mirror : dirtyShadow) renderer.shadowMap.needsUpdate = true
     if (mirror) prevMirror = t
-    grade.begin(camera.position.distanceTo(view.target), mode === 'atlas', island.framing?.width)
+    const miniature = mode === 'atlas'
+    grade.begin(camera.position.distanceTo(view.target), miniature, island.framing?.width)
     const layer = island.cutaway
     if (layer?.weight) {
       layer.previous()
@@ -392,7 +393,7 @@ export function makeStage(sound: Soundscape) {
       layer.current()
       if (dirtyShadow) renderer.shadowMap.needsUpdate = true
     }
-    water.draw(camera, view.target, t, mirror)
+    water.draw(camera, view.target, t, mirror, miniature)
     grade.end()
     changed = false
     dirtyShadow = false

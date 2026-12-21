@@ -128,6 +128,10 @@ The studio files include the assembled resting pose and packed textures. The bro
 
 ## Add an island
 
+Start with something the player can change in the world. Give that action a visible consequence the player can investigate. Vary where the first clue appears, how the player experiments and where the result becomes visible.
+
+Try turning the island halfway around from the starting view. If that reveals another self-contained puzzle board, rethink the interaction itself. Moving the board to a different side still repeats the same discovery.
+
 1. Add its rules and Three.js builder under `src/levels/<id>/`. See `src/levels/still-water/` and the contracts in `src/game/types.ts`. Keep the saved state compact and validate it before use.
 2. Register a stable ID, title, validation and keyboard controls in `src/game/atlas.ts`. Load the builder with a dynamic import. Catalogue order sets the displayed level number. Saves and URLs use the ID.
 3. Call `world.checkpoint` on puzzle changes. The preview uses the same model, disables puzzle actions and hides the puzzle reflections. The stage owns the camera, input, animation loop and WebGL resources.

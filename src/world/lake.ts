@@ -347,6 +347,7 @@ export function lake(scene: T.Scene, renderer: T.WebGLRenderer, software = false
     new T.ShaderMaterial({
       uniforms: {
         time: { value: 0 },
+        displace: { value: false },
         autumn,
         twilight,
         sunset,
@@ -364,13 +365,15 @@ export function lake(scene: T.Scene, renderer: T.WebGLRenderer, software = false
         impacts: { value: impacts },
         clues: { value: new T.Vector3().setScalar(1000) },
       },
-      vertexShader: `uniform mat4 viewMirror;uniform float time,autumn,twilight,sunset,morning,afternoon,animatedWater;
+      vertexShader: `uniform mat4 viewMirror;
+   uniform float time;
+   uniform bool displace;
    uniform vec4 splashes[8];
    ${waveSource()}
    varying vec4 projection; varying vec3 world;
    void main(){
      vec4 coord=modelMatrix*vec4(position,1.);
-     if(animatedWater>.5){
+     if(displace){
        coord.y+=swellAt(coord.xz,time);
        for(int i=0;i<8;i++){
          float age=time-splashes[i].z;
@@ -423,11 +426,22 @@ export function lake(scene: T.Scene, renderer: T.WebGLRenderer, software = false
       if (anchors) uniform.fromArray(anchors)
       else uniform.setScalar(1000)
     },
-    draw(camera: T.PerspectiveCamera, target: T.Vector3, time: number, reflect: boolean) {
-      surface.geometry = animated() ? grid : base
+    draw(
+      camera: T.PerspectiveCamera,
+      target: T.Vector3,
+      time: number,
+      reflect: boolean,
+      miniature: boolean,
+    ) {
+      // The book uses height above sea level to cut out each island.
+      // Keep its water flat so crests cannot show through the paper.
+      // Reflections and surface shading still move inside the shoreline.
+      const displace = animated() && !miniature
+      surface.geometry = displace ? grid : base
       surface.material.uniforms.time!.value = animated() ? field.time : time
       const hull = field.hull
       const u = surface.material.uniforms
+      u.displace!.value = displace
       u.vessel!.value.set(hull?.halfLength ?? 0, hull?.segments ?? 0)
       if (hull) {
         u.hullSpace!.value.copy(hull.toLocal)

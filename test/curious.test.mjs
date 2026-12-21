@@ -160,3 +160,55 @@ test('A new island link in a tab with an atlas history returns to that island', 
     assert.equal(await page.locator('#atlas .row.current').getAttribute('data-level'), target)
   }
 })
+
+test('Wave crests never print a ring on the atlas page', async (t) => {
+  const islands = ['still-water', 'blossom-line', 'winter-quarters', 'velvet-tide', ...second]
+  const { page, base } = await game(t, islands[0], {
+    motion: true,
+    viewport: { width: 390, height: 844 },
+  })
+  await page.goto(base + '#/atlas/' + islands[0])
+  for (const [index, id] of islands.entries()) {
+    if (index > 0) await page.locator('.row.current').press('ArrowRight')
+    await page.waitForSelector('.row.current[data-level="' + id + '"]')
+    const canvas = page.locator('#atlas .loaded canvas')
+    await canvas.waitFor()
+    const samples = await canvas.evaluate(async (c) => {
+      const gl = c.getContext('webgl2')
+      const w = gl.drawingBufferWidth,
+        h = gl.drawingBufferHeight
+      const row = new Uint8Array(w * 4)
+      // On a phone, the front of some islands extends down to the margin.
+      // The strip just left of the shoreline is bare paper on all nine.
+      const width = Math.floor(w * 0.045),
+        height = Math.floor(h * 0.2)
+      const strip = new Uint8Array(width * height * 4)
+      const samples = []
+      for (let frame = 0; frame < 18 && samples.length < 3; frame++) {
+        await new Promise(requestAnimationFrame)
+        // WebGL clears the buffer between presentations. Ignore display
+        // refreshes where the 30 Hz miniature hasn't drawn a fresh frame.
+        gl.readPixels(0, Math.floor(h / 2), w, 1, gl.RGBA, gl.UNSIGNED_BYTE, row)
+        let center = 0
+        for (let i = 3; i < row.length; i += 4) if (row[i] > 128) center++
+        if (center < w * 0.1) continue
+        gl.readPixels(
+          Math.floor(w * 0.04),
+          Math.floor(h * 0.2),
+          width,
+          height,
+          gl.RGBA,
+          gl.UNSIGNED_BYTE,
+          strip,
+        )
+        let specks = 0
+        for (let i = 3; i < strip.length; i += 4) if (strip[i] > 32) specks++
+        samples.push(specks / (strip.length / 4))
+      }
+      return samples
+    })
+    assert.equal(samples.length, 3, id + ' has a live preview')
+    // Allow a few petals or leaves to drift across the margin.
+    assert.ok(Math.max(...samples) < 0.025, id + ' ink outside the island ' + samples)
+  }
+})
