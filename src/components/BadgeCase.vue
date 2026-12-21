@@ -132,9 +132,7 @@ function outside(e: MouseEvent) {
           <div class="world">Level {{ current }} · {{ selected.name }}</div>
           <div class="banner"><RankLine :level="selected" /></div>
           <div class="earned-state" :class="{ earned }">
-            <Icon v-if="earned" name="check" />{{
-              earned ? 'Badge earned' : 'Complete this level to earn it'
-            }}
+            <template v-if="earned"><Icon name="check" />Badge earned</template>
           </div>
           <button class="find" @click="atlas"><Icon name="book" />View in atlas</button>
         </div>
