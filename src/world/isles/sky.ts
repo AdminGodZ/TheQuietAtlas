@@ -11,6 +11,7 @@ interface Horizon {
   hills: number
   stars: number
   clouds: number
+  boreal?: boolean
 }
 export function sky(root: T.Group, settings: Horizon) {
   const { disk, land, stars, hills } = settings
@@ -28,13 +29,14 @@ export function sky(root: T.Group, settings: Horizon) {
     high: { value: new T.Color(land[1]) },
     overcast: { value: settings.clouds },
     stars: { value: stars },
+    curtain: { value: 1 },
   }
   const vertexShader = `varying vec3 site;
  void main(){
    site=position;
    gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
  }`
-  const code = `uniform float time,radius,stars,overcast;
+  const code = `uniform float time,radius,stars,overcast,curtain;
  uniform vec3 edge,mid,zenith,direction,low,high,disc;
  uniform sampler2D cloud;
  varying vec3 site;
@@ -69,6 +71,22 @@ export function sky(root: T.Group, settings: Horizon) {
       col+=(edge*.157+disc*alpha*.118)*smoothstep(.441,.811,b);
       col+=disc*.426*exp(-14.*d);
       col+=disc*(1.-smoothstep(radius-.001,radius+.0007,d))*(1.-.216*cloudy);
+      ${
+        settings.boreal
+          ? `
+      float band=u*6.283185+0.006*time;
+      float fold=sin(8.*band+1.046*sin(band*5.-.091*time));
+      float knot=cos(11.*band+.17*time+fold);
+      float curtainY=.163+.051*fold+.032*knot+.029*sin(16.*band+.331*time);
+      float o=band+.231*n.y-.062*fold;
+      float wave=.477+.254*sin(o*74.+.39*time)+.174*cos(o*163.-.431*time)+.081*sin(311.*o+.41*time);
+      float lower=n.y-curtainY;
+      float gather=exp(-abs(lower)*6.163)*smoothstep(-.031,.031,lower);
+      float glow=(gather*(.371+.51*wave)+.237*exp(-40.*abs(lower)))*(.49+.43*sin(3.*band+1.671)*sin(6.*band-.133*time));
+      col+=mix(vec3(.037,.672,.428),vec3(.271,.131,.616),smoothstep(.036,.181,lower))*glow*curtain;
+      `
+          : ''
+      }
       vec2 t=vec2(u*716.,n.y*128.);
       vec3 sparkle=texture2D(cloud,(floor(t)+.5)/512.).rgb;
       float star=smoothstep(.741,.943,sparkle.b)*exp(-14.*dot(fract(t)-.5,fract(t)-.5));
@@ -137,4 +155,5 @@ export function sky(root: T.Group, settings: Horizon) {
     bank.raycast = () => {}
     root.add(bank)
   }
+  return (amount: number) => (uniforms.curtain.value = amount)
 }

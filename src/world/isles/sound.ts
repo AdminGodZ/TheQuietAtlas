@@ -23,6 +23,7 @@ export type Cue =
   | 'finale'
   | 'horn'
   | 'key'
+  | 'wire'
 export type Song = ReturnType<typeof music>
 type Score = {
   // Each row lasts 3.2 seconds. The first number is the bass, followed
@@ -151,6 +152,12 @@ export function music(score: Score) {
     send = (kind, value) => {
       const t = ctx.currentTime + 0.009
       switch (kind) {
+        case 'wire':
+          tone(t, value, 2.64, 0.104, left, 0.007)
+          tone(t, value * 2, 1.85, 0.041, left + 0.08, 0.004)
+          tone(t, value * 3, 0.81, 0.019, left, 0.002)
+          texture(1751, 0.731, 0.057, left, 0.064)
+          break
         case 'key':
           timbre(t, value, 0.096, 0.041)
           break

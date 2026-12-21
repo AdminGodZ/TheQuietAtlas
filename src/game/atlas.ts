@@ -1,3 +1,4 @@
+import * as shell from '../levels/sounding-deep/rules'
 import * as sunloom from '../levels/sunloom/rules'
 import * as mooncap from '../levels/mooncap-hollow/rules'
 import * as spring from '../levels/porcelain-spring/rules'
@@ -129,6 +130,23 @@ export const levels: readonly Level[] = [
       { id: 'fountain', label: 'Fountain' },
     ],
     load: async () => (await import('../levels/sunloom/island')).load(),
+  },
+  {
+    id: 'sounding-deep',
+    name: 'The Sounding Deep',
+    valid: shell.valid,
+    solved: shell.solved,
+    controls: shell.controls,
+    views: [
+      { id: 'tide', label: 'Tide pools' },
+      { id: 'hall', label: 'Concert hall' },
+      { id: 'jetty', label: 'Breakwater' },
+      { id: 'instruments', label: 'Rehearsal room' },
+      { id: 'choir', label: 'Choir loft' },
+      { id: 'studio', label: 'Study' },
+      { id: 'arch', label: 'Sea arch' },
+    ],
+    load: async () => (await import('../levels/sounding-deep/island')).load(),
   },
 ]
 
