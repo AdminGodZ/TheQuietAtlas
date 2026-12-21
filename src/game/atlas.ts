@@ -1,3 +1,4 @@
+import * as meridian from '../levels/last-meridian/rules'
 import * as fjord from '../levels/ivory-fjord/rules'
 import * as sphinx from '../levels/saffron-sphinx/rules'
 import * as rain from '../levels/rain-bell/rules'
@@ -237,6 +238,23 @@ export const levels: readonly Level[] = [
       { id: 'top', label: 'Crow’s nest' },
     ],
     load: async () => (await import('../levels/ivory-fjord/island')).load(),
+  },
+  {
+    id: 'last-meridian',
+    name: 'The Last Meridian',
+    valid: meridian.valid,
+    solved: meridian.solved,
+    controls: meridian.controls,
+    views: [
+      { id: 'sun', label: 'High city' },
+      { id: 'moon', label: 'Moon garden' },
+      { id: 'garden', label: 'Star stair' },
+      { id: 'rings', label: 'Orrery' },
+      { id: 'forge', label: 'Goldsmith' },
+      { id: 'gate', label: 'Eastern gate' },
+      { id: 'nadir', label: 'Undercroft' },
+    ],
+    load: async () => (await import('../levels/last-meridian/island')).load(),
   },
 ]
 

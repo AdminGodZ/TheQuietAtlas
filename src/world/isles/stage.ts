@@ -43,7 +43,7 @@ export interface Performance {
   normal?: Island['dragNormal']
   guard?: (eye: Vector3, target: Vector3, view: string) => void
   place?: (id: string) => void
-  cue?: (passed: (t: number) => boolean) => void
+  cue?: (passed: (t: number) => boolean, seconds: number) => void
   after?: () => boolean
   finale?: () => void
   dispose?: () => void
@@ -150,7 +150,7 @@ export function chapter(library: Library, make: (v: Visit) => [Settings, Perform
       },
       tour(t) {
         if (film > t) film = -1
-        play.cue?.((a) => film < a && t >= a)
+        play.cue?.((a) => film < a && t >= a, t)
         film = t
         return s.tour(t)
       },

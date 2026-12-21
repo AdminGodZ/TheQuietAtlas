@@ -24,6 +24,7 @@ export interface WorldContext {
   readonly still: boolean
   readonly software: boolean
   invalidate: (shadows?: boolean) => void
+  setLight?: (setup: Lighting) => void
   ripple: (x: number, z: number) => void
   shake: () => void
   inspect: (view?: Framing) => void
@@ -35,6 +36,7 @@ export interface WorldContext {
 // Directional and ambient lights, plus the chromatic response of the
 // surface and the air. Color constants in a level are sRGB.
 export interface Lighting {
+  extent?: number
   key: [number, number, number, number, number]
   edge: [number, number, number, number, number]
   fill: [number, number]

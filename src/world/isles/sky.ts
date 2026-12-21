@@ -14,6 +14,13 @@ interface Horizon {
   boreal?: boolean
   rainbow?: boolean
   shore?: number
+  night?: {
+    sky: [number, number, number]
+    land: [number, number]
+    sun: [number, number, number]
+    stars: number
+    clouds: number
+  }
 }
 export function sky(root: T.Group, settings: Horizon) {
   const { disk, land, stars, hills } = settings
@@ -112,7 +119,7 @@ export function sky(root: T.Group, settings: Horizon) {
   dome.name = 'Distant sky'
   dome.raycast = () => {}
   root.add(dome)
-  for (let k = 0; k < 4; k++) {
+  for (let k = 0; hills > 0 && k < 4; k++) {
     const verts: number[] = [],
       tri: number[] = []
     const N = 1072,
@@ -168,5 +175,21 @@ export function sky(root: T.Group, settings: Horizon) {
     bank.raycast = () => {}
     root.add(bank)
   }
-  return (amount: number) => (uniforms.curtain.value = amount)
+  const { night } = settings
+  if (!night)
+    return (amount: number) => {
+      uniforms.curtain.value = amount
+    }
+  const dusk = [...night.sky, ...night.land].map((n) => new T.Color(n))
+  const day = [...settings.sky, ...land].map((n) => new T.Color(n))
+  const lit = new T.Vector3(...settings.sun),
+    dark = new T.Vector3(...night.sun)
+  const targets = [uniforms.zenith, uniforms.mid, uniforms.edge, uniforms.low, uniforms.high]
+  return (amount: number, f = 0) => {
+    uniforms.curtain.value = amount
+    uniforms.stars.value = T.MathUtils.lerp(stars, night.stars, f)
+    uniforms.overcast.value = T.MathUtils.lerp(settings.clouds, night.clouds, f)
+    uniforms.disc.value.lerpVectors(lit, dark, f)
+    targets.forEach((target, i) => target.value.lerpColors(day[i]!, dusk[i]!, f))
+  }
 }

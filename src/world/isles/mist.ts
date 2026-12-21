@@ -14,6 +14,7 @@ export interface Veil {
   speed: number
   seed: number
   lift?: number
+  night?: [number, number]
 }
 // Lit, feather-edged billows. Project each patch into camera space, then
 // evolve its fine erosion at a different speed to the wide rolling front.
@@ -80,7 +81,13 @@ export function mist(root: T.Object3D, v: Veil) {
   clouds.raycast = () => {}
   clouds.frustumCulled = false
   root.add(clouds)
-  return (strength: number, factor = 1) => {
+  const sunset = v.night?.map((x) => new T.Color(x))
+  const day = sunset ? [new T.Color(v.tint), new T.Color(v.shade)] : undefined
+  return (strength: number, factor = 1, dusk = 0) => {
+    if (sunset && day) {
+      mat.uniforms.tint!.value.lerpColors(day[0], sunset[0], dusk)
+      mat.uniforms.shade!.value.lerpColors(day[1], sunset[1], dusk)
+    }
     breeze.value = strength
     amount.value = v.amount * factor
   }

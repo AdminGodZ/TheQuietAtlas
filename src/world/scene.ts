@@ -97,7 +97,7 @@ export function makeStage(sound: Soundscape) {
     polarLight.value = 0
     afternoon.value = soft ? 1 : 0
     const reach = lighting
-      ? 16.7
+      ? (lighting.extent ?? 16.7)
       : morning.value
         ? 14.8
         : sunset.value
@@ -200,7 +200,10 @@ export function makeStage(sound: Soundscape) {
       sky.color.set(dome[0])
       sky.groundColor.set(dome[1])
       sky.intensity = dome[2]
-      scene.fog = new T.FogExp2(...fog)
+      if (scene.fog instanceof T.FogExp2) {
+        scene.fog.color.set(fog[0])
+        scene.fog.density = fog[1]
+      } else scene.fog = new T.FogExp2(...fog)
       grading.seaNear.value.set(sea[0])
       grading.seaFar.value.set(sea[1])
       grading.glitter.value.set(sea[2])
@@ -269,6 +272,7 @@ export function makeStage(sound: Soundscape) {
       return still
     },
     invalidate: request,
+    setLight: light,
     ripple(x, z) {
       water.ripple(x, z, t)
     },

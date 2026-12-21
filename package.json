@@ -20,6 +20,7 @@
     "art:rain": "blender -b --factory-startup --disable-autoexec --python-exit-code 1 -P art/rain-bell/build.py --",
     "art:sphinx": "blender -b --factory-startup --disable-autoexec --python-exit-code 1 -P art/saffron-sphinx/build.py --",
     "art:fjord": "blender -b --factory-startup --disable-autoexec --python-exit-code 1 -P art/ivory-fjord/build.py --",
+    "art:meridian": "blender -b --factory-startup --disable-autoexec --python-exit-code 1 -P art/last-meridian/build.py --",
     "art:spring": "blender -b --factory-startup --disable-autoexec --python-exit-code 1 -P art/porcelain-spring/build.py --",
     "art:tide": "blender -b --factory-startup --disable-autoexec --python-exit-code 1 -P art/velvet-tide/build.py --",
     "art:winter": "blender -b --factory-startup --disable-autoexec --python-exit-code 1 -P art/winter-quarters/build.py --",
