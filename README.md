@@ -51,12 +51,11 @@ Each island awards a named medal the first time you finish it. A character or la
 
 ### Badge and mask art
 
-The game uses the checked-in WebP pictures in `src/assets/badges` and `src/assets/ranks`. They are rendered in Blender by the scripts in `art/badges`, which also need `cwebp` on your PATH. A rank with a `rank-N.svg` file uses that hand-drawn mask instead, and `--masks all` skips it.
+The ten rank masks are hand-drawn SVG files in `src/assets/ranks`, named `rank-1.svg` to `rank-10.svg`. The medals are the checked-in WebP pictures in `src/assets/badges`. They are rendered in Blender by the scripts in `art/badges`, which also need `cwebp` on your PATH.
 
 ```sh
-npm run art:badges -- --masks all
-npm run art:badges -- --medals all --studio "/path/to/studio files"
-npm run art:badges -- --masks 8 --draft --out /tmp/preview
+npm run art:badges -- --studio "/path/to/studio files"
+npm run art:badges -- --medals sunken-crown --studio "/path/to/studio files" --draft --out /tmp/preview
 ```
 
 The medals borrow their figures from the editable assemblies, so save every island's `<Island name> Studio.blend` into one folder first, using the `--source` commands below. Colors, titles and ranks come from `src/game/honours.json`. `--draft` writes quick PNG previews to the `--out` folder.

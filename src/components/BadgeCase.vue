@@ -178,7 +178,7 @@ function outside(e: MouseEvent) {
             :class="{ chosen: picked.rank === i + 1 }"
             :style="{ '--gem': rank.gem, '--facet': rank.light }"
           >
-            <RankMask large :rank="i + 1" />
+            <RankMask :rank="i + 1" />
             <span class="title"
               ><span class="ordinal">{{ i + 1 }}</span
               ><span class="label">{{ rank.name }}</span

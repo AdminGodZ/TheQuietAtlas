@@ -1,13 +1,11 @@
 <script setup lang="ts">
-import { computed } from 'vue'
 import { mask } from './regalia'
-const props = defineProps<{ rank: number; large?: boolean }>()
-const art = computed(() => mask(props.rank))
+defineProps<{ rank: number }>()
 </script>
 <template>
   <img
     class="rank-mask"
-    :src="large ? art.full : art.small"
+    :src="mask(rank)"
     alt=""
     :draggable="false"
     width="96"

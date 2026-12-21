@@ -20,8 +20,6 @@ const names = [
   'Impossible',
 ]
 const ids = Object.keys(atlas.badges)
-// Ranks whose mask is an SVG. The others are rendered pictures.
-const drawn = [1, 2, 3, 4, 5, 6, 7]
 // Reads the size and alpha flag from an extended WebP header.
 async function picture(path) {
   const art = await readFile(new URL('../src/assets/' + path + '.webp', import.meta.url))
@@ -57,20 +55,13 @@ test('Ten ordered ranks with their own masks, and an original medal for each of 
   }
   const faces = new Set()
   for (const i of names.keys()) {
-    if (drawn.includes(i + 1)) {
-      const art = await readFile(
-        new URL('../src/assets/ranks/rank-' + (i + 1) + '.svg', import.meta.url),
-        'utf8',
-      )
-      assert.match(art, /^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" viewBox="0 0 100 100">/)
-      assert.doesNotMatch(art, /<(script|image|text|foreignObject)|href|NaN/)
-      faces.add(art)
-      continue
-    }
-    const { print, ...shape } = await picture('ranks/rank-' + (i + 1))
-    assert.deepEqual(shape, { width: 360, height: 360, alpha: true })
-    assert.equal((await picture('ranks/rank-' + (i + 1) + '-small')).width, 96)
-    faces.add(print)
+    const art = await readFile(
+      new URL('../src/assets/ranks/rank-' + (i + 1) + '.svg', import.meta.url),
+      'utf8',
+    )
+    assert.match(art, /^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" viewBox="0 0 100 100">/)
+    assert.doesNotMatch(art, /<(script|image|text|foreignObject)|href|NaN/)
+    faces.add(art)
   }
   assert.equal(faces.size, names.length)
   assert.equal(designs.size, ids.length)
