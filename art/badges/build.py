@@ -75,7 +75,9 @@ if __name__ == "__main__":
     medals = chosen(args.medals, list(HONOURS["badges"]))
     if medals and not args.studio:
         parser.error("The medals need --studio, the folder with the islands' studio files")
-    for rank in chosen(args.masks, list(range(1, 11))):
+    # A rank with an SVG mask is drawn by hand, so 'all' leaves it out.
+    rendered = [k for k in range(1, 11) if not (ROOT / f"src/assets/ranks/rank-{k}.svg").exists()]
+    for rank in chosen(args.masks, rendered):
         forge.blank()
         parts = masks.sculpt(rank)
         accent = forge.rgb(HONOURS["ranks"][rank - 1]["gem"])

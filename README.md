@@ -51,7 +51,7 @@ Each island awards a named medal the first time you finish it. A character or la
 
 ### Badge and mask art
 
-The game uses the checked-in WebP pictures in `src/assets/badges` and `src/assets/ranks`. They are rendered in Blender by the scripts in `art/badges`, which also need `cwebp` on your PATH.
+The game uses the checked-in WebP pictures in `src/assets/badges` and `src/assets/ranks`. They are rendered in Blender by the scripts in `art/badges`, which also need `cwebp` on your PATH. A rank with a `rank-N.svg` file uses that hand-drawn mask instead, and `--masks all` skips it.
 
 ```sh
 npm run art:badges -- --masks all
