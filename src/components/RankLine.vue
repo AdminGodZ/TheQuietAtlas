@@ -21,27 +21,42 @@ const rank = computed(() => award(props.level).rank)
   </span>
 </template>
 <style scoped>
+/* The face, name and bars share one band, from the baseline up to the height of a capital. */
 .rank {
+  --band: 0.7em;
   display: inline-flex;
-  align-items: center;
-  gap: 0.6em;
+  align-items: baseline;
+  gap: 0.7em;
   white-space: nowrap;
   font-weight: 500;
 }
+@supports (height: 1cap) {
+  .rank {
+    --band: 1cap;
+  }
+}
 .rank .rank-mask {
-  width: 2.8em;
-  margin: -0.75em 0;
+  --size: 2.8em;
+  width: auto;
+  height: var(--size);
+  aspect-ratio: auto;
+  /* Its foot stands on the baseline, so lower it until its middle meets the middle of the band */
+  position: relative;
+  top: calc((var(--size) - var(--band)) / 2);
+  margin-top: calc(var(--band) - var(--size));
 }
 .rank-scale {
   display: flex;
   align-items: flex-end;
+  /* Whole pixels keep all ten bars equally wide */
   gap: 0.2em;
-  width: 5.6em;
-  height: 1.3em;
+  gap: round(0.2em, 1px);
+  height: var(--band);
 }
 .rank-scale i {
-  flex: 1;
-  height: calc(28% + var(--step) * 7.2%);
+  width: 0.28em;
+  width: round(0.28em, 1px);
+  height: calc(36% + var(--step) * 6.4%);
   border-radius: 1em;
   background: currentColor;
   opacity: 0.17;

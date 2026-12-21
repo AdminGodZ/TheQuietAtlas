@@ -1017,9 +1017,10 @@ h2 {
   background: currentColor;
   width: 0.33em;
   height: 0.33em;
+  position: relative;
+  top: calc((0.33em - var(--band)) / 2);
 }
 .grade :deep(.rank-scale) {
-  width: 5.6em;
   /* Deeper colors than on the dark panels, to stand out on paper */
   --bar-top: var(--enamel);
   --bar-foot: color-mix(in srgb, var(--enamel) 74%, #1a0f12);
@@ -1152,9 +1153,6 @@ h2 {
   .grade::after {
     display: none;
   }
-  .grade :deep(.rank-scale) {
-    width: 4.7em;
-  }
   .caption .grade {
     font-size: clamp(10px, 1.57cqw, 13px);
     letter-spacing: 0.062em;
@@ -1180,9 +1178,6 @@ h2 {
   }
 }
 @media (max-aspect-ratio: 1/1) {
-  .grade :deep(.rank-scale) {
-    width: 4.3em;
-  }
   .grade :deep(.rank) {
     gap: 0.5em;
   }
@@ -1223,9 +1218,6 @@ h2 {
   .caption .grade {
     font-size: 9.7px;
     letter-spacing: 0.033em;
-  }
-  .grade :deep(.rank-scale) {
-    width: 4.2em;
   }
   .uncharted .sigil {
     display: none;

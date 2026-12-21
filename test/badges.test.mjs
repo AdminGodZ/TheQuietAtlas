@@ -124,7 +124,7 @@ test('Earlier saves automatically display earned pins, and visiting a locked med
       const side = 300,
         view = Object.assign(document.createElement('canvas'), { width: side, height: side }),
         pen = view.getContext('2d')
-      pen.drawImage(img, 0, 0, side, side)
+      pen.drawImage(img, 0, 0, (side * img.naturalWidth) / img.naturalHeight, side)
       const { data } = pen.getImageData(0, 0, side, side),
         xs = [],
         ys = []
