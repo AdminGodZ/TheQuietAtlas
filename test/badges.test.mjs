@@ -105,7 +105,7 @@ test('Earlier saves automatically display earned pins, and visiting a locked med
   await p.click('#badges')
   await p.waitForSelector('#badge-case[open]')
   const visibleIds = await p.locator('.token').evaluateAll((list) => list.map((b) => b.dataset.level))
-  assert.deepEqual(visibleIds, ids.slice(0, visibleIds.length))
+  assert.deepEqual(visibleIds, ids)
   assert.equal(await p.locator('.token .earned').count(), 4)
   assert.equal(await p.locator('.token[aria-pressed=true]').getAttribute('data-level'), saved.last)
   await p.getByRole('button', { name: 'Difficulty ranks' }).click()

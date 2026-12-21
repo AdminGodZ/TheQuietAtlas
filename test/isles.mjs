@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { webkit, chromium } from 'playwright'
 import { serve, isLocalAsset } from './site.mjs'
 import { Vector3 } from 'three'
+import { award, difficulty } from '../src/game/honours.ts'
 
 // Independent perspective projection for physical touch tests. Picking
 // stays in the game's raycaster, with the real lens and view frustum.
@@ -81,6 +82,12 @@ export async function game(
   }
   const win = async () => {
     await page.waitForSelector('#discovery')
+    const earned = page.locator('#discovery .medallion.earned')
+    assert.equal(
+      await earned.getAttribute('alt'),
+      award({ id: level }).title + ', ' + difficulty({ id: level }) + ', earned',
+    )
+    await earned.evaluate((img) => img.decode())
     await page.click('#return')
     await page.waitForSelector('#atlas .loaded')
     assert.equal(await page.locator('.row.current').getAttribute('data-level'), level)

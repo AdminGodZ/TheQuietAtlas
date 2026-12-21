@@ -998,6 +998,7 @@ h2 {
   }
 }
 .caption .grade {
+  max-width: 100%;
   letter-spacing: 0.093em;
   white-space: nowrap;
   column-gap: 0.71em;
@@ -1140,7 +1141,7 @@ h2 {
     width: 4.67cqw;
   }
 }
-@container (max-width: 738px) {
+@container (max-width: 930px) {
   .grade::before,
   .grade::after {
     display: none;
@@ -1148,6 +1149,13 @@ h2 {
   .grade :deep(.rank-scale) {
     width: 5.716em;
   }
+  .caption .grade {
+    font-size: clamp(10px, 1.57cqw, 13px);
+    letter-spacing: 0.062em;
+    gap: 0.5em;
+  }
+}
+@container (max-width: 738px) {
   .index-pin.medallion {
     width: 4.41cqw;
   }

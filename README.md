@@ -1,10 +1,11 @@
 # The Quiet Atlas
 
-A browser puzzle game built with Vue 3, Vue Router, TypeScript, Vite and Three.js. From the observatory, select a level to open the atlas. Drag the miniature to inspect the island, then play. All 14 levels are playable independently.
+A browser puzzle game built with Vue 3, Vue Router, TypeScript, Vite and Three.js. From the observatory, select a level to open the atlas. Drag the miniature to inspect the island, then play. All 17 levels are playable independently.
 
 - **Chapter I · Familiar Shores** includes Still Water, The Blossom Line, Winter Quarters and The Velvet Tide.
 - **Chapter II · The Curious Isles** includes The Porcelain Spring, Mooncap Hollow, The Sunloom, The Sounding Deep and The Ember Archive.
 - **Chapter III · Beyond the Horizon** includes Cloudbreak Quay, The Rain Bell, The Saffron Sphinx, The Ivory Fjord and The Last Meridian.
+- **Chapter IV · The Uncharted** includes The Sunken Crown, The Verdant Rift and The Diamond Phoenix.
 
 ## Run locally
 
@@ -28,7 +29,7 @@ Publish the **contents of `dist/`** together on a static host. Set the build com
 
 - `#/` opens the title.
 - `#/atlas` opens the atlas. Append an island ID to select a specific page, such as `#/atlas/winter-quarters`.
-- `#/level/<id>` goes straight to an island. The IDs in the first chapter are `still-water`, `blossom-line`, `winter-quarters` and `velvet-tide`. The second chapter starts at `#/level/porcelain-spring`. Chapter III starts at `#/level/cloudbreak-quay`. The tables below list the remaining IDs.
+- `#/level/<id>` goes straight to an island. The IDs in the first chapter are `still-water`, `blossom-line`, `winter-quarters` and `velvet-tide`. The second chapter starts at `#/level/porcelain-spring`. Chapter III starts at `#/level/cloudbreak-quay`. Chapter IV starts at `#/level/sunken-crown`. The tables below list the remaining IDs.
 
 ## Controls and saves
 
@@ -39,6 +40,14 @@ Click or tap objects. Drag the background or use the right mouse button to orbit
 Use Tab and Enter to interact from the keyboard. In the level index the arrow keys move between islands, including across chapter boundaries. On a phone, turn the chapter page with the round arrows next to its title and move between individual islands with the arrows next to the selected level. With the scene focused, arrows orbit and plus and minus zoom. The settings panel includes sound, volume and reduced motion.
 
 Progress belongs to the current browser and origin. Completing a level keeps its completion seal through replays. **Settings → Transfer progress** on the title screen lets you download and import a save when changing devices, hostnames or ports. Existing saves from the old version on the same origin are read automatically. To recover a save from the single-file build, open the rebuilt `dist/index.html` from disk at its previous location in the same browser. If the browser still exposes that save, a download link appears. Import it on the served site.
+
+## Difficulty and badges
+
+The atlas shows a rank name and a row of ten diamonds beneath the selected miniature. More filled diamonds mean a harder puzzle. The ranks run from Easy through Normal, Hard, Very Hard, Extreme, Insane, Nightmare, Hell and Near Impossible to Impossible. Every puzzle can be solved.
+
+Open **Badges** on the title screen or in the atlas to inspect the individual designs. The **Difficulty ranks** tab lists the islands at each rank. Select a medal and choose **View in atlas** to open its page. Use the left and right arrow keys to browse, Home and End to jump, and Escape to close.
+
+Each island awards a named enamel medal the first time you finish it. Its center depicts the world, and its setting and Roman numeral reflect the rank. Earned medals appear in color. Replaying keeps the original award. The collection uses the completion records in your save, including older saves and those imported through Settings.
 
 ## Still Water assets and physics
 
@@ -129,17 +138,29 @@ The studio files include the assembled resting pose and packed textures. The bro
 
 ## Chapter III · Beyond the Horizon
 
-Open `#/atlas/cloudbreak-quay` for the third page. The gold peaks beside a title indicate its difficulty within the chapter. The selected island also has a written grade beneath the miniature. You can visit them in any order. Every island has seven inspection views, an orbit and a scenic tour. Puzzle feedback works with sound off.
+Open `#/atlas/cloudbreak-quay` for the third page. You can visit them in any order. Every island has seven inspection views, an orbit and a scenic tour. Puzzle feedback works with sound off.
 
 | Level | Island | Difficulty | Route ID | Optional model build |
 | --- | --- | --- | --- | --- |
-| 10 | Cloudbreak Quay | Challenging | `cloudbreak-quay` | `npm run art:cloud` |
-| 11 | The Rain Bell | Demanding | `rain-bell` | `npm run art:rain` |
-| 12 | The Saffron Sphinx | Formidable | `saffron-sphinx` | `npm run art:sphinx` |
-| 13 | The Ivory Fjord | Expert | `ivory-fjord` | `npm run art:fjord` |
-| 14 | The Last Meridian | Master | `last-meridian` | `npm run art:meridian` |
+| 10 | Cloudbreak Quay | Extreme | `cloudbreak-quay` | `npm run art:cloud` |
+| 11 | The Rain Bell | Insane | `rain-bell` | `npm run art:rain` |
+| 12 | The Saffron Sphinx | Insane | `saffron-sphinx` | `npm run art:sphinx` |
+| 13 | The Ivory Fjord | Nightmare | `ivory-fjord` | `npm run art:fjord` |
+| 14 | The Last Meridian | Nightmare | `last-meridian` | `npm run art:meridian` |
 
 The level folders contain the checkpoint logic, scene assembly and camera paths. Each `layout.json` also supplies dimensions for the corresponding Blender scripts. Add `-- --source "/path/to/island.blend"` to any model build above to save the packed studio scene. The web build loads the compressed GLBs on demand and needs no Blender installation.
+
+## Chapter IV · The Uncharted
+
+Open `#/atlas/sunken-crown` for the fourth page. Each of the three islands has seven inspection views, its own score, a 12-second orbit and a 38.4-second scenic tour. In The Diamond Phoenix, choose **Explore → Phoenix in flight** to see the full articulated bird against the night sky. The crosshair returns to the valley.
+
+| Level | Island | Rank | Badge | Route ID | Optional model build |
+| --- | --- | --- | --- | --- | --- |
+| 15 | The Sunken Crown | Hell | Sovereign of the Abyss | `sunken-crown` | `npm run art:coral` |
+| 16 | The Verdant Rift | Near Impossible | The Emerald Oath | `verdant-rift` | `npm run art:rift` |
+| 17 | The Diamond Phoenix | Impossible | Wings of Eternity | `diamond-phoenix` | `npm run art:phoenix` |
+
+Each optional art command accepts `-- --source "/path/to/island.blend"` to export an editable studio pose with packed assets. The browser adds animation, light effects and sound. The badge definitions live in `src/game/honours.json`. Run `npm run art:badges` to regenerate the SVG medals from the drawings in `art/badges/`.
 
 ## Add an island
 
@@ -149,9 +170,10 @@ Try turning the island halfway around from the starting view. If that reveals an
 
 1. Add its rules and Three.js builder under `src/levels/<id>/`. See `src/levels/still-water/` and the contracts in `src/game/types.ts`. Keep the saved state compact and validate it before use.
 2. Register a stable ID, title, validation and keyboard controls in `src/game/atlas.ts`. Load the builder with a dynamic import. Catalogue order sets the displayed level number. Saves and URLs use the ID.
-3. Call `world.checkpoint` on puzzle changes. The preview uses the same model, disables puzzle actions and hides the puzzle reflections. The stage owns the camera, input, animation loop and WebGL resources.
+3. Add the badge name, rank and palette to `src/game/honours.json`. Register the artwork in `art/badges/die.mjs` and regenerate the SVGs.
+4. Call `world.checkpoint` on puzzle changes. The preview uses the same model, disables puzzle actions and hides the puzzle reflections. The stage owns the camera, input, animation loop and WebGL resources.
 
-The paintings in `src/art/` are concept references. The observatory and all 14 islands are rendered in real time. The simulation uses fixed 120 Hz steps. The islands combine Rapier rigid bodies, analytic motion and constrained animation according to the interaction.
+The paintings in `src/art/` are concept references. The observatory and all 17 islands are rendered in real time. The simulation uses fixed 120 Hz steps. The islands combine Rapier rigid bodies, analytic motion and constrained animation according to the interaction.
 
 ## Verification
 
