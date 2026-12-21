@@ -32,10 +32,24 @@ export interface WorldContext {
   checkpoint: (state: string, solved: boolean) => void
 }
 
+// Directional and ambient lights, plus the chromatic response of the
+// surface and the air. Color constants in a level are sRGB.
+export interface Lighting {
+  key: [number, number, number, number, number]
+  edge: [number, number, number, number, number]
+  fill: [number, number]
+  sky: [number, number, number]
+  fog: [number, number]
+  sea: [number, number, number]
+  shafts: number
+  shadows: number
+  saturation: number
+}
+
 export interface Island {
   framing?: Framing
   probe?: [number, number, number]
-  light?: 'afternoon' | 'twilight' | 'autumn' | 'sunset' | 'morning'
+  light?: 'afternoon' | 'twilight' | 'autumn' | 'sunset' | 'morning' | Lighting
   cutaway?: { weight: number; previous: () => void; current: () => void }
   tour?: (seconds: number) => Framing | undefined
   orbit?: (seconds: number) => Framing

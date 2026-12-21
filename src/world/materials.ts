@@ -52,6 +52,17 @@ function makeNoise() {
   return tex
 }
 export const noiseMap = makeNoise()
+// One live stage switches these uniforms when the atlas changes islands.
+export const animatedWater = { value: 0 }
+export const grading = {
+  terrain: { value: 0 },
+  seaNear: { value: new T.Color() },
+  seaFar: { value: new T.Color() },
+  glitter: { value: new T.Color() },
+  shafts: { value: new T.Color() },
+  shade: { value: new T.Color() },
+  vibrance: { value: 1 },
+}
 export const skyTime = { value: 0 }
 export const autumn = { value: 0 }
 export const afternoon = { value: 0 }

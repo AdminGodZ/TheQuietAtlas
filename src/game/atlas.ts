@@ -1,3 +1,4 @@
+import * as mooncap from '../levels/mooncap-hollow/rules'
 import * as spring from '../levels/porcelain-spring/rules'
 import * as velvet from '../levels/velvet-tide/rules'
 import * as winter from '../levels/winter-quarters/rules'
@@ -94,8 +95,30 @@ export const levels: readonly Level[] = [
     ],
     load: async () => (await import('../levels/porcelain-spring/island')).load(),
   },
+  {
+    id: 'mooncap-hollow',
+    name: 'Mooncap Hollow',
+    valid: mooncap.valid,
+    solved: mooncap.solved,
+    controls: mooncap.controls,
+    views: [
+      { id: 'village', label: 'Village' },
+      { id: 'shop', label: 'Apothecary' },
+      { id: 'brook', label: 'Cascades' },
+      { id: 'hollow', label: 'The hollow' },
+      { id: 'nursery', label: 'Nursery' },
+      { id: 'perch', label: 'High walk' },
+      { id: 'ferry', label: 'Acorn ferry' },
+    ],
+    load: async () => (await import('../levels/mooncap-hollow/island')).load(),
+  },
 ]
 
+// Chapter boundaries are independent of how many entries fit on a screen.
+export const chapters = [
+  { numeral: 'I', title: 'Familiar Shores', levels: levels.slice(0, 4) },
+  { numeral: 'II', title: 'The Curious Isles', levels: levels.slice(4) },
+]
 export function findLevel(id: unknown) {
   return levels.find((level) => level.id === id)
 }

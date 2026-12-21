@@ -1,6 +1,8 @@
 import * as T from 'three'
 import {
   noiseMap,
+  animatedWater,
+  grading,
   skyPattern,
   skyTime,
   autumn,
@@ -32,7 +34,8 @@ uniform highp sampler2DShadow occluders;
 uniform mat4 lightMatrix, inverseCamera;
 uniform vec3 eye,forward;
 uniform vec3 towardsSun;
-uniform float twilight,sunset,morning;
+uniform float twilight,sunset,morning,animatedWater,terrain,vibrance;
+uniform vec3 shafts,shade;
 uniform vec4 hearths[4];
 void main(){
  vec4 farP=inverseCamera*vec4(coord*2.-1.,1.,1.);
@@ -60,6 +63,12 @@ void main(){
       gap=lightGap(p)*.755+cone*(.986+2.686*slits)*(.553+.621*smoothstep(1.,6.,p.y));
    }else gap=lightGap(p)*(.73+2.18*clearing);
    float density=1.-smoothstep(4.8+afternoon*1.9+twilight*1.85,9.+afternoon*2.9+twilight*3.7,length(p-vec3(-1.926*autumn,3.+afternoon*.73+1.462*autumn,0.)));
+   if(terrain>.5){
+      vec2 q=vec2(p.x+.841*p.y,p.z-.413*p.y);
+      float w=textureLod(weatherNoise,vec2(.144*q.x+skyTime*.003,.041*q.y+.013*sin(.352*skyTime)),1.).g;
+      gap=.373+.381*lightGap(p)+1.21*smoothstep(.263,.781,w);
+      density=(1.-smoothstep(7.,14.,length(p-vec3(-.7,4.244,0.))))*(.487+.96*smoothstep(1.,6.,p.y));
+   }
    if(morning>.5){
       vec2 uvSun=vec2(p.x+.83*p.y,p.z-.508*p.y);
       float bands=textureLod(weatherNoise,vec2(uvSun.x*.127+.013*sin(.22*skyTime),.068*uvSun.y+.003*skyTime),1.).g;
@@ -84,8 +93,8 @@ void main(){
  vec3 haze=mix(vec3(1.,.84,.55),vec3(.207,.468,.817),twilight)*glow;
  if(afternoon>.5)haze*=vec3(.808,.668,.701);
  if(morning>.5)haze*=vec3(.916,1.02,.981);
- if(sunset>.5){
-    haze*=vec3(.593,.524,.671);
+ if(sunset+terrain>.5){
+    haze*=terrain>.5?shafts:vec3(.593,.524,.671);
     for(int i=0;i<4;i++){
        vec3 d=hearths[i].xyz-eye;
        float t=dot(ray,d);
@@ -108,7 +117,7 @@ void main(){
  }
  // Restrict lake mist to a shallow layer above the waves. Rays terminate
  // at scene depth, so a wisp behind the boat never softens its silhouette.
- if(autumn+twilight+sunset+morning+afternoon>.5&&ray.y<-.003){
+ if(animatedWater>.5&&ray.y<-.003){
    float enter=max(0.,(eye.y-1.49)/-ray.y);
    float leave=min(opaque,(eye.y-.016)/-ray.y);
    float stride=clamp(leave-enter,0.,19.)/6.;
@@ -168,7 +177,8 @@ uniform sampler2D image,light,weatherNoise,exterior,bloom,defocus;
 uniform float exteriorWeight;
 uniform bool miniature;
 uniform float footprint;
-uniform float afternoon,twilight,polarLight,autumn,sunset,morning;
+uniform float afternoon,twilight,polarLight,autumn,sunset,morning,animatedWater,terrain,vibrance;
+uniform vec3 shafts,shade;
 uniform mat4 inverseCamera;
 uniform vec2 size;
 uniform float focus;
@@ -212,7 +222,7 @@ void main(){
    vec2 delta=dir*pixel;
    float diff=z-distanceAt(coord+delta*(1.35+f*f*19.)*min(2.,22./z));
    occ+=smoothstep(.018,.132,diff)*(1.-smoothstep(.12,1.1,diff));
-   if(autumn+twilight+sunset+morning+afternoon<.5){
+   if(animatedWater<.5){
      vec3 c=texture2D(image,coord+delta*(1.+30.*f*f)).rgb;
      halo+=min(c,vec3(2.))*smoothstep(.68,1.65,max(c.r,c.g));
      soft+=texture2D(image,coord+delta*(.65+f*lens)).rgb;
@@ -222,7 +232,7 @@ void main(){
  halo*=ratio;occ*=ratio;
  vec3 color=mix(original,soft/float(LENS_SAMPLES),.165+.82*blur);
  color=mix(color,vec3(.01,.023,.024),.74*smoothstep(25.,44.,z-focus)*(1.-autumn));
- if(autumn+twilight+sunset+morning+afternoon>.5){
+ if(animatedWater>.5){
    float falloff=.092+.877*blur;
    vec3 blurred=blur<.107?textureLod(defocus,coord,0.).rgb:bokeh(max(1.05,lens*.764));
    color=mix(original,blurred,falloff);
@@ -230,6 +240,13 @@ void main(){
    color=mix(color,vec3(.006,.016,.016),distant*.598*autumn);
  }
  float farShore=0.;
+ if(terrain>.5){
+    farShore=smoothstep(8.,29.,z-focus);
+    float level=dot(color,vec3(.219,.694,.087));
+    color*=mix(shade,vec3(1.034,.984,.977),smoothstep(.018,.231,level));
+    color=mix(vec3(dot(color,vec3(.219,.694,.087))),color,vibrance);
+    color+=.0078*shade*(1.-smoothstep(.023,.112,level));
+ }
  if(afternoon>.5){
    farShore=smoothstep(9.,31.,z-focus);
    float lum=dot(color,vec3(.223,.692,.085));
@@ -272,7 +289,7 @@ void main(){
    float amount=exteriorWeight*smoothstep(.004,.061,diff)*(1.-farShore);
    color=mix(color,outside,amount);
  }
- if(autumn+twilight+sunset+morning+afternoon>.5){
+ if(animatedWater>.5){
     float scale=clamp(min(size.x,size.y)/1000.,.43,2.25);
     vec3 glow=textureLod(bloom,coord,max(0.,log2(2.29*scale))).rgb*.094+gather(bloom,11.8*scale)*.125
              +gather(bloom,29.4*scale)*.194+gather(bloom,68.2*scale)*.219;
@@ -293,7 +310,7 @@ void main(){
  color=color*(1.25+.104*color)/(1.+.82*color);
  float luminance=dot(color,vec3(.21,.72,.07));
  color=mix(vec3(luminance),color,.94+.058*afternoon-.014*autumn);
- if(autumn+twilight+sunset+morning+afternoon>.5){
+ if(animatedWater>.5){
    // Retain colour and detail in the brightest illuminated fibres.
    vec3 high=max(vec3(0.),color-.806);
    color-=high*high/(.194+high);
@@ -362,6 +379,8 @@ export function finish(
     twilight,
     sunset,
     morning,
+    animatedWater,
+    ...grading,
     polarLight,
     hearths,
     weatherNoise: { value: noiseMap },
@@ -423,8 +442,7 @@ export function finish(
       renderer.getDrawingBufferSize(uniforms.size.value)
       const { x, y } = uniforms.size.value
       target.setSize(x, y)
-      if (autumn.value || twilight.value || sunset.value || morning.value || afternoon.value)
-        glow.setSize(Math.ceil(x / 2), Math.ceil(y / 2))
+      if (animatedWater.value) glow.setSize(Math.ceil(x / 2), Math.ceil(y / 2))
       const scale = software ? 5 : 3
       haze.setSize(Math.ceil(x / scale), Math.ceil(y / scale))
       uniforms.focus.value = range
@@ -438,7 +456,7 @@ export function finish(
         camera.matrixWorld,
         camera.projectionMatrixInverse,
       )
-      if (autumn.value || twilight.value || sunset.value || morning.value || afternoon.value) {
+      if (animatedWater.value) {
         renderer.setRenderTarget(glow)
         renderer.render(diffusion, flat)
       }

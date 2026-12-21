@@ -203,7 +203,7 @@ for (const engine of [chromium, webkit]) {
     await click('return')
     await ready('atlas')
     assert.equal(await menu(), 'replay')
-    assert.equal(await page.locator('.tally').textContent(), '1 of 5 completed')
+    assert.equal(await page.locator('.tally').textContent(), '1 of 6 completed')
     await page.locator('.index .row[aria-current="true"]').click()
     await ready('gameplay')
     assert.equal(await active(), 0)
@@ -212,7 +212,7 @@ for (const engine of [chromium, webkit]) {
     await click('home-button')
     await ready('atlas')
     assert.equal(await menu(), 'continue')
-    assert.equal(await page.locator('.tally').textContent(), '1 of 5 completed')
+    assert.equal(await page.locator('.tally').textContent(), '1 of 6 completed')
     assert.deepEqual(errors, [])
   })
 }

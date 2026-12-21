@@ -48,7 +48,7 @@ export function savePose(root, folder, { winter = false, linked = winter } = {})
     }
     if (!node.isMesh || node.userData.authored || node.material.colorWrite === false) return
     const ice = winter && node.parent.name === 'River ice' && node.material.isShaderMaterial
-    if ((!ice && node.material.isShaderMaterial) || node.material.name === 'Fur') return
+    if ((!ice && !node.userData.studioWater && node.material.isShaderMaterial) || node.material.name === 'Fur') return
     if (node.name === 'Loose leaves' || node.name === 'Water spray') return
     const label = node.name || node.parent.name
     let attach = node.parent
@@ -66,6 +66,7 @@ export function savePose(root, folder, { winter = false, linked = winter } = {})
     const polygons = new Uint32Array(copies * stride)
     for (let c = 0; c < copies; c++) {
       if (ice) tint.set(0x7ba2c5)
+      else if (node.userData.studioWater) tint.set(node.userData.studioWater)
       else tint.copy(node.material.color)
       if (node.isInstancedMesh) {
         node.getMatrixAt(c, model)

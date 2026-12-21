@@ -3,7 +3,7 @@ import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useReturn } from '../game/useReturn'
 import MapDetails from '../components/MapDetails.vue'
 import { useRoute, useRouter } from 'vue-router'
-import { levels, findLevel, numberOf } from '../game/atlas'
+import { levels, chapters, findLevel, numberOf } from '../game/atlas'
 import { completed, profile, lastLevel, playLabel, resumeState } from '../game/progress'
 import { sound } from '../game/session'
 import Icon from '../components/Icon.vue'
@@ -17,10 +17,10 @@ const goBack = useReturn()
 const arriving = router.options.history.state.back === '/'
 const selected = computed(() => findLevel(route.params.id) ?? lastLevel.value)
 const rows = ref<HTMLDivElement>()
-const pageSize = 4
+const chapter = computed(() => chapters.find((c) => c.levels.includes(selected.value))!)
 const selectedIndex = computed(() => numberOf(selected.value) - 1)
-const first = computed(() => Math.floor(selectedIndex.value / pageSize) * pageSize)
-const shown = computed(() => levels.slice(first.value, first.value + pageSize))
+const shown = computed(() => chapter.value.levels)
+const first = computed(() => levels.indexOf(shown.value[0]!))
 function status(id: string) {
   const entry = profile.entries[id]
   if (entry?.state) return 'In progress'
@@ -80,7 +80,7 @@ function step(e: KeyboardEvent) {
     </div>
     <div class="volume">
       <div class="sheets">
-        <div class="page verso">
+        <div class="page verso" :class="{ full: shown.length > 4 }">
           <div class="marker" aria-hidden="true">
             <svg viewBox="0 0 20 20"><use href="#star" /></svg>
           </div>
@@ -132,22 +132,15 @@ function step(e: KeyboardEvent) {
               <Icon name="right" />
             </button>
           </div>
-          <div class="pagination" v-if="levels.length > pageSize">
+          <div class="pagination" v-if="chapters.length > 1">
             <button class="turn" aria-label="Previous page" @click="move(first - 1)">
               <Icon name="back" />
             </button>
-            <span v-if="first === 0"
-              >Chapter I<span class="chapter-name"> · Familiar Shores</span></span
+            <span
+              >Chapter {{ chapter.numeral
+              }}<span class="chapter-name"> · {{ chapter.title }}</span></span
             >
-            <span v-else-if="first === pageSize"
-              >Chapter II<span class="chapter-name"> · The Curious Isles</span></span
-            >
-            <span v-else>Chapter {{ first / pageSize + 1 }}</span>
-            <button
-              class="turn"
-              aria-label="Next page"
-              @click="move(first + pageSize >= levels.length ? 0 : first + pageSize)"
-            >
+            <button class="turn" aria-label="Next page" @click="move(first + shown.length)">
               <Icon name="right" />
             </button>
           </div>
@@ -888,6 +881,45 @@ h2 {
   }
   .index.many .row {
     padding-block: 1.119cqw;
+  }
+}
+@media (min-aspect-ratio: 1.001/1) {
+  .full header {
+    padding-block: 1.21cqw 1.36cqw;
+  }
+  .full .sigil {
+    width: 6.03cqw;
+    margin-bottom: 0.35cqw;
+  }
+  .full .index .row {
+    padding-block: 0.85cqw;
+  }
+  .full .pagination {
+    margin-block: 0.876cqw;
+  }
+  .full .index {
+    min-height: 0;
+    overflow-y: auto;
+  }
+}
+@media (orientation: landscape) and (max-height: 725px) {
+  .full .sigil,
+  .full .folio {
+    display: none;
+  }
+  .full .pagination {
+    margin-block: auto 0;
+  }
+  .full .entry {
+    font-size: clamp(13px, 2.138cqw, 18px);
+  }
+  .full .index .row {
+    padding-block: 0.71cqw;
+  }
+}
+@media (orientation: landscape) and (max-height: 405px) {
+  .full .index .row:not(.current) small {
+    display: none;
   }
 }
 </style>

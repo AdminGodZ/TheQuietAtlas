@@ -2,6 +2,8 @@ import * as T from 'three'
 import {
   skyTime,
   firelight,
+  animatedWater,
+  grading,
   autumn,
   afternoon,
   sunset,
@@ -83,6 +85,9 @@ export function makeStage(sound: Soundscape) {
   const sky = new T.HemisphereLight(0xbbdee8, 0x756450, 0.9)
   scene.add(sun, rim, fill, sky)
   function light(style: Island['light']) {
+    animatedWater.value = style ? 1 : 0
+    const lighting = typeof style === 'object' ? style : undefined
+    grading.terrain.value = lighting ? 1 : 0
     const soft = style === 'afternoon',
       winter = style === 'twilight'
     morning.value = style === 'morning' ? 1 : 0
@@ -91,7 +96,17 @@ export function makeStage(sound: Soundscape) {
     autumn.value = style === 'autumn' ? 1 : 0
     polarLight.value = 0
     afternoon.value = soft ? 1 : 0
-    const reach = morning.value ? 14.8 : sunset.value ? 14.1 : winter ? 13.1 : soft ? 13.7 : 9
+    const reach = lighting
+      ? 16.7
+      : morning.value
+        ? 14.8
+        : sunset.value
+          ? 14.1
+          : winter
+            ? 13.1
+            : soft
+              ? 13.7
+              : 9
     sun.position.set(-8.8, 10, 3.1).multiplyScalar(soft ? 1.41 : 1)
     sun.intensity = soft ? 10.78 : 7.95
     sun.color.set(soft ? 0xffe5bc : 0xffeaca)
@@ -172,12 +187,33 @@ export function makeStage(sound: Soundscape) {
       sky.intensity = 1.026
       scene.fog = new T.FogExp2(0x816475, 0.006)
     }
+    if (lighting) {
+      const { key, edge, fill: ambient, sky: dome, fog, sea, shafts, shadows, saturation } = lighting
+      sun.position.fromArray(key)
+      sun.intensity = key[3]
+      sun.color.set(key[4])
+      rim.position.fromArray(edge)
+      rim.intensity = edge[3]
+      rim.color.set(edge[4])
+      fill.intensity = ambient[0]
+      fill.color.set(ambient[1])
+      sky.color.set(dome[0])
+      sky.groundColor.set(dome[1])
+      sky.intensity = dome[2]
+      scene.fog = new T.FogExp2(...fog)
+      grading.seaNear.value.set(sea[0])
+      grading.seaFar.value.set(sea[1])
+      grading.glitter.value.set(sea[2])
+      grading.shafts.value.set(shafts)
+      grading.shade.value.set(shadows)
+      grading.vibrance.value = saturation
+    }
     Object.assign(sun.shadow.camera, {
       left: -reach,
       right: reach,
       bottom: -reach,
       top: reach,
-      far: morning.value ? 54 : sunset.value ? 48 : winter ? 47 : soft ? 42 : 33,
+      far: lighting ? 58 : morning.value ? 54 : sunset.value ? 48 : winter ? 47 : soft ? 42 : 33,
     })
     sun.shadow.camera.updateProjectionMatrix()
   }
