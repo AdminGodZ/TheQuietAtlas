@@ -18,7 +18,7 @@ import asset from '../../assets/sunken-crown/coral.glb?url'
 
 export const load = prepare(asset, makeIsland, wet)
 export function makeIsland(create: Library) {
-  return chapter(create, (v) => {
+  return chapter(create, function* (v) {
     const { piece } = v.parts,
       { world } = v,
       { root } = world
@@ -51,9 +51,11 @@ export function makeIsland(create: Library) {
     const sub = action(piece('Bell'), 'bell', 'Diving bell')
     const lights = tint(sub, 'Light')
     const power = lamp(root, [-1.881, 3.651, 5.911], 0xffac4a, 7, 4.63)
+    yield
     const sea = water(v),
       king = octopus(v),
       kelp = garden(v)
+    yield
     const fleet = pumps(v, sound)
     const sim = new Physics(),
       hand = grips(sim)
@@ -89,6 +91,7 @@ export function makeIsland(create: Library) {
       fish.scale.setScalar(1.047 + 0.26 * sin(i * 4.291))
       return { fish, tail, i }
     })
+    yield
     const guard = keepOutside([
       dome(-0.817, 12.13, -1.514, 3.994),
       dome(-2.523, 3.44, 3.877, 1.763),

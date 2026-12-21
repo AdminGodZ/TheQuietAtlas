@@ -38,20 +38,29 @@ export function load() {
 }
 
 export function makeIsland(create: Awaited<ReturnType<typeof fetchModels>>): Builder {
-  return (world) => {
+  return function* (world) {
     const { root, sound, invalidate, ripple } = world
     const shore = lakeside(world)
     const parts = create(root)
+    yield
     valley(root)
+    yield
     const room = workshop(parts, root)
     let tea = 0
+    yield
     const hut = house(parts),
       dock = harbor(root, parts)
+    yield
     terrace(root, world.software)
-    const tree = crown(parts, world.software),
-      sleeper = fox(parts, world.software)
+    yield
+    const tree = crown(parts, world.software)
+    yield
+    const sleeper = fox(parts, world.software)
+    yield
     bamboo(root, false)
+    yield
     roofGarden(hut.roof, dock.pier, world.software)
+    yield
     const field = new SurfaceField(512)
     const solids = new Set<T.Material>()
     root.traverse((o) => {
@@ -67,8 +76,11 @@ export function makeIsland(create: Awaited<ReturnType<typeof fetchModels>>): Bui
       }
       return true
     })
+    yield
     const pads = lilies(root, world.lake, field)
+    yield
     const leaves = leafFall(root, tree.sites, field, world.lake)
+    yield
     const spray = millSpray(root, world.lake)
     const sparks = pollen(root, field)
     const windows = hut.shutters.map(() => false)
@@ -81,6 +93,7 @@ export function makeIsland(create: Awaited<ReturnType<typeof fetchModels>>): Bui
       root.add(light)
       return light
     })
+    yield
     const guide = focusGuide(root, shots)
     const guard = cameraClearance()
     if (world.software) lightByVertex(root)

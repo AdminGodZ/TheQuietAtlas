@@ -9,7 +9,7 @@ import { soundings } from './soundings'
 import asset from '../../assets/ivory-fjord/fjord.glb?url'
 export const load = prepare(asset, makeIsland, frost)
 export function makeIsland(create: Library) {
-  return chapter(create, (v) => {
+  return chapter(create, function* (v) {
     const { world } = v
     const audio = music({
       bars: [
@@ -31,6 +31,7 @@ export function makeIsland(create: Library) {
       bed: [367, 1026, 2137],
       seed: 396,
     })
+    yield
     const night = sky(world.root, {
       seed: 732,
       shore: 16.4,
@@ -43,8 +44,11 @@ export function makeIsland(create: Library) {
       clouds: 0.237,
       boreal: true,
     })
+    yield
     const stations = soundings(v, audio)
+    yield
     const weather = winter(v, audio, night)
+    yield
     const guard = keepOutside([
       volume(-3.419, 2.131, 0, 15.736, 4.864, 4.051),
       volume(-8.237, 5.479, -0.516, 3.53, 3.21, 2.986),

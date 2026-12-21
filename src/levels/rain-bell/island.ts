@@ -27,7 +27,7 @@ export const load = prepare(asset, makeIsland, (m) => {
   }
 })
 export function makeIsland(create: Library) {
-  return chapter(create, (v) => {
+  return chapter(create, function* (v) {
     const { world } = v,
       { root } = world,
       { piece } = v.parts
@@ -51,6 +51,7 @@ export function makeIsland(create: Library) {
       bed: [1249, 2731, 717],
       seed: 911,
     })
+    yield
     sky(root, {
       seed: 611,
       shore: 15.37,
@@ -64,8 +65,11 @@ export function makeIsland(create: Library) {
       clouds: 0.793,
     })
     action(piece('RainBell'), 'canopy', 'Orchid crown')
+    yield
     const flight = dewdrops(v, audio)
+    yield
     const scene = habitat(v, audio)
+    yield
     const guard = keepOutside([
       dome(-1.987, 6.311, -1.76, 2.093),
       dome(-3.109, 8.461, -2.318, 1.447),

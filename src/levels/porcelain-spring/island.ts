@@ -31,7 +31,7 @@ export function load() {
     }))
 }
 export function makeIsland(create: Awaited<ReturnType<typeof fetchModels>>): Builder {
-  return (world) => {
+  return function* (world) {
     const { root } = world
     valley(root)
     const parts = create(root)
@@ -47,15 +47,24 @@ export function makeIsland(create: Awaited<ReturnType<typeof fetchModels>>): Bui
     action(parts.piece('Torii'), 'veranda', 'Shrine gate')
     const audio = bathSound()
     const machine = new Apparatus(world.checkpoint, audio.play)
+    yield
     const shop = workshop(parts, root, machine)
+    yield
     const flora = orchard(root)
+    yield
     const pads = lilies(root, world.lake)
+    yield
     const insects = visitors(root)
     const ponds = Array.from({ length: 4 }, () => new WaveField())
+    yield
     const grove = garden(parts, root, ponds, () => audio.play('bamboo'))
+    yield
     const water = springs(root, ponds)
+    yield
     const guests = bathers(parts)
+    yield
     const silk = textiles(parts, root)
+    yield
     const inn = house(parts, root)
     const ticks = fixedClock((dt) => {
       silk.step(dt)
@@ -66,11 +75,13 @@ export function makeIsland(create: Awaited<ReturnType<typeof fetchModels>>): Bui
       world.lake.time += dt
       for (const pond of ponds) pond.time += dt
     })
+    yield
     const mist = air(root)
     let gust = 0,
       filmed = -1,
       fanfare = false,
       resuming = false
+    yield
     const guide = focusGuide(root, views)
     indexPicking(root)
     let location = ''

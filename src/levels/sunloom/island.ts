@@ -13,7 +13,7 @@ import asset from '../../assets/sunloom/sunloom.glb?url'
 
 export const load = prepare(asset, makeIsland)
 export function makeIsland(create: Library) {
-  return chapter(create, (v) => {
+  return chapter(create, function* (v) {
     const { world } = v
     const { root } = world
     const audio = music({
@@ -36,6 +36,7 @@ export function makeIsland(create: Library) {
       bed: [716, 1172, 312],
       seed: 7637,
     })
+    yield
     sky(root, {
       seed: 171,
       disk: [-0.886, 0.196, -1, 0.041],
@@ -54,9 +55,13 @@ export function makeIsland(create: Library) {
     for (const i of [1, 2, 4]) action(piece('Tiles' + i), 'roof', 'Tiled roofs')
     const entry = action(piece('StudioFront'), 'studio', 'Tailor’s shop')
     const eaves = action(piece('Tiles5'), 'studio', 'Gabled roof')
+    yield
     const gardens = village(root)
+    yield
     const motor = drive(v, audio)
+    yield
     const mill = loom(v, audio)
+    yield
     const town = street(v, audio, motor)
     return [
       { opening, views, light, orbit, tour, audio, probe: [0.218, 5.773, 2.681], indoor: ['studio'] },

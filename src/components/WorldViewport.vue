@@ -3,8 +3,9 @@ import { onBeforeUnmount, ref, watch } from 'vue'
 import type { View, World } from '../game/types'
 import { stage, sound, panel } from '../game/session'
 import { profile } from '../game/progress'
+import { tallBook, type Preview } from './previews'
 
-const props = defineProps<{ world: World; view: View; initial?: string }>()
+const props = defineProps<{ world: World; view: View; initial?: string; preview?: Preview }>()
 const emit = defineEmits<{ checkpoint: [value: string, solved: boolean]; ready: [] }>()
 const host = ref<HTMLDivElement>()
 const loaded = ref(false)
@@ -27,6 +28,10 @@ onBeforeUnmount(() => {
   detach()
 })
 
+// The photograph is already on screen. Leave time for it to be drawn, and
+// for someone paging through the book to reach the level they are after.
+const rest = 140
+
 watch(
   [host, () => props.world.id, retry],
   async ([element], _, onCleanup) => {
@@ -39,9 +44,15 @@ watch(
     loaded.value = false
     error.value = ''
     try {
+      if (props.preview) {
+        await new Promise((resume) => setTimeout(resume, rest))
+        if (disposed) return
+      }
       const [{ makeStage }, build] = await Promise.all([import('../world/scene'), props.world.load()])
       if (disposed) return
       const live = (stage.value ??= makeStage(sound))
+      await live.prepare(build)
+      if (disposed) return
       live.attach(element, build, props.view, props.initial ?? '', (value, done) =>
         emit('checkpoint', value, done),
       )
@@ -67,8 +78,12 @@ watch(
 
 <template>
   <div class="viewport" :class="[view, { loaded }]" :aria-busy="!loaded && !error">
+    <picture v-if="preview && !error" :key="world.id" class="photograph">
+      <source :media="tallBook" :srcset="preview.tall" />
+      <img :src="preview.wide" alt="" decoding="sync" :draggable="false" />
+    </picture>
     <div ref="host" class="mount"></div>
-    <div class="waiting" v-if="!loaded && !error" role="status" aria-label="Loading island">
+    <div class="waiting" v-if="!preview && !loaded && !error" role="status" aria-label="Loading island">
       <svg viewBox="0 0 180 100"><use href="#crest" /></svg>
     </div>
     <div v-if="error" class="unavailable" role="alert">
@@ -92,6 +107,25 @@ watch(
 }
 .loaded .mount {
   opacity: 1;
+}
+.photograph img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  user-select: none;
+}
+/* Fade the live island in over its photograph, then take the photograph away. */
+.photograph ~ .mount {
+  transition: none;
+}
+.loaded .photograph ~ .mount {
+  transition: opacity 0.3s ease;
+}
+.loaded .photograph {
+  visibility: hidden;
+  transition: visibility 0s 0.3s;
 }
 .mount :deep(canvas) {
   display: block;

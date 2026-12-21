@@ -424,6 +424,19 @@ export function finish(
     diffusion = pass(highlights),
     lens = pass(composite)
   return {
+    // Start compiling everything a frame needs, against the targets it draws to.
+    compile(scene: T.Scene) {
+      renderer.setRenderTarget(target)
+      renderer.compile(scene, camera)
+      renderer.compile(air, flat)
+      renderer.compile(diffusion, flat)
+      renderer.setRenderTarget(null)
+      renderer.compile(lens, flat)
+    },
+    compiled() {
+      const programs = renderer.info.programs as unknown as { isReady: () => boolean }[]
+      return programs.every((program) => program.isReady())
+    },
     dispose() {
       for (const screen of [air, lens, diffusion]) {
         const mesh = screen.children[0] as T.Mesh<T.PlaneGeometry, T.ShaderMaterial>

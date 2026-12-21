@@ -5,10 +5,12 @@ import { firelight } from './materials'
 import { bamboo, understory } from './understory'
 import type { Builder } from '../game/types'
 
-export const build: Builder = (world) => {
+export const build: Builder = function* (world) {
   const { root, sound } = world
   const title = observatory(root)
+  yield
   understory(root, true)
+  yield
   bamboo(root, true)
   let rotation = 0,
     rotateSpeed = 0,

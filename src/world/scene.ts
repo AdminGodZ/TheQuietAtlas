@@ -19,6 +19,8 @@ import { controls, type Hit } from './view'
 import type { Soundscape } from '../sound'
 import type { Builder, CameraMove, Island, View, WorldContext } from '../game/types'
 
+const pause = (ms = 0) => new Promise<void>((resume) => setTimeout(resume, ms))
+
 const shared = new Set<T.Material>(Object.values(mat))
 
 function release(root: T.Object3D) {
@@ -68,6 +70,8 @@ export function makeStage(sound: Soundscape) {
     /swiftshader|llvmpipe|lavapipe|softpipe|software rasterizer|microsoft basic render/i.test(
       contextGL.getParameter(info.UNMASKED_RENDERER_WEBGL),
     )
+  // Reading the logs of a program makes the browser wait for its compiler.
+  renderer.debug.checkShaderErrors = import.meta.env.DEV
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = T.PCFShadowMap
   renderer.shadowMap.autoUpdate = false
@@ -227,16 +231,18 @@ export function makeStage(sound: Soundscape) {
   }
   const grade = finish(renderer, camera, sun, software)
   const water = lake(scene, renderer, software)
+  const reflectionMap = () =>
+    new T.WebGLCubeRenderTarget(128, {
+      generateMipmaps: true,
+      minFilter: T.LinearMipmapLinearFilter,
+    })
   let probe: T.WebGLCubeRenderTarget | undefined
   function environment(at?: [number, number, number]) {
     scene.environment = null
     probe?.dispose()
     probe = undefined
     if (!at || software) return
-    const target = new T.WebGLCubeRenderTarget(128, {
-      generateMipmaps: true,
-      minFilter: T.LinearMipmapLinearFilter,
-    })
+    const target = reflectionMap()
     const lens = new T.CubeCamera(0.12, 120, target)
     lens.position.set(...at)
     lens.update(renderer, scene)
@@ -250,6 +256,10 @@ export function makeStage(sound: Soundscape) {
   let film: { elapsed: number; path: NonNullable<Island['tour']>; done: () => void } | undefined
   let island: Island | undefined
   let current: Builder | undefined
+  let blank: T.WebGLCubeRenderTarget | undefined
+  let warmed = false
+  let wanted: Builder | undefined
+  let queue: Promise<void> = Promise.resolve()
   let mode: View = 'title'
   let checkpoint: WorldContext['checkpoint'] | undefined
   let t = 0,
@@ -412,6 +422,73 @@ export function makeStage(sound: Soundscape) {
     changed = false
     dirtyShadow = false
   }
+  // Replace the island on the stage. The caller shows it with attach().
+  async function build(builder: Builder) {
+    island?.dispose?.()
+    island = undefined
+    current = undefined
+    warmed = false
+    environment()
+    release(root)
+    firelight.value.forEach((light) => light.set(0, 0, 0, 0))
+    const plan = builder(context)
+    if ('next' in plan) {
+      let slice = performance.now(),
+        step = plan.next()
+      while (!step.done) {
+        if (performance.now() - slice > 8) {
+          await pause()
+          slice = performance.now()
+        }
+        step = plan.next()
+      }
+      island = step.value
+    } else island = plan
+    light(island.light)
+    current = builder
+    t = wind = 0
+  }
+  // Shaders compile on the driver's own threads and textures upload in short
+  // slices. Drawing without this makes the page wait for all of it at once.
+  async function warm(builder: Builder) {
+    const superseded = () => wanted !== builder
+    const compile = () => {
+      const destination = renderer.getRenderTarget()
+      grade.compile(scene)
+      renderer.setRenderTarget(destination)
+    }
+    compile()
+    await pause()
+    if (superseded()) return
+    if (island!.probe && !software) {
+      // The first pass draws the reflection probe and every later one reads it.
+      // Both kinds of program are needed, so let a blank probe stand in.
+      blank ??= reflectionMap()
+      scene.environment = blank.texture
+      compile()
+      scene.environment = null
+      await pause()
+    }
+    const textures = new Set<T.Texture>()
+    root.traverse((node) => {
+      if (!(node instanceof T.Mesh)) return
+      const surfaces: T.Material[] = Array.isArray(node.material) ? node.material : [node.material]
+      for (const surface of surfaces)
+        for (const value of Object.values(surface))
+          if (value instanceof T.Texture && !value.isRenderTargetTexture) textures.add(value)
+    })
+    let slice = performance.now()
+    for (const texture of textures) {
+      if (superseded()) return
+      renderer.initTexture(texture)
+      if (performance.now() - slice < 6) continue
+      await pause()
+      slice = performance.now()
+    }
+    const patience = performance.now() + 15000
+    while (!superseded() && performance.now() < patience && !grade.compiled()) await pause(8)
+    if (!superseded()) warmed = true
+  }
   function animate(on: boolean, reduced: boolean) {
     active = on
     if (!active) island?.release?.()
@@ -432,6 +509,21 @@ export function makeStage(sound: Soundscape) {
     checkpoint = undefined
   }
   return {
+    // Build an island and ready its shaders and textures while the page stays
+    // responsive. An island always finishes building, so it can be disposed of
+    // properly. Any that were passed over while waiting are never started.
+    prepare(builder: Builder) {
+      wanted = builder
+      const turn = queue.then(async () => {
+        if (wanted === builder && builder !== current) {
+          await build(builder)
+          await pause()
+        }
+        if (wanted === builder && !warmed) await warm(builder)
+      })
+      queue = turn.catch(() => {})
+      return turn
+    },
     attach(
       host: HTMLElement,
       builder: Builder,
@@ -441,18 +533,7 @@ export function makeStage(sound: Soundscape) {
     ) {
       mode = next
       checkpoint = save
-      if (builder !== current) {
-        island?.dispose?.()
-        island = undefined
-        current = undefined
-        environment()
-        release(root)
-        firelight.value.forEach((light) => light.set(0, 0, 0, 0))
-        island = builder(context)
-        light(island.light)
-        current = builder
-        t = wind = 0
-      }
+      if (builder !== current) throw new Error('Prepare an island before showing it.')
       if (mode === 'play') sound.environment(island!.ambience, island!.backgroundLevel)
       else sound.environment()
       island!.open(mode === 'play' ? state : '')
@@ -478,6 +559,7 @@ export function makeStage(sound: Soundscape) {
       release(scene)
       water.dispose()
       environment()
+      blank?.dispose()
       grade.dispose()
       sun.shadow.dispose()
       renderer.dispose()

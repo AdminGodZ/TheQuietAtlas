@@ -16,7 +16,7 @@ import asset from '../../assets/verdant-rift/rift.glb?url'
 
 export const load = prepare(asset, makeIsland, polish)
 export function makeIsland(create: Library) {
-  return chapter(create, (v) => {
+  return chapter(create, function* (v) {
     const {
         parts: { piece },
         world,
@@ -44,6 +44,7 @@ export function makeIsland(create: Library) {
     })
     const sim = new Physics(),
       hand = grips(sim)
+    yield
     const spells = enchant(v)
     action(piece('Crags'), 'keep', 'High keep')
     action(piece('East'), 'keeper', 'East spire')
@@ -66,6 +67,7 @@ export function makeIsland(create: Library) {
       ward.position.z += 0.786 + 0.227 * i
       return shaft(sim, hand, i ? 'rune-' + i : 'ward', ward, zAxis, [7.114, 5.94, 5.31][i]!, 9.614)
     })
+    yield
     const stag = court(v, sound)
     const group = action(new T.Group(), 'wings', 'Ravens')
     group.name = 'Flight'
@@ -84,6 +86,7 @@ export function makeIsland(create: Library) {
       part.scale.setScalar(0.211 + rnd() * 0.758)
       return { part, i, offset: rnd(), spin: rnd() * 2 - 1 }
     })
+    yield
     const guard = keepOutside([
       volume(0, 2.021, 0.011, 21.313, 3.841, 16.417),
       volume(0, 4.13, -6.111, 16.782, 7.811, 3.186),

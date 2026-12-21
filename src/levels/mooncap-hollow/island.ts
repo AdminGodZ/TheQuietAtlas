@@ -19,7 +19,7 @@ export const load = prepare(asset, makeIsland, (m) => {
   if (m.name === 'Gill') m.emissiveIntensity = 0.773
 })
 export function makeIsland(create: Library) {
-  return chapter(create, (v) => {
+  return chapter(create, function* (v) {
     const { parts, world } = v
     const { root } = world
     const audio = music({
@@ -42,6 +42,7 @@ export function makeIsland(create: Library) {
       bed: [811, 1497, 217],
       seed: 8141,
     })
+    yield
     sky(root, {
       seed: 2134,
       disk: [-1.106, 0.232, -1, 0.037],
@@ -65,9 +66,13 @@ export function makeIsland(create: Library) {
     action(piece('Willow'), 'tree', 'Willow')
     action(piece('Brook'), 'brook', 'Lily fountain')
     action(piece('Can'), 'can', 'Watering can')
+    yield
     const garden = forest(root)
+    yield
     const dock = wharf(v, audio)
+    yield
     const mice = inhabitants(parts)
+    yield
     const tracery = nursery(v, audio)
     const { piece: take } = parts
     const awning = action(take('Awning'), 'shop', 'Pharmacy sign')

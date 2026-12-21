@@ -25,9 +25,11 @@ export async function game(
   level,
   { motion = false, engine = webkit, viewport = { width: 1232, height: 792 } } = {},
 ) {
+  // Close the page before its server. It may still be fetching photographs.
+  let browser
+  t.after(() => browser?.close())
   const base = await serve(t)
-  const browser = await engine.launch()
-  t.after(() => browser.close())
+  browser = await engine.launch()
   const page = await browser.newPage({
     viewport,
     reducedMotion: motion ? 'no-preference' : 'reduce',

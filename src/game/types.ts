@@ -77,7 +77,10 @@ export interface Island {
   focus?: (key: string, visible: boolean) => void
 }
 
-export type Builder = (context: WorldContext) => Island
+// Work that hands control back between its steps, so that the page can draw a
+// frame while an island is being built.
+export type Steps<T> = Generator<void, T, void>
+export type Builder = (context: WorldContext) => Island | Steps<Island>
 
 export interface World {
   id: string

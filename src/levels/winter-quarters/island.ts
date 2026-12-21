@@ -44,15 +44,19 @@ export function load() {
     }))
 }
 export function makeIsland(create: Awaited<ReturnType<typeof fetchModels>>): Builder {
-  return (world) => {
+  return function* (world) {
     const parts = create(world.root)
     const { root } = world
     const audio = winterSounds()
+    yield
     fjord(root)
     let sim: Workings
+    yield
     const land = terrain(root)
     const guard = cameraClearance(height)
+    yield
     const body = giant(parts)
+    yield
     const branches = forest(root)
     let wind = 0,
       previousShot = -1
@@ -62,27 +66,36 @@ export function makeIsland(create: Awaited<ReturnType<typeof fetchModels>>): Bui
       const ripple = 0.5 + 0.5 * Math.sin(t * 0.417 + 0.316 * Math.sin(t * 0.892))
       return wind + 0.46 * ripple ** 7
     }
+    yield
     const cabin = shelter(root, parts)
     const mobile = new Pivot(0.924, 0.781)
     const dial = new Pivot(0, 7, 22, 1.61)
     let warmth = true
+    yield
     const campSite = camp(root, parts)
     const { instrument, door, pan } = campSite
     let stove = true,
       lit = true
+    yield
     const span = bridge(root)
+    yield
     const flame = firelight(root)
+    yield
     traces(root)
     let beacon = true
     const machine = new Carillon()
+    yield
     const articulation = hand(parts)
+    yield
     wreck(root)
     const thumb = new Pivot(0, 6, 24, 0.216, 0)
     let opened = false,
       finished = false,
       interlude = false,
       widen = false
+    yield
     const flakes = snowfall(root, [flame.lamp, body.wick, span.bulb, campSite.bulb])
+    yield
     const guide = focusGuide(root, shots)
     indexPicking(root)
     let location = '',

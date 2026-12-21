@@ -1,5 +1,5 @@
 import { Vector3, Mesh } from 'three'
-import type { Framing, Island, Lighting, WorldContext, Builder } from '../../game/types'
+import type { Framing, Island, Lighting, Steps, WorldContext, Builder } from '../../game/types'
 import type { Models } from '../models'
 import { indexPicking } from '../picking'
 import { focusGuide } from '../focus'
@@ -53,8 +53,9 @@ export interface Performance {
 }
 // Atlas previews, reduced motion, camera cuts and completion bookkeeping
 // share the same lifecycle. Each island owns its actual motion and rules.
-export function chapter(library: Library, make: (v: Visit) => [Settings, Performance]): Builder {
-  return (world) => {
+type Act = [Settings, Performance]
+export function chapter(library: Library, make: (v: Visit) => Act | Steps<Act>): Builder {
+  return function* (world) {
     const parts = library(world.root)
     let location = '',
       previous = '',
@@ -99,7 +100,9 @@ export function chapter(library: Library, make: (v: Visit) => [Settings, Perform
         }
       },
     }
-    const [s, play] = make(visit)
+    const plan = make(visit)
+    const [s, play] = 'next' in plan ? yield* plan : plan
+    yield
     world.root.traverse((o) => {
       if (o instanceof Mesh && o.material.name === 'Glass') o.castShadow = false
     })

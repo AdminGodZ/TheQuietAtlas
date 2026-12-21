@@ -33,7 +33,7 @@ export function load() {
     }))
 }
 export function makeIsland(create: Awaited<ReturnType<typeof fetchModels>>): Builder {
-  return (world) => {
+  return function* (world) {
     const { root } = world
     const forward = new Vector3(0, 0, -1),
       up = new Vector3(0, 1, 0)
@@ -41,6 +41,7 @@ export function makeIsland(create: Awaited<ReturnType<typeof fetchModels>>): Bui
     const parts = create(root)
     action(parts.piece('Barge'), 'stage', 'Playhouse')
     const audio = theatreSound()
+    yield
     const machine = rig(parts, world, audio.play)
     action(parts.piece('Apron'), 'stage', 'Footlights')
     action(parts.piece('Playhouse'), 'loft', 'Fly gallery')
@@ -56,22 +57,34 @@ export function makeIsland(create: Awaited<ReturnType<typeof fetchModels>>): Bui
     const press = action(parts.piece('Press', kiosk), 'press', 'Ticket press')
     const punch = press.getObjectByName('PressHead')!
     const stamp = new Pivot(0, 12, 84, 0.146, 0)
+    yield
     const room = musicRoom(parts, (f) => audio.play('keys', f))
+    yield
     const crowd = audience(parts)
+    yield
     const garden = banks(root)
+    yield
     const flags = silk(root)
     let gust = 0
     action(parts.piece('Rigging'), 'wind', 'Capstan and mast')
     action(parts.piece('Gallery'), 'loft', 'Tackle')
+    yield
     const drapes = curtains(root)
+    yield
     const cast = company(parts)
+    yield
     const desk = readerDesk(parts)
     const reader = new Reader()
     const show = new ShowClock()
+    yield
     garlands(root)
+    yield
     const pads = lilies(root, world.lake)
+    yield
     const paper = petals(root, world.lake)
+    yield
     const light = illumination(root)
+    yield
     const guide = focusGuide(root, views)
     const guard = cameraClearance()
     indexPicking(root)

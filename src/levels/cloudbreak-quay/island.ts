@@ -20,7 +20,7 @@ import asset from '../../assets/cloudbreak-quay/cloud.glb?url'
 
 export const load = prepare(asset, makeIsland)
 export function makeIsland(create: Library) {
-  return chapter(create, (v) => {
+  return chapter(create, function* (v) {
     const { world } = v,
       { root } = world,
       { piece } = v.parts
@@ -44,6 +44,7 @@ export function makeIsland(create: Library) {
       bed: [514, 1022, 217],
       seed: 537,
     })
+    yield
     sky(root, {
       seed: 251,
       disk: [-1.031, 0.386, -1, 0.047],
@@ -54,7 +55,9 @@ export function makeIsland(create: Library) {
       stars: 0.021,
       clouds: 0.719,
     })
+    yield
     const inn = hostel(v, audio)
+    yield
     const flight = journey(v, rules, duration, (a, b) => {
       if (a.flights.length !== b.flights.length) audio.play('chime', 587)
     })
@@ -144,6 +147,7 @@ export function makeIsland(create: Library) {
       })
       return { body, head, limbs }
     })
+    yield
     const meadow = mountains(v, mountain, audio),
       guard = safeLens()
     let prop = 0,

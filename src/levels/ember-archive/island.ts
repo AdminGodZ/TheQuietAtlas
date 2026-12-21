@@ -19,7 +19,7 @@ export const load = prepare(asset, makeIsland, (m) => {
   if (m.name === 'Scales') m.envMapIntensity = 1.084
 })
 export function makeIsland(create: Library) {
-  return chapter(create, (v) => {
+  return chapter(create, function* (v) {
     const { root } = v.world
     const audio = music({
       bars: [
@@ -41,6 +41,7 @@ export function makeIsland(create: Library) {
       location: [-3.145, 3.241, 6.147],
       bed: [437, 816, 171],
     })
+    yield
     sky(root, {
       seed: 681,
       disk: [-1.296, 0.271, -1, 0.046],
@@ -51,16 +52,25 @@ export function makeIsland(create: Library) {
       stars: 0.177,
       clouds: 0.836,
     })
+    yield
     const works = foundry(v, audio)
+    yield
     const dragon = guardian(v, audio)
+    yield
     const trams = haul(v, audio, works)
+    yield
     const low = hatchery(v, audio)
+    yield
     const vault = gallery(v, audio)
+    yield
     const atelier = artisan(v, audio)
+    yield
     const steam = waterline(v)
+    yield
     const heat = worksGlass(v, dragon)
     const stone = action(v.parts.piece('Mountain'), 'ledge', 'Cliff path')
     action(v.parts.piece('Revetment'), 'archive', 'Vault')
+    yield
     const banks = grove(v, audio, stone)
     return [
       {

@@ -17,7 +17,7 @@ import asset from '../../assets/last-meridian/meridian.glb?url'
 
 export const load = prepare(asset, makeIsland)
 export function makeIsland(create: Library) {
-  return chapter(create, (v) => {
+  return chapter(create, function* (v) {
     const { world } = v
     const audio = music({
       bars: [
@@ -39,12 +39,19 @@ export function makeIsland(create: Library) {
       bed: [411, 1124, 197],
       seed: 731,
     })
+    yield
     const show = solstice(world.root)
+    yield
     const watch = mechanism(v)
+    yield
     const lightOfDay = twilight(v)
+    yield
     const air = firmament(v)
+    yield
     const works = guild(v, audio)
+    yield
     const threads = starlight(world.root)
+    yield
     const guard = keepOutside([
       dome(...(city.dial as [number, number, number]), 2.674),
       ...city.stations.map(([x, y, z]) => dome(x!, y! - 2.861, z!, 1.873)),

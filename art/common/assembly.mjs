@@ -30,7 +30,7 @@ export async function assemble(level, model, visit, still = true, checkpoint) {
       },
       release() {},
     }))
-    const stage = build({
+    const plan = build({
       root,
       lake: new WaveField(),
       camera: new T.Vector3(8, 10, 25),
@@ -48,6 +48,10 @@ export async function assemble(level, model, visit, still = true, checkpoint) {
           throw new Error('An ambient preview attempted to change the puzzle')
         }),
     })
+    // Builders pause between their larger parts. Run them straight through.
+    let step = plan.next()
+    while (!step.done) step = plan.next()
+    const stage = step.value
     try {
       stage.open('')
       stage.animate(0, 0)

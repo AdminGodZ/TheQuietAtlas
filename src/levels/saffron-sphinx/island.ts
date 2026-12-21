@@ -11,7 +11,7 @@ import asset from '../../assets/saffron-sphinx/sphinx.glb?url'
 
 export const load = prepare(asset, makeIsland)
 export function makeIsland(create: Library) {
-  return chapter(create, (v) => {
+  return chapter(create, function* (v) {
     const { piece } = v.parts,
       { root } = v.world
     const audio = music({
@@ -34,6 +34,7 @@ export function makeIsland(create: Library) {
       bed: [347, 1871, 653],
       seed: 261,
     })
+    yield
     sky(root, {
       seed: 613,
       shore: 14.19,
@@ -50,8 +51,11 @@ export function makeIsland(create: Library) {
     action(piece('Nemes'), 'roof', 'Nemes')
     action(piece('Crown'), 'roof', 'Solar crown')
     action(piece('Mantle'), 'pass', 'Royal mantle')
+    yield
     const game = pilgrimage(v, audio)
+    yield
     const shore = sunset(v, audio)
+    yield
     const guard = keepOutside([
       dome(-0.13, 11.22, 0, 3.408),
       volume(0, 5.053, 0, 5.989, 8.037, 5.751),

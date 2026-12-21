@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useReturn } from '../game/useReturn'
 import MapDetails from '../components/MapDetails.vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -10,10 +10,12 @@ import Medallion from '../components/Medallion.vue'
 import RankLine from '../components/RankLine.vue'
 import RankMask from '../components/RankMask.vue'
 import { award } from '../game/honours'
+import type { Level } from '../game/types'
 import Icon from '../components/Icon.vue'
 import Plate from '../components/Plate.vue'
 import Engraving from '../components/Engraving.vue'
 import WorldViewport from '../components/WorldViewport.vue'
+import { preview, fetchPreviews, stopFetching } from '../components/previews'
 
 const route = useRoute(),
   router = useRouter()
@@ -36,6 +38,7 @@ function focusSelection() {
   rows.value?.querySelector<HTMLElement>('[aria-current="true"]')?.focus({ preventScroll: true })
 }
 onMounted(focusSelection)
+onBeforeUnmount(stopFetching)
 watch(selected, () => nextTick(focusSelection))
 function choose(id: string) {
   if (id === selected.value.id) {
@@ -45,6 +48,10 @@ function choose(id: string) {
   }
   sound.note(392)
   void router.replace({ name: 'atlas', params: { id } })
+}
+// Pointing at a level is a good sign that it is wanted next.
+function anticipate(level: Level) {
+  if (level.id !== selected.value.id) level.load().catch(() => {})
 }
 function move(index: number) {
   const next = levels[(index + levels.length) % levels.length]!
@@ -166,6 +173,7 @@ function step(e: KeyboardEvent) {
               :aria-current="level.id === selected.id"
               :tabindex="level.id === selected.id ? 0 : -1"
               @click="choose(level.id)"
+              @pointerenter="anticipate(level)"
               :class="{ current: level.id === selected.id }"
             >
               <span class="seal">{{ numberOf(level) }}</span>
@@ -207,7 +215,12 @@ function step(e: KeyboardEvent) {
         <div class="page recto">
           <div class="preview">
             <MapDetails />
-            <WorldViewport :world="selected" view="atlas" />
+            <WorldViewport
+              :world="selected"
+              view="atlas"
+              :preview="preview(selected.id)"
+              @ready="fetchPreviews(selectedIndex)"
+            />
             <button
               v-if="profile.entries[selected.id]?.completed"
               class="stamp"

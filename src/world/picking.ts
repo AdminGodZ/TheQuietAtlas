@@ -3,6 +3,7 @@ import * as T from 'three'
 // Craft batches hundreds of neighboring parts into a single indexed mesh.
 // Keep the rendering batch intact and bound short spans of its index buffer
 // for pointer queries. Three.js still tests the actual triangles and sides.
+// The spans are measured when a ray first reaches a mesh. The atlas never casts one.
 export function indexPicking(root: T.Object3D) {
   const a = new T.Vector3(),
     inverse = new T.Matrix4(),
@@ -24,18 +25,21 @@ export function indexPicking(root: T.Object3D) {
       source.morphAttributes.position
     )
       return
-    source.computeBoundingBox()
     if (idx.count < span * 2) return
 
-    const positions = source.getAttribute('position')
-    const boxes: T.Box3[] = []
-    for (let first = 0; first < idx.count; first += span) {
-      const bounds = new T.Box3()
-      const end = Math.min(first + span, idx.count)
-      for (let k = first; k < end; k++) {
-        bounds.expandByPoint(a.fromBufferAttribute(positions, idx.getX(k)))
+    let boxes: T.Box3[] | undefined
+    function measure() {
+      const positions = source.getAttribute('position')
+      const list: T.Box3[] = []
+      for (let first = 0; first < idx!.count; first += span) {
+        const bounds = new T.Box3()
+        const end = Math.min(first + span, idx!.count)
+        for (let k = first; k < end; k++) {
+          bounds.expandByPoint(a.fromBufferAttribute(positions, idx!.getX(k)))
+        }
+        list.push(bounds)
       }
-      boxes.push(bounds)
+      return list
     }
 
     // The query mesh never enters the scene. Its draw range is private but
@@ -43,13 +47,17 @@ export function indexPicking(root: T.Object3D) {
     const part = new T.BufferGeometry()
     part.setIndex(idx)
     part.attributes = source.attributes
-    source.computeBoundingSphere()
-    part.boundingSphere = source.boundingSphere
     const query = new T.Mesh(part, node.material)
     query.matrixWorld = node.matrixWorld
     node.raycast = (ray, hits) => {
       local.copy(ray.ray).applyMatrix4(inverse.copy(node.matrixWorld).invert())
+      if (!source.boundingBox) source.computeBoundingBox()
       if (!local.intersectsBox(source.boundingBox!)) return
+      boxes ??= measure()
+      if (!part.boundingSphere) {
+        if (!source.boundingSphere) source.computeBoundingSphere()
+        part.boundingSphere = source.boundingSphere
+      }
       const start = hits.length
       for (let i = 0; i < boxes.length; i++) {
         if (!local.intersectsBox(boxes[i]!)) continue

@@ -14,7 +14,7 @@ import { opening, views, light, tour, orbit } from './tour'
 import asset from '../../assets/diamond-phoenix/phoenix.glb?url'
 export const load = prepare(asset, makeIsland, sparkle)
 export function makeIsland(create: Library) {
-  return chapter(create, (v) => {
+  return chapter(create, function* (v) {
     const song = music({
       bars: [
         [37, 68, 72, 78, 0],
@@ -35,12 +35,18 @@ export function makeIsland(create: Library) {
       bed: [173, 361, 817],
       seed: 219,
     })
+    yield
     const fire = firebird(v),
       flock = roost(v, song)
+    yield
     bevels(fire.bird)
+    yield
     const lightshow = stars(fire)
+    yield
     const court = sanctuary(v, song)
+    yield
     const night = midnight(v)
+    yield
     const keep = keepOutside([
       volume(0, 2.469, -6.427, 31, 4.84, 8.993),
       dome(0, 39.129, -3.417, 3.371),

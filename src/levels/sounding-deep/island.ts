@@ -19,7 +19,7 @@ export const load = prepare(asset, makeIsland, (m) => {
   if (m.name === 'Nacre') m.envMapIntensity = 1.39
 })
 export function makeIsland(create: Library) {
-  return chapter(create, (v) => {
+  return chapter(create, function* (v) {
     const { root } = v.world
     const audio = music({
       bars: [
@@ -41,6 +41,7 @@ export function makeIsland(create: Library) {
       bed: [594, 1261, 193],
       seed: 2317,
     })
+    yield
     const polar = sky(root, {
       seed: 347,
       disk: [-0.826, 0.223, -1, 0.039],
@@ -54,13 +55,20 @@ export function makeIsland(create: Library) {
     })
     const { piece } = v.parts
     for (const k of ['Nacre', 'Bands', 'Porthole']) action(piece(k), 'choir', 'Nautilus')
+    yield
     const port = harbourfront(v, audio)
+    yield
     const colony = birds(v, audio)
     const path = action(piece('Causeway'), 'tide', 'Cliff path')
+    yield
     const room = survey(v, audio)
+    yield
     const lyre = rehearsal(v, audio)
+    yield
     const organ = pipes(v, audio)
+    yield
     const weather = shower(root)
+    yield
     const shore = coast(v, audio)
     lamp(root, [-3.327, 8.769, 3.117], 0xffb96b, 8.936, 7.713)
     return [

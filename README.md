@@ -171,6 +171,13 @@ Open `#/atlas/sunken-crown` for the fourth page. Each of the three islands has s
 
 Each optional art command accepts `-- --source "/path/to/island.blend"` to export an editable studio pose with packed assets. The browser adds animation, light effects and sound. The badge definitions live in `src/game/honours.json`. Run `npm run art:badges` to redraw the SVG medals from the scripts in `art/badges/`.
 
+The atlas shows a photograph of an island as soon as you pick it. The live miniature takes its place once its shaders and textures are ready. The photographs in `src/assets/previews` are taken from the live atlas, so they match it exactly. Take them again after changing an island, its opening camera or the finish:
+
+```sh
+npm run art:previews
+npm run art:previews -- still-water sunken-crown
+```
+
 ## Add an island
 
 Start with something the player can change in the world. Give that action a visible consequence the player can investigate. Vary where the first clue appears, how the player experiments and where the result becomes visible.
@@ -180,7 +187,8 @@ Try turning the island halfway around from the starting view. If that reveals an
 1. Add its rules and Three.js builder under `src/levels/<id>/`. See `src/levels/still-water/` and the contracts in `src/game/types.ts`. Keep the saved state compact and validate it before use.
 2. Register a stable ID, title, validation and keyboard controls in `src/game/atlas.ts`. Load the builder with a dynamic import. Catalogue order sets the displayed level number. Saves and URLs use the ID.
 3. Add the badge name and rank to `src/game/honours.json`. Draw its medal in `art/badges/<id>.mjs`, after the look of the map, and run `npm run art:badges -- <id>`.
-4. Call `world.checkpoint` on puzzle changes. The preview uses the same model, disables puzzle actions and hides the puzzle reflections. The stage owns the camera, input, animation loop and WebGL resources.
+4. Call `world.checkpoint` on puzzle changes. The preview uses the same model, disables puzzle actions and hides the puzzle reflections. The stage owns the camera, input, animation loop and WebGL resources. Write the builder as a generator and `yield` between its larger parts, so the page stays responsive while it builds.
+5. Run `npm run art:previews -- <id>` to photograph the island for the atlas.
 
 The paintings in `src/art/` are concept references. The observatory and all 17 islands are rendered in real time. The simulation uses fixed 120 Hz steps. The islands combine Rapier rigid bodies, analytic motion and constrained animation according to the interaction.
 

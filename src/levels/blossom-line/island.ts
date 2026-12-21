@@ -37,30 +37,43 @@ export function load() {
     }))
 }
 export function makeIsland(create: Awaited<ReturnType<typeof fetchModels>>): Builder {
-  return (world) => {
+  return function* (world) {
     const parts = create(world.root)
     const { root, sound } = world
     const audio = soundField()
+    yield
     const horizon = mountains(root)
+    yield
     const canal = river(parts, world)
+    yield
     const bridge = viaduct(root)
+    yield
     const tram = carriage(root, parts)
+    yield
     const house = station(root, parts),
       props = furniture(parts)
+    yield
     const water = stream(root),
       lift = rigging(root, parts),
       model = new Carriers()
+    yield
     const wire = overhead(root)
     const outlet = spillway(root)
+    yield
     const trees = orchard(root)
+    yield
     const garden = undergrowth(root)
+    yield
     wildflowers(root, tram.roof, house.roof)
+    yield
     const animals = family(root, tram.roof, parts)
+    yield
     const fauna = butterflies(root)
     const petals = spring(root)
     root.traverse((o) => {
       if (o instanceof Mesh && o.material.name === 'Glass') o.castShadow = false
     })
+    yield
     const guard = cameraClearance()
     const guide = focusGuide(root, shots)
     indexPicking(root)
