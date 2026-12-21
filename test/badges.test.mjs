@@ -16,7 +16,7 @@ const names = [
   'Insane',
   'Nightmare',
   'Hell',
-  'Near Impossible',
+  'Godlike',
   'Impossible',
 ]
 const ids = Object.keys(atlas.badges)

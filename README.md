@@ -43,7 +43,7 @@ Progress belongs to the current browser and origin. Completing a level keeps its
 
 ## Difficulty and badges
 
-The atlas shows a rank mask, its name and a row of ten claws beneath the selected miniature. More lit claws mean a harder puzzle, and the masks grow less friendly with every rank. The ranks run from Easy through Normal, Hard, Very Hard, Extreme, Insane, Nightmare, Hell and Near Impossible to Impossible. Every puzzle can be solved.
+The atlas shows a rank mask, its name and a row of ten claws beneath the selected miniature. More lit claws mean a harder puzzle, and the masks grow less friendly with every rank. The ranks run from Easy through Normal, Hard, Very Hard, Extreme, Insane, Nightmare, Hell and Godlike to Impossible. Every puzzle can be solved.
 
 Open **Badges** on the title screen or in the atlas to inspect the individual designs. The **Difficulty ranks** tab shows all ten masks and the levels at each rank. Select a medal and choose **View in atlas** to open its page. Use the left and right arrow keys to browse, Home and End to jump, and Escape to close.
 
@@ -168,7 +168,7 @@ Open `#/atlas/sunken-crown` for the fourth page. Each of the three islands has s
 | Level | Island | Rank | Badge | Route ID | Optional model build |
 | --- | --- | --- | --- | --- | --- |
 | 15 | The Sunken Crown | Hell | Sovereign of the Abyss | `sunken-crown` | `npm run art:coral` |
-| 16 | The Verdant Rift | Near Impossible | The Emerald Oath | `verdant-rift` | `npm run art:rift` |
+| 16 | The Verdant Rift | Godlike | The Emerald Oath | `verdant-rift` | `npm run art:rift` |
 | 17 | The Diamond Phoenix | Impossible | Wings of Eternity | `diamond-phoenix` | `npm run art:phoenix` |
 
 Each optional art command accepts `-- --source "/path/to/island.blend"` to export an editable studio pose with packed assets. The browser adds animation, light effects and sound. The badge definitions live in `src/game/honours.json`. Run `npm run art:badges` to regenerate the SVG medals from the drawings in `art/badges/`.
