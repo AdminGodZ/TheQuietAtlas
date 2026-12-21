@@ -1,3 +1,4 @@
+import * as coral from '../levels/sunken-crown/rules'
 import * as meridian from '../levels/last-meridian/rules'
 import * as fjord from '../levels/ivory-fjord/rules'
 import * as sphinx from '../levels/saffron-sphinx/rules'
@@ -256,13 +257,31 @@ export const levels: readonly Level[] = [
     ],
     load: async () => (await import('../levels/last-meridian/island')).load(),
   },
+  {
+    id: 'sunken-crown',
+    name: 'The Sunken Crown',
+    valid: coral.valid,
+    solved: coral.solved,
+    controls: coral.controls,
+    views: [
+      { id: 'reef', label: 'Coral garden' },
+      { id: 'grotto', label: 'Octopus den' },
+      { id: 'trench', label: 'The trench' },
+      { id: 'ruin', label: 'Sapphire ruins' },
+      { id: 'pearl', label: 'Pearl beds' },
+      { id: 'vent', label: 'Chimneys' },
+      { id: 'bell', label: 'Diving bell' },
+    ],
+    load: async () => (await import('../levels/sunken-crown/island')).load(),
+  },
 ]
 
 // Chapter boundaries are independent of how many entries fit on a screen.
 export const chapters = [
   { numeral: 'I', title: 'Familiar Shores', levels: levels.slice(0, 4) },
   { numeral: 'II', title: 'The Curious Isles', levels: levels.slice(4, 9) },
-  { numeral: 'III', title: 'Beyond the Horizon', levels: levels.slice(9) },
+  { numeral: 'III', title: 'Beyond the Horizon', levels: levels.slice(9, 14) },
+  { numeral: 'IV', title: 'The Uncharted', levels: levels.slice(14) },
 ]
 export { difficulty } from './honours'
 export function findLevel(id: unknown) {

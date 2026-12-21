@@ -25,7 +25,7 @@ export function controls(
     move: (hit: Hit, dx: number, dy: number) => boolean
     invalidate: () => void
     center: () => void
-    release: () => void
+    release: (over?: () => Hit | undefined) => void
     constrainCamera: (eye: T.Vector3, target: T.Vector3) => void
     dragNormal: (key: string) => T.Vector3 | undefined
   },
@@ -318,7 +318,9 @@ export function controls(
       touched(hold)
       if (previous !== detail) lastViewClick = { x: e.clientX, y: e.clientY, time: e.timeStamp }
     }
-    release()
+    // Only resolve a drop when the island requests one. An interrupted
+    // drag or a pinch only releases its grip.
+    release(dragged && hold && pointers.size === 1 ? () => pick(e) : undefined)
     hold = undefined
     pointers.delete(e.pointerId)
     canvas.style.cursor = 'grab'

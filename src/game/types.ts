@@ -60,6 +60,7 @@ export interface Island {
   backgroundLevel?: number
   waterSound?: (point: Vector3) => void
   ownWeather?: boolean
+  submerged?: boolean
   dragNormal?: (key: string) => Vector3
   constrainCamera?: (eye: Vector3, target: Vector3) => void
   overview?: () => void
@@ -70,7 +71,7 @@ export interface Island {
   animate: (time: number, dt: number) => void
   hit: (key: string, point: Vector3) => void
   drag: (hit: Hit, dx: number, dy: number) => boolean
-  release?: () => void
+  release?: (over?: () => Hit | undefined) => void
   focus?: (key: string, visible: boolean) => void
 }
 

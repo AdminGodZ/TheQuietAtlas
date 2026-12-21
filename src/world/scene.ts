@@ -318,7 +318,7 @@ export function makeStage(sound: Soundscape) {
     move: drag,
     invalidate: request,
     center,
-    release: () => island?.release?.(),
+    release: (over) => island?.release?.(over),
     constrainCamera: (eye, pivot) => island?.constrainCamera?.(eye, pivot),
     dragNormal: (key) => island?.dragNormal?.(key),
   })
@@ -397,7 +397,7 @@ export function makeStage(sound: Soundscape) {
       layer.current()
       if (dirtyShadow) renderer.shadowMap.needsUpdate = true
     }
-    water.draw(camera, view.target, t, mirror, miniature)
+    water.draw(camera, view.target, t, mirror, miniature, island.submerged)
     grade.end()
     changed = false
     dirtyShadow = false

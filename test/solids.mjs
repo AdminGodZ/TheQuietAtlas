@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
-import { Box3, Line3, Matrix4 } from 'three'
+import { Box3, BufferGeometry, Float32BufferAttribute, Line3, Matrix4, Vector3 } from 'three'
 import { MeshBVH } from 'three-mesh-bvh'
-export function clearance(root, groups, { include = () => true } = {}) {
+export function clearance(root, groups, { include = () => true, deform = false } = {}) {
   const moving = new Set(groups)
   const who = (node) => {
     for (let n = node; n; n = n.parent) if (moving.has(n.name)) return n
@@ -23,15 +23,34 @@ export function clearance(root, groups, { include = () => true } = {}) {
       !m.material.colorWrite
     )
       return
-    const g = m.geometry
+    // A skinned buffer contains the bind pose, not the moving surface.
+    // Keep a private collision mesh when probing the deformed character.
+    let g = m.geometry
+    if (deform && m.isSkinnedMesh) {
+      g = new BufferGeometry()
+      g.setIndex(m.geometry.index)
+      g.setAttribute(
+        'position',
+        new Float32BufferAttribute(new Float32Array(m.geometry.attributes.position.count * 3), 3),
+      )
+    }
     if (!g.boundingBox) g.computeBoundingBox()
     parts.push({ m, g, body: who(m), bounds: new Box3(), version: g.attributes.position.version })
   })
   const mobile = parts.filter((p) => p.body)
   assert.deepEqual(new Set(mobile.map((p) => p.body.name)), moving)
+  const vertex = new Vector3()
   return () => {
     root.updateMatrixWorld(true)
     for (const p of parts) {
+      if (deform && p.m.isSkinnedMesh) {
+        const pos = p.g.attributes.position
+        for (let i = 0; i < pos.count; i++) {
+          p.m.getVertexPosition(i, vertex)
+          pos.setXYZ(i, vertex.x, vertex.y, vertex.z)
+        }
+        pos.needsUpdate = true
+      }
       if (p.version !== p.g.attributes.position.version) {
         p.version = p.g.attributes.position.version
         p.g.computeBoundingBox()

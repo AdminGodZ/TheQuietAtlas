@@ -19,6 +19,7 @@ interface Settings {
   indoor?: readonly string[]
   reveal?: number
   duration?: number
+  submerged?: boolean
 }
 export interface Visit {
   readonly world: WorldContext
@@ -140,6 +141,7 @@ export function chapter(library: Library, make: (v: Visit) => [Settings, Perform
       framing: s.opening,
       probe: s.probe,
       ownWeather: true,
+      submerged: s.submerged,
       maxDelta: 0.25,
       cutaway,
       orbit: s.orbit,

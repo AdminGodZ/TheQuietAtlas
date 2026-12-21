@@ -432,7 +432,14 @@ export function lake(scene: T.Scene, renderer: T.WebGLRenderer, software = false
       time: number,
       reflect: boolean,
       miniature: boolean,
+      submerged = false,
     ) {
+      surface.visible = !submerged
+      // An underwater world supplies its own seabed and overhead surface.
+      if (submerged) {
+        renderer.render(scene,camera)
+        return
+      }
       // The book uses height above sea level to cut out each island.
       // Keep its water flat so crests cannot show through the paper.
       // Reflections and surface shading still move inside the shoreline.
