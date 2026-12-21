@@ -20,6 +20,8 @@ interface Settings {
   reveal?: number
   duration?: number
   submerged?: boolean
+  ownHorizon?: boolean
+  optics?: Island['optics']
 }
 export interface Visit {
   readonly world: WorldContext
@@ -141,7 +143,11 @@ export function chapter(library: Library, make: (v: Visit) => [Settings, Perform
       framing: s.opening,
       probe: s.probe,
       ownWeather: true,
-      submerged: s.submerged,
+      get submerged() {
+        return s.submerged
+      },
+      ownHorizon: s.ownHorizon,
+      optics: s.optics,
       maxDelta: 0.25,
       cutaway,
       orbit: s.orbit,

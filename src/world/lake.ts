@@ -25,7 +25,7 @@ float noise(vec2 p) {
 }
 `
 
-function mountains(scene: T.Scene) {
+function mountains(scene: T.Group) {
   const rand = sequence(34171)
   for (let j = 0; j < 4; j++) {
     const pos: number[] = [],
@@ -322,7 +322,9 @@ void main(){
 
 export function lake(scene: T.Scene, renderer: T.WebGLRenderer, software = false) {
   const animated = () => animatedWater.value !== 0
-  mountains(scene)
+  const horizon = new T.Group()
+  scene.add(horizon)
+  mountains(horizon)
   const buffer = new T.WebGLRenderTarget(640, 400)
   const mirror = new T.PerspectiveCamera()
   const matrix = new T.Matrix4()
@@ -409,6 +411,7 @@ export function lake(scene: T.Scene, renderer: T.WebGLRenderer, software = false
   surface.rotation.x = -Math.PI / 2
   scene.add(surface)
   return {
+    horizon,
     field,
     dispose() {
       buffer.dispose()
@@ -437,7 +440,7 @@ export function lake(scene: T.Scene, renderer: T.WebGLRenderer, software = false
       surface.visible = !submerged
       // An underwater world supplies its own seabed and overhead surface.
       if (submerged) {
-        renderer.render(scene,camera)
+        renderer.render(scene, camera)
         return
       }
       // The book uses height above sea level to cut out each island.

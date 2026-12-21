@@ -1,3 +1,4 @@
+import * as phoenix from '../levels/diamond-phoenix/rules'
 import * as rift from '../levels/verdant-rift/rules'
 import * as coral from '../levels/sunken-crown/rules'
 import * as meridian from '../levels/last-meridian/rules'
@@ -291,6 +292,23 @@ export const levels: readonly Level[] = [
       { id: 'chapel', label: 'Sanctuary' },
     ],
     load: async () => (await import('../levels/verdant-rift/island')).load(),
+  },
+  {
+    id: 'diamond-phoenix',
+    name: 'The Diamond Phoenix',
+    valid: phoenix.valid,
+    solved: phoenix.solved,
+    controls: phoenix.controls,
+    views: [
+      { id: 'peak', label: 'Phoenix in flight' },
+      { id: 'wings', label: 'Raised wings' },
+      { id: 'aerie', label: 'The eyrie' },
+      { id: 'falls', label: 'Opal falls' },
+      { id: 'crown', label: 'The crest' },
+      { id: 'shrine', label: 'Inner shrine' },
+      { id: 'cradle', label: 'Crystal cradle' },
+    ],
+    load: async () => (await import('../levels/diamond-phoenix/island')).load(),
   },
 ]
 

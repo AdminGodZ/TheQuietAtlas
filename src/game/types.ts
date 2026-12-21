@@ -61,6 +61,8 @@ export interface Island {
   waterSound?: (point: Vector3) => void
   ownWeather?: boolean
   submerged?: boolean
+  ownHorizon?: boolean
+  optics?: { bloom: number; defocus: number; haze: number }
   dragNormal?: (key: string) => Vector3
   constrainCamera?: (eye: Vector3, target: Vector3) => void
   overview?: () => void

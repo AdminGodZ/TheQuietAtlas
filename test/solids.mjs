@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict'
 import { Box3, BufferGeometry, Float32BufferAttribute, Line3, Matrix4, Vector3 } from 'three'
 import { MeshBVH } from 'three-mesh-bvh'
-export function clearance(root, groups, { include = () => true, deform = false } = {}) {
+export function clearance(
+  root,
+  groups,
+  { include = () => true, deform = false, dynamic = false } = {},
+) {
   const moving = new Set(groups)
   const who = (node) => {
     for (let n = node; n; n = n.parent) if (moving.has(n.name)) return n
@@ -14,12 +18,19 @@ export function clearance(root, groups, { include = () => true, deform = false }
     return cast.get(geometry)
   }
   const parts = []
-  root.traverseVisible((m) => {
+  // A visitor can appear at an initially empty perch during the test.
+  // Keep its mesh in the index, but test only visible poses each frame.
+  const visit = dynamic ? 'traverse' : 'traverseVisible'
+  const present = (m) => {
+    for (let node = m; node; node = node.parent) if (!node.visible) return false
+    return true
+  }
+  root[visit]((m) => {
     if (
       !include(m) ||
       !m.isMesh ||
       m.isInstancedMesh ||
-      m.material.isShaderMaterial ||
+      (m.material.isShaderMaterial && !m.userData.studioWater) ||
       !m.material.colorWrite
     )
       return
@@ -43,6 +54,10 @@ export function clearance(root, groups, { include = () => true, deform = false }
   return () => {
     root.updateMatrixWorld(true)
     for (const p of parts) {
+      if (dynamic && !present(p.m)) {
+        p.bounds.makeEmpty()
+        continue
+      }
       if (deform && p.m.isSkinnedMesh) {
         const pos = p.g.attributes.position
         for (let i = 0; i < pos.count; i++) {

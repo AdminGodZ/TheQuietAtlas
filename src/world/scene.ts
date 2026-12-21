@@ -24,7 +24,12 @@ const shared = new Set<T.Material>(Object.values(mat))
 function release(root: T.Object3D) {
   root.traverse((node) => {
     if (node instanceof T.InstancedMesh) node.dispose()
-    if (node instanceof T.Mesh || node instanceof T.Points || node instanceof T.Sprite) {
+    if (
+      node instanceof T.Mesh ||
+      node instanceof T.Points ||
+      node instanceof T.Line ||
+      node instanceof T.Sprite
+    ) {
       if (!(node instanceof T.Sprite)) node.geometry.dispose()
       const surfaces: T.Material[] = Array.isArray(node.material) ? node.material : [node.material]
       for (const m of surfaces) if (!shared.has(m)) m.dispose()
@@ -389,7 +394,12 @@ export function makeStage(sound: Soundscape) {
     if (cruising ? !mirror : dirtyShadow) renderer.shadowMap.needsUpdate = true
     if (mirror) prevMirror = t
     const miniature = mode === 'atlas'
-    grade.begin(camera.position.distanceTo(view.target), miniature, island.framing?.width)
+    grade.begin(
+      camera.position.distanceTo(view.target),
+      miniature,
+      island.framing?.width,
+      island.optics,
+    )
     const layer = island.cutaway
     if (layer?.weight) {
       layer.previous()
@@ -446,6 +456,7 @@ export function makeStage(sound: Soundscape) {
       if (mode === 'play') sound.environment(island!.ambience, island!.backgroundLevel)
       else sound.environment()
       island!.open(mode === 'play' ? state : '')
+      water.horizon.visible = !island!.ownHorizon
       water.setReflections(mode === 'play' ? island!.reflections : undefined)
       canvas.setAttribute(
         'aria-label',

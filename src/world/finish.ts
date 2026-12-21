@@ -1,4 +1,5 @@
 import * as T from 'three'
+import type { Island } from '../game/types'
 import {
   noiseMap,
   animatedWater,
@@ -177,6 +178,7 @@ uniform sampler2D image,light,weatherNoise,exterior,bloom,defocus;
 uniform float exteriorWeight;
 uniform bool miniature;
 uniform float footprint;
+uniform vec3 optics;
 uniform float afternoon,twilight,polarLight,autumn,sunset,morning,animatedWater,terrain,vibrance;
 uniform vec3 shafts,shade;
 uniform mat4 inverseCamera;
@@ -212,7 +214,7 @@ void main(){
  float field=1.+.612*smoothstep(2.07,2.54,footprint);
  float behind=smoothstep(4.,14.,(z-focus)/field);
  float close=smoothstep(4.7,10.,(focus-z)/field);
- float blur=max(close,behind);
+ float blur=max(close,behind)*optics.y;
  vec2 pixel=1./size;
  float occ=0.;
  vec3 halo=vec3(0.),soft=vec3(0.);
@@ -296,14 +298,14 @@ void main(){
     float scale=clamp(min(size.x,size.y)/1000.,.43,2.25);
     vec3 glow=textureLod(bloom,coord,max(0.,log2(2.29*scale))).rgb*.094+gather(bloom,11.8*scale)*.125
              +gather(bloom,29.4*scale)*.194+gather(bloom,68.2*scale)*.219;
-    color+=glow*mix(vec3(1.,.93,.808),vec3(1.208,.898,.674),twilight)*mix(.36,.769,smoothstep(5.,22.,focus));
+    color+=optics.x*glow*mix(vec3(1.,.93,.808),vec3(1.208,.898,.674),twilight)*mix(.36,.769,smoothstep(5.,22.,focus));
  }else color+=halo*(.009-.0021*afternoon);
  vec2 off=coord-.5;
  color*=1.0-1.1*dot(off,off);
  vec3 mist=(texture2D(light,coord).rgb*2.+texture2D(light,coord+pixel*1.6).rgb+
    texture2D(light,coord-pixel*1.6).rgb+texture2D(light,coord+pixel*vec2(-1.6,1.6)).rgb+
    texture2D(light,coord+pixel*vec2(1.6,-1.6)).rgb)/6.;
- color+=mist*(1.0-dot(off,off));
+ color+=mist*optics.z*(1.0-dot(off,off));
  if(autumn>.5){
    float low=1.-smoothstep(.019,.198,dot(color,vec3(.21,.72,.07)));
    color*=mix(vec3(1.014,1.,.969),vec3(.909,1.,1.042),low);
@@ -398,6 +400,7 @@ export function finish(
     focus: { value: 20 },
     miniature: { value: false },
     footprint: { value: 1 },
+    optics: { value: new T.Vector3(1, 1, 1) },
   }
   const flat = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1)
   function pass(fragmentShader: string) {
@@ -441,7 +444,8 @@ export function finish(
       renderer.render(scene, camera)
       renderer.setRenderTarget(target)
     },
-    begin(range: number, preview: boolean, width?: number) {
+    begin(range: number, preview: boolean, width?: number, optics?: Island['optics']) {
+      uniforms.optics.value.set(optics?.bloom ?? 1, optics?.defocus ?? 1, optics?.haze ?? 1)
       uniforms.exteriorWeight.value = 0
       uniforms.footprint.value = width ? width / 17.5 : 1
       uniforms.miniature.value = preview
