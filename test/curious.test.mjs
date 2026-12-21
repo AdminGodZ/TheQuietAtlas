@@ -8,6 +8,7 @@ import * as deep from '../src/levels/sounding-deep/rules.ts'
 import * as ember from '../src/levels/ember-archive/rules.ts'
 
 const second = ['porcelain-spring', 'mooncap-hollow', 'sunloom', 'sounding-deep', 'ember-archive']
+const third = ['cloudbreak-quay', 'rain-bell', 'saffron-sphinx', 'ivory-fjord', 'last-meridian']
 const progress = (state) => ({ state, completed: false })
 const done = { state: '', completed: true }
 const start = hollow.initial()
@@ -164,7 +165,14 @@ test('A new island link in a tab with an atlas history returns to that island', 
 })
 
 test('Wave crests never print a ring on the atlas page', async (t) => {
-  const islands = ['still-water', 'blossom-line', 'winter-quarters', 'velvet-tide', ...second]
+  const islands = [
+    'still-water',
+    'blossom-line',
+    'winter-quarters',
+    'velvet-tide',
+    ...second,
+    ...third,
+  ]
   const { page, base } = await game(t, islands[0], {
     motion: true,
     viewport: { width: 390, height: 844 },
@@ -181,7 +189,7 @@ test('Wave crests never print a ring on the atlas page', async (t) => {
         h = gl.drawingBufferHeight
       const row = new Uint8Array(w * 4)
       // On a phone, the front of some islands extends down to the margin.
-      // The strip just left of the shoreline is bare paper on all nine.
+      // The strip just left of the shoreline is bare paper on every page.
       const width = Math.floor(w * 0.045),
         height = Math.floor(h * 0.2)
       const strip = new Uint8Array(width * height * 4)

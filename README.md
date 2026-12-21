@@ -1,9 +1,10 @@
 # The Quiet Atlas
 
-A browser puzzle game built with Vue 3, Vue Router, TypeScript, Vite and Three.js. From the observatory, select a level to open the atlas. Drag the miniature to inspect the island, then play. All nine levels are playable independently.
+A browser puzzle game built with Vue 3, Vue Router, TypeScript, Vite and Three.js. From the observatory, select a level to open the atlas. Drag the miniature to inspect the island, then play. All 14 levels are playable independently.
 
 - **Chapter I · Familiar Shores** includes Still Water, The Blossom Line, Winter Quarters and The Velvet Tide.
 - **Chapter II · The Curious Isles** includes The Porcelain Spring, Mooncap Hollow, The Sunloom, The Sounding Deep and The Ember Archive.
+- **Chapter III · Beyond the Horizon** includes Cloudbreak Quay, The Rain Bell, The Saffron Sphinx, The Ivory Fjord and The Last Meridian.
 
 ## Run locally
 
@@ -27,7 +28,7 @@ Publish the **contents of `dist/`** together on a static host. Set the build com
 
 - `#/` opens the title.
 - `#/atlas` opens the atlas. Append an island ID to select a specific page, such as `#/atlas/winter-quarters`.
-- `#/level/<id>` goes straight to an island. The IDs in the first chapter are `still-water`, `blossom-line`, `winter-quarters` and `velvet-tide`. The second chapter starts at `#/level/porcelain-spring`. The table below lists the remaining four IDs.
+- `#/level/<id>` goes straight to an island. The IDs in the first chapter are `still-water`, `blossom-line`, `winter-quarters` and `velvet-tide`. The second chapter starts at `#/level/porcelain-spring`. Chapter III starts at `#/level/cloudbreak-quay`. The tables below list the remaining IDs.
 
 ## Controls and saves
 
@@ -126,6 +127,20 @@ npm run art:ember -- --source "/path/to/The Ember Archive Studio.blend"
 
 The studio files include the assembled resting pose and packed textures. The browser supplies live shaders, sound and motion. Each `layout.json` shares dimensions between Blender, Three.js and the physics code. The chapter's scene lifecycle is in `src/world/isles/stage.ts`. A pending checkpoint lets a reload resume an interrupted finale before the game grants the completion seal.
 
+## Chapter III · Beyond the Horizon
+
+Open `#/atlas/cloudbreak-quay` for the third page. The gold peaks beside a title indicate its difficulty within the chapter. The selected island also has a written grade beneath the miniature. You can visit them in any order. Every island has seven inspection views, an orbit and a scenic tour. Puzzle feedback works with sound off.
+
+| Level | Island | Difficulty | Route ID | Optional model build |
+| --- | --- | --- | --- | --- |
+| 10 | Cloudbreak Quay | Challenging | `cloudbreak-quay` | `npm run art:cloud` |
+| 11 | The Rain Bell | Demanding | `rain-bell` | `npm run art:rain` |
+| 12 | The Saffron Sphinx | Formidable | `saffron-sphinx` | `npm run art:sphinx` |
+| 13 | The Ivory Fjord | Expert | `ivory-fjord` | `npm run art:fjord` |
+| 14 | The Last Meridian | Master | `last-meridian` | `npm run art:meridian` |
+
+The level folders contain the checkpoint logic, scene assembly and camera paths. Each `layout.json` also supplies dimensions for the corresponding Blender scripts. Add `-- --source "/path/to/island.blend"` to any model build above to save the packed studio scene. The web build loads the compressed GLBs on demand and needs no Blender installation.
+
 ## Add an island
 
 Start with something the player can change in the world. Give that action a visible consequence the player can investigate. Vary where the first clue appears, how the player experiments and where the result becomes visible.
@@ -136,7 +151,7 @@ Try turning the island halfway around from the starting view. If that reveals an
 2. Register a stable ID, title, validation and keyboard controls in `src/game/atlas.ts`. Load the builder with a dynamic import. Catalogue order sets the displayed level number. Saves and URLs use the ID.
 3. Call `world.checkpoint` on puzzle changes. The preview uses the same model, disables puzzle actions and hides the puzzle reflections. The stage owns the camera, input, animation loop and WebGL resources.
 
-The paintings in `src/art/` are concept references. The observatory and all nine islands are rendered in real time. Each island uses fixed 120 Hz simulation steps. Each playable island runs its own Rapier simulation using the shared physics module.
+The paintings in `src/art/` are concept references. The observatory and all 14 islands are rendered in real time. The simulation uses fixed 120 Hz steps. The islands combine Rapier rigid bodies, analytic motion and constrained animation according to the interaction.
 
 ## Verification
 

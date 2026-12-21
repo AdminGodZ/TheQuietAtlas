@@ -136,31 +136,31 @@ function step(e: KeyboardEvent) {
               :class="{ current: level.id === selected.id }"
             >
               <span class="seal">{{ numberOf(level) }}</span>
-              <span class="entry"
-                ><span class="name">{{ level.name }}</span
-                ><small>{{ status(level.id) }}</small></span
-              >
+              <span class="entry">
+                <span class="name">{{ level.name }}</span>
+                <small>{{ status(level.id) }}</small>
+                <svg
+                  v-if="expedition"
+                  class="peaks"
+                  viewBox="0 0 61 21"
+                  role="img"
+                  :aria-label="difficulty(level)"
+                >
+                  <path
+                    v-for="n in 5"
+                    :key="n"
+                    :transform="'translate(' + (n - 1) * 12 + ',0)'"
+                    :d="'M1 19L6 ' + (14 - 2.46 * n) + ' 11 19Z'"
+                    stroke="currentColor"
+                    stroke-width="1.1"
+                    stroke-linejoin="round"
+                    :fill="n <= numberOf(level) - first ? 'currentColor' : 'none'"
+                    :opacity="n <= numberOf(level) - first ? 1 : 0.5"
+                  />
+                </svg>
+              </span>
               <Icon v-if="profile.entries[level.id]?.completed" name="check" />
-              <svg
-                v-else-if="expedition"
-                class="peaks"
-                viewBox="0 0 61 21"
-                role="img"
-                :aria-label="difficulty(level)"
-              >
-                <path
-                  v-for="n in 5"
-                  :key="n"
-                  :transform="'translate(' + (n - 1) * 12 + ',0)'"
-                  :d="'M1 19L6 ' + (14 - 2.46 * n) + ' 11 19Z'"
-                  stroke="currentColor"
-                  stroke-width="1.1"
-                  stroke-linejoin="round"
-                  :fill="n <= numberOf(level) - first ? 'currentColor' : 'none'"
-                  :opacity="n <= numberOf(level) - first ? 1 : 0.5"
-                />
-              </svg>
-              <Icon v-else :name="resumeState(level) ? 'right' : 'diamond'" />
+              <Icon v-else-if="!expedition" :name="resumeState(level) ? 'right' : 'diamond'" />
             </button>
             <button
               v-if="levels.length > 1"
@@ -640,6 +640,7 @@ h1 {
   outline-offset: -6px;
 }
 .caption {
+  max-width: 100%;
   text-align: center;
   margin: auto 0 auto;
 }
@@ -1014,7 +1015,18 @@ h2 {
   background: linear-gradient(90deg, #452a14, #bf802e 23%, #dbac54 52%, #90531b 91%, #57341b);
   color: #fff8dc;
 }
+.expedition .entry {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 1cqw;
+}
+.expedition .entry small {
+  grid-column: 1;
+}
 .peaks {
+  grid-column: 2;
+  grid-row: 1 / 3;
   width: clamp(37px, 4.57cqw, 69px);
   flex-shrink: 0;
   color: #81522b;
@@ -1082,11 +1094,41 @@ h2 {
   }
 }
 @media (max-aspect-ratio: 1/1) {
-  .peaks {
-    display: none;
+  .expedition .entry {
+    grid-template-columns: auto 1fr;
+  }
+  .expedition .name {
+    grid-column: 1 / 3;
+  }
+  .expedition .peaks {
+    display: block;
+    grid-row: 2;
+    justify-self: end;
+    width: min(11.6cqw, 2.8em);
+    margin-top: 0.16em;
+  }
+  .expedition .verso .pagination {
+    font-size: clamp(11px, 3.61cqw, 18px);
+    text-align: center;
+    text-wrap: balance;
   }
   .caption .grade {
     font-size: clamp(10px, 3.45cqw, 18px);
+  }
+}
+@media (orientation: landscape) and (max-height: 365px) {
+  .caption .grade {
+    font-size: 9.5px;
+    letter-spacing: 0.086em;
+    gap: 0.5em;
+    padding-left: 0;
+  }
+  .grade .degree {
+    gap: 0.5em;
+  }
+  .grade::before,
+  .grade::after {
+    width: 1.084em;
   }
 }
 </style>
