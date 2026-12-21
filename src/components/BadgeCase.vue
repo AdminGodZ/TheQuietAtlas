@@ -190,7 +190,6 @@ function outside(e: MouseEvent) {
 </template>
 <style scoped>
 #badge-case {
-  --edge-metal: #e4bf75;
   --frost: #decaa7;
   width: min(1012px, 94vw);
   max-width: 100vw;

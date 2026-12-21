@@ -43,7 +43,7 @@ Progress belongs to the current browser and origin. Completing a level keeps its
 
 ## Difficulty and badges
 
-The atlas shows a rank mask, its name and a row of ten claws beneath the selected miniature. More lit claws mean a harder puzzle, and the masks grow less friendly with every rank. The ranks run from Easy through Normal, Hard, Very Hard, Extreme, Insane, Nightmare, Hell and Godlike to Impossible. Every puzzle can be solved.
+The atlas shows a rank mask, its name and a row of ten bars beneath the selected miniature. More lit bars mean a harder puzzle, and the masks grow less friendly with every rank. The ranks run from Easy through Normal, Hard, Very Hard, Extreme, Insane, Nightmare, Hell and Godlike to Impossible. Every puzzle can be solved.
 
 Open **Badges** on the title screen or in the atlas to inspect the individual designs. The **Difficulty ranks** tab shows all ten masks and the levels at each rank. Select a medal and choose **View in atlas** to open its page. Use the left and right arrow keys to browse, Home and End to jump, and Escape to close.
 

@@ -72,8 +72,8 @@ test('The Uncharted has three ranks, medals, and independent checkpoints after a
       await p.locator('.grade .rank').getAttribute('aria-label'),
       'Difficulty ' + (i + 8) + ' of 10, ' + rank,
     )
-    assert.equal(await p.locator('.grade .rank-scale g').count(), 10)
-    assert.equal(await p.locator('.grade .rank-scale g > path:nth-child(3)').count(), medal.rank)
+    assert.equal(await p.locator('.grade .rank-scale i').count(), 10)
+    assert.equal(await p.locator('.grade .rank-scale .lit').count(), medal.rank)
     for (const [width, height] of [
       [320, 568],
       [568, 320],

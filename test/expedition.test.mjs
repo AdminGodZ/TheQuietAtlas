@@ -69,7 +69,7 @@ test('The third chapter shows a named rank and distinct medal for each island, k
     assert.equal(await page.locator('.degree').textContent(), grade)
     assert.equal(await selected.locator('.rank-name').textContent(), grade)
     assert.match(await selected.locator('.medallion').getAttribute('src'), new RegExp('/' + id + '-'))
-    assert.equal(await page.locator('.grade .rank-scale g').count(), 10)
+    assert.equal(await page.locator('.grade .rank-scale i').count(), 10)
     assert.match(await page.locator('#enter').innerText(), /continue/i)
     for (const [width, height] of [
       [320, 568],

@@ -1009,7 +1009,6 @@ h2 {
   white-space: nowrap;
   column-gap: 0.71em;
   cursor: pointer;
-  --edge-metal: #864a21;
   padding: 0.1em 0;
 }
 .grade :deep(.rank)::before {
@@ -1021,6 +1020,9 @@ h2 {
 }
 .grade :deep(.rank-scale) {
   width: 5.6em;
+  /* Deeper colors than on the dark panels, to stand out on paper */
+  --bar-top: var(--enamel);
+  --bar-foot: color-mix(in srgb, var(--enamel) 74%, #1a0f12);
 }
 .grade :deep(.rank) {
   gap: 0.68em;
