@@ -1,8 +1,7 @@
 import type { Level } from '../game/types'
 
-// The medals are rendered by art/badges, each with a full size and a small copy.
-// The rank masks are drawn as SVG.
-const medals = import.meta.glob<string>('../assets/badges/*.webp', {
+// The level medals are drawn by art/badges, and the rank masks by hand.
+const medals = import.meta.glob<string>('../assets/badges/*.svg', {
   eager: true,
   query: '?url',
   import: 'default',
@@ -13,8 +12,7 @@ const masks = import.meta.glob<string>('../assets/ranks/*.svg', {
   import: 'default',
 })
 export function medal(level: Pick<Level, 'id'>) {
-  const path = '../assets/badges/' + level.id
-  return { full: medals[path + '.webp']!, small: medals[path + '-small.webp']! }
+  return medals['../assets/badges/' + level.id + '.svg']!
 }
 export function mask(rank: number) {
   return masks['../assets/ranks/rank-' + rank + '.svg']!

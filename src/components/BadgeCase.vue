@@ -114,14 +114,14 @@ function outside(e: MouseEvent) {
             :class="{ earned }"
             :style="{
               '--gem': gem.gem,
-              '--art': 'url(' + JSON.stringify(medal(selected).full) + ')',
+              '--art': 'url(' + JSON.stringify(medal(selected)) + ')',
               ...lean,
             }"
             @pointermove="handle"
             @pointerleave="lean = {}"
           >
             <div class="medal" :key="selected.id">
-              <Medallion large :level="selected" />
+              <Medallion :level="selected" />
               <span v-if="earned" class="sheen" aria-hidden="true"></span>
             </div>
           </div>

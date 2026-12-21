@@ -16,7 +16,6 @@ export async function serve(t, base = '/games/quiet-atlas/') {
     '.css': 'text/css',
     '.html': 'text/html',
     '.svg': 'image/svg+xml',
-    '.webp': 'image/webp',
     '.woff2': 'font/woff2',
   }
   for (const name of await readdir(folder, { recursive: true })) {

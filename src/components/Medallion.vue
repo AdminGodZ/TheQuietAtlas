@@ -4,13 +4,13 @@ import type { Level } from '../game/types'
 import { profile } from '../game/progress'
 import { award, difficulty } from '../game/honours'
 import { medal } from './regalia'
-const props = defineProps<{ level: Level; decorative?: boolean; large?: boolean }>()
+const props = defineProps<{ level: Level; decorative?: boolean }>()
 const art = computed(() => medal(props.level))
 const earned = computed(() => !!profile.entries[props.level.id]?.completed)
 </script>
 <template>
   <img
-    :src="large ? art.full : art.small"
+    :src="art"
     class="medallion"
     :class="{ earned }"
     :alt="

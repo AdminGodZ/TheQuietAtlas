@@ -64,122 +64,71 @@
   "badges": {
     "still-water": {
       "title": "Keeper of the Lantern",
-      "rank": 1,
-      "base": "#143f4c",
-      "tint": "#52ad94",
-      "hue": "#e98128"
+      "rank": 1
     },
     "blossom-line": {
       "title": "Cherry Blossom Express",
-      "rank": 1,
-      "base": "#482342",
-      "tint": "#f787a1",
-      "hue": "#96dcd5"
+      "rank": 1
     },
     "winter-quarters": {
       "title": "Midnight Watch",
-      "rank": 2,
-      "base": "#13234c",
-      "tint": "#429eca",
-      "hue": "#8bffdd"
+      "rank": 2
     },
     "velvet-tide": {
       "title": "Velvet Encore",
-      "rank": 2,
-      "base": "#300f36",
-      "tint": "#ae2a48",
-      "hue": "#ffbe47"
+      "rank": 2
     },
     "porcelain-spring": {
       "title": "The Porcelain Bather",
-      "rank": 3,
-      "base": "#11467d",
-      "tint": "#75bbff",
-      "hue": "#faca4d"
+      "rank": 3
     },
     "mooncap-hollow": {
       "title": "Mooncap Forager",
-      "rank": 3,
-      "base": "#0b263f",
-      "tint": "#168794",
-      "hue": "#d893fb"
+      "rank": 3
     },
     "sunloom": {
       "title": "Spun Gold",
-      "rank": 4,
-      "base": "#75302d",
-      "tint": "#ed984d",
-      "hue": "#ffe77f"
+      "rank": 4
     },
     "sounding-deep": {
       "title": "Pearl of the Deep",
-      "rank": 4,
-      "base": "#11255b",
-      "tint": "#1ca6bd",
-      "hue": "#7bfff2"
+      "rank": 4
     },
     "ember-archive": {
       "title": "Keeper of Embers",
-      "rank": 5,
-      "base": "#2e1330",
-      "tint": "#ce3231",
-      "hue": "#ffb21b"
+      "rank": 5
     },
     "cloudbreak-quay": {
       "title": "Dawn Courier",
-      "rank": 5,
-      "base": "#204269",
-      "tint": "#6fbbd9",
-      "hue": "#ffbe82"
+      "rank": 5
     },
     "rain-bell": {
       "title": "Orchid Sentinel",
-      "rank": 6,
-      "base": "#092b39",
-      "tint": "#16a178",
-      "hue": "#ff7591"
+      "rank": 6
     },
     "saffron-sphinx": {
       "title": "Crown of the Sun",
-      "rank": 6,
-      "base": "#321d62",
-      "tint": "#d86b32",
-      "hue": "#ffc44c"
+      "rank": 6
     },
     "ivory-fjord": {
       "title": "Polar Voyager",
-      "rank": 7,
-      "base": "#0b214d",
-      "tint": "#156795",
-      "hue": "#38f1c8"
+      "rank": 7
     },
     "last-meridian": {
       "title": "Astronomer Royal",
-      "rank": 7,
-      "base": "#1c124c",
-      "tint": "#a04ac4",
-      "hue": "#ffad58"
+      "rank": 7
     },
     "sunken-crown": {
       "title": "Sovereign of the Abyss",
-      "rank": 8,
-      "base": "#072944",
-      "tint": "#1665b4",
-      "hue": "#30ffdc"
+      "rank": 8
     },
     "verdant-rift": {
       "title": "The Emerald Oath",
-      "rank": 9,
-      "base": "#07181f",
-      "tint": "#007554",
-      "hue": "#78ff9a"
+      "rank": 9
     },
     "diamond-phoenix": {
       "title": "Wings of Eternity",
-      "rank": 10,
-      "base": "#1b1659",
-      "tint": "#397cdb",
-      "hue": "#e7fcff"
+      "rank": 10
     }
   }
 }

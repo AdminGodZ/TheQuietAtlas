@@ -47,18 +47,16 @@ The atlas shows a rank mask, its name and a row of ten claws beneath the selecte
 
 Open **Badges** on the title screen or in the atlas to inspect the individual designs. The **Difficulty ranks** tab shows all ten masks and the levels at each rank. Select a medal and choose **View in atlas** to open its page. Use the left and right arrow keys to browse, Home and End to jump, and Escape to close.
 
-Each island awards a named medal the first time you finish it. A character or landmark from the world sits in the dish, in a setting made for the rank, with the mask of that rank at its foot. Move a mouse over the large medal to tilt it. Earned medals appear in color. Replaying keeps the original award. The collection uses the completion records in your save, including older saves and those imported through Settings.
+Each island awards a named medal the first time you finish it. Its character, frame, colors and props all come from the world it belongs to. Move a mouse over the large medal to tilt it. Earned medals appear in color. Replaying keeps the original award. The collection uses the completion records in your save, including older saves and those imported through Settings.
 
 ### Badge and mask art
 
-The ten rank masks are hand-drawn SVG files in `src/assets/ranks`, named `rank-1.svg` to `rank-10.svg`. Each rank must look larger than the one before it, which a test checks. Adjust the `viewBox` of a file to change its size. The medals are the checked-in WebP pictures in `src/assets/badges`. They are rendered in Blender by the scripts in `art/badges`, which also need `cwebp` on your PATH.
+The ten rank masks are hand-drawn SVG files in `src/assets/ranks`, named `rank-1.svg` to `rank-10.svg`. Each rank must look larger than the one before it, which a test checks. Adjust the `viewBox` of a file to change its size. The seventeen level medals are the SVG files in `src/assets/badges`, each designed after its own map and not its rank. They are drawn by the scripts in `art/badges`, one per level, with shared tools in `kit.mjs`.
 
 ```sh
-npm run art:badges -- --studio "/path/to/studio files"
-npm run art:badges -- --medals sunken-crown --studio "/path/to/studio files" --draft --out /tmp/preview
+npm run art:badges
+npm run art:badges -- still-water sunken-crown
 ```
-
-The medals borrow their figures from the editable assemblies, so save every island's `<Island name> Studio.blend` into one folder first, using the `--source` commands below. Colors, titles and ranks come from `src/game/honours.json`. `--draft` writes quick PNG previews to the `--out` folder.
 
 ## Still Water assets and physics
 
@@ -171,7 +169,7 @@ Open `#/atlas/sunken-crown` for the fourth page. Each of the three islands has s
 | 16 | The Verdant Rift | Godlike | The Emerald Oath | `verdant-rift` | `npm run art:rift` |
 | 17 | The Diamond Phoenix | Impossible | Wings of Eternity | `diamond-phoenix` | `npm run art:phoenix` |
 
-Each optional art command accepts `-- --source "/path/to/island.blend"` to export an editable studio pose with packed assets. The browser adds animation, light effects and sound. The badge definitions live in `src/game/honours.json`. Run `npm run art:badges` to regenerate the SVG medals from the drawings in `art/badges/`.
+Each optional art command accepts `-- --source "/path/to/island.blend"` to export an editable studio pose with packed assets. The browser adds animation, light effects and sound. The badge definitions live in `src/game/honours.json`. Run `npm run art:badges` to redraw the SVG medals from the scripts in `art/badges/`.
 
 ## Add an island
 
@@ -181,7 +179,7 @@ Try turning the island halfway around from the starting view. If that reveals an
 
 1. Add its rules and Three.js builder under `src/levels/<id>/`. See `src/levels/still-water/` and the contracts in `src/game/types.ts`. Keep the saved state compact and validate it before use.
 2. Register a stable ID, title, validation and keyboard controls in `src/game/atlas.ts`. Load the builder with a dynamic import. Catalogue order sets the displayed level number. Saves and URLs use the ID.
-3. Add the badge name, rank and palette to `src/game/honours.json`. Register the artwork in `art/badges/die.mjs` and regenerate the SVGs.
+3. Add the badge name and rank to `src/game/honours.json`. Draw its medal in `art/badges/<id>.mjs`, after the look of the map, and run `npm run art:badges -- <id>`.
 4. Call `world.checkpoint` on puzzle changes. The preview uses the same model, disables puzzle actions and hides the puzzle reflections. The stage owns the camera, input, animation loop and WebGL resources.
 
 The paintings in `src/art/` are concept references. The observatory and all 17 islands are rendered in real time. The simulation uses fixed 120 Hz steps. The islands combine Rapier rigid bodies, analytic motion and constrained animation according to the interaction.

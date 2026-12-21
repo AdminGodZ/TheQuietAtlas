@@ -1,7 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
-import { createHash } from 'node:crypto'
 import { game } from './isles.mjs'
 import { ranks, award, difficulty } from '../src/game/honours.ts'
 import atlas from '../src/game/honours.json' with { type: 'json' }
@@ -20,16 +19,11 @@ const names = [
   'Impossible',
 ]
 const ids = Object.keys(atlas.badges)
-// Reads the size and alpha flag from an extended WebP header.
-async function picture(path) {
-  const art = await readFile(new URL('../src/assets/' + path + '.webp', import.meta.url))
-  assert.equal(art.toString('latin1', 0, 4) + art.toString('latin1', 8, 16), 'RIFFWEBPVP8X', path)
-  return {
-    width: art.readUIntLE(24, 3) + 1,
-    height: art.readUIntLE(27, 3) + 1,
-    alpha: (art[20] & 16) !== 0,
-    print: createHash('sha256').update(art).digest('hex'),
-  }
+async function drawing(path) {
+  const art = await readFile(new URL('../src/assets/' + path + '.svg', import.meta.url), 'utf8')
+  assert.match(art, /^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" viewBox="[-\d. ]+">/, path)
+  assert.doesNotMatch(art, /<(script|image|text|foreignObject)|href|NaN|undefined/, path)
+  return art
 }
 test('Ten ordered ranks with their own masks, and an original medal for each of seventeen islands', async () => {
   assert.equal(ids.length, 17)
@@ -43,26 +37,11 @@ test('Ten ordered ranks with their own masks, and an original medal for each of 
     const { rank, title } = award({ id })
     assert.equal(rank, i < 14 ? Math.floor(i / 2) + 1 : i - 6)
     assert.equal(difficulty({ id }), names[rank - 1])
-    for (const [suffix, size] of [
-      ['', 800],
-      ['-small', 256],
-    ]) {
-      const { print, ...shape } = await picture('badges/' + id + suffix)
-      assert.deepEqual(shape, { width: size, height: size, alpha: true }, id + suffix)
-      if (!suffix) designs.add(print)
-    }
+    designs.add(await drawing('badges/' + id))
     objects.add(title)
   }
   const faces = new Set()
-  for (const i of names.keys()) {
-    const art = await readFile(
-      new URL('../src/assets/ranks/rank-' + (i + 1) + '.svg', import.meta.url),
-      'utf8',
-    )
-    assert.match(art, /^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" viewBox="[-\d. ]+">/)
-    assert.doesNotMatch(art, /<(script|image|text|foreignObject)|href|NaN/)
-    faces.add(art)
-  }
+  for (const i of names.keys()) faces.add(await drawing('ranks/rank-' + (i + 1)))
   assert.equal(faces.size, names.length)
   assert.equal(designs.size, ids.length)
   assert.equal(objects.size, ids.length)

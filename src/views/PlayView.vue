@@ -143,7 +143,7 @@ function restart() {
       <div class="pre">Level {{ numberOf(level) }} complete</div>
       <div class="sash">
         <button class="award" @click="showBadges(level.id)" aria-label="Inspect earned badge">
-          <Medallion large :level="level" />
+          <Medallion :level="level" />
         </button>
         <div class="inscription">
           <h2>{{ level.name }}</h2>
