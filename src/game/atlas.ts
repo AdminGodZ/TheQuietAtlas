@@ -1,3 +1,4 @@
+import * as cloud from '../levels/cloudbreak-quay/rules'
 import * as ember from '../levels/ember-archive/rules'
 import * as shell from '../levels/sounding-deep/rules'
 import * as sunloom from '../levels/sunloom/rules'
@@ -166,13 +167,36 @@ export const levels: readonly Level[] = [
     ],
     load: async () => (await import('../levels/ember-archive/island')).load(),
   },
+  {
+    id: 'cloudbreak-quay',
+    name: 'Cloudbreak Quay',
+    valid: cloud.valid,
+    solved: cloud.solved,
+    controls: cloud.controls,
+    views: [
+      { id: 'aerie', label: 'High harbour' },
+      { id: 'west', label: 'Cliff station' },
+      { id: 'east', label: 'Dawn lodge' },
+      { id: 'envelope', label: 'Canopy' },
+      { id: 'cabin', label: 'Pilot house' },
+      { id: 'ridge', label: 'Wind ridge' },
+      { id: 'valley', label: 'Low bridge' },
+    ],
+    load: async () => (await import('../levels/cloudbreak-quay/island')).load(),
+  },
 ]
 
 // Chapter boundaries are independent of how many entries fit on a screen.
 export const chapters = [
   { numeral: 'I', title: 'Familiar Shores', levels: levels.slice(0, 4) },
-  { numeral: 'II', title: 'The Curious Isles', levels: levels.slice(4) },
+  { numeral: 'II', title: 'The Curious Isles', levels: levels.slice(4, 9) },
+  { numeral: 'III', title: 'Beyond the Horizon', levels: levels.slice(9) },
 ]
+const grades = ['Challenging', 'Demanding', 'Formidable', 'Expert', 'Master']
+export function difficulty(level: Level) {
+  const i = levels.indexOf(level)
+  return i < 4 ? 'Gentle' : i < 9 ? 'Intermediate' : grades[i - 9]
+}
 export function findLevel(id: unknown) {
   return levels.find((level) => level.id === id)
 }

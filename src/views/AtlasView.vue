@@ -3,7 +3,7 @@ import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useReturn } from '../game/useReturn'
 import MapDetails from '../components/MapDetails.vue'
 import { useRoute, useRouter } from 'vue-router'
-import { levels, chapters, findLevel, numberOf } from '../game/atlas'
+import { levels, chapters, findLevel, numberOf, difficulty } from '../game/atlas'
 import { completed, profile, lastLevel, playLabel, resumeState } from '../game/progress'
 import { sound } from '../game/session'
 import Icon from '../components/Icon.vue'
@@ -20,6 +20,7 @@ const rows = ref<HTMLDivElement>()
 const chapter = computed(() => chapters.find((c) => c.levels.includes(selected.value))!)
 const selectedIndex = computed(() => numberOf(selected.value) - 1)
 const shown = computed(() => chapter.value.levels)
+const expedition = computed(() => chapter.value.numeral === 'III')
 const first = computed(() => levels.indexOf(shown.value[0]!))
 function status(id: string) {
   const entry = profile.entries[id]
@@ -78,14 +79,33 @@ function step(e: KeyboardEvent) {
         }"
       ></i>
     </div>
-    <div class="volume">
+    <div class="volume" :class="{ expedition }">
       <div class="sheets">
         <div class="page verso" :class="{ full: shown.length > 4 }">
           <div class="marker" aria-hidden="true">
             <svg viewBox="0 0 20 20"><use href="#star" /></svg>
           </div>
           <header>
-            <svg class="sigil" aria-hidden="true" viewBox="0 0 180 100"><use href="#crest" /></svg>
+            <svg
+              v-if="expedition"
+              class="sigil"
+              aria-hidden="true"
+              viewBox="0 0 180 100"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.6"
+            >
+              <path
+                d="M10 73h30l22-30 12 13 18-33 13 24 12-9 23 35h30M41 73h98M60 73l23-28 11 11 9-12m-12-18 21 47M57 81h66m-49 8h32"
+              />
+              <path
+                d="m133 9 4 12 12 4-12 3-4 12-4-12-12-3 12-4zM41 25l3 7 8 3-8 2-3 8-2-8-9-2 9-3z"
+                fill="currentColor"
+              />
+            </svg>
+            <svg v-else class="sigil" aria-hidden="true" viewBox="0 0 180 100">
+              <use href="#crest" />
+            </svg>
             <h1>Select level</h1>
             <div class="tally">{{ completed }} of {{ levels.length }} completed</div>
           </header>
@@ -121,6 +141,25 @@ function step(e: KeyboardEvent) {
                 ><small>{{ status(level.id) }}</small></span
               >
               <Icon v-if="profile.entries[level.id]?.completed" name="check" />
+              <svg
+                v-else-if="expedition"
+                class="peaks"
+                viewBox="0 0 61 21"
+                role="img"
+                :aria-label="difficulty(level)"
+              >
+                <path
+                  v-for="n in 5"
+                  :key="n"
+                  :transform="'translate(' + (n - 1) * 12 + ',0)'"
+                  :d="'M1 19L6 ' + (14 - 2.46 * n) + ' 11 19Z'"
+                  stroke="currentColor"
+                  stroke-width="1.1"
+                  stroke-linejoin="round"
+                  :fill="n <= numberOf(level) - first ? 'currentColor' : 'none'"
+                  :opacity="n <= numberOf(level) - first ? 1 : 0.5"
+                />
+              </svg>
               <Icon v-else :name="resumeState(level) ? 'right' : 'diamond'" />
             </button>
             <button
@@ -184,7 +223,12 @@ function step(e: KeyboardEvent) {
                 />
               </svg>
             </div>
-            <div class="pre">Level {{ numberOf(selected) }}</div>
+            <div class="pre grade">
+              <span>Level {{ numberOf(selected) }}</span>
+              <span class="degree" :aria-label="'Difficulty, ' + difficulty(selected)">{{
+                difficulty(selected)
+              }}</span>
+            </div>
             <h2>{{ selected.name }}</h2>
             <Plate
               id="enter"
@@ -938,6 +982,111 @@ h2 {
 @media (orientation: landscape) and (max-height: 405px) {
   .full .index .row:not(.current) small {
     display: none;
+  }
+}
+.caption .grade {
+  column-gap: 0.72em;
+  letter-spacing: 0.136em;
+  white-space: nowrap;
+}
+.grade .degree {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.72em;
+  font-weight: 600;
+}
+.degree::before {
+  content: '';
+  width: 0.359em;
+  height: 0.359em;
+  transform: rotate(45deg);
+  background: currentColor;
+}
+.grade::before,
+.grade::after {
+  width: 2.47em;
+  flex-shrink: 1;
+}
+.expedition .degree {
+  color: #7e3619;
+}
+.expedition .marker {
+  background: linear-gradient(90deg, #452a14, #bf802e 23%, #dbac54 52%, #90531b 91%, #57341b);
+  color: #fff8dc;
+}
+.peaks {
+  width: clamp(37px, 4.57cqw, 69px);
+  flex-shrink: 0;
+  color: #81522b;
+}
+@media (min-aspect-ratio: 1.001/1) {
+  .expedition .verso {
+    background:
+      linear-gradient(93deg, #27192776, transparent 6% 81%, #110d217a),
+      radial-gradient(ellipse at 80% 30%, #31476a 1%, #1e3651 55%, #102439);
+    color: #ffedc1;
+    --ink: #ffedc1;
+  }
+  .expedition .verso::before {
+    border-color: #c69d62a6;
+    outline-color: #a6886296;
+  }
+  .expedition .index .row {
+    color: #ffefcf;
+    border-color: #ccae7363;
+  }
+  .expedition .index .row.current {
+    background: linear-gradient(94deg, #8562362c, #b17f3f69 51%, #c895541e);
+    border-color: #fac575;
+  }
+  .expedition .row:hover {
+    background-color: #f5db8714;
+  }
+  .expedition .row:focus-visible {
+    outline-color: #d6b27a;
+  }
+  .expedition .seal {
+    box-shadow:
+      inset 0 0 0 2px #192845,
+      inset 0 0 0 3px #edc480;
+    color: #f8dd9b;
+    background: #162237;
+  }
+  .expedition .current .seal {
+    background: #f5ce7e;
+    color: #291a21;
+  }
+  .expedition .peaks,
+  .expedition .sigil,
+  .expedition .entry small,
+  .expedition .pagination,
+  .expedition .verso .icon,
+  .expedition .turn,
+  .expedition .folio,
+  .expedition .tally {
+    color: #efd395;
+  }
+  .expedition .pagination .turn {
+    border-color: #ba8e52;
+  }
+  .expedition .pagination .turn:last-child {
+    background: #9d5a27;
+  }
+  .expedition .preview :deep(.charted) {
+    color: #744227;
+  }
+}
+@container (max-width:743px) {
+  .peaks {
+    display: none;
+  }
+}
+@media (max-aspect-ratio: 1/1) {
+  .peaks {
+    display: none;
+  }
+  .caption .grade {
+    font-size: clamp(10px, 3.45cqw, 18px);
   }
 }
 </style>

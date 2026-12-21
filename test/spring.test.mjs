@@ -157,7 +157,7 @@ test('A fifth island, previous chapters, unfinished games and return navigation 
   assert.equal(profile.entries['winter-quarters'].state, 'n10134')
   assert.equal(profile.entries['still-water'].completed, true)
   assert.equal(profile.volume, 41)
-  assert.equal(await page.locator('.tally').textContent(), '1 of 9 completed')
+  assert.equal(await page.locator('.tally').textContent(), '1 of 10 completed')
 })
 
 test('Every action in a full playthrough works by tapping the rendered model in portrait and landscape', async (t) => {
@@ -190,7 +190,7 @@ test('Every action in a full playthrough works by tapping the rendered model in 
   await page.waitForSelector('#discovery')
   await page.click('#return')
   await page.waitForURL(url + '#/atlas/' + fifth)
-  assert.equal(await page.locator('.tally').textContent(), '1 of 9 completed')
+  assert.equal(await page.locator('.tally').textContent(), '1 of 10 completed')
   assert.equal(
     await page
       .locator('#enter')

@@ -33,7 +33,7 @@ const file = {
   last: second.at(-1),
   entries: { 'still-water': done, 'porcelain-spring': done, ...partial },
 }
-test('Both chapters share an atlas, transfer progress and remain touchable on small screens', async (t) => {
+test('The original chapters share an atlas, transfer progress and remain touchable on small screens', async (t) => {
   const { page, base, frame, load } = await game(t, second.at(-1))
   await page.goto(base)
   await page.waitForSelector('#home .loaded canvas')
@@ -62,7 +62,7 @@ test('Both chapters share an atlas, transfer progress and remain touchable on sm
     assert.equal(await current(), id)
   }
   await selected(file.last)
-  assert.equal(await page.locator('.tally').innerText(), '2 of 9 completed')
+  assert.equal(await page.locator('.tally').innerText(), '2 of 10 completed')
   assert.deepEqual(
     await page.locator('.index .row').evaluateAll((list) => list.map((b) => b.dataset.level)),
     second,
@@ -114,6 +114,8 @@ test('Both chapters share an atlas, transfer progress and remain touchable on sm
   ])
     await resize(width, height)
   await page.getByRole('button', { name: 'Next page' }).tap()
+  await selected('cloudbreak-quay')
+  await page.getByRole('button', { name: 'Next page' }).tap()
   await selected('still-water')
   await page.getByRole('button', { name: 'Next page' }).tap()
   await selected(second[0])
@@ -131,8 +133,8 @@ test('Both chapters share an atlas, transfer progress and remain touchable on sm
   }
   await page.setViewportSize({ width: 1112, height: 782 })
   await page.locator('.row.current').press('ArrowRight')
-  await selected('still-water')
-  await page.locator('.row.current').press('End')
+  await selected('cloudbreak-quay')
+  await page.locator('.row.current').press('ArrowLeft')
   await selected(file.last)
   await page.click('.back')
   await page.waitForSelector('#home .loaded')
