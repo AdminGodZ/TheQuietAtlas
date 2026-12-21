@@ -1,3 +1,4 @@
+import * as fjord from '../levels/ivory-fjord/rules'
 import * as sphinx from '../levels/saffron-sphinx/rules'
 import * as rain from '../levels/rain-bell/rules'
 import * as cloud from '../levels/cloudbreak-quay/rules'
@@ -219,6 +220,23 @@ export const levels: readonly Level[] = [
       { id: 'vault', label: 'Sand crypt' },
     ],
     load: async () => (await import('../levels/saffron-sphinx/island')).load(),
+  },
+  {
+    id: 'ivory-fjord',
+    name: 'The Ivory Fjord',
+    valid: fjord.valid,
+    solved: fjord.solved,
+    controls: fjord.controls,
+    views: [
+      { id: 'sound', label: 'Wide bay' },
+      { id: 'deck', label: 'Quarterdeck' },
+      { id: 'cove', label: 'Seal cove' },
+      { id: 'ice', label: 'Ice tongue' },
+      { id: 'tent', label: 'Expedition hut' },
+      { id: 'bones', label: 'Rib cage' },
+      { id: 'top', label: 'Crow’s nest' },
+    ],
+    load: async () => (await import('../levels/ivory-fjord/island')).load(),
   },
 ]
 

@@ -218,7 +218,10 @@ export function controls(
   function dolly(factor: number) {
     flight = undefined
     detail = undefined
-    range = clamp(range * factor, framing ? 2.6 : 3.4, Math.min(39, base * 1.55))
+    // A wide island can start beyond the original lake's 39 metre
+    // limit. The first scroll must not jump in when it asks to zoom out.
+    const far = Math.min(Math.max(39, base * 1.12), base * 1.55)
+    range = clamp(range * factor, framing ? 2.6 : 3.4, far)
     zoom = range / base
     apply()
   }
