@@ -1,3 +1,4 @@
+import * as ember from '../levels/ember-archive/rules'
 import * as shell from '../levels/sounding-deep/rules'
 import * as sunloom from '../levels/sunloom/rules'
 import * as mooncap from '../levels/mooncap-hollow/rules'
@@ -147,6 +148,23 @@ export const levels: readonly Level[] = [
       { id: 'arch', label: 'Sea arch' },
     ],
     load: async () => (await import('../levels/sounding-deep/island')).load(),
+  },
+  {
+    id: 'ember-archive',
+    name: 'The Ember Archive',
+    valid: ember.valid,
+    solved: ember.solved,
+    controls: ember.controls,
+    views: [
+      { id: 'crater', label: 'Kiln' },
+      { id: 'ledge', label: 'Cliff path' },
+      { id: 'archive', label: 'Vault' },
+      { id: 'crystal', label: 'Crystal cave' },
+      { id: 'workshop', label: 'Glass studio' },
+      { id: 'stream', label: 'Lava falls' },
+      { id: 'lookout', label: 'Lookout' },
+    ],
+    load: async () => (await import('../levels/ember-archive/island')).load(),
   },
 ]
 

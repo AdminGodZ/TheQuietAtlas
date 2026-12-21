@@ -48,8 +48,13 @@ export function savePose(root, folder, { winter = false, linked = winter } = {})
     }
     if (!node.isMesh || node.userData.authored || node.material.colorWrite === false) return
     const ice = winter && node.parent.name === 'River ice' && node.material.isShaderMaterial
-    if ((!ice && !node.userData.studioWater && node.material.isShaderMaterial) || node.material.name === 'Fur') return
-    if (node.name === 'Loose leaves' || node.name === 'Water spray') return
+    if (
+      (!ice && !node.userData.studioWater && node.material.isShaderMaterial) ||
+      node.material.name === 'Fur'
+    )
+      return
+    if (node.name === 'Loose leaves' || node.name === 'Water spray' || node.name === 'Hissing sparks')
+      return
     const label = node.name || node.parent.name
     let attach = node.parent
     while (attach && !attach.userData.authored) attach = attach.parent
@@ -96,7 +101,7 @@ export function savePose(root, folder, { winter = false, linked = winter } = {})
       file,
       vertices: size,
       owner: ownerNames.get(attach) ?? attach?.name,
-      glow: node.material.isMeshBasicMaterial ?? false,
+      glow: node.userData.studioGlow ?? node.material.isMeshBasicMaterial ?? false,
     })
   })
   writeFileSync(join(folder, 'pose.json'), JSON.stringify({ pose, actors, surfaces, lights }))

@@ -218,7 +218,7 @@ test('A blind playthrough can recover, resume a partial attempt, finish muted an
   assert.match(await page.locator('#enter').innerText(), /replay/i)
   await page.setViewportSize({ width: 1366, height: 768 })
   await frame()
-  assert.equal(await page.locator('.tally').textContent(), '1 of 8 completed')
+  assert.equal(await page.locator('.tally').textContent(), '1 of 9 completed')
   await page.click('#enter')
   await ready()
   assert.equal(await save(), '')
