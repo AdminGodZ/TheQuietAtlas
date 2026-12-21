@@ -59,7 +59,7 @@ test('Ten ordered ranks with their own masks, and an original medal for each of 
       new URL('../src/assets/ranks/rank-' + (i + 1) + '.svg', import.meta.url),
       'utf8',
     )
-    assert.match(art, /^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" viewBox="0 0 100 100">/)
+    assert.match(art, /^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" viewBox="[-\d. ]+">/)
     assert.doesNotMatch(art, /<(script|image|text|foreignObject)|href|NaN/)
     faces.add(art)
   }
@@ -139,6 +139,26 @@ test('Earlier saves automatically display earned pins, and visiting a locked med
     .locator('.ladder .rank-mask')
     .evaluateAll((pics) => Promise.all(pics.map((img) => img.decode().then(() => img.currentSrc))))
   assert.equal(new Set(masks).size, 10)
+  // A harder rank must never look smaller: compare how far each mask reaches and how much it fills.
+  const sizes = await p.locator('.ladder .rank-mask').evaluateAll((pics) =>
+    pics.map((img) => {
+      const side = 300,
+        view = Object.assign(document.createElement('canvas'), { width: side, height: side }),
+        pen = view.getContext('2d')
+      pen.drawImage(img, 0, 0, side, side)
+      const { data } = pen.getImageData(0, 0, side, side),
+        xs = [],
+        ys = []
+      for (let i = 0; i < side * side; i++)
+        if (data[i * 4 + 3] > 100) xs.push(i % side), ys.push(Math.floor(i / side))
+      const span = (list) => list.reduce((a, b) => Math.max(a, b)) - list.reduce((a, b) => Math.min(a, b))
+      return { fill: xs.length, reach: Math.sqrt(span(xs) * span(ys)) }
+    }),
+  )
+  for (const [i, size] of sizes.entries())
+    if (i)
+      for (const key of ['fill', 'reach'])
+        assert.ok(size[key] > sizes[i - 1][key], names[i] + ' has less ' + key + ' than ' + names[i - 1])
   await p.getByRole('button', { name: 'Collection', exact: true }).click()
   await p.setViewportSize({ width: 320, height: 568 })
   await p.locator('.token').last().tap()

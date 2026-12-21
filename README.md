@@ -51,7 +51,7 @@ Each island awards a named medal the first time you finish it. A character or la
 
 ### Badge and mask art
 
-The ten rank masks are hand-drawn SVG files in `src/assets/ranks`, named `rank-1.svg` to `rank-10.svg`. The medals are the checked-in WebP pictures in `src/assets/badges`. They are rendered in Blender by the scripts in `art/badges`, which also need `cwebp` on your PATH.
+The ten rank masks are hand-drawn SVG files in `src/assets/ranks`, named `rank-1.svg` to `rank-10.svg`. Each rank must look larger than the one before it, which a test checks. Adjust the `viewBox` of a file to change its size. The medals are the checked-in WebP pictures in `src/assets/badges`. They are rendered in Blender by the scripts in `art/badges`, which also need `cwebp` on your PATH.
 
 ```sh
 npm run art:badges -- --studio "/path/to/studio files"

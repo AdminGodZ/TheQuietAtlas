@@ -48,8 +48,8 @@ const claws = ranks.map((_, i) => {
   font-weight: 500;
 }
 .rank .rank-mask {
-  width: 2.5em;
-  margin: -0.6em 0;
+  width: 2.8em;
+  margin: -0.75em 0;
 }
 .rank-scale {
   display: block;

@@ -315,8 +315,8 @@ function step(e: KeyboardEvent) {
 .rank-name .rank-mask {
   display: inline-block;
   vertical-align: middle;
-  width: 1.9em;
-  margin: -0.6em 0.36em -0.5em 0.1em;
+  width: 2.15em;
+  margin: -0.7em 0.3em -0.6em 0;
 }
 .index-pin.medallion {
   width: 5.5cqw;
