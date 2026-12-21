@@ -29,7 +29,14 @@ export function streamAt(f: Drop, t: number) {
     depth: f.round ? f.width * Math.sqrt(ratio) : ratio * 0.136,
   }
 }
-export function cascade(root: T.Group, streams: Drop[], id: string, foam = 0xcdfbf1) {
+export function cascade(
+  root: T.Group,
+  streams: Drop[],
+  id: string,
+  foam = 0xcdfbf1,
+  flow?: (age: number) => number,
+) {
+  const outlets: (() => void)[] = []
   const random = sequence(177)
   const geom = new T.IcosahedronGeometry(1, 0)
   const spray = new T.InstancedMesh(
@@ -41,12 +48,21 @@ export function cascade(root: T.Group, streams: Drop[], id: string, foam = 0xcdf
   spray.raycast = () => {}
   spray.frustumCulled = false
   root.add(spray)
-  const particles: { x: number; z: number; p: T.Vector3; age: number; v: number; size: number }[] = []
+  const particles: {
+    x: number
+    z: number
+    p: T.Vector3
+    age: number
+    v: number
+    size: number
+    duration: number
+  }[] = []
   for (const f of streams) {
     const duration = Math.sqrt((2 * (f.lip[1] - f.bottom)) / g)
     const pos: number[] = [],
       indices: number[] = [],
       uv: number[] = []
+    const centers: number[] = []
     const n = 32,
       k = 24
     for (let j = 0; j <= n; j++) {
@@ -60,6 +76,7 @@ export function cascade(root: T.Group, streams: Drop[], id: string, foam = 0xcdf
           .clone()
           .addScaledVector(across, 0.5 * width * x)
           .addScaledVector(upright, 0.5 * depth * y)
+        centers.push(...center.toArray())
         pos.push(...q.toArray())
         uv.push(f.round ? i / k : x, t)
         if (i && j) {
@@ -76,11 +93,11 @@ export function cascade(root: T.Group, streams: Drop[], id: string, foam = 0xcdf
         foam: { value: new T.Color(foam) },
         span: { value: duration },
       },
-      vertexShader: `uniform float t;varying vec2 a;varying vec3 p,n;
+      vertexShader: `uniform float t;attribute float aperture;attribute vec3 centre;varying vec2 a;varying vec3 p,n;
       void main(){
         a=uv;n=normal;
         float e=sin(37.699*a.x+21.*(a.y-t))+.471*cos(56.5487*a.x-34.*(a.y-t));
-        p=position+normal*e*.011;
+        p=mix(centre,position+normal*e*.011,aperture);
         gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
       }`,
       fragmentShader: `uniform float t,span;uniform sampler2D noiseMap;uniform vec3 foam;
@@ -99,6 +116,20 @@ export function cascade(root: T.Group, streams: Drop[], id: string, foam = 0xcdf
       }`,
     })
     const mesh = action(new T.Mesh(panel(pos, indices, uv), m), id, 'Spring water')
+    const aperture = new T.BufferAttribute(new Float32Array(pos.length / 3).fill(1), 1)
+    mesh.geometry.setAttribute('aperture', aperture)
+    mesh.geometry.setAttribute('centre', new T.Float32BufferAttribute(centers, 3))
+    if (flow)
+      outlets.push(() => {
+        let any = false
+        for (let row = 0; row <= n; row++) {
+          const amount = Math.sqrt(flow((row / n) * (duration + 0.027)))
+          if (amount > 0.01) any = true
+          for (let j = 0; j <= k; j++) aperture.setX(row * (k + 1) + j, amount)
+        }
+        aperture.needsUpdate = true
+        mesh.visible = any
+      })
     mesh.name = 'Falling water'
     mesh.userData.studioWater = foam
     root.add(mesh)
@@ -107,6 +138,7 @@ export function cascade(root: T.Group, streams: Drop[], id: string, foam = 0xcdf
       const a = random() * tau,
         l = 0.21 + random() * 0.916
       particles.push({
+        duration,
         x: l * cos(a),
         z: l * sin(a),
         p: center.clone().addScaledVector(across, width * (random() - 0.5)),
@@ -118,9 +150,11 @@ export function cascade(root: T.Group, streams: Drop[], id: string, foam = 0xcdf
   }
   const scratch = new T.Object3D()
   return (t: number) => {
-    particles.forEach(({ x, z, p, age, v, size }, i) => {
+    outlets.forEach((update) => update())
+    particles.forEach(({ x, z, p, age, v, size, duration }, i) => {
       const dt = (v * 2) / g,
         u = ((age + t / dt) % 1) * dt
+      if (flow) size *= Math.sqrt(flow(duration + u))
       scratch.position.set(p.x + x * u, p.y + v * u - 0.5 * g * u * u, p.z + z * u)
       scratch.scale.set(size, size * 1.346, size)
       scratch.updateMatrix()

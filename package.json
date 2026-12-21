@@ -13,6 +13,7 @@
     "dev": "vite",
     "art:blossom": "blender -b --factory-startup --disable-autoexec --python-exit-code 1 -P art/blossom-line/build.py --",
     "art:mooncap": "blender -b --factory-startup --disable-autoexec --python-exit-code 1 -P art/mooncap-hollow/build.py --",
+    "art:sunloom": "blender -b --factory-startup --disable-autoexec --python-exit-code 1 -P art/sunloom/build.py --",
     "art:spring": "blender -b --factory-startup --disable-autoexec --python-exit-code 1 -P art/porcelain-spring/build.py --",
     "art:tide": "blender -b --factory-startup --disable-autoexec --python-exit-code 1 -P art/velvet-tide/build.py --",
     "art:winter": "blender -b --factory-startup --disable-autoexec --python-exit-code 1 -P art/winter-quarters/build.py --",

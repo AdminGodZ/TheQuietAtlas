@@ -103,7 +103,7 @@ def palette(extras=None):
     return mats
 
 
-def build(here, model, makers, *, fixed, moving, groups, setup, extras=None):
+def build(here, model, makers, *, fixed, moving, groups, setup, extras=None, texture_bits=14):
     args = argparse.ArgumentParser()
     args.add_argument("--draft", action="store_true")
     args.add_argument("--source", type=Path)
@@ -118,7 +118,7 @@ def build(here, model, makers, *, fixed, moving, groups, setup, extras=None):
     end_grain()
     if not opt.draft:
         occlusion.bake(set(fixed), tuple(moving))
-    pack.export(studio.ROOT / "src/assets" / level / (model + ".glb"), opt.draft)
+    pack.export(studio.ROOT / "src/assets" / level / (model + ".glb"), opt.draft, texture_bits)
     if opt.source:
         with tempfile.TemporaryDirectory() as folder:
             subprocess.run(["node", str(here / "pose.mjs"), folder], cwd=studio.ROOT, check=True)

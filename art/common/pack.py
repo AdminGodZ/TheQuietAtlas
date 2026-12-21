@@ -7,7 +7,7 @@ from pathlib import Path
 import studio
 
 
-def export(dest, draft=False):
+def export(dest, draft=False, texture_bits=14):
     for obj in bpy.context.scene.objects:
         if obj.type == "MESH":
             obj.modifiers.new("Browser triangulation", "TRIANGULATE")
@@ -44,7 +44,7 @@ def export(dest, draft=False):
                 "-vp",
                 "16",
                 "-vt",
-                "14",
+                str(texture_bits),
                 "-vn",
                 "12",
                 "-v",

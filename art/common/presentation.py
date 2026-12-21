@@ -143,6 +143,8 @@ def assemble(path, folder, setup, groups):
     data = json.loads((folder / "pose.json").read_text())
     arrange(data["actors"])
     landscape(folder)
+    if decorate := setup.get("decorate"):
+        decorate()
     water = bpy.data.meshes.new(setup["water"])
     if setup.get("hull"):
         cutout(water, setup["hull"])

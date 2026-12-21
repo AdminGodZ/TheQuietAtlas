@@ -1,3 +1,4 @@
+import * as sunloom from '../levels/sunloom/rules'
 import * as mooncap from '../levels/mooncap-hollow/rules'
 import * as spring from '../levels/porcelain-spring/rules'
 import * as velvet from '../levels/velvet-tide/rules'
@@ -111,6 +112,23 @@ export const levels: readonly Level[] = [
       { id: 'ferry', label: 'Acorn ferry' },
     ],
     load: async () => (await import('../levels/mooncap-hollow/island')).load(),
+  },
+  {
+    id: 'sunloom',
+    name: 'The Sunloom',
+    valid: sunloom.valid,
+    solved: sunloom.solved,
+    controls: sunloom.controls,
+    views: [
+      { id: 'quay', label: 'Quayside' },
+      { id: 'studio', label: 'Pattern room' },
+      { id: 'needle', label: 'Needle' },
+      { id: 'terrace', label: 'Terrace' },
+      { id: 'weave', label: 'Textile mill' },
+      { id: 'roof', label: 'Spool garden' },
+      { id: 'fountain', label: 'Fountain' },
+    ],
+    load: async () => (await import('../levels/sunloom/island')).load(),
   },
 ]
 
