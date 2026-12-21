@@ -63,7 +63,7 @@ test('The original chapters share an atlas, transfer progress and remain touchab
     assert.equal(await current(), id)
   }
   await selected(file.last)
-  assert.equal(await page.locator('.tally').innerText(), '2 of 15 completed')
+  assert.equal(await page.locator('.tally').innerText(), '2 of 16 completed')
   assert.deepEqual(
     await page.locator('.index .row').evaluateAll((list) => list.map((b) => b.dataset.level)),
     second,
@@ -175,6 +175,7 @@ test('Wave crests never print a ring on the atlas page', async (t) => {
     ...second,
     ...third,
     'sunken-crown',
+    'verdant-rift',
   ]
   const { page, base } = await game(t, islands[0], {
     motion: true,

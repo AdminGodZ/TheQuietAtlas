@@ -17,6 +17,7 @@ export function journey<T>(
   },
   duration: (from: T, to: T) => number,
   arrive?: (from: T, to: T) => void,
+  mergeInstant = false,
 ) {
   type Trip = { from: T; to: T; elapsed: number; span: number }
   let state = rule.initial()
@@ -45,9 +46,14 @@ export function journey<T>(
       if (rule.complete(state)) save()
     },
     change(next: T) {
-      if (next === state || visit.ending || moves.length >= 10) return false
+      if (next === state || visit.ending) return false
       const span = duration(state, next)
-      if (!visit.world.still && (moves.length || span > 0))
+      // A projection can be adjusted many times during a single physical
+      // movement. Only its latest pose needs to follow the moving body.
+      const last = moves.at(-1)
+      if (mergeInstant && span === 0 && last) last.to = next
+      else if (moves.length >= 10) return false
+      else if (!visit.world.still && (moves.length || span > 0))
         moves.push({ from: state, to: next, elapsed: 0, span: Math.max(0.001, span) })
       else arrive?.(state, next)
       state = next

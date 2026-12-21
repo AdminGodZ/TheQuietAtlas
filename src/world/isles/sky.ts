@@ -22,7 +22,7 @@ interface Horizon {
     clouds: number
   }
 }
-export function sky(root: T.Group, settings: Horizon) {
+export function sky(root: T.Group, settings: Horizon, atmosphere?: string) {
   const { disk, land, stars, hills } = settings
   const r = sequence(settings.seed)
   const uniforms = {
@@ -63,7 +63,8 @@ export function sky(root: T.Group, settings: Horizon) {
       vertexShader,
       fragmentShader:
         code +
-        `
+        (atmosphere ??
+          `
    void main(){
       vec3 n=normalize(site);
       float y=n.y,d=distance(n,direction);
@@ -113,7 +114,7 @@ export function sky(root: T.Group, settings: Horizon) {
       col+=star*stars*(.69+.31*cos(2.7*time+61.*sparkle.g))*smoothstep(.018,.21,n.y);
       gl_FragColor=vec4(col,1.);
       #include <colorspace_fragment>
-   }`,
+   }`),
     }),
   )
   dome.name = 'Distant sky'

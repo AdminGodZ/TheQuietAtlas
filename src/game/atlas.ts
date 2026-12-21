@@ -1,3 +1,4 @@
+import * as rift from '../levels/verdant-rift/rules'
 import * as coral from '../levels/sunken-crown/rules'
 import * as meridian from '../levels/last-meridian/rules'
 import * as fjord from '../levels/ivory-fjord/rules'
@@ -273,6 +274,23 @@ export const levels: readonly Level[] = [
       { id: 'bell', label: 'Diving bell' },
     ],
     load: async () => (await import('../levels/sunken-crown/island')).load(),
+  },
+  {
+    id: 'verdant-rift',
+    name: 'The Verdant Rift',
+    valid: rift.valid,
+    solved: rift.solved,
+    controls: rift.controls,
+    views: [
+      { id: 'keep', label: 'High keep' },
+      { id: 'vortex', label: 'The crossing' },
+      { id: 'hart', label: 'Moonlit hart' },
+      { id: 'crypt', label: 'Catacombs' },
+      { id: 'claws', label: 'Raven court' },
+      { id: 'tower', label: 'West spire' },
+      { id: 'chapel', label: 'Sanctuary' },
+    ],
+    load: async () => (await import('../levels/verdant-rift/island')).load(),
   },
 ]
 
