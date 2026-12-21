@@ -21,7 +21,7 @@ const names = [
 ]
 const ids = Object.keys(atlas.badges)
 // Ranks whose mask is an SVG. The others are rendered pictures.
-const drawn = [1, 2, 3, 4, 5]
+const drawn = [1, 2, 3, 4, 5, 6]
 // Reads the size and alpha flag from an extended WebP header.
 async function picture(path) {
   const art = await readFile(new URL('../src/assets/' + path + '.webp', import.meta.url))
