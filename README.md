@@ -1,6 +1,9 @@
 # The Quiet Atlas
 
-A browser puzzle game built with Vue 3, Vue Router, TypeScript, Vite and Three.js. From the observatory, select a level to open the atlas. Drag the miniature to inspect the island, then play. The atlas contains **Still Water**, **The Blossom Line**, **Winter Quarters**, **The Velvet Tide** and **The Porcelain Spring**.
+A browser puzzle game built with Vue 3, Vue Router, TypeScript, Vite and Three.js. From the observatory, select a level to open the atlas. Drag the miniature to inspect the island, then play. All nine levels are playable independently.
+
+- **Chapter I · Familiar Shores** includes Still Water, The Blossom Line, Winter Quarters and The Velvet Tide.
+- **Chapter II · The Curious Isles** includes The Porcelain Spring, Mooncap Hollow, The Sunloom, The Sounding Deep and The Ember Archive.
 
 ## Run locally
 
@@ -24,15 +27,15 @@ Publish the **contents of `dist/`** together on a static host. Set the build com
 
 - `#/` opens the title.
 - `#/atlas` opens the atlas. Append an island ID to select a specific page, such as `#/atlas/winter-quarters`.
-- `#/level/still-water`, `#/level/blossom-line`, `#/level/winter-quarters`, `#/level/velvet-tide` and `#/level/porcelain-spring` open the playable islands directly.
+- `#/level/<id>` goes straight to an island. The IDs in the first chapter are `still-water`, `blossom-line`, `winter-quarters` and `velvet-tide`. The second chapter starts at `#/level/porcelain-spring`. The table below lists the remaining four IDs.
 
 ## Controls and saves
 
 Click or tap objects. Drag the background or use the right mouse button to orbit. Scroll or pinch to zoom. Shift-drag or use two fingers to pan. Double-click to inspect a detail. With the canvas focused, Space recenters the view. The crosshair does the same. Escape backs out of a close view, then returns to the atlas and the title.
 
-**Explore** offers seven viewpoints in The Blossom Line, five in Winter Quarters and six on each other island. In Still Water, choose **Boathouse** to step inside or **Quay** to reach the dock easily on a phone. Try pulling a boat by the bow, moving a drawer or swinging a pendulum. Right-drag or drag empty space to move the camera while inspecting an object. All five islands have a **Slow orbit** that keeps the island in view on a continuous 12-second arc. The **Scenic tour** in that menu is optional. It hides the controls for a slow camera pass. Click, tap or press Escape to leave it. Reduced motion skips camera flights and shows a new pose after each gesture. Both camera moves are available with reduced motion off.
+**Explore** offers five to seven viewpoints per island. In Still Water, choose **Boathouse** to step inside or **Quay** to reach the dock easily on a phone. Try pulling a boat by the bow, moving a drawer or swinging a pendulum. Right-drag or drag empty space to move the camera while inspecting an object. Each island has a **Slow orbit** that keeps the island in view on a continuous 12-second arc. The **Scenic tour** in that menu is optional. It hides the controls for a slow camera pass. Click, tap or press Escape to leave it. Reduced motion skips camera flights and shows a new pose after each gesture. Both camera moves are available with reduced motion off.
 
-Tab and Enter offer keyboard interaction. Arrow keys navigate the level index. With the scene focused, arrows orbit and plus and minus zoom. The settings panel includes sound, volume and reduced motion.
+Use Tab and Enter to interact from the keyboard. In the level index the arrow keys move between islands, including across chapter boundaries. On a phone, turn the chapter page with the round arrows next to its title and move between individual islands with the arrows next to the selected level. With the scene focused, arrows orbit and plus and minus zoom. The settings panel includes sound, volume and reduced motion.
 
 Progress belongs to the current browser and origin. Completing a level keeps its completion seal through replays. **Settings → Transfer progress** on the title screen lets you download and import a save when changing devices, hostnames or ports. Existing saves from the old version on the same origin are read automatically. To recover a save from the single-file build, open the rebuilt `dist/index.html` from disk at its previous location in the same browser. If the browser still exposes that save, a download link appears. Import it on the served site.
 
@@ -101,13 +104,35 @@ npm run art:spring
 npm run art:spring -- --source "/path/to/The Porcelain Spring Studio.blend"
 ```
 
+## The rest of The Curious Isles
+
+The browser loads one compressed island model at a time. Each of these islands has seven inspection views, a 38.4-second scenic tour, a 12-second orbit and a score synthesized by Web Audio. You can play all four with sound off. Starting a camera tour leaves puzzle progress alone.
+
+| Level | Island | Route ID | Optional model build |
+| --- | --- | --- | --- |
+| 6 | Mooncap Hollow | `mooncap-hollow` | `npm run art:mooncap` |
+| 7 | The Sunloom | `sunloom` | `npm run art:sunloom` |
+| 8 | The Sounding Deep | `sounding-deep` | `npm run art:shell` |
+| 9 | The Ember Archive | `ember-archive` | `npm run art:ember` |
+
+The normal web build uses the committed models. To edit an island in Blender, run the corresponding model build with a destination for its studio scene.
+
+```sh
+npm run art:mooncap -- --source "/path/to/Mooncap Hollow Studio.blend"
+npm run art:sunloom -- --source "/path/to/The Sunloom Studio.blend"
+npm run art:shell -- --source "/path/to/The Sounding Deep Studio.blend"
+npm run art:ember -- --source "/path/to/The Ember Archive Studio.blend"
+```
+
+The studio files include the assembled resting pose and packed textures. The browser supplies live shaders, sound and motion. Each `layout.json` shares dimensions between Blender, Three.js and the physics code. The chapter's scene lifecycle is in `src/world/isles/stage.ts`. A pending checkpoint lets a reload resume an interrupted finale before the game grants the completion seal.
+
 ## Add an island
 
 1. Add its rules and Three.js builder under `src/levels/<id>/`. See `src/levels/still-water/` and the contracts in `src/game/types.ts`. Keep the saved state compact and validate it before use.
 2. Register a stable ID, title, validation and keyboard controls in `src/game/atlas.ts`. Load the builder with a dynamic import. Catalogue order sets the displayed level number. Saves and URLs use the ID.
 3. Call `world.checkpoint` on puzzle changes. The preview uses the same model, disables puzzle actions and hides the puzzle reflections. The stage owns the camera, input, animation loop and WebGL resources.
 
-The paintings in `src/art/` are concept references. The observatory and all five islands are rendered in real time. Each island uses fixed 120 Hz simulation steps. Each playable island runs its own Rapier simulation using the shared physics module.
+The paintings in `src/art/` are concept references. The observatory and all nine islands are rendered in real time. Each island uses fixed 120 Hz simulation steps. Each playable island runs its own Rapier simulation using the shared physics module.
 
 ## Verification
 
@@ -116,4 +141,4 @@ npx playwright install chromium webkit
 npm test
 ```
 
-The tests build the app and exercise it on a static server, including a subdirectory with no fallback rewrites. They cover navigation, preview isolation, touch picking, keyboard interaction, camera transitions, puzzle completion, replays, legacy saves and direct links. The mechanics tests also check energy loss, momentum transfer, motion limits, buoyancy, gear clearance and frame-rate independence. Tests use the shipping GLBs to check triangle intersections over the travel of moving parts. Winter Quarters, The Velvet Tide and The Porcelain Spring also test the full set of puzzle states and saved positions.
+The tests build the app and exercise it on a static server, including a subdirectory with no fallback rewrites. They cover navigation, preview isolation, touch picking, keyboard interaction, camera transitions, puzzle completion, replays, legacy saves and direct links. The mechanics tests also check energy loss, momentum transfer, motion limits, buoyancy, gear clearance and frame-rate independence. Tests use the shipping GLBs to check triangle intersections over the travel of moving parts. The island tests also check puzzle reachability, saved positions and playthroughs using projected touch coordinates.

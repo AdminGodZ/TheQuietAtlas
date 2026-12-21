@@ -669,14 +669,14 @@ h2 {
     width: 3cqw;
   }
   .verso {
-    height: 28%;
-    padding-top: 2.7cqw;
+    height: 32%;
+    padding-top: 2.4cqw;
   }
   h1 {
     font-size: 6cqw;
   }
   header {
-    padding: 3cqw 0;
+    padding: 2.3cqw 0;
   }
   .index {
     max-height: 24.5cqw;
@@ -693,9 +693,22 @@ h2 {
     height: 19cqw;
   }
   .index.many .row:not(.current),
-  .index.many .row .icon,
-  .pagination {
+  .index.many .row .icon {
     display: none;
+  }
+  .verso .pagination {
+    display: flex;
+    font-size: clamp(12px, 3.67cqw, 18px);
+    gap: 2.4cqw;
+    margin-block: 1.4cqw 0;
+    color: var(--rule);
+  }
+  .verso .pagination .turn {
+    width: clamp(28px, 7.88cqw, 39px);
+    min-height: clamp(28px, 7.88cqw, 39px);
+  }
+  .verso .pagination .chapter-name {
+    display: inline;
   }
   .index .turn {
     display: grid;
@@ -705,7 +718,11 @@ h2 {
     height: 6cqw;
   }
   .index.many .entry {
-    font-size: max(15px, 4.5cqw);
+    font-size: clamp(13px, 4.5cqw, 23px);
+  }
+  .index.many .name {
+    white-space: normal;
+    text-wrap: balance;
   }
   .index .row {
     height: 19cqw;
@@ -728,7 +745,7 @@ h2 {
     height: 5cqw;
   }
   .recto {
-    height: 72%;
+    height: 68%;
     padding-bottom: 6cqw;
   }
   .preview {
@@ -892,7 +909,7 @@ h2 {
     margin-bottom: 0.35cqw;
   }
   .full .index .row {
-    padding-block: 0.85cqw;
+    padding-block: 0.72cqw;
   }
   .full .pagination {
     margin-block: 0.876cqw;
@@ -902,7 +919,8 @@ h2 {
     overflow-y: auto;
   }
 }
-@media (orientation: landscape) and (max-height: 725px) {
+@media (orientation: landscape) and (max-height: 725px),
+  (orientation: landscape) and (max-width: 969px) {
   .full .sigil,
   .full .folio {
     display: none;
