@@ -127,6 +127,7 @@ export async function chromiumStart(t, level, items) {
   await s.visit()
   for (const name of items) await s.press(name)
   assert.equal(await s.state(), '')
+  return s
 }
 
 export function checkTrip({ opening, views, tour, orbit }, guard) {

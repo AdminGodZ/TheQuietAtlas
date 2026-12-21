@@ -239,6 +239,8 @@ test('Physical image drags and touch controls through portrait and landscape lay
     const centre = locate(a, o.x, o.y, o.z + 0.592),
       end = locate(a, o.x + (dx * s.step) / 1.316, o.y + (dy * s.step) / 1.316, o.z + 0.592)
     await mouse.move(start[0] + end[0] - centre[0], start[1] + end[1] - centre[1], { steps: 6 })
+    // Let the last drag render before releasing, as on a touch screen.
+    await a.frame()
     await mouse.up()
     await a.frame()
     state = change(state, i, dx, dy)
@@ -288,5 +290,19 @@ test('An animated keyboard visit and a reload while the ending is in progress', 
   await a.reload()
   await a.win()
 })
-test('The foundry shaders and gallery run on Chromium', async (t) =>
-  chromiumStart(t, id, ['Bronze dragon', 'Cliff path', 'Glass studio', 'Pattern book', 'Vault']))
+test('The foundry shaders and gallery run on Chromium, including repeated control taps', async (t) => {
+  const a = await chromiumStart(t, id, [
+    'Bronze dragon',
+    'Cliff path',
+    'Glass studio',
+    'Pattern book',
+    'Vault',
+  ])
+  const o = sources[0]
+  const position = locate(a, o.x, o.y, o.z)
+  await a.page.mouse.dblclick(...position)
+  await a.frame()
+  assert.equal(await a.state(), pack(change(initial(), 0, 0, 0, 2)))
+  await a.tap(position)
+  assert.equal(await a.state(), pack(change(initial(), 0, 0, 0, 3)))
+})

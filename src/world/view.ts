@@ -323,7 +323,9 @@ export function controls(
   canvas.ondblclick = (e) => {
     if (mode === 'atlas' || flight || sameViewClick(e)) return
     const hit = pick(e)
-    if (!hit || hit.key === 'lake' || hit.key.startsWith('lamp-')) return
+    // Browsers can synthesize dblclick after two taps. Keep the camera
+    // still when the player is operating a control repeatedly.
+    if (!hit || hit.key) return
     if (framing) zoomed = true
     target.copy(hit.point)
     clampTarget()

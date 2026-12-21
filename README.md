@@ -31,7 +31,7 @@ Publish the **contents of `dist/`** together on a static host. Set the build com
 
 ## Controls and saves
 
-Click or tap objects. Drag the background or use the right mouse button to orbit. Scroll or pinch to zoom. Shift-drag or use two fingers to pan. Double-click to inspect a detail. With the canvas focused, Space recenters the view. The crosshair does the same. Escape backs out of a close view, then returns to the atlas and the title.
+Click or tap objects. Drag the background or use the right mouse button to orbit. Scroll or pinch to zoom. Shift-drag or use two fingers to pan. Double-click scenery to inspect it. Repeated taps on controls keep the camera in place. With the canvas focused, Space recenters the view. The crosshair does the same. Escape backs out of a close view, then returns to the atlas and the title.
 
 **Explore** offers five to seven viewpoints per island. In Still Water, choose **Boathouse** to step inside or **Quay** to reach the dock easily on a phone. Try pulling a boat by the bow, moving a drawer or swinging a pendulum. Right-drag or drag empty space to move the camera while inspecting an object. Each island has a **Slow orbit** that keeps the island in view on a continuous 12-second arc. The **Scenic tour** in that menu is optional. It hides the controls for a slow camera pass. Click, tap or press Escape to leave it. Reduced motion skips camera flights and shows a new pose after each gesture. Both camera moves are available with reduced motion off.
 

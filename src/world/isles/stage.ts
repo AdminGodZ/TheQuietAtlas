@@ -88,7 +88,12 @@ export function chapter(library: Library, make: (v: Visit) => [Settings, Perform
       save(state, finished = '') {
         if (done || won) return
         world.checkpoint(state, false)
-        if (finished) won = finished
+        if (finished) {
+          won = finished
+          // A drag can commit on release after its last motion frame.
+          // Reduced motion only renders on demand, including the finale.
+          world.invalidate(true)
+        }
       },
     }
     const [s, play] = make(visit)
