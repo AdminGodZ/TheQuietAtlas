@@ -43,11 +43,23 @@ Progress belongs to the current browser and origin. Completing a level keeps its
 
 ## Difficulty and badges
 
-The atlas shows a rank name and a row of ten diamonds beneath the selected miniature. More filled diamonds mean a harder puzzle. The ranks run from Easy through Normal, Hard, Very Hard, Extreme, Insane, Nightmare, Hell and Near Impossible to Impossible. Every puzzle can be solved.
+The atlas shows a rank mask, its name and a row of ten claws beneath the selected miniature. More lit claws mean a harder puzzle, and the masks grow less friendly with every rank. The ranks run from Easy through Normal, Hard, Very Hard, Extreme, Insane, Nightmare, Hell and Near Impossible to Impossible. Every puzzle can be solved.
 
-Open **Badges** on the title screen or in the atlas to inspect the individual designs. The **Difficulty ranks** tab lists the islands at each rank. Select a medal and choose **View in atlas** to open its page. Use the left and right arrow keys to browse, Home and End to jump, and Escape to close.
+Open **Badges** on the title screen or in the atlas to inspect the individual designs. The **Difficulty ranks** tab shows all ten masks and the levels at each rank. Select a medal and choose **View in atlas** to open its page. Use the left and right arrow keys to browse, Home and End to jump, and Escape to close.
 
-Each island awards a named enamel medal the first time you finish it. Its center depicts the world, and its setting and Roman numeral reflect the rank. Earned medals appear in color. Replaying keeps the original award. The collection uses the completion records in your save, including older saves and those imported through Settings.
+Each island awards a named medal the first time you finish it. A character or landmark from the world sits in the dish, in a setting made for the rank, with the mask of that rank at its foot. Move a mouse over the large medal to tilt it. Earned medals appear in color. Replaying keeps the original award. The collection uses the completion records in your save, including older saves and those imported through Settings.
+
+### Badge and mask art
+
+The game uses the checked-in WebP pictures in `src/assets/badges` and `src/assets/ranks`. They are rendered in Blender by the scripts in `art/badges`, which also need `cwebp` on your PATH.
+
+```sh
+npm run art:badges -- --masks all
+npm run art:badges -- --medals all --studio "/path/to/studio files"
+npm run art:badges -- --masks 8 --draft --out /tmp/preview
+```
+
+The medals borrow their figures from the editable assemblies, so save every island's `<Island name> Studio.blend` into one folder first, using the `--source` commands below. Colors, titles and ranks come from `src/game/honours.json`. `--draft` writes quick PNG previews to the `--out` folder.
 
 ## Still Water assets and physics
 

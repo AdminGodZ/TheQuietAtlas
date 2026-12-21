@@ -5,7 +5,7 @@ import { onMounted, computed, ref, nextTick } from 'vue'
 import { useRoute } from 'vue-router'
 import { findLevel, numberOf } from '../game/atlas'
 import { checkpoint, resumeState, profile } from '../game/progress'
-import { award } from '../game/honours'
+import { award, grade } from '../game/honours'
 import Medallion from '../components/Medallion.vue'
 import RankLine from '../components/RankLine.vue'
 import { stage, sound, touring, showBadges } from '../game/session'
@@ -133,11 +133,17 @@ function restart() {
       :orbit="!profile.still && !!stage?.hasOrbit"
       @tour="tour"
     />
-    <section v-if="solved" id="discovery" role="status" aria-live="polite">
+    <section
+      v-if="solved"
+      id="discovery"
+      role="status"
+      aria-live="polite"
+      :style="{ '--gem': grade(level).gem }"
+    >
       <div class="pre">Level {{ numberOf(level) }} complete</div>
       <div class="sash">
         <button class="award" @click="showBadges(level.id)" aria-label="Inspect earned badge">
-          <Medallion :level="level" />
+          <Medallion large :level="level" />
         </button>
         <div class="inscription">
           <h2>{{ level.name }}</h2>
@@ -231,7 +237,7 @@ function restart() {
 .award {
   position: relative;
   isolation: isolate;
-  width: clamp(104px, 16.9dvh, 186px);
+  width: clamp(124px, 27dvh, 290px);
   flex: none;
   animation: pin 0.916s 0.317s cubic-bezier(0.2, 0.97, 0.41, 1.217) both;
 }
@@ -240,7 +246,8 @@ function restart() {
   content: '';
   position: absolute;
   inset: -36%;
-  background: radial-gradient(ellipse, #f5c56835, transparent 66%);
+  background: radial-gradient(closest-side, var(--gem), transparent);
+  opacity: 0.55;
   z-index: -1;
 }
 .award:hover {
@@ -255,6 +262,7 @@ function restart() {
   color: var(--pale);
 }
 .inscription .rank {
+  margin-top: 0.55em;
   font-size: clamp(14px, 1.429vw, 19px);
   color: #f8ddb1;
 }
@@ -298,7 +306,7 @@ function restart() {
     gap: 6px;
   }
   .award {
-    width: clamp(88px, 17dvh, 151px);
+    width: clamp(104px, 23dvh, 205px);
   }
   .inscription {
     text-align: center;
@@ -333,7 +341,7 @@ function restart() {
     font-size: 12px;
   }
   .award {
-    width: clamp(74px, 21.4vh, 104px);
+    width: clamp(82px, 28vh, 138px);
   }
   .sash {
     gap: 12px;

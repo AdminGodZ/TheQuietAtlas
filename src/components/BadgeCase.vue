@@ -1,13 +1,15 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { award, difficulty, ranks } from '../game/honours'
+import { award, difficulty, grade, ranks } from '../game/honours'
 import { levels, chapters, numberOf, findLevel } from '../game/atlas'
 import { completed, profile } from '../game/progress'
 import { panel, featured, sound } from '../game/session'
 import type { Level } from '../game/types'
 import Medallion from './Medallion.vue'
 import RankLine from './RankLine.vue'
+import RankMask from './RankMask.vue'
+import { medal } from './regalia'
 import Icon from './Icon.vue'
 const dialog = ref<HTMLDialogElement>()
 const route = useRoute(),
@@ -18,6 +20,25 @@ const earned = computed(() => !!profile.entries[selected.value.id]?.completed)
 const detail = ref(false)
 const current = computed(() => numberOf(selected.value))
 const picked = computed(() => award(selected.value))
+const gem = computed(() => grade(selected.value))
+// The medal leans towards the pointer and its polish follows.
+const lean = ref<Record<string, string>>({})
+function handle(e: PointerEvent) {
+  if (profile.still || e.pointerType !== 'mouse') return
+  const r = (e.currentTarget as HTMLElement).getBoundingClientRect()
+  const x = (e.clientX - r.x) / r.width - 0.5
+  const y = (e.clientY - r.y) / r.height - 0.5
+  lean.value = {
+    '--yaw': (x * 34).toFixed(1) + 'deg',
+    '--pitch': (y * -30).toFixed(1) + 'deg',
+    '--sweep': (50 - x * 130 - y * 40).toFixed(1) + '%',
+    '--shine': '1',
+  }
+}
+const levelsAt = (rank: number) => {
+  const list = levels.filter((item) => award(item).rank === rank).map(numberOf)
+  return (list.length > 1 ? 'Levels ' : 'Level ') + list.join(' – ')
+}
 const chapterCount = (group: readonly Level[]) => medals.value.filter((l) => group.includes(l)).length
 const close = () => {
   panel.value = null
@@ -88,21 +109,21 @@ function outside(e: MouseEvent) {
           <button class="step" aria-label="Previous badge" @click="step(-1)">
             <Icon name="back" />
           </button>
-          <div class="presentation" :class="{ earned }">
-            <svg viewBox="0 0 200 200" class="halo" fill="none" aria-hidden="true">
-              <circle
-                cx="100"
-                cy="100"
-                r="95"
-                stroke="currentColor"
-                stroke-width="9"
-                stroke-dasharray=".45 4.21"
-              />
-              <circle cx="100" cy="100" r="98" stroke="currentColor" stroke-width=".39" />
-              <circle cx="100" cy="100" r="90" stroke="currentColor" stroke-width=".49" />
-              <path d="M100 1V199M1 100H199" stroke="currentColor" stroke-width=".5" />
-            </svg>
-            <Medallion :key="selected.id" :level="selected" />
+          <div
+            class="presentation"
+            :class="{ earned }"
+            :style="{
+              '--gem': gem.gem,
+              '--art': 'url(' + JSON.stringify(medal(selected).full) + ')',
+              ...lean,
+            }"
+            @pointermove="handle"
+            @pointerleave="lean = {}"
+          >
+            <div class="medal" :key="selected.id">
+              <Medallion large :level="selected" />
+              <span v-if="earned" class="sheen" aria-hidden="true"></span>
+            </div>
           </div>
           <button class="step" aria-label="Next badge" @click="step(1)"><Icon name="right" /></button>
         </div>
@@ -155,19 +176,13 @@ function outside(e: MouseEvent) {
             v-for="(rank, i) of ranks"
             :key="rank.name"
             :class="{ chosen: picked.rank === i + 1 }"
-            :style="{ '--stone': rank.shade, '--gem': rank.gem, '--facet': rank.light }"
+            :style="{ '--gem': rank.gem, '--facet': rank.light }"
           >
-            <span class="stone" aria-hidden="true"></span>
-            <span class="ordinal">{{ i + 1 }}</span>{{ rank.name }}
-            <span class="divider"></span>
-            <span class="number"
-              >Lv.
-              {{
-                levels
-                  .filter((item) => award(item).rank === i + 1)
-                  .map((item) => numberOf(item))
-                  .join(' – ')
-              }}</span
+            <RankMask large :rank="i + 1" />
+            <span class="title"
+              ><span class="ordinal">{{ i + 1 }}</span
+              ><span class="label">{{ rank.name }}</span
+              ><span class="number">{{ levelsAt(i + 1) }}</span></span
             >
           </li>
         </ol>
@@ -310,26 +325,47 @@ header .round {
   color: #fff9d6;
 }
 .presentation {
-  width: min(71%, 36vh);
+  width: min(80%, 45vh);
   position: relative;
   isolation: isolate;
   flex-shrink: 1;
+  perspective: 900px;
 }
-.halo {
+.presentation::before {
+  content: '';
   position: absolute;
-  inset: -2.7%;
-  width: 105.4%;
-  height: 105.4%;
-  color: #edb9693f;
+  inset: -22%;
   z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(closest-side, var(--gem), transparent);
+  opacity: 0.16;
+}
+.presentation.earned::before {
+  opacity: 0.5;
+}
+.medal {
+  position: relative;
+  transform: rotateX(var(--pitch, 0deg)) rotateY(var(--yaw, 0deg));
+  transition: transform 0.28s ease-out;
+}
+.sheen {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(112deg, transparent 38%, #fffbe8b8 49%, #ffffff30 54%, transparent 63%)
+    var(--sweep, 120%) 0 / 260% 100% no-repeat;
+  mask: var(--art) center / contain no-repeat;
+  mix-blend-mode: soft-light;
+  opacity: var(--shine, 0);
+  transition: opacity 0.28s;
 }
 .presentation .medallion {
-  opacity: 0.83;
-  filter: grayscale(1) sepia(0.31) contrast(0.87) drop-shadow(0 11px 13px #010b19cc);
+  opacity: 0.86;
+  filter: grayscale(1) sepia(0.26) brightness(0.62) contrast(1.06) drop-shadow(0 11px 13px #010b19cc);
 }
 .presentation.earned .medallion {
   opacity: 1;
-  filter: drop-shadow(0 11px 11px #020814bf);
+  filter: drop-shadow(0 13px 13px #020814bf);
 }
 .record h3 {
   font: 500 clamp(20px, 2.23vw, 31px)/1.14 var(--title);
@@ -378,8 +414,7 @@ header .round {
   align-content: space-evenly;
   row-gap: 8px;
 }
-.tray h3,
-.ladder li {
+.tray h3 {
   display: flex;
   align-items: center;
   gap: 0.67em;
@@ -416,29 +451,24 @@ header .round {
   min-width: 0;
   border-radius: 50%;
   width: 100%;
-  max-width: 98px;
+  max-width: 106px;
 }
 .token::before {
   content: '';
   position: absolute;
-  inset: 7%;
+  inset: -1px;
   border-radius: 50%;
-  background: radial-gradient(#07151b, #010e1e 61%, #214354);
-  box-shadow:
-    inset 0 3px 4px #05081190,
-    0 1px #ffffff2b;
   z-index: -1;
 }
 .token[aria-pressed='true']::before {
-  inset: -1px;
   background: #e1b06120;
   box-shadow:
     0 0 0 1.6px #f3c778,
     0 0 22px #d79e4252;
 }
 .token .medallion {
-  width: 95%;
-  max-height: clamp(60px, 10.9vh, 106px);
+  width: 100%;
+  max-height: clamp(62px, 11.9vh, 112px);
   transition:
     opacity 0.21s,
     transform 0.21s;
@@ -453,38 +483,42 @@ header .round {
   padding: 0;
   margin: 0;
   display: grid;
-  grid-template-rows: repeat(10, minmax(34px, 1fr));
+  grid-template: repeat(5, minmax(76px, 1fr)) / repeat(2, minmax(0, 1fr));
+  gap: 4px 10px;
   flex: 1;
 }
 .ladder li {
-  font-size: clamp(14px, 1.551vw, 17px);
-  padding: 0 0.61em;
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  min-width: 0;
+  font-size: clamp(15px, 1.65vw, 19px);
+  line-height: 1.16;
   color: var(--pale);
+  border-radius: 9px;
+  background: radial-gradient(circle at 21% 50%, color-mix(in srgb, var(--gem) 34%, transparent), transparent 46%);
+}
+.ladder .rank-mask {
+  width: min(47%, 12.4vh, 104px);
+}
+.ladder .title {
+  display: grid;
+  gap: 0.16em;
+  min-width: 0;
+  text-align: left;
+  justify-items: start;
+}
+.ladder .number {
+  font-family: inherit;
+  font-size: 0.78em;
 }
 .ladder .chosen {
-  background: #dba7501c;
-  border-radius: 4px;
-  color: #ffe3a7;
-}
-.stone {
-  width: 0.841em;
-  height: 1.049em;
-  background: conic-gradient(
-    from -40deg,
-    var(--facet) 0 40deg,
-    var(--gem) 40deg 115deg,
-    var(--stone) 116deg 186deg,
-    var(--gem) 186deg 291deg,
-    var(--facet) 291deg
-  );
-  clip-path: polygon(50% 0%, 100% 50%, 50% 100%, 0 50%);
-  filter: drop-shadow(0 1px #fedb9f);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--facet) 62%, transparent);
+  color: #fff3d2;
 }
 .ordinal {
-  width: 1.27em;
-  text-align: center;
-  color: #e7b970;
-  font-family: var(--title);
+  color: var(--facet);
+  font: 500 0.86em var(--title);
 }
 @media (max-width: 720px), (orientation: portrait) {
   #badge-case {
@@ -505,10 +539,21 @@ header .round {
     gap: 9px;
   }
   .presentation {
-    width: min(38vw, 20vh);
+    width: min(48vw, 23vh);
   }
   .display {
-    gap: 6%;
+    gap: 3%;
+  }
+  .ladder {
+    grid-template-rows: repeat(5, minmax(72px, auto));
+    gap: 4px 6px;
+  }
+  .ladder .rank-mask {
+    width: min(44%, 78px);
+  }
+  .ladder li {
+    font-size: 15px;
+    gap: 0.36em;
   }
   .record h3 {
     font-size: clamp(18px, 5.41vw, 26px);
@@ -546,7 +591,7 @@ header .round {
     max-width: 78px;
   }
   .token .medallion {
-    max-height: min(15vw, 8dvh);
+    max-height: min(17vw, 8.3dvh);
   }
 }
 @media (max-height: 465px) and (orientation: landscape) {
@@ -576,7 +621,7 @@ header .round {
     padding: 0.29em 0.81em;
   }
   .presentation {
-    width: clamp(73px, calc(91dvh - 216px), 158px);
+    width: clamp(88px, calc(91dvh - 206px), 190px);
   }
   .record h3 {
     font-size: 17px;
@@ -597,7 +642,7 @@ header .round {
     grid-template-rows: repeat(4, 81px);
   }
   .token .medallion {
-    max-height: 58px;
+    max-height: 62px;
   }
 }
 @media (min-width: 721px) and (orientation: landscape) and (max-height: 640px) {
@@ -620,7 +665,7 @@ header .round {
     font-size: 13px;
   }
   .presentation {
-    width: min(34vw, 16vh);
+    width: min(46vw, 23vh);
   }
 }
 @media (max-height: 510px) and (orientation: landscape) {

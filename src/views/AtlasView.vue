@@ -8,6 +8,8 @@ import { completed, profile, lastLevel, playLabel } from '../game/progress'
 import { sound, showBadges } from '../game/session'
 import Medallion from '../components/Medallion.vue'
 import RankLine from '../components/RankLine.vue'
+import RankMask from '../components/RankMask.vue'
+import { award } from '../game/honours'
 import Icon from '../components/Icon.vue'
 import Plate from '../components/Plate.vue'
 import Engraving from '../components/Engraving.vue'
@@ -171,7 +173,9 @@ function step(e: KeyboardEvent) {
                 <span class="name">{{ level.name }}</span>
                 <span class="status"
                   ><small>{{ status(level.id) }}</small
-                  ><span class="rank-name">{{ difficulty(level) }}</span></span
+                  ><span class="rank-name"
+                    ><RankMask :rank="award(level).rank" />{{ difficulty(level) }}</span
+                  ></span
                 >
               </span>
               <Medallion class="index-pin" :level="level" decorative />
@@ -272,9 +276,9 @@ function step(e: KeyboardEvent) {
 .stamp {
   position: absolute;
   z-index: 2;
-  width: clamp(42px, 19.89%, 103px);
-  right: 1.7%;
-  bottom: 3.1%;
+  width: clamp(54px, 25%, 136px);
+  right: 0;
+  bottom: 0.6%;
   transform: rotate(6deg);
   cursor: pointer;
   transition: transform 0.23s;
@@ -308,18 +312,20 @@ function step(e: KeyboardEvent) {
   font-size: max(12px, 1.064cqw);
   opacity: 0.87;
 }
-.rank-name::before {
-  content: '·';
+.rank-name .rank-mask {
   display: inline-block;
-  margin-right: 0.64em;
+  vertical-align: middle;
+  width: 1.9em;
+  margin: -0.6em 0.36em -0.5em 0.1em;
 }
 .index-pin.medallion {
-  width: 4.65cqw;
+  width: 5.5cqw;
+  margin: -0.5cqw -0.4cqw;
   flex: none;
 }
 .index-pin.medallion:not(.earned) {
   opacity: 0.62;
-  filter: grayscale(1) sepia(0.66) contrast(0.92);
+  filter: grayscale(1) sepia(0.6) brightness(0.8);
 }
 .row.current .index-pin.medallion:not(.earned) {
   opacity: 0.82;
@@ -1014,7 +1020,7 @@ h2 {
   height: 0.33em;
 }
 .grade :deep(.rank-scale) {
-  width: 6.7em;
+  width: 5.6em;
 }
 .grade :deep(.rank) {
   gap: 0.68em;
@@ -1110,13 +1116,14 @@ h2 {
   }
   .expedition .index-pin.medallion:not(.earned) {
     opacity: 0.74;
-    filter: grayscale(1) sepia(0.54) brightness(1.15);
+    filter: grayscale(1) sepia(0.4) brightness(0.86);
   }
   .uncharted .entry {
     font-size: clamp(16px, 1.95cqw, 26px);
   }
   .uncharted .index-pin.medallion {
-    width: 5.7cqw;
+    width: 7.6cqw;
+    margin-block: -0.9cqw;
   }
   .uncharted .row {
     padding-block: 1.09cqw;
@@ -1128,9 +1135,6 @@ h2 {
   }
   .rank-name {
     font-size: 11.5px;
-  }
-  .rank-name::before {
-    margin-right: 0.42em;
   }
 }
 @container (max-width: 800px) {
@@ -1147,7 +1151,7 @@ h2 {
     display: none;
   }
   .grade :deep(.rank-scale) {
-    width: 5.716em;
+    width: 4.7em;
   }
   .caption .grade {
     font-size: clamp(10px, 1.57cqw, 13px);
@@ -1175,7 +1179,10 @@ h2 {
 }
 @media (max-aspect-ratio: 1/1) {
   .grade :deep(.rank-scale) {
-    width: 5.96em;
+    width: 4.3em;
+  }
+  .grade :deep(.rank) {
+    gap: 0.5em;
   }
   .expedition .verso .pagination {
     font-size: clamp(11px, 3.61cqw, 18px);
@@ -1216,7 +1223,7 @@ h2 {
     letter-spacing: 0.033em;
   }
   .grade :deep(.rank-scale) {
-    width: 4.947em;
+    width: 4.2em;
   }
   .uncharted .sigil {
     display: none;

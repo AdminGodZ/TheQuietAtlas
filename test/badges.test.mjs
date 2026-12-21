@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
+import { createHash } from 'node:crypto'
 import { game } from './isles.mjs'
 import { ranks, award, difficulty } from '../src/game/honours.ts'
 import atlas from '../src/game/honours.json' with { type: 'json' }
@@ -19,7 +20,18 @@ const names = [
   'Impossible',
 ]
 const ids = Object.keys(atlas.badges)
-test('Ten ordered ranks and an original piece of enamel for each of seventeen islands', async () => {
+// Reads the size and alpha flag from an extended WebP header.
+async function picture(path) {
+  const art = await readFile(new URL('../src/assets/' + path + '.webp', import.meta.url))
+  assert.equal(art.toString('latin1', 0, 4) + art.toString('latin1', 8, 16), 'RIFFWEBPVP8X', path)
+  return {
+    width: art.readUIntLE(24, 3) + 1,
+    height: art.readUIntLE(27, 3) + 1,
+    alpha: (art[20] & 16) !== 0,
+    print: createHash('sha256').update(art).digest('hex'),
+  }
+}
+test('Ten ordered ranks with their own masks, and an original medal for each of seventeen islands', async () => {
   assert.equal(ids.length, 17)
   assert.deepEqual(
     ranks.map((r) => r.name),
@@ -31,16 +43,24 @@ test('Ten ordered ranks and an original piece of enamel for each of seventeen is
     const { rank, title } = award({ id })
     assert.equal(rank, i < 14 ? Math.floor(i / 2) + 1 : i - 6)
     assert.equal(difficulty({ id }), names[rank - 1])
-    const art = await readFile(
-      new URL('../src/assets/badges/' + id + '.svg', import.meta.url),
-      'utf8',
-    )
-    assert.match(art, /viewBox="-130 -132 260 268"/)
-    assert.ok(art.includes('<title>' + title + ' · ' + names[rank - 1] + '</title>'))
-    assert.ok(!/undefined|NaN|https?:\/\/(?!www.w3.org\/)/.test(art))
-    designs.add(art.split('<g clip-path="url(#face)">')[1].split('</svg>')[0])
+    for (const [suffix, size] of [
+      ['', 800],
+      ['-small', 256],
+    ]) {
+      const { print, ...shape } = await picture('badges/' + id + suffix)
+      assert.deepEqual(shape, { width: size, height: size, alpha: true }, id + suffix)
+      if (!suffix) designs.add(print)
+    }
     objects.add(title)
   }
+  const faces = new Set()
+  for (const i of names.keys()) {
+    const { print, ...shape } = await picture('ranks/rank-' + (i + 1))
+    assert.deepEqual(shape, { width: 360, height: 360, alpha: true })
+    assert.equal((await picture('ranks/rank-' + (i + 1) + '-small')).width, 96)
+    faces.add(print)
+  }
+  assert.equal(faces.size, names.length)
   assert.equal(designs.size, ids.length)
   assert.equal(objects.size, ids.length)
 })
@@ -112,6 +132,10 @@ test('Earlier saves automatically display earned pins, and visiting a locked med
   const ranks = await p.locator('.ladder li').allTextContents()
   assert.equal(ranks.length, 10)
   for (const [i, name] of names.entries()) assert.ok(ranks[i].includes(name))
+  const masks = await p
+    .locator('.ladder .rank-mask')
+    .evaluateAll((pics) => Promise.all(pics.map((img) => img.decode().then(() => img.currentSrc))))
+  assert.equal(new Set(masks).size, 10)
   await p.getByRole('button', { name: 'Collection', exact: true }).click()
   await p.setViewportSize({ width: 320, height: 568 })
   await p.locator('.token').last().tap()
