@@ -40,13 +40,11 @@ test('Both chapters share an atlas, transfer progress and remain touchable on sm
   await page.click('#settings')
   await page.click('.progress summary')
   const upload = (data) =>
-    page
-      .locator('input[type=file]')
-      .setInputFiles({
-        name: 'chapter.json',
-        mimeType: 'application/json',
-        buffer: Buffer.from(JSON.stringify(data)),
-      })
+    page.locator('input[type=file]').setInputFiles({
+      name: 'chapter.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(JSON.stringify(data)),
+    })
   for (const [key, value] of Object.entries(partial)) {
     assert.ok(value.state)
     await upload({ ...file, entries: { [key]: progress(value.state + '?') } })
@@ -144,4 +142,21 @@ test('Both chapters share an atlas, transfer progress and remain touchable on sm
   await page.getByText('Download save').click()
   const save = JSON.parse(await readFile(await (await event).path(), 'utf8'))
   assert.deepEqual(save, file)
+})
+
+test('A new island link in a tab with an atlas history returns to that island', async (t) => {
+  const { page, base, load } = await game(t, 'sunloom')
+  for (const [previous, target] of [
+    ['atlas/mooncap-hollow', 'sunloom'],
+    ['atlas', 'ember-archive'],
+  ]) {
+    await page.goto(base + '#/' + previous)
+    await page.waitForSelector('#atlas .loaded')
+    await page.goto(base + '#/level/' + target)
+    await load()
+    if (target === 'sunloom') await page.click('#home-button')
+    else await page.keyboard.press('Escape')
+    await page.waitForSelector('#atlas .loaded')
+    assert.equal(await page.locator('#atlas .row.current').getAttribute('data-level'), target)
+  }
 })

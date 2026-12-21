@@ -1,15 +1,22 @@
 import { useRouter } from 'vue-router'
+import { lastLevel } from './progress'
 
-// Consume the previous in-game screen when it is the intended destination.
-// A direct link may have come from another site, so give it an internal fallback.
+// The atlas without an explicit ID selects the last saved island. Following
+// a new level link in the same tab can leave a different atlas page behind it.
 export function useReturn() {
   const router = useRouter()
   return (name: 'title' | 'atlas', id?: string) => {
     const previous = router.options.history.state.back
-    if (typeof previous === 'string' && router.resolve(previous).name === name) {
-      router.back()
-    } else {
-      void router.replace({ name, params: id ? { id } : {} })
+    if (typeof previous === 'string') {
+      const destination = router.resolve(previous)
+      if (
+        destination.name === name &&
+        (!id || (destination.params.id || lastLevel.value.id) === id)
+      ) {
+        router.back()
+        return
+      }
     }
+    void router.replace({ name, params: id ? { id } : {} })
   }
 }
