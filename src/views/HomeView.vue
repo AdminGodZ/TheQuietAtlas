@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { lastLevel, resumeState } from '../game/progress'
-import { panel } from '../game/session'
+import { panel, showBadges } from '../game/session'
 import { observatory } from '../game/atlas'
 import CompassFrame from '../components/CompassFrame.vue'
 import Icon from '../components/Icon.vue'
@@ -20,7 +20,8 @@ const select = { name: 'atlas' }
     <div class="mast">
       <svg class="crest" aria-hidden="true" viewBox="0 0 180 100"><use href="#crest" /></svg>
       <h1 aria-label="The Quiet Atlas">
-        <span class="pre">The</span><span class="word">Quiet</span> <span class="word atlas">Atlas</span>
+        <span class="pre">The</span><span class="word">Quiet</span>
+        <span class="word atlas">Atlas</span>
       </h1>
       <nav aria-label="Main">
         <Plate
@@ -35,6 +36,10 @@ const select = { name: 'atlas' }
           ><Icon name="book" />Select level</RouterLink
         >
         <div class="options">
+          <button class="navitem" id="badges" @click="showBadges(lastLevel.id)">
+            <Icon name="badge" />Badges
+          </button>
+          <svg viewBox="0 0 20 20" class="spark" aria-hidden="true"><use href="#star" /></svg>
           <button class="navitem" id="settings" @click="panel = 'settings'">
             <Icon name="dial" />Settings
           </button>
@@ -233,6 +238,16 @@ nav button {
   }
   .pre {
     font-size: 1.64em;
+  }
+}
+@media (max-width: 780px), (max-height: 560px) {
+  .options {
+    gap: 0.47em;
+  }
+  .options .navitem {
+    gap: 0.25em;
+    padding-inline: 0.095em;
+    font-size: clamp(13px, 3.7vw, 16px);
   }
 }
 </style>

@@ -9,13 +9,13 @@ import * as fjord from '../src/levels/ivory-fjord/rules.ts'
 import * as finale from '../src/levels/last-meridian/rules.ts'
 
 const stops = [
-  ['cloudbreak-quay', 'Challenging', cloud.pack(cloud.board(cloud.initial(), 0))],
-  ['rain-bell', 'Demanding', rain.pack(rain.adjust(rain.initial(), 4))],
-  ['saffron-sphinx', 'Formidable', sphinx.pack(sphinx.walk(sphinx.initial(), 1))],
-  ['ivory-fjord', 'Expert', fjord.pack(fjord.flag(fjord.listen(fjord.initial(), 2), 11, true))],
-  ['last-meridian', 'Master', finale.pack(finale.eclipse(finale.toll(finale.initial(), 5)))],
+  ['cloudbreak-quay', 'Extreme', cloud.pack(cloud.board(cloud.initial(), 0))],
+  ['rain-bell', 'Insane', rain.pack(rain.adjust(rain.initial(), 4))],
+  ['saffron-sphinx', 'Insane', sphinx.pack(sphinx.walk(sphinx.initial(), 1))],
+  ['ivory-fjord', 'Nightmare', fjord.pack(fjord.flag(fjord.listen(fjord.initial(), 2), 11, true))],
+  ['last-meridian', 'Nightmare', finale.pack(finale.eclipse(finale.toll(finale.initial(), 5)))],
 ]
-test('The third chapter shows five distinct grades, keeps its own saves, and wraps at the ends of the book', async (t) => {
+test('The third chapter shows a named rank and distinct medal for each island, keeps its own saves, and wraps at the ends of the book', async (t) => {
   const { base, page, frame, load } = await game(t, stops[0][0])
   const done = { state: '', completed: true }
   const profile = {
@@ -35,13 +35,11 @@ test('The third chapter shows five distinct grades, keeps its own saves, and wra
   await page.click('#settings')
   await page.click('.progress summary')
   async function upload(data) {
-    await page
-      .locator('input[type=file]')
-      .setInputFiles({
-        name: 'expedition.json',
-        mimeType: 'application/json',
-        buffer: Buffer.from(JSON.stringify(data)),
-      })
+    await page.locator('input[type=file]').setInputFiles({
+      name: 'expedition.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(JSON.stringify(data)),
+    })
   }
   for (const [id, , code] of stops) {
     assert.ok(code)
@@ -69,7 +67,9 @@ test('The third chapter shows five distinct grades, keeps its own saves, and wra
     if (i !== 0) await selected.press('ArrowRight')
     await selection(id)
     assert.equal(await page.locator('.degree').textContent(), grade)
-    assert.equal(await selected.locator('.peaks [fill=currentColor]').count(), i + 1)
+    assert.equal(await selected.locator('.rank-name').textContent(), grade)
+    assert.match(await selected.locator('.medallion').getAttribute('src'), new RegExp('/' + id + '-'))
+    assert.equal(await page.locator('.grade .rank-scale g').count(), 10)
     assert.match(await page.locator('#enter').innerText(), /continue/i)
     for (const [width, height] of [
       [320, 568],

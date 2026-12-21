@@ -1,0 +1,185 @@
+{
+  "ranks": [
+    {
+      "name": "Easy",
+      "gem": "#268062",
+      "light": "#8fffd8",
+      "shade": "#103d36"
+    },
+    {
+      "name": "Normal",
+      "gem": "#2575a2",
+      "light": "#a1f4ff",
+      "shade": "#102944"
+    },
+    {
+      "name": "Hard",
+      "gem": "#3750bc",
+      "light": "#8fcaff",
+      "shade": "#171850"
+    },
+    {
+      "name": "Very Hard",
+      "gem": "#9646b6",
+      "light": "#ffc6fb",
+      "shade": "#411659"
+    },
+    {
+      "name": "Extreme",
+      "gem": "#c14d43",
+      "light": "#ffbea5",
+      "shade": "#631728"
+    },
+    {
+      "name": "Insane",
+      "gem": "#c95a0c",
+      "light": "#ffe778",
+      "shade": "#631d12"
+    },
+    {
+      "name": "Nightmare",
+      "gem": "#6634b3",
+      "light": "#de7aff",
+      "shade": "#180935"
+    },
+    {
+      "name": "Hell",
+      "gem": "#dc2c18",
+      "light": "#ffba37",
+      "shade": "#3e0713"
+    },
+    {
+      "name": "Near Impossible",
+      "gem": "#02765f",
+      "light": "#9affca",
+      "shade": "#041c2a"
+    },
+    {
+      "name": "Impossible",
+      "gem": "#457dd1",
+      "light": "#e1ffff",
+      "shade": "#20145f"
+    }
+  ],
+  "badges": {
+    "still-water": {
+      "title": "Keeper of the Lantern",
+      "rank": 1,
+      "base": "#143f4c",
+      "tint": "#52ad94",
+      "hue": "#e98128"
+    },
+    "blossom-line": {
+      "title": "Cherry Blossom Express",
+      "rank": 1,
+      "base": "#482342",
+      "tint": "#f787a1",
+      "hue": "#96dcd5"
+    },
+    "winter-quarters": {
+      "title": "Midnight Watch",
+      "rank": 2,
+      "base": "#13234c",
+      "tint": "#429eca",
+      "hue": "#8bffdd"
+    },
+    "velvet-tide": {
+      "title": "Velvet Encore",
+      "rank": 2,
+      "base": "#300f36",
+      "tint": "#ae2a48",
+      "hue": "#ffbe47"
+    },
+    "porcelain-spring": {
+      "title": "The Porcelain Bather",
+      "rank": 3,
+      "base": "#11467d",
+      "tint": "#75bbff",
+      "hue": "#faca4d"
+    },
+    "mooncap-hollow": {
+      "title": "Mooncap Forager",
+      "rank": 3,
+      "base": "#0b263f",
+      "tint": "#168794",
+      "hue": "#d893fb"
+    },
+    "sunloom": {
+      "title": "Spun Gold",
+      "rank": 4,
+      "base": "#75302d",
+      "tint": "#ed984d",
+      "hue": "#ffe77f"
+    },
+    "sounding-deep": {
+      "title": "Pearl of the Deep",
+      "rank": 4,
+      "base": "#11255b",
+      "tint": "#1ca6bd",
+      "hue": "#7bfff2"
+    },
+    "ember-archive": {
+      "title": "Keeper of Embers",
+      "rank": 5,
+      "base": "#2e1330",
+      "tint": "#ce3231",
+      "hue": "#ffb21b"
+    },
+    "cloudbreak-quay": {
+      "title": "Dawn Courier",
+      "rank": 5,
+      "base": "#204269",
+      "tint": "#6fbbd9",
+      "hue": "#ffbe82"
+    },
+    "rain-bell": {
+      "title": "Orchid Sentinel",
+      "rank": 6,
+      "base": "#092b39",
+      "tint": "#16a178",
+      "hue": "#ff7591"
+    },
+    "saffron-sphinx": {
+      "title": "Crown of the Sun",
+      "rank": 6,
+      "base": "#321d62",
+      "tint": "#d86b32",
+      "hue": "#ffc44c"
+    },
+    "ivory-fjord": {
+      "title": "Polar Voyager",
+      "rank": 7,
+      "base": "#0b214d",
+      "tint": "#156795",
+      "hue": "#38f1c8"
+    },
+    "last-meridian": {
+      "title": "Astronomer Royal",
+      "rank": 7,
+      "base": "#1c124c",
+      "tint": "#a04ac4",
+      "hue": "#ffad58"
+    },
+    "sunken-crown": {
+      "title": "Sovereign of the Abyss",
+      "rank": 8,
+      "base": "#072944",
+      "tint": "#1665b4",
+      "hue": "#30ffdc"
+    },
+    "verdant-rift": {
+      "title": "The Emerald Oath",
+      "rank": 9,
+      "base": "#07181f",
+      "tint": "#007554",
+      "hue": "#78ff9a"
+    },
+    "diamond-phoenix": {
+      "title": "Wings of Eternity",
+      "rank": 10,
+      "base": "#1b1659",
+      "tint": "#397cdb",
+      "hue": "#e7fcff"
+    }
+  }
+}

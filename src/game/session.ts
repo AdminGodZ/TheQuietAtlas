@@ -7,7 +7,12 @@ export const sound = new Soundscape()
 export const audible = ref(false)
 export const touring = ref(false)
 export const stage = shallowRef<Stage>()
-export const panel = ref<'settings' | 'credits' | null>(null)
+export const panel = ref<'settings' | 'credits' | 'badges' | null>(null)
+export const featured = ref('')
+export function showBadges(id: string) {
+  featured.value = id
+  panel.value = 'badges'
+}
 sound.volume(profile.volume / 100)
 
 export async function setSound(value: boolean) {

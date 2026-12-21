@@ -63,6 +63,14 @@
         <use href="#star" x="21" y="28" width="10" height="10" />
         <use href="#star" x="269" y="28" width="10" height="10" />
       </symbol>
+      <symbol id="badge" viewBox="0 0 24 24">
+        <path
+          d="M9 2h6l1.1 2 2.5.8.1 2.7 1.5 2.5-1.5 2.5-.1 2.7-2.5.8-1.1 2H9l-1.1-2-2.5-.8-.1-2.7L3.8 10l1.5-2.5.1-2.7L8 4Z"
+        />
+        <path
+          d="m8 16-1.1 6 5.1-2.4 5.1 2.4L16 16M12 5.7l1.2 3 3.2 1.3-3.2 1.2-1.2 3.1-1.3-3.1-3-1.2 3-1.3Z"
+        />
+      </symbol>
       <symbol id="muted" viewBox="0 0 24 24">
         <path d="M3 9h4l5-4v14l-5-4H3zM16 10l5 5m0-5-5 5" />
       </symbol>

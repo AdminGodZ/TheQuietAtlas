@@ -11,6 +11,7 @@
   },
   "scripts": {
     "dev": "vite",
+    "art:badges": "node art/badges/die.mjs",
     "art:blossom": "blender -b --factory-startup --disable-autoexec --python-exit-code 1 -P art/blossom-line/build.py --",
     "art:mooncap": "blender -b --factory-startup --disable-autoexec --python-exit-code 1 -P art/mooncap-hollow/build.py --",
     "art:sunloom": "blender -b --factory-startup --disable-autoexec --python-exit-code 1 -P art/sunloom/build.py --",

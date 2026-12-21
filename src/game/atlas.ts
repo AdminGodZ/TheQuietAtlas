@@ -264,11 +264,7 @@ export const chapters = [
   { numeral: 'II', title: 'The Curious Isles', levels: levels.slice(4, 9) },
   { numeral: 'III', title: 'Beyond the Horizon', levels: levels.slice(9) },
 ]
-const grades = ['Challenging', 'Demanding', 'Formidable', 'Expert', 'Master']
-export function difficulty(level: Level) {
-  const i = levels.indexOf(level)
-  return i < 4 ? 'Gentle' : i < 9 ? 'Intermediate' : grades[i - 9]
-}
+export { difficulty } from './honours'
 export function findLevel(id: unknown) {
   return levels.find((level) => level.id === id)
 }

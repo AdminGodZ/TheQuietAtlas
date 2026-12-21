@@ -4,8 +4,10 @@ import { useReturn } from '../game/useReturn'
 import MapDetails from '../components/MapDetails.vue'
 import { useRoute, useRouter } from 'vue-router'
 import { levels, chapters, findLevel, numberOf, difficulty } from '../game/atlas'
-import { completed, profile, lastLevel, playLabel, resumeState } from '../game/progress'
-import { sound } from '../game/session'
+import { completed, profile, lastLevel, playLabel } from '../game/progress'
+import { sound, showBadges } from '../game/session'
+import Medallion from '../components/Medallion.vue'
+import RankLine from '../components/RankLine.vue'
 import Icon from '../components/Icon.vue'
 import Plate from '../components/Plate.vue'
 import Engraving from '../components/Engraving.vue'
@@ -20,7 +22,8 @@ const rows = ref<HTMLDivElement>()
 const chapter = computed(() => chapters.find((c) => c.levels.includes(selected.value))!)
 const selectedIndex = computed(() => numberOf(selected.value) - 1)
 const shown = computed(() => chapter.value.levels)
-const expedition = computed(() => chapter.value.numeral === 'III')
+const uncharted = computed(() => chapter.value.numeral === 'IV')
+const expedition = computed(() => chapter.value.numeral === 'III' || uncharted.value)
 const first = computed(() => levels.indexOf(shown.value[0]!))
 function status(id: string) {
   const entry = profile.entries[id]
@@ -65,7 +68,16 @@ function step(e: KeyboardEvent) {
   <section id="atlas" class="screen" :class="{ arriving }" aria-label="Level select">
     <div class="tools left">
       <button class="secondary back" @click="goBack('title')" aria-label="Main menu">
-        <Icon name="back" />Main menu
+        <Icon name="back" /><span>Main menu</span>
+      </button>
+      <button
+        class="case-link"
+        id="badge-book"
+        aria-label="Badges"
+        title="Badges"
+        @click="showBadges(selected.id)"
+      >
+        <Icon name="badge" /><span>Badges</span>
       </button>
     </div>
     <div class="atmosphere" aria-hidden="true">
@@ -79,7 +91,7 @@ function step(e: KeyboardEvent) {
         }"
       ></i>
     </div>
-    <div class="volume" :class="{ expedition }">
+    <div class="volume" :class="{ expedition, uncharted }">
       <div class="sheets">
         <div class="page verso" :class="{ full: shown.length > 4 }">
           <div class="marker" aria-hidden="true">
@@ -87,7 +99,26 @@ function step(e: KeyboardEvent) {
           </div>
           <header>
             <svg
-              v-if="expedition"
+              v-if="uncharted"
+              class="sigil myth"
+              viewBox="0 0 180 100"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.6"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path
+                d="M90 89L70 55 80 35H100L110 55ZM70 55H110L90 35ZM80 55L90 89 100 55 M90 26V12M83 19H97"
+              />
+              <path
+                id="wing-crest"
+                d="M77 75Q36 69 9 23L47 46 33 13 66 45 60 20 78 34M25 34L60 60 44 34M32 50L71 68M72 84H46M67 92H83"
+              />
+              <use href="#wing-crest" transform="translate(180 0)scale(-1 1)" />
+            </svg>
+            <svg
+              v-else-if="expedition"
               class="sigil"
               aria-hidden="true"
               viewBox="0 0 180 100"
@@ -138,29 +169,12 @@ function step(e: KeyboardEvent) {
               <span class="seal">{{ numberOf(level) }}</span>
               <span class="entry">
                 <span class="name">{{ level.name }}</span>
-                <small>{{ status(level.id) }}</small>
-                <svg
-                  v-if="expedition"
-                  class="peaks"
-                  viewBox="0 0 61 21"
-                  role="img"
-                  :aria-label="difficulty(level)"
+                <span class="status"
+                  ><small>{{ status(level.id) }}</small
+                  ><span class="rank-name">{{ difficulty(level) }}</span></span
                 >
-                  <path
-                    v-for="n in 5"
-                    :key="n"
-                    :transform="'translate(' + (n - 1) * 12 + ',0)'"
-                    :d="'M1 19L6 ' + (14 - 2.46 * n) + ' 11 19Z'"
-                    stroke="currentColor"
-                    stroke-width="1.1"
-                    stroke-linejoin="round"
-                    :fill="n <= numberOf(level) - first ? 'currentColor' : 'none'"
-                    :opacity="n <= numberOf(level) - first ? 1 : 0.5"
-                  />
-                </svg>
               </span>
-              <Icon v-if="profile.entries[level.id]?.completed" name="check" />
-              <Icon v-else-if="!expedition" :name="resumeState(level) ? 'right' : 'diamond'" />
+              <Medallion class="index-pin" :level="level" decorative />
             </button>
             <button
               v-if="levels.length > 1"
@@ -190,45 +204,25 @@ function step(e: KeyboardEvent) {
           <div class="preview">
             <MapDetails />
             <WorldViewport :world="selected" view="atlas" />
+            <button
+              v-if="profile.entries[selected.id]?.completed"
+              class="stamp"
+              @click="showBadges(selected.id)"
+              aria-label="Inspect earned badge"
+            >
+              <Medallion :level="selected" />
+            </button>
           </div>
           <div class="caption" aria-live="polite">
-            <div v-if="profile.entries[selected.id]?.completed" class="stamp" aria-label="Completed">
-              <svg viewBox="0 0 50 50" aria-hidden="true">
-                <circle
-                  cx="25"
-                  cy="25"
-                  r="21.5"
-                  stroke="currentColor"
-                  stroke-width="1.1"
-                  fill="none"
-                />
-                <circle
-                  cx="25"
-                  cy="25"
-                  r="18.2"
-                  stroke="currentColor"
-                  stroke-dasharray=".9 2.68"
-                  stroke-width="2.3"
-                  fill="none"
-                />
-                <use
-                  href="#check"
-                  width="30"
-                  height="30"
-                  x="10"
-                  y="10"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                />
-              </svg>
-            </div>
-            <div class="pre grade">
+            <button
+              class="pre grade"
+              @click="showBadges(selected.id)"
+              aria-haspopup="dialog"
+              title="Inspect badge and difficulty"
+            >
               <span>Level {{ numberOf(selected) }}</span>
-              <span class="degree" :aria-label="'Difficulty, ' + difficulty(selected)">{{
-                difficulty(selected)
-              }}</span>
-            </div>
+              <RankLine :level="selected" />
+            </button>
             <h2>{{ selected.name }}</h2>
             <Plate
               id="enter"
@@ -277,30 +271,58 @@ function step(e: KeyboardEvent) {
 }
 .stamp {
   position: absolute;
-  display: grid;
-  place-items: center;
-  right: 4.2cqw;
-  bottom: 4.25cqw;
-  width: 4.6cqw;
-  aspect-ratio: 1;
-  transform: rotate(12deg);
-  color: #ffce80;
-  border-radius: 48% 56% 48% 52%/52% 49% 46% 52%;
-  background: radial-gradient(
-    circle,
-    #9c392a 25%,
-    #af4733 53%,
-    #76231b 59%,
-    #bd4d32 66%,
-    #882e26 72%
-  );
-  box-shadow:
-    inset 0 2px 2px #de896b80,
-    0 2px 0 #681c1b,
-    0 4px 8px #260c0378;
+  z-index: 2;
+  width: clamp(42px, 19.89%, 103px);
+  right: 1.7%;
+  bottom: 3.1%;
+  transform: rotate(6deg);
+  cursor: pointer;
+  transition: transform 0.23s;
 }
-.stamp svg {
-  width: 84%;
+.stamp:hover {
+  transform: rotate(0) scale(1.093);
+}
+.case-link {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--pale);
+  padding: 0 0.44em;
+  min-height: 40px;
+  font-size: clamp(15px, 1.38vw, 20px);
+}
+.case-link .icon {
+  color: var(--brass);
+}
+.case-link:hover {
+  color: #ffdc86;
+}
+.status {
+  display: flex;
+  align-items: baseline;
+  gap: 0.56em;
+  flex-wrap: nowrap;
+  white-space: nowrap;
+}
+.rank-name {
+  font-size: max(12px, 1.064cqw);
+  opacity: 0.87;
+}
+.rank-name::before {
+  content: '·';
+  display: inline-block;
+  margin-right: 0.64em;
+}
+.index-pin.medallion {
+  width: 4.65cqw;
+  flex: none;
+}
+.index-pin.medallion:not(.earned) {
+  opacity: 0.62;
+  filter: grayscale(1) sepia(0.66) contrast(0.92);
+}
+.row.current .index-pin.medallion:not(.earned) {
+  opacity: 0.82;
 }
 .sheets {
   perspective: 1700px;
@@ -797,11 +819,6 @@ h2 {
     width: 107%;
     height: 65%;
   }
-  .stamp {
-    width: 10cqw;
-    bottom: 9cqw;
-    right: 7cqw;
-  }
   .arriving .page {
     animation: none;
   }
@@ -835,11 +852,6 @@ h2 {
   .index .icon {
     width: 15px;
     height: 15px;
-  }
-  .stamp {
-    bottom: 26%;
-    right: 7%;
-    width: 6cqw;
   }
   .index .row {
     gap: 1.4cqw;
@@ -986,50 +998,43 @@ h2 {
   }
 }
 .caption .grade {
-  column-gap: 0.72em;
-  letter-spacing: 0.136em;
+  letter-spacing: 0.093em;
   white-space: nowrap;
+  column-gap: 0.71em;
+  cursor: pointer;
+  --edge-metal: #864a21;
+  padding: 0.1em 0;
 }
-.grade .degree {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.72em;
-  font-weight: 600;
-}
-.degree::before {
+.grade :deep(.rank)::before {
   content: '';
-  width: 0.359em;
-  height: 0.359em;
   transform: rotate(45deg);
   background: currentColor;
+  width: 0.33em;
+  height: 0.33em;
+}
+.grade :deep(.rank-scale) {
+  width: 6.7em;
+}
+.grade :deep(.rank) {
+  gap: 0.68em;
 }
 .grade::before,
 .grade::after {
-  width: 2.47em;
-  flex-shrink: 1;
+  width: 1.86em;
 }
-.expedition .degree {
+.grade:hover {
+  color: #452710;
+}
+.expedition .grade :deep(.degree) {
   color: #7e3619;
 }
 .expedition .marker {
   background: linear-gradient(90deg, #452a14, #bf802e 23%, #dbac54 52%, #90531b 91%, #57341b);
   color: #fff8dc;
 }
-.expedition .entry {
-  display: grid;
-  align-items: center;
-  grid-template-columns: minmax(0, 1fr) auto;
-  column-gap: 1cqw;
-}
-.expedition .entry small {
-  grid-column: 1;
-}
-.peaks {
-  grid-column: 2;
-  grid-row: 1 / 3;
-  width: clamp(37px, 4.57cqw, 69px);
-  flex-shrink: 0;
-  color: #81522b;
+.uncharted .marker {
+  background: linear-gradient(90deg, #161638, #6b74b0 23%, #afe6f2 48%, #b789b6 82%, #392d54);
+  color: #fff;
 }
 @media (min-aspect-ratio: 1.001/1) {
   .expedition .verso {
@@ -1068,7 +1073,7 @@ h2 {
     background: #f5ce7e;
     color: #291a21;
   }
-  .expedition .peaks,
+  .expedition .rank-name,
   .expedition .sigil,
   .expedition .entry small,
   .expedition .pagination,
@@ -1088,24 +1093,81 @@ h2 {
     color: #744227;
   }
 }
-@container (max-width:743px) {
-  .peaks {
+
+@media (min-aspect-ratio: 1.001/1) {
+  .uncharted .verso {
+    background:
+      linear-gradient(93deg, #00071870, transparent 7% 86%, #091223cc),
+      radial-gradient(ellipse at 58% 33%, #25435a 0%, #113e40 41%, #0f1932 95%);
+  }
+  .uncharted .current .seal {
+    background: #b2ece3;
+  }
+  .uncharted .sigil {
+    color: #ddf9f3;
+    width: 9cqw;
+  }
+  .expedition .index-pin.medallion:not(.earned) {
+    opacity: 0.74;
+    filter: grayscale(1) sepia(0.54) brightness(1.15);
+  }
+  .uncharted .entry {
+    font-size: clamp(16px, 1.95cqw, 26px);
+  }
+  .uncharted .index-pin.medallion {
+    width: 5.7cqw;
+  }
+  .uncharted .row {
+    padding-block: 1.09cqw;
+  }
+}
+@container (max-width: 930px) {
+  .status {
+    gap: 0.32em;
+  }
+  .rank-name {
+    font-size: 11.5px;
+  }
+  .rank-name::before {
+    margin-right: 0.42em;
+  }
+}
+@container (max-width: 800px) {
+  .rank-name {
     display: none;
+  }
+  .index-pin.medallion {
+    width: 4.67cqw;
+  }
+}
+@container (max-width: 738px) {
+  .grade::before,
+  .grade::after {
+    display: none;
+  }
+  .grade :deep(.rank-scale) {
+    width: 5.716em;
+  }
+  .index-pin.medallion {
+    width: 4.41cqw;
+  }
+  .uncharted .entry {
+    font-size: clamp(13px, 2.36cqw, 16px);
+  }
+}
+@container (max-width: 550px) {
+  .index-pin.medallion {
+    display: none;
+  }
+  .caption .grade {
+    font-size: 10px;
+    letter-spacing: 0.053em;
+    gap: 0.5em;
   }
 }
 @media (max-aspect-ratio: 1/1) {
-  .expedition .entry {
-    grid-template-columns: auto 1fr;
-  }
-  .expedition .name {
-    grid-column: 1 / 3;
-  }
-  .expedition .peaks {
-    display: block;
-    grid-row: 2;
-    justify-self: end;
-    width: min(11.6cqw, 2.8em);
-    margin-top: 0.16em;
+  .grade :deep(.rank-scale) {
+    width: 5.96em;
   }
   .expedition .verso .pagination {
     font-size: clamp(11px, 3.61cqw, 18px);
@@ -1113,22 +1175,55 @@ h2 {
     text-wrap: balance;
   }
   .caption .grade {
-    font-size: clamp(10px, 3.45cqw, 18px);
+    font-size: clamp(10px, 3.32cqw, 18px);
+    letter-spacing: 0.087em;
+    margin-bottom: 0.61em;
+  }
+  .case-link span {
+    display: none;
+  }
+  .case-link {
+    border: 1px solid #e8c6867a;
+    justify-content: center;
+    width: 40px;
+    padding: 0;
+    border-radius: 50%;
+    font-size: 18px;
+  }
+}
+@media (max-width: 372px) and (orientation: portrait) {
+  .tools.left .back span {
+    display: none;
+  }
+  .tools.left .back {
+    min-width: 39px;
+  }
+}
+@media (orientation: landscape) and (max-height: 465px) {
+  .case-link {
+    font-size: 14px;
+  }
+  .caption .grade {
+    font-size: 9.7px;
+    letter-spacing: 0.033em;
+  }
+  .grade :deep(.rank-scale) {
+    width: 4.947em;
+  }
+  .uncharted .sigil {
+    display: none;
+  }
+  .uncharted .pagination {
+    margin-top: auto;
   }
 }
 @media (orientation: landscape) and (max-height: 365px) {
+  .grade :deep(.rank-scale) {
+    display: none;
+  }
   .caption .grade {
     font-size: 9.5px;
-    letter-spacing: 0.086em;
-    gap: 0.5em;
-    padding-left: 0;
-  }
-  .grade .degree {
-    gap: 0.5em;
-  }
-  .grade::before,
-  .grade::after {
-    width: 1.084em;
+    letter-spacing: 0.053em;
   }
 }
 </style>
