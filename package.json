@@ -18,6 +18,7 @@
     "art:ember": "blender -b --factory-startup --disable-autoexec --python-exit-code 1 -P art/ember-archive/build.py --",
     "art:cloud": "blender -b --factory-startup --disable-autoexec --python-exit-code 1 -P art/cloudbreak-quay/build.py --",
     "art:rain": "blender -b --factory-startup --disable-autoexec --python-exit-code 1 -P art/rain-bell/build.py --",
+    "art:sphinx": "blender -b --factory-startup --disable-autoexec --python-exit-code 1 -P art/saffron-sphinx/build.py --",
     "art:spring": "blender -b --factory-startup --disable-autoexec --python-exit-code 1 -P art/porcelain-spring/build.py --",
     "art:tide": "blender -b --factory-startup --disable-autoexec --python-exit-code 1 -P art/velvet-tide/build.py --",
     "art:winter": "blender -b --factory-startup --disable-autoexec --python-exit-code 1 -P art/winter-quarters/build.py --",

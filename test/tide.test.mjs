@@ -169,7 +169,7 @@ test('Muted touch play, tablet exchange, resuming and completing from the scene'
   await page.waitForSelector('#discovery', { timeout: 8500 })
   await page.click('#return')
   await page.waitForSelector('#atlas .loaded')
-  assert.equal(await page.locator('.tally').textContent(), '1 of 11 completed')
+  assert.equal(await page.locator('.tally').textContent(), '1 of 12 completed')
   assert.match(await page.locator('#enter').innerText(), /replay/i)
   await page.click('#enter')
   await ready()

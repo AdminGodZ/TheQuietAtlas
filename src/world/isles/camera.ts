@@ -12,7 +12,13 @@ export function cameras(
   rise = 0.057,
 ) {
   const home = [...opening.target, opening.width, opening.height, opening.yaw, opening.pitch]
-  const keys = [home, ...middle, home]
+  // A complete orbit returns to the equivalent heading in the final
+  // revolution. Interpolating straight to zero would spin the lens back.
+  const exit = home.slice()
+  const lastYaw = middle.at(-1)?.[5] ?? opening.yaw
+  const tau = Math.PI * 2
+  exit[5] = opening.yaw + Math.round((lastYaw - opening.yaw) / tau) * tau
+  const keys = [home, ...middle, exit]
   const interval = duration / (keys.length - 1)
   const path = cameraPath(
     keys.map((pose, i) => [i * interval, ...pose]),

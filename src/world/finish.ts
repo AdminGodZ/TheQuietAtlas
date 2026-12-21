@@ -207,8 +207,11 @@ float grain(vec2 uv){return fract(52.982*fract(dot(uv,vec2(.06711056,.00583715))
 void main(){
  vec3 original=texture2D(image,coord).rgb;
  float z=distanceAt(coord);
- float behind=smoothstep(4.,14.,z-focus);
- float close=smoothstep(4.7,10.,focus-z);
+ // Large walkable islands span several terraces in depth. Keep the
+ // foreground routes readable, preserving the defocused distant shore.
+ float field=1.+.612*smoothstep(2.07,2.54,footprint);
+ float behind=smoothstep(4.,14.,(z-focus)/field);
+ float close=smoothstep(4.7,10.,(focus-z)/field);
  float blur=max(close,behind);
  vec2 pixel=1./size;
  float occ=0.;

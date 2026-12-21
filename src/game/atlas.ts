@@ -1,3 +1,4 @@
+import * as sphinx from '../levels/saffron-sphinx/rules'
 import * as rain from '../levels/rain-bell/rules'
 import * as cloud from '../levels/cloudbreak-quay/rules'
 import * as ember from '../levels/ember-archive/rules'
@@ -201,6 +202,23 @@ export const levels: readonly Level[] = [
       { id: 'roots', label: 'Understory' },
     ],
     load: async () => (await import('../levels/rain-bell/island')).load(),
+  },
+  {
+    id: 'saffron-sphinx',
+    name: 'The Saffron Sphinx',
+    valid: sphinx.valid,
+    solved: sphinx.solved,
+    controls: sphinx.controls,
+    views: [
+      { id: 'city', label: 'Citadel' },
+      { id: 'port', label: 'Oasis' },
+      { id: 'roof', label: 'Crown' },
+      { id: 'market', label: 'Souk' },
+      { id: 'gate', label: 'Sun gate' },
+      { id: 'pass', label: 'The pass' },
+      { id: 'vault', label: 'Sand crypt' },
+    ],
+    load: async () => (await import('../levels/saffron-sphinx/island')).load(),
   },
 ]
 
