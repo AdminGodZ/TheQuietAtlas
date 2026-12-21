@@ -12,6 +12,8 @@ interface Horizon {
   stars: number
   clouds: number
   boreal?: boolean
+  rainbow?: boolean
+  shore?: number
 }
 export function sky(root: T.Group, settings: Horizon) {
   const { disk, land, stars, hills } = settings
@@ -87,6 +89,17 @@ export function sky(root: T.Group, settings: Horizon) {
       `
           : ''
       }
+      ${
+        settings.rainbow
+          ? `
+      // Centre the primary bow on the antisolar direction. The red edge
+      // subtends a slightly larger angle than the violet.
+      float theta=acos(clamp(-dot(normalize(site-cameraPosition),direction),-1.,1.));
+      vec3 delta=(theta-vec3(.733,.718,.699))/.0137;
+      col+=exp(-delta*delta)*(.133+.171*a)*smoothstep(-.07,.13,y);
+      `
+          : ''
+      }
       vec2 t=vec2(u*716.,n.y*128.);
       vec3 sparkle=texture2D(cloud,(floor(t)+.5)/512.).rgb;
       float star=smoothstep(.741,.943,sparkle.b)*exp(-14.*dot(fract(t)-.5,fract(t)-.5));
@@ -103,7 +116,7 @@ export function sky(root: T.Group, settings: Horizon) {
     const verts: number[] = [],
       tri: number[] = []
     const N = 1072,
-      R = 23.263 + 6.812 * k
+      R = 23.263 + 6.812 * k + (settings.shore ?? 0) * (1 - k / 4)
     for (let j = 0; j <= N; j++) {
       const a = (tau * j) / N
       const gap =

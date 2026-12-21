@@ -103,7 +103,9 @@ def palette(extras=None):
     return mats
 
 
-def build(here, model, makers, *, fixed, moving, groups, setup, extras=None, texture_bits=14):
+def build(
+    here, model, makers, *, fixed, moving, groups, setup, extras=None, texture_bits=14, unshaded=()
+):
     args = argparse.ArgumentParser()
     args.add_argument("--draft", action="store_true")
     args.add_argument("--source", type=Path)
@@ -117,7 +119,7 @@ def build(here, model, makers, *, fixed, moving, groups, setup, extras=None, tex
         module.build()
     end_grain()
     if not opt.draft:
-        occlusion.bake(set(fixed), tuple(moving))
+        occlusion.bake(set(fixed), tuple(moving), unshaded)
     pack.export(studio.ROOT / "src/assets" / level / (model + ".glb"), opt.draft, texture_bits)
     if opt.source:
         with tempfile.TemporaryDirectory() as folder:

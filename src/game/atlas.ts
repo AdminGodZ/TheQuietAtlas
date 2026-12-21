@@ -1,3 +1,4 @@
+import * as rain from '../levels/rain-bell/rules'
 import * as cloud from '../levels/cloudbreak-quay/rules'
 import * as ember from '../levels/ember-archive/rules'
 import * as shell from '../levels/sounding-deep/rules'
@@ -183,6 +184,23 @@ export const levels: readonly Level[] = [
       { id: 'valley', label: 'Low bridge' },
     ],
     load: async () => (await import('../levels/cloudbreak-quay/island')).load(),
+  },
+  {
+    id: 'rain-bell',
+    name: 'The Rain Bell',
+    valid: rain.valid,
+    solved: rain.solved,
+    controls: rain.controls,
+    views: [
+      { id: 'canopy', label: 'Orchid crown' },
+      { id: 'grove', label: 'Rain garden' },
+      { id: 'fall', label: 'Curtain falls' },
+      { id: 'hatch', label: 'Frog hollow' },
+      { id: 'ruin', label: 'Vine temple' },
+      { id: 'pool', label: 'Mirror pool' },
+      { id: 'roots', label: 'Understory' },
+    ],
+    load: async () => (await import('../levels/rain-bell/island')).load(),
   },
 ]
 

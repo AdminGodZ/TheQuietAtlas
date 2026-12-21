@@ -62,7 +62,7 @@ test('The original chapters share an atlas, transfer progress and remain touchab
     assert.equal(await current(), id)
   }
   await selected(file.last)
-  assert.equal(await page.locator('.tally').innerText(), '2 of 10 completed')
+  assert.equal(await page.locator('.tally').innerText(), '2 of 11 completed')
   assert.deepEqual(
     await page.locator('.index .row').evaluateAll((list) => list.map((b) => b.dataset.level)),
     second,
