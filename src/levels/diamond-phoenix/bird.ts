@@ -66,7 +66,10 @@ export function firebird(v: Visit) {
   bird.name = 'Firebird'
   root.add(bird)
   bird.position.fromArray(map.heart)
-  piece('Breast', bird)
+  const heart: T.MeshStandardMaterial[] = []
+  piece('Breast', bird).traverse((o) => {
+    if (o instanceof T.Mesh && o.material.name === 'Starheart') heart.push(o.material)
+  })
   function mount(parent: T.Object3D, name: string, center: T.Vector3, parentCenter?: T.Vector3) {
     const group = new T.Group()
     parent.add(group)
@@ -78,6 +81,7 @@ export function firebird(v: Visit) {
   const spine = new T.Vector3(0, 2.113, 0.227),
     neck = mount(bird, 'Neck', spine)
   const head = mount(neck, 'Mask', new T.Vector3().fromArray(map.neck), spine)
+  const jaw = head.getObjectByName('Mandible')!
   const feet = mount(bird, 'Talon', new T.Vector3(0, -3.412, 0.261))
   const wings = [-1, 1].map((s) => {
     const joint = new T.Group()
@@ -150,6 +154,13 @@ export function firebird(v: Visit) {
     draw(t: number, glow: number) {
       const finish = Math.min(1, v.celebration * 0.319)
       const urge = stroke + finish * 0.618 + glow * 0.327
+      // The lower beak opens on the call. The heart answers a landing and
+      // holds its light when the last fledgling returns to the royal nest.
+      const song = v.world.still ? breath : sin(Math.PI * breath ** 2)
+      jaw.rotation.z = 0.189 * song
+      for (const m of heart) {
+        m.emissiveIntensity = 0.74 + 0.09 * sin(t * 1.73) + song + 1.76 * glow + 1.33 * finish
+      }
       bird.position.y = map.heart[1]! + 0.231 * sin(1.176 * t) + 1.676 * finish + 0.376 * stroke
       bird.rotation.z = 0.0113 * sin(0.984 * t)
       neck.rotation.set(

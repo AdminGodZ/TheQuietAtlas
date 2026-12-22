@@ -104,7 +104,8 @@ def palette(extras=None):
 
 
 def build(
-    here, model, makers, *, fixed, moving, groups, setup, extras=None, texture_bits=14, unshaded=()
+    here, model, makers, *, fixed, moving, groups, setup, extras=None, texture_bits=14, unshaded=(),
+    combed=None,
 ):
     args = argparse.ArgumentParser()
     args.add_argument("--draft", action="store_true")
@@ -120,7 +121,15 @@ def build(
     end_grain()
     if not opt.draft:
         occlusion.bake(set(fixed), tuple(moving), unshaded)
-    pack.export(studio.ROOT / "src/assets" / level / (model + ".glb"), opt.draft, texture_bits)
+    dest = studio.ROOT / "src/assets" / level / (model + ".glb")
+    pack.export(dest, opt.draft, texture_bits)
+    if combed:
+        # Feather directions need the original floating point UVs. Pack the
+        # untextured figures separately, then ship one file with the scenery.
+        with tempfile.TemporaryDirectory() as folder:
+            flock = Path(folder) / "animals.glb"
+            pack.export(flock, opt.draft, only=combed())
+            pack.join(dest, flock)
     if opt.source:
         with tempfile.TemporaryDirectory() as folder:
             subprocess.run(["node", str(here / "pose.mjs"), folder], cwd=studio.ROOT, check=True)

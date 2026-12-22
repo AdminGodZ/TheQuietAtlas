@@ -55,7 +55,19 @@ def build():
     for i, (q, w, z, twist) in enumerate(outer):
         c = [frost, cloud, cold, cold, cloud, frost, cold][i % 7]
         depth = [-0.728 + 0.183 * sin(i), z + 0.317, z - 0.481, 0.381 + z + 0.373 * cos(i * 1.174)]
-        flight(q, w, depth, c, k=13 if i < 6 else 10, ridge=0.471, wire=0.015, twist=twist, tip=0.534)
+        hue = [0xAE70E9, 0x6488FB, 0x44DCFF, 0x76B0FF, 0x799AFF, 0xB585FC][i % 6]
+        flight(
+            q,
+            w,
+            depth,
+            c,
+            k=13 if i < 6 else 10,
+            ridge=0.471,
+            wire=0.015,
+            twist=twist,
+            tip=0.534,
+            inset=hue,
+        )
     # Secondary plumes pass behind the shorter, shield-like coverts.
     secondary = [
         [(349, 296), (272, 207), (175, 209), (152, 92)],
@@ -194,6 +206,25 @@ def build():
             k=8,
             wire=0.011,
             twist=-0.327,
+            material=armor,
+        )
+    # Short, swept shoulder coverts bridge the dark end of the wing spar.
+    # They bend with the innermost joint as the phoenix lifts its wings.
+    for i in range(8):
+        start = pos(493 - 2 * i, 387 + 4 * i, 1.147) - shift
+        tip = pos(432 + 5 * i, 343 + 19 * i, 1.372) - shift
+        blade(
+            h,
+            [
+                start,
+                start.lerp(tip, 0.32) + Z * 0.656,
+                start.lerp(tip, 0.76) + Z * 0.491,
+                tip,
+            ],
+            10.7,
+            [cold, cloud, frost, blue][i % 4],
+            k=7,
+            wire=0.013,
             material=armor,
         )
     h.finish()

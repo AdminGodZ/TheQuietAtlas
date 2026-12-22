@@ -62,6 +62,7 @@ def blade(
     wire=0.0,
     material=brilliant,
     tip=0.48,
+    inset=None,
 ):
     # A scrolling navette cut. Independent stations on the two rims and
     # the keel form elongated kite facets down each curved vane.
@@ -122,6 +123,33 @@ def blade(
                     faces.extend([(a, b, a + n), (a + n, b, b + n)])
     faces.extend([tuple(reversed(range(n))), tuple(range(len(vertices) - n, len(vertices)))])
     h.part(material, vertices, faces, colors=colors)
+    if inset:
+        # A narrow, faceted lancet follows the twist of the primary. Set both
+        # sides in a gold thread that tapers into the last point of the vane.
+        stones, sides, shades = [], [], []
+        for i in range(15):
+            t = i / 14
+            p, x, z, w = sample(0.306 + 0.661 * t)
+            span = (0.024 + sin(pi * t) ** 1.42) * w
+            base = p + z * (w * ridge * 1.024)
+            stones.extend(
+                [base - x * (0.222 * span), base + z * (0.183 * span), base + x * (0.252 * span)]
+            )
+            shades.extend([scale(inset, 0.37), blend(inset, frost, 0.21 + 0.15 * (i % 2)), inset])
+            if i:
+                a = 3 * i
+                sides.extend(
+                    [(a - 3, a - 2, a), (a - 2, a + 1, a), (a - 2, a - 1, a + 2), (a - 2, a + 2, a + 1)]
+                )
+        h.part("Aurora", stones, sides, colors=shades)
+        for edge in (0, 2):
+            h.tube(
+                stones[edge::3],
+                [0.006 + 0.016 * sin(pi * i / 14) for i in range(15)],
+                white,
+                "Electrum",
+                5,
+            )
     if wire:
         for idx in (0, 5):
             pts = vertices[idx::n]

@@ -217,6 +217,40 @@ test('The last flight can be completed by keyboard and awards once even across a
   await a.reload()
   await a.win()
 })
+test('The plume count and coat of every nest match its age through a flight, undo and redo', async () => {
+  await withIsland(
+    (root, scene) => {
+      const flock = root.getObjectsByProperty('name', 'Fledgling')
+      assert.equal(flock.length, map.nests.length)
+      const check = (s) => {
+        scene.animate(0, 0)
+        for (const [i, age] of read(s).entries()) {
+          const chick = flock[i]
+          assert.equal(chick.visible, age !== 0)
+          if (!age) continue
+          const crests = [1, 2, 3].filter((n) => chick.getObjectByName('Tuft' + n).visible)
+          assert.deepEqual(crests, [age])
+          const layers = chick.getObjectsByProperty('name', 'ChickDown')
+          assert.ok(layers.length > 0)
+          for (const layer of layers)
+            assert.equal(layer.material.color.getHex(), [0, 0xff792b, 0x12befa, 0xef3eb1][age])
+        }
+      }
+      const { from, to } = answer[0]
+      const move = fly(initial(), from, to)
+      check(initial())
+      scene.hit('nest-' + from, new Vector3())
+      scene.hit('nest-' + to, new Vector3())
+      check(move)
+      scene.hit('undo', new Vector3())
+      check(initial())
+      scene.hit('redo', new Vector3())
+      check(move)
+    },
+    true,
+    () => {},
+  )
+})
 test('The moving flock clears branches, cups and architecture through every landing and the return flight', async () => {
   let won = 0
   await withIsland(

@@ -7,7 +7,7 @@ here = Path(__file__).resolve().parent
 sys.dont_write_bytecode = True
 sys.path[:0] = [str(here), str(here.parent / "common")]
 from chapter import build
-import jeweller, regent, pinion, aerie, opal, cloud
+import jeweller, regent, pinion, aerie, opal, cloud, fledgling
 
 if __name__ == "__main__":
     build(
@@ -35,16 +35,13 @@ if __name__ == "__main__":
             "Talon",
             "Tail",
             "Pinion",
-            "Swallow",
-            "Tuft",
-            "Vane",
             "Clock",
             "Chime",
             "Recall",
         ],
         groups={
             "Firebird": ("Neck", "Mask", "Breast", "Talon", "Tail", "Pinion"),
-            "The eyrie": ("Trellis", "Saplings", "Landing", "Swallow", "Tuft", "Vane", "Recall"),
+            "The eyrie": ("Trellis", "Saplings", "Landing", *fledgling.parts, "Recall"),
             "Opal sanctuary": (
                 "Pinnacle",
                 "Shrine",
@@ -77,5 +74,6 @@ if __name__ == "__main__":
             ),
         ),
         extras=jeweller.extras,
+        combed=fledgling.build,
         texture_bits=16,
     )

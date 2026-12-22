@@ -31,13 +31,30 @@ const optics = `
     return vec3(horizon(normalize(exitRay+separation)).r,horizon(exitRay).g,horizon(normalize(exitRay-separation)).b);
  }
 `
+const faceted = (name: string) => ['Brilliant', 'Rosecut', 'Starheart'].includes(name)
+
 export function sparkle(m: T.MeshStandardMaterial) {
   const k = m.name
   if (k === 'Frost') m.emissiveIntensity = 1.13
   if (k === 'Sunfire') m.emissiveIntensity = 0.86
   if (k === 'FlameEye') m.emissiveIntensity = 4.173
   if (k === 'Bird' || k === 'Satin') m.side = T.DoubleSide
-  const high = k === 'Brilliant' || k === 'Rosecut',
+  if (k === 'Aurora') {
+    // Light travels along the coloured inclusions as the quills turn.
+    m.side = T.DoubleSide
+    m.customProgramCacheKey = () => 'phoenix-inlay'
+    m.onBeforeCompile = (s) => {
+      s.fragmentShader = s.fragmentShader.replace(
+        '#include <opaque_fragment>',
+        `
+        vec3 reflected = reflect(-normalize(vViewPosition), normal);
+        float arc = .5 + .5 * sin(7. * reflected.y + 4. * reflected.x);
+        outgoingLight = .61 * outgoingLight + diffuseColor.rgb * (.44 + .93 * arc);
+        #include <opaque_fragment>`,
+      )
+    }
+  }
+  const high = faceted(k),
     metal = k === 'WhiteGold'
   if (k === 'Quartz' || k === 'Diamond') {
     m.envMapIntensity = 0.737
@@ -141,7 +158,13 @@ export function sparkle(m: T.MeshStandardMaterial) {
  float f2=stripe(rayY-.399,.129)*stripe(rayX-.451,.136);
  cut+=vec3(1.8,2.09,2.34)*(f1+f2);
  cut+=glint*(.247+.8*brilliance)+vec3(1.71,1.41,1.173)*fire;
- outgoingLight=mix(outgoingLight,cut,${k === 'Rosecut' ? '.836' : '.936'});
+ // A cool body colour in the deeper facets, with clear white highlights.
+ float depth = 1.-smoothstep(.13,1.54,max(cut.r,max(cut.g,cut.b)));
+ vec3 shade = mix(vec3(.69,.62,1.32),vec3(.37,.92,1.58),.5+.5*r.y);
+ cut *= mix(vec3(1.),shade,depth*.81);
+ ${k === 'Starheart'
+   ? 'outgoingLight = cut * vec3(1.87,.72,.16) + totalEmissiveRadiance * (.21+.62*rim);'
+   : `outgoingLight=mix(outgoingLight,cut,${k === 'Rosecut' ? '.836' : '.936'});`}
  `
      : `
  outgoingLight=outgoingLight*.421+sky*.437+.16*rim+fire*.746;`
@@ -154,7 +177,7 @@ export function sparkle(m: T.MeshStandardMaterial) {
 
 export function bevels(group: T.Object3D) {
   group.traverse((obj) => {
-    if (!(obj instanceof T.Mesh) || !['Brilliant', 'Rosecut'].includes(obj.material.name)) return
+    if (!(obj instanceof T.Mesh) || !faceted(obj.material.name)) return
     const g = obj.geometry.index ? obj.geometry.toNonIndexed() : obj.geometry.clone()
     const count = g.attributes.position!.count
     const a = new Uint8Array(count * 3)

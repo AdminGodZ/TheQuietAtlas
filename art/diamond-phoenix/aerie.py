@@ -24,99 +24,6 @@ from jeweller import (
 r = Random(3537)
 
 
-def hatchling():
-    h = Model("Swallow")
-    # The feet occupy the small, flat cup inside each nest.
-    for s in [-1, 1]:
-        h.rod((s * 0.194, 0.044, 0.041), (s * 0.186, 0.359, 0.014), 0.064, 0xE48639, "Satin", n=7)
-        for j in [-1, 1]:
-            h.ball(
-                (s * 0.204 + j * 0.059, 0.062, 0.144),
-                (0.067, 0.045, 0.174),
-                0xFAA753,
-                "Satin",
-                Q(Y, j * 0.213),
-                n=6,
-                k=4,
-            )
-    h.ball((0, 0.559, -0.124), (0.557, 0.543, 0.739), 0xF2E5ED, "Bird", Q(X, -0.172), n=16, k=11)
-    h.ball((0, 0.511, 0.103), (0.468, 0.462, 0.531), 0xFFEFC3, "Satin", n=21, k=14)
-    h.ball((0, 1.039, 0.227), (0.556, 0.546, 0.523), white, "Bird", n=18, k=12)
-    for s in [-1, 1]:
-        p = V((s * 0.321, 1.113, 0.621))
-        q = Q(Y, 0.514 * s)
-        h.ball(p, (0.131, 0.161, 0.077), 0x1A1634, "Satin", q, n=12, k=7)
-        h.ball(p + q @ V((-0.044, 0.047, 0.067)), (0.036, 0.044, 0.03), white, "Satin", n=7, k=4)
-        h.ball(p + q @ V((0.048, -0.083, 0.052)), (0.022, 0.022, 0.017), 0xBBC9FF, "Satin", n=6, k=4)
-        h.ball((s * 0.431, 0.939, 0.517), (0.104, 0.054, 0.073), 0xF39778, "Satin", q, n=8, k=5)
-    # A tiny rose-cut browstone echoes the jewel on the parent.
-    h.ring((0, 1.356, 0.627), 0.117, 0.083, 0.057, 0xFFC755, "Satin", Q(X, -0.47), 4)
-    cut(
-        h,
-        (0, 1.361, 0.647),
-        Q(X, -0.471),
-        (0.078, 0.103, 0.077),
-        [0xADFBFF, 0xFFFFFF, 0xFEF0CC],
-        "Satin",
-        6,
-    )
-    h.tube(
-        [(0, 1.001, 0.611), (0, 0.972, 0.796), (0, 0.902, 0.943), (0, 0.819, 0.968)],
-        [0.164, 0.137, 0.073, 0.017],
-        0xFFAC3D,
-        "Satin",
-        8,
-    )
-    for i in range(-2, 3):
-        q = Q(Y, -i * 0.179) @ Q(X, 0.416 + 0.113 * cos(i * 1.778))
-        p = (i * 0.122, 0.698, -0.811)
-        h.ball(p, (0.148, 0.08, 0.537 - 0.063 * abs(i)), 0.937 - 0.073 * abs(i), "Bird", q, n=8, k=5)
-        h.ball(
-            V(p) + q @ V((0, 0, -0.419 + 0.054 * abs(i))),
-            (0.119, 0.075, 0.146),
-            0xFEE2AC,
-            "Satin",
-            q,
-            n=7,
-            k=4,
-        )
-    h.finish()
-    h = Model("Vane")
-    h.ball((0.123, -0.126, -0.041), (0.189, 0.316, 0.541), 0.801, "Bird", Q(X, -0.38), n=11, k=7)
-    for j in range(5):
-        q = Q(Z, 0.31) @ Q(X, -0.524 + 0.193 * j)
-        p = V((0.177 + 0.04 * j, -0.322 + 0.113 * j, -0.249))
-        h.ball(p, (0.124, 0.169, 0.521), 0.741 + 0.061 * j, "Bird", q, n=8, k=6)
-        h.rod(
-            p - q @ Z * 0.377 + X * 0.093,
-            p + q @ Z * 0.353 + X * 0.093,
-            0.019,
-            0xFFCF74,
-            "Satin",
-            0.006,
-            n=5,
-        )
-        h.ball(p - q @ Z * 0.426, (0.071, 0.11, 0.143), 0xFFE1A1, "Satin", q, n=7, k=4)
-    h.finish()
-    for k in range(1, 4):
-        h = Model("Tuft" + str(k))
-        for i in range(k):
-            x = i - 0.5 * (k - 1)
-            p = V((0.157 * x, 1.444, 0.153))
-            tip = p + V((0.229 * x, 0.513 - 0.152 * abs(x), -0.455))
-            h.tube(
-                [p, p + Y * 0.24, p.lerp(tip, 0.76) + Y * 0.069, tip],
-                [0.083, 0.117, 0.106, 0.008],
-                0.932,
-                "Bird",
-                7,
-            )
-            cut(
-                h, tip, Q(X, -0.316), (0.09, 0.133, 0.097), [0xFFDE83, 0xFFAB2C, 0xFFEAC9], "Satin", 6
-            )
-        h.finish()
-
-
 def boughs():
     h = Model("Trellis")
     origin = V(dims["branch"])
@@ -288,5 +195,4 @@ def history():
 
 def build():
     boughs()
-    hatchling()
     history()

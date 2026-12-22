@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { grow, skinOf } from '../../world/pelt'
 import { action, cos, sin } from '../../world/craft'
 import { tint, touch } from '../../world/isles/shapes'
 import { journey, phase } from '../../world/isles/travel'
@@ -18,14 +19,74 @@ function paint(mat: T.MeshStandardMaterial, hue: number, lit: number) {
   mat.emissive.setHex(hue)
   mat.emissiveIntensity = lit
 }
-function chick(v: Visit, i: number) {
+// One coat for each part, shared across all 25 perches and all three ages.
+function down() {
+  const coats = new Map<string, T.BufferGeometry[]>()
+  const board: T.Mesh[] = [],
+    detail: T.Mesh[] = []
+  function dress(part: T.Object3D, hairs: number) {
+    const source = part.getObjectByName(part.name + 'Surface')!
+    let skin: T.Mesh | undefined
+    source.traverse((n) => {
+      if (n instanceof T.Mesh) skin = n
+    })
+    let layers = coats.get(part.name)
+    if (!layers) {
+      part.updateWorldMatrix(true, true)
+      const surface = skinOf(skin!, part)
+      layers = [hairs / 5, hairs].map((count) =>
+        grow(surface, { hairs: count, seed: count, locks: 0.028 }).coat,
+      )
+      coats.set(part.name, layers)
+    }
+    layers.forEach((layer, index) => {
+      const feathers = new T.Mesh(layer, skin!.material)
+      feathers.name = 'ChickDown'
+      feathers.receiveShadow = true
+      feathers.raycast = () => {}
+      part.add(feathers)
+      if (index) detail.push(feathers)
+      else board.push(feathers)
+    })
+  }
+  return {
+    dress,
+    update(camera: T.Vector3) {
+      // The whole flock changes detail together, even when the camera is low.
+      const distance = camera.distanceToSquared(point[map.cradle]!)
+      for (const mesh of board) mesh.visible = distance < 37 ** 2
+      for (const mesh of detail) mesh.visible = distance < 18 ** 2
+    },
+  }
+}
+
+// The artist paints three weights instead of a fixed tint. The white breast
+// and the lighter feather tips stay distinct as a chick changes colour.
+function plumage(shader: T.WebGLProgramParametersWithUniforms) {
+  shader.fragmentShader = shader.fragmentShader.replace(
+    '#include <color_fragment>',
+    `
+    vec3 tips = mix(sqrt(diffuse),vec3(1.,.886,.651),.089);
+    diffuseColor.rgb = diffuse*vColor.r*1.09 + tips*vColor.g + vec3(1.,.847,.689)*vColor.b;
+    `,
+  )
+}
+
+function chick(v: Visit, i: number, dress: ReturnType<typeof down>['dress']) {
   const { piece } = v.parts,
     node = new T.Group()
   node.name = 'Fledgling'
   action(node, 'nest-' + i, rules.label(i))
   v.world.root.add(node)
-  const body = piece('Swallow', node)
-  const tufts = [1, 2, 3].map((q) => piece('Tuft' + q, node))
+  const body = piece('Nestling', node)
+  const head = piece('ChickHead', node)
+  dress(body, 4850)
+  dress(head, 12450)
+  const lids = ['LidL', 'LidR'].map((name) => {
+    const lid = head.getObjectByName(name)!
+    return { lid, rest: lid.quaternion.clone() }
+  })
+  const tufts = [1, 2, 3].map((q) => piece('Tuft' + q, head))
   const arms = [-1, 1].map((s) => {
     const joint = new T.Group()
     joint.scale.x = s
@@ -34,7 +95,10 @@ function chick(v: Visit, i: number) {
     return piece('Vane', joint)
   })
   const bits = tint(node, 'Bird')
+  for (const m of bits) m.onBeforeCompile = plumage
   const base = 0.337 * sin(i * 1.797) + 0.089
+  const offset = i * 2.39996
+  const tempo = 1 + 0.117 * sin(3.71 * i)
   const fly = new T.Vector3()
   return (age: number, t: number, held: boolean, elevate: number, dest = -1, u = 0, scale = 1) => {
     node.visible = age !== 0 && scale > 0.0001
@@ -62,23 +126,42 @@ function chick(v: Visit, i: number) {
       node.position.y += elevate
       node.rotation.set(0, base + 0.104 * sin(1.227 * t + i), 0.017 * cos(0.943 * t + 1.461 * i))
     }
+    // Stockier at dawn, taller at dusk. Keep the soles on the nest.
+    const growth = age - 2
+    head.scale.setScalar(1 - growth * 0.043)
     for (const wing of arms) {
+      wing.scale.setScalar(1 + growth * 0.075)
       wing.rotation.set(
         -0.147 * flap,
         0,
-        0.087 +
-          0.041 * sin(t * 2.931 + i) +
+        0.218 +
+          0.082 * growth +
+          0.063 * sin(t * 2.931 + i) +
           (held ? 0.51 : 0) +
           flap * (1.096 + 0.61 * cos(u * 20.416)),
       )
     }
-    const bob = 0.019 * sin(t * 2.144 + i)
-    body.scale.y = 1 + bob
+    const clock = (v.world.still ? 0 : t) * tempo + offset
+    const bob = 0.016 * sin(clock * 2.144)
+    const peek = Math.tanh(3 * sin(clock * 0.682))
+    head.position.set(0, 1.004 + 0.054 * growth + bob + (held ? 0.081 : 0), 0.184 + 0.033 * flap)
+    head.rotation.set(
+      -0.28 + 0.064 * cos(clock * 1.48) - (held ? 0.174 : 0) + 0.163 * flap,
+      0.146 * peek * (1 - flap),
+      (held ? 0.21 : 0.065) * sin(clock * 1.22),
+      'YXZ',
+    )
+    const blink = v.world.still || flying ? 0 : Math.max(0, cos(clock * 1.713 + 1.2)) ** 94
+    for (const { lid, rest } of lids) {
+      lid.quaternion.copy(rest)
+      lid.rotateX(-0.354 + blink * 2.631)
+    }
+    body.scale.y = 1 + 0.061 * growth + bob
     tufts.forEach((a, j) => {
       a.visible = age === j + 1
-      a.position.y = bob * 1.441
+      a.rotation.x = 0.028 * sin(clock * 2.91) - 0.15 * flap
     })
-    for (const m of bits) paint(m, colors[age]!, held ? 0.417 : 0.127)
+    for (const m of bits) paint(m, colors[age]!, held ? 0.249 : 0.043)
   }
 }
 export function roost(v: Visit, sound: Song) {
@@ -113,6 +196,7 @@ export function roost(v: Visit, sound: Song) {
   const rims = new T.TorusGeometry(1.036, 0.051, 6, 42).rotateX(Math.PI / 2)
   const platform = new T.CylinderGeometry(1.217, 1.179, 0.717, 16)
   const capsule = new T.SphereGeometry(0.932, 11, 8)
+  const coats = down()
   const rings = point.map((position, i) => {
     const id = 'nest-' + i,
       label = rules.label(i)
@@ -144,7 +228,7 @@ export function roost(v: Visit, sound: Song) {
     )
     aura.position.y = 0.881
     nest.add(aura)
-    const draw = chick(v, i)
+    const draw = chick(v, i, coats.dress)
     return { top, glow, aura, draw }
   })
   function choose(s: rules.Flock) {
@@ -202,6 +286,7 @@ export function roost(v: Visit, sound: Song) {
       stir = Math.max(0, stir - dt * 2.449)
     },
     draw(t: number) {
+      coats.update(v.world.camera)
       const a = motion.from,
         b = motion.to
       const moving = a.cursor !== b.cursor

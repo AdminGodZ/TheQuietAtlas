@@ -48,6 +48,8 @@ def extras(surface):
     surface(opal, textures=surf, strength=0.473)
     surface(gem, 0xFFFFFF, 0.416, 0.101)
     surface("Brilliant", 0xFFFFFF, 0.677, 0.081)
+    surface("Aurora", 0xFFFFFF, 0.42, 0.131)
+    surface("Starheart", 0xFFFFFF, 0.32, 0.114, lit=0xE85518)
     surface("Rosecut", 0xFFFFFF, 0.61, 0.116)
     surface("BlackIce", 0x181C31, 0.657, 0.091)
     surface("FlameEye", 0xECFFFF, 0.137, 0.154, lit=0xB2EDFF)
@@ -62,7 +64,8 @@ def extras(surface):
     surface(frost, 0xD2FFFF, 0.047, 0.189, lit=0x7CFFFF)
     surface("Nimbus", 0xD2A6FF, 0.083, 0.186, lit=0xA373FF)
     surface("Shine", 0xFFFFFF, 0.053, 0.208, lit=0xFFFFFF)
-    surface("Bird", 0xFFFFFF, 0.328, 0.251)
+    surface("Bird", 0xFFFFFF, 0.018, 0.844)
+    surface("Iris", 0xFFFFFF, 0.036, 0.142)
     surface("Icefall", 0xD2FAFF, 0.138, 0.151)
 
 
@@ -209,25 +212,38 @@ def studio_lights():
     import bpy
     from studio import AXES, materials, dims, tint
 
-    positions = [AXES @ V(p) for p in dims["nests"]]
+    bpy.context.view_layer.update()
+    positions = [(AXES @ V(p), age) for p, age in zip(dims["nests"], dims["birth"]) if age]
     paints = {}
     for k, color in enumerate([0xFF792B, 0x12BEFA, 0xEF3EB1], start=1):
         dye = materials["Bird"].copy()
         dye.name = ["Dawn", "Noon", "Dusk"][k - 1]
-        node = dye.node_tree.nodes.get("Principled BSDF")
-        mix = node.inputs["Base Color"].links[0].from_node
-        mix.inputs[1].default_value = (*tint(color), 1)
+        # Evaluate the same three feather weights as the game on linked copies.
+        graph = dye.node_tree
+        bs = graph.nodes.get("Principled BSDF")
+        weight = graph.nodes.new("ShaderNodeVertexColor")
+        weight.layer_name = "Tint"
+        rgb = graph.nodes.new("ShaderNodeCombineXYZ")
+        base = np.array(tint(color))
+        tips = np.sqrt(base)*0.911 + np.array([1,0.886,0.651])*0.089
+        for j, white_point in enumerate((1, 0.847, 0.689)):
+            dot = graph.nodes.new("ShaderNodeVectorMath")
+            dot.operation = "DOT_PRODUCT"
+            dot.inputs[1].default_value = (base[j]*1.09, tips[j], white_point)
+            graph.links.new(weight.outputs["Color"], dot.inputs[0])
+            graph.links.new(dot.outputs["Value"], rgb.inputs[j])
+        graph.links.new(rgb.outputs[0], bs.inputs["Base Color"])
         paints[k] = dye
     for obj in bpy.context.scene.objects:
         if obj.type != "MESH":
             continue
         for slot in obj.material_slots:
-            if slot.material != materials["Bird"]:
+            if slot.material != materials["Bird"] and not obj.name.startswith("Pose · ChickDown"):
                 continue
             center = obj.matrix_world.translation
-            i = min(range(len(positions)), key=lambda j: (positions[j] - center).length)
+            _, age = min(positions, key=lambda pair: (pair[0] - center).length)
             slot.link = "OBJECT"
-            slot.material = paints[dims["birth"][i]]
+            slot.material = paints[age]
     for mat in ["Brilliant", "Rosecut"]:
         bs = materials[mat].node_tree.nodes.get("Principled BSDF")
         bs.inputs["Metallic"].default_value = 0.446

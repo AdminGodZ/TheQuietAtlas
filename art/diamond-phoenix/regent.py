@@ -3,7 +3,7 @@
 from math import pi, sin, cos, tau
 from random import Random
 from studio import Model, V, Q, Y, Z, white, scale, bez
-from jeweller import cut, gem, crystal
+from jeweller import cut, crystal, gold
 from flame import (
     pos,
     line,
@@ -121,6 +121,19 @@ def heart(h):
             else:
                 fs.extend([(k - n, k, t - n), (k, t, t - n)])
     h.part(brilliant, vs, fs, colors=colors)
+    # The same gold setting as on each fledgling, here on a star of ice.
+    at = p + Z * 1.386
+    h.ring(at, 1.112, 0.965, 0.142, white, gold, n=4)
+    h.ring(at + Z * 0.023, 0.976, 0.888, 0.157, white, obsidian, n=4)
+    cut(h, at + Z * 0.046, Q(), (0.936, 0.936, 0.977), [0xFFB544, 0xFF6A35, 0xFFFED7], "Starheart", n=4)
+    for j in range(8):
+        a = j * tau / 8
+        axis = V((sin(a), cos(a), 0))
+        tip = p + axis * (1.964 if j % 2 == 0 else 1.352) + Z * 0.713
+        base = at + axis * (1.038 if j % 2 == 0 else 0.748)
+        h.tube([base, base.lerp(tip, 0.39) + Z * 0.176, tip], [0.068, 0.132, 0.019], white, gold, 6)
+        if j % 2:
+            cut(h, base + Z * 0.087, Q(), (0.107, 0.107, 0.099), [0xC8FAFF, 0x6394FF], crystal, n=6)
     for i in range(18):
         a = tau * i / 18
         f = V((sin(a), cos(a), 0))
@@ -207,6 +220,43 @@ def body():
     h.finish()
 
 
+def iris(h, ctr, d):
+    """The ring of fire surrounds a dark pupil, with one white catchlight."""
+    q = Q(Y, 0 if d > 0 else pi)
+    h.ball(ctr, (0.506, 0.33, 0.133), white, obsidian, q, n=24, k=10)
+    at = ctr + Z * (0.127 * d)
+    h.pipe(at, 0.249, 0.026, white, gold, q, n=36)
+    h.ball(at, (0.241, 0.241, 0.101), 0x175584, crystal, q, n=24, k=12)
+    points, faces, shades = [], [], []
+    for j in range(32):
+        t = j * tau / 32
+        for radius, depth, tone in [
+            (0.094, 0.139, 0xFFF7A6),
+            (0.169, 0.104, 0x71E8FF),
+            (0.23, 0.05, 0x0955E0),
+        ]:
+            points.append(at + q @ V((radius * cos(t), radius * sin(t), depth)))
+            shades.append(scale(tone, 0.61 if j % 2 else 1.0))
+        a, b = j * 3, (j + 1) % 32 * 3
+        for k in (0, 1):
+            faces.append((a + k, a + k + 1, b + k + 1, b + k))
+    h.part("Aurora", points, faces, colors=shades)
+    h.ball(at + Z * (0.137 * d), (0.098, 0.126, 0.049), white, obsidian, q, n=20, k=10)
+    h.ball(at + V((-0.065, 0.078, 0.175 * d)), (0.029, 0.029, 0.016), white, "FlameEye", q, n=10, k=6)
+    # A swept upper eyelid echoes the tips of the crest.
+    brow = [
+        at + V((x, y, 0.068 * d))
+        for x, y in [(-0.398, -0.056), (-0.211, 0.283), (0.046, 0.236), (0.674, 0.334)]
+    ]
+    h.tube(
+        [bez(*brow, j / 16) for j in range(17)],
+        [0.007 + 0.043 * sin(pi * j / 16) for j in range(17)],
+        white,
+        gold,
+        7,
+    )
+
+
 def face():
     h = Model("Mask")
     p = pos(547, 207, 1.116)
@@ -237,36 +287,57 @@ def face():
             twist=0.47 * cos(i),
             wire=0.011,
             tip=0.603,
+            inset=[0x73E8FF, 0x759EFF, 0xEAA8FF][i % 3] if i in (0, 2, 4, 5) else None,
         )
     # Maxilla and lower mandible. The culmen turns sharply into a hook.
-    for points, rad, m in [
-        (
-            [(515, 200), (481, 185), (456, 199), (459, 222)],
-            [
-                0.231,
-                0.261,
-                0.247,
-                0.237,
-                0.211,
-                0.19,
-                0.167,
-                0.141,
-                0.114,
-                0.086,
-                0.061,
-                0.028,
-                0.004,
-            ],
-            silver,
-        ),
-        (
-            [(517, 209), (497, 211), (488, 203), (466, 204)],
-            [0.17, 0.176, 0.171, 0.156, 0.149, 0.137, 0.124, 0.09, 0.071, 0.056, 0.039, 0.019, 0.006],
-            silver,
-        ),
-    ]:
+    for jaw, (points, rad, m) in enumerate(
+        [
+            (
+                [(515, 200), (481, 185), (456, 199), (459, 222)],
+                [
+                    0.231,
+                    0.261,
+                    0.247,
+                    0.237,
+                    0.211,
+                    0.19,
+                    0.167,
+                    0.141,
+                    0.114,
+                    0.086,
+                    0.061,
+                    0.028,
+                    0.004,
+                ],
+                gold,
+            ),
+            (
+                [(517, 209), (497, 211), (488, 203), (466, 204)],
+                [
+                    0.17,
+                    0.176,
+                    0.171,
+                    0.156,
+                    0.149,
+                    0.137,
+                    0.124,
+                    0.09,
+                    0.071,
+                    0.056,
+                    0.039,
+                    0.019,
+                    0.006,
+                ],
+                gold,
+            ),
+        ]
+    ):
         curve = [pos(x, y, 1.124) for x, y in points]
-        h.tube([bez(*curve, k / 12) for k in range(13)], rad, white, m, n=11)
+        hinge = curve[0] if jaw else V()
+        jawbone = Model("Mandible", hinge, parent=h.root) if jaw else h
+        jawbone.tube([bez(*curve, k / 12) - hinge for k in range(13)], rad, white, m, n=15)
+        if jaw:
+            jawbone.finish()
     for d in [-1, 1]:
         z = 1.116 + d * 0.173
         h.tube(
@@ -292,12 +363,7 @@ def face():
             n=8,
             k=5,
         )
-        q = Q(Y, 0 if d > 0 else pi)
-        ctr = pos(531, 199, 1.116 + d * 0.943)
-        h.ball(ctr, (0.497, 0.314, 0.127), white, obsidian, q, n=17, k=8)
-        h.ball(ctr + Z * (0.106 * d), (0.256, 0.227, 0.096), 0x375CCE, crystal, q, n=14, k=8)
-        cut(h, ctr + Z * (0.209 * d), q, (0.151, 0.151, 0.12), [0x6BE9FF, frost, 0x166BED], gem, n=8)
-        h.ball(ctr + Z * (0.277 * d), (0.137, 0.141, 0.073), white, "FlameEye", q, n=9, k=6)
+        iris(h, pos(531, 199, 1.116 + d * 0.953), d)
         for j in range(7):
             x = 512 + j * 2
             y = 188 + j * 3.827
@@ -518,6 +584,7 @@ def tail():
             tip=0.616,
             wire=0.014,
             twist=0.823 * cos(4.136 * i),
+            inset=[0x4DE7FF, 0xB680FF, 0x588CFF][i % 3],
         )
     for j in range(12):
         x = j / 11
