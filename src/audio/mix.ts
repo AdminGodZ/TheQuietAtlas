@@ -122,8 +122,14 @@ export class SceneAudio {
     this.room = hall(ctx, this.group, this.score.space)
     input.connect(gain(ctx, this.score.space, this.room))
     this.focus = gain(ctx, 1, input)
+    // Soften bright overtones and percussion without filtering the puzzle cues.
+    const treble = ctx.createBiquadFilter()
+    treble.type = 'highshelf'
+    treble.frequency.value = 2500
+    treble.gain.value = -3
+    treble.connect(this.focus)
     const scoreGain = place === 'velvet-tide' ? 0.92 : 0.755
-    this.orchestra = new Players(ctx, samples, gain(ctx, scoreGain, this.focus))
+    this.orchestra = new Players(ctx, samples, gain(ctx, scoreGain, treble))
     this.fx = new Players(ctx, samples, input)
     this.fx.out.gain.value = 0.84
     this.local = gain(ctx, 0.64, input)

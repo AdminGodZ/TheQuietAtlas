@@ -40,7 +40,9 @@ function voice(
   const [low, high, gain, seat] = desks[instrument]
   while (pitch > high) pitch -= 12
   while (pitch < low) pitch += 12
-  players.play(instrument, pitch, at, duration, gain * level, pan ?? seat, soft)
+  // Ease down the upper register from F♯4 to C6, then hold at about -6 dB.
+  const treble = Math.max(0, Math.min(1, (pitch - 66) / 18))
+  players.play(instrument, pitch, at, duration, gain * level * 2 ** -treble, pan ?? seat, soft)
 }
 
 // The conductor handles timing and articulation. Each score supplies its own

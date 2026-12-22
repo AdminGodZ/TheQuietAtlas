@@ -71,6 +71,21 @@ test('Every location has a distinct score with playable parts and field recordin
   )
 })
 
+test('High notes get progressively softer without shifting pitch or lowering the bass', () => {
+  const notes = [48, 66, 72, 78, 84, 91]
+  const heard = []
+  resolution(
+    { play: (_, pitch, _at, _duration, gain) => heard.push({ pitch, gain }) },
+    { coda: notes.map((pitch) => ['piano', pitch, 0, 1, 1]) },
+    0,
+  )
+  assert.deepEqual(heard.map((note) => note.pitch), notes)
+  const gains = heard.map((note) => note.gain)
+  assert.deepEqual(gains.slice(0, 2), [1, 1])
+  assert.ok(gains[1] > gains[2] && gains[2] > gains[3] && gains[3] > gains[4])
+  assert.deepEqual(gains.slice(4), [0.5, 0.5])
+})
+
 test('The live mix plays samples only after opt-in, and resumes without a second context or duplicate fetches', async (t) => {
   const { page, base } = await game(t, 'still-water')
   const requests = []
@@ -105,6 +120,7 @@ test('The live mix plays samples only after opt-in, and resumes without a second
   assert.equal(await page.evaluate(() => contexts.length), 0)
   const playing = () =>
     page.waitForFunction(() => {
+      if (!window.meter) return false
       const frame = new Float32Array(meter.fftSize)
       meter.getFloatTimeDomainData(frame)
       return starts.notes > 0 && starts.loops > 0 && frame.some((v) => Math.abs(v) > 0.001)
