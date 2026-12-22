@@ -1,9 +1,11 @@
+import { coats } from '../../world/coats'
 import { action, cos, sin } from '../../world/craft'
 import { named } from '../../world/isles/shapes'
 import { Pivot } from '../../world/motion'
 import type { Models } from '../../world/models'
 import site from './layout.json' with { type: 'json' }
 export function inhabitants(parts: Models) {
+  const coat = coats(parts)
   const mice = site.mice.map(({ at, yaw, size }, i) => {
     const body = action(parts.piece('Mouse'), 'mouse', 'Field mouse')
     body.position.fromArray(at)
@@ -19,8 +21,14 @@ export function inhabitants(parts: Models) {
       cap.position.set(0.097, 0.349, 0)
       cap.rotation.z = -0.126
     }
-    const eyes = ['L', 'R'].map((s) => named(head, 'Pupil' + s))
+    coat.fur(body, 17300)
+    coat.fur(head, 27800, 0.016)
+    coat.fur(tail, 7200)
+    const eyes = ['L', 'R'].map((s, k) =>
+      coat.eye(named(head, 'Pupil' + s), k ? 1 : -1, 0.093, 0x864426, 0xc77649),
+    )
     const ears = ['L', 'R'].map((s) => named(head, 'Ear' + s))
+    for (const ear of ears) coat.fur(ear, 4100, 0.013)
     return {
       head,
       body,
@@ -80,7 +88,7 @@ export function inhabitants(parts: Models) {
             (o.rotation.x =
               0.072 * sin(a * 3 + i) + 0.247 * Math.max(0, cos(1.716 * a + i * 2.31)) ** 23),
         )
-        eyes.forEach((o) => (o.scale.y = Math.max(0.031, 1 - Math.max(0, cos(2.1 * a - 0.85)) ** 71)))
+        for (const blink of eyes) blink(1 - Math.max(0, cos(2.1 * a - 0.85)) ** 71)
       }
       flight.forEach(({ p: [x, y, z, w, h], insect, wings }, i) => {
         const a = t * (0.612 + i * 0.093) + 2.49 * i
@@ -90,7 +98,9 @@ export function inhabitants(parts: Models) {
           z + 0.389 * sin(a),
         )
         insect.rotation.set(-0.364, 0.41 * sin(1.58 * a), 0.444 * sin(a))
-        wings.forEach((o, j) => (o.rotation.y = (j ? 1 : -1) * (0.689 + 0.772 * cos(t * 16.116 + i))))
+        wings.forEach(
+          (o, j) => (o.rotation.y = (j ? 1 : -1) * (0.689 + 0.772 * cos(t * 16.116 + i))),
+        )
       })
     },
   }

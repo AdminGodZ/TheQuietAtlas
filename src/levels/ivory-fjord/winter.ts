@@ -1,3 +1,4 @@
+import { coats } from '../../world/coats'
 import * as T from 'three'
 import { action, cos, sin, sequence, v } from '../../world/craft'
 import { noiseMap, skyTime } from '../../world/materials'
@@ -176,13 +177,17 @@ export function winter(visit: Visit, audio: Song, night: (amount: number) => voi
   const atSea = lamp(root, [-6.583, 6.711, 2.431], 0xff8f43, 9, 7.1)
   const inCave = lamp(root, [8.831, 3.872, 4.117], 0x2fbbff, 15, 6.93)
   const lights = tint(ribs, 'Light')
+  const coat = coats(visit.parts)
   const seals = site.seals.map((p, i) => {
     const body = action(piece('Seal' + Number(!!i)), 'seal', 'Fur seals')
     const head = piece('Muff' + Number(!!i), body)
+    coat.fur(body, 21700, 0.032)
+    coat.fur(head, 29700)
     const eyes = [-1, 1].map((d) => {
       const eye = piece('SealEye', head)
-      eye.position.set(d * 0.266, 0.043, 0.317)
-      return eye
+      eye.position.set(d * 0.257, 0.043, 0.29)
+      eye.rotation.y = d * 0.562
+      return coat.eye(eye, d, i ? 0.095 : 0.089, 0x7f7562, 0xbda57e)
     })
     body.position.fromArray(p)
     body.rotation.y = p[3]!
@@ -321,7 +326,8 @@ export function winter(visit: Visit, audio: Song, night: (amount: number) => voi
           0.327 * cos(f * 0.773) + 0.337 * call,
           0.152 * sin(f * 1.37),
         )
-        eyes.forEach((e) => (e.scale.y = Math.max(0.021, 1 - Math.max(0, sin(f * 1.571)) ** 106)))
+        const blink = world.still ? 0 : Math.max(0, sin(f * 1.571)) ** 106
+        for (const open of eyes) open((i === 1 ? 0.49 + 0.51 * call : 1) * (1 - blink))
       }
     },
   }

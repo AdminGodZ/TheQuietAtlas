@@ -5,6 +5,7 @@ from random import Random
 import numpy as np
 from studio import V, X, Y, Z, Q, Model, UP, B, G, C, D, white, dims
 from wild import blend
+from fauna import iris, vane
 from paint import field, mix, maps, rgb, threshold
 
 r = Random(479)
@@ -57,6 +58,7 @@ def extras(surface):
     surface("Gilt", 0xFFC269, 0.753, 0.233)
     surface("Ivory", 0xFFF6D3, 0.091, 0.471)
     surface("BrassPlate", 0xD0803E, 0.737, 0.216)
+    surface("FireEye", 0xFFFFFF, 0.096, 0.146)
     surface("Fire", 0xFFD478, 0.069, 0.193, lit=0xFF6019)
     surface("Heat", 0xFF8732, 0.046, 0.251, lit=0xDB2506)
     surface("Ruby", 0xFF592D, 0.227, 0.177, lit=0xA51306)
@@ -154,7 +156,9 @@ def antler(h, d):
     ]:
         p = [V(x) for x in pts]
         axis = spline(p, t + 0.01) - spline(p, t - 0.01)
-        h.pipe(spline(p, t), w, 0.035, white, B, Z.rotation_difference(axis.normalized()), n=17, k=6)
+        h.pipe(
+            spline(p, t), w, 0.035, white, B, Z.rotation_difference(axis.normalized()), n=17, k=6
+        )
     # Flared ear and bronze concha.
     q = Q(Y, d * 0.216) @ Q(Z, d * -0.919) @ Q(X, -0.451)
     p = (d * 1.296, 0.547, -0.526)
@@ -203,6 +207,24 @@ def head():
     )
     for d in [-1, 1]:
         antler(h, d)
+        # A double row of enamel cheek fins, swept back like tongues of fire.
+        for j in range(8):
+            u = j / 7
+            p = V((1.049 * d, 0.559 - u * 0.821, 0.061))
+            k = V(((1.49 + 0.143 * sin(pi * u)) * d, 0.647 - 1.161 * u, -0.121))
+            tip = V(((1.64 + 0.367 * sin(pi * u)) * d, 0.927 - 1.726 * u, -0.761 + 0.38 * u))
+            vane(h, p, k, tip, Z, 0.152, blend(verdigris, rose, u), tip=salmon, mat=T)
+            vane(
+                h,
+                p + Z * 0.156,
+                k + Z * 0.16,
+                tip.lerp(k, 0.36) + Z * 0.18,
+                Z,
+                0.094,
+                turquoise if j % 2 else ink,
+                tip=gold,
+                mat=T,
+            )
         # Gold brow plates, cheek spirals and carved nasal ridges.
         curl(
             h,
@@ -330,7 +352,24 @@ def head():
         for j in range(4):
             z = 0.826 + 0.2 * j
             h.rod((d * 0.661, -0.239, z), (d * 0.671, -0.416, z), 0.077, white, "Ivory", 0.016, n=9)
-    # Three ornamental shield plates rising up the forehead.
+    # Inlaid bronze scales across the snout, smaller towards the nostrils.
+    for j in range(7):
+        for k in range(-1, 2):
+            off = abs(k)
+            p = V((k * 0.132, 0.441 - j * 0.026 - 0.042 * off, 1.161 + 0.106 * j + 0.058 * off))
+            q = Q(X, -1.31) @ Q(Z, -k * 0.33)
+            h.ball(p, (0.103, 0.145, 0.046), turquoise if k else deep, T, q, 14, 8)
+            h.tube(
+                [
+                    p + q @ V((0.092 * cos(a), 0.134 * sin(a), 0.022))
+                    for a in (n * pi / 13 for n in range(14))
+                ],
+                0.009,
+                white,
+                F,
+                5,
+            )
+    # Ornamental shield plates rising up the forehead.
     for i in range(5):
         p = V((0, 0.401 + i * 0.197, 1.176 - 0.271 * i))
         q = Q(X, -0.498 - 0.168 * i)
@@ -412,16 +451,30 @@ def masks():
     h.finish()
     h = Model("DragonEye")
     h.ball((0, 0, 0), (0.367, 0.323, 0.241), deep, T, n=22, k=11)
-    h.ball((0, 0, 0.143), (0.293, 0.277, 0.164), white, "Fire", n=23, k=12)
-    for m, radius, z, w in [
-        (F, 0.316, 0.147, 0.033),
-        (B, 0.238, 0.227, 0.014),
-        (G, 0.181, 0.27, 0.011),
-    ]:
-        h.pipe((0, 0, z), radius, w, white, m, n=29, k=7)
-    h.ball((0, 0, 0.291), (0.084, 0.219, 0.052), white, "Onyx", n=17, k=8)
-    h.ball((-0.089, 0.126, 0.299), (0.047, 0.049, 0.031), white, "Wick", n=13, k=6)
-    h.ball((0.043, -0.021, 0.343), (0.021, 0.022, 0.019), white, "Wick", n=10, k=6)
+    iris(
+        h,
+        (0, 0, 0.157),
+        0.299,
+        0xFF9119,
+        depth=0.646,
+        pupil=0.794,
+        shape=(0.298, 1.198),
+        count=76,
+        mat="FireEye",
+        glint="Wick",
+    )
+    h.pipe((0, 0, 0.154), 0.311, 0.033, white, F, n=42)
+    h.pipe((0, 0, 0.238), 0.262, 0.013, white, G, n=36)
+    for i in range(16):
+        a = tau * i / 16
+        h.ball(
+            (0.317 * cos(a), 0.317 * sin(a), 0.193),
+            (0.022,) * 3,
+            white,
+            "Heat" if i % 4 == 0 else B,
+            n=8,
+            k=4,
+        )
     h.finish()
 
 
@@ -498,7 +551,9 @@ def coils():
             h.part(T, vs, fs, colors=cs, smooth=True)
             # A raised edge on the exposed end of each plate.
             path = [vs[5 * j] for j in range(2, 7)] + [vs[5 * j + 4] for j in range(6, 1, -1)]
-            h.tube(path, 0.017 * w, white if (idx + row) % 5 == 0 else 0.84, F if idx % 2 else B, n=5)
+            h.tube(
+                path, 0.017 * w, white if (idx + row) % 5 == 0 else 0.84, F if idx % 2 else B, n=5
+            )
         # The ventral side uses transverse articulated bands.
         vs = []
         fs = []
@@ -514,12 +569,19 @@ def coils():
             frame = axes(d)
             for gap, rad, m in [(0, 0.087, B), (0.11, 0.031, G), (-0.11, 0.031, F)]:
                 edge = axes(d + gap * w)
-                h.tube([shell(edge, tau * i / 33, 1.159) for i in range(34)], rad * w, white, m, n=7)
+                h.tube(
+                    [shell(edge, tau * i / 33, 1.159) for i in range(34)], rad * w, white, m, n=7
+                )
             for j in range(15):
                 a = tau * j / 15
                 p = shell(frame, a, 1.213)
                 h.ball(
-                    p, (0.07 * w, 0.069 * w, 0.074 * w), white, "Heat" if j % 3 == 1 else G, n=7, k=4
+                    p,
+                    (0.07 * w, 0.069 * w, 0.074 * w),
+                    white,
+                    "Heat" if j % 3 == 1 else G,
+                    n=7,
+                    k=4,
                 )
         o, lat, up, w = axes(d)
         axis = up.cross(lat)
@@ -564,7 +626,13 @@ def coils():
         ]
         curl(h, path, 0.117, 0.007, E, red if j % 2 == 0 else salmon, 17)
         curl(
-            h, [p + Z * (0.082 * (1 - k / 3)) for k, p in enumerate(path)], 0.041, 0.004, F, n=15, k=6
+            h,
+            [p + Z * (0.082 * (1 - k / 3)) for k, p in enumerate(path)],
+            0.041,
+            0.004,
+            F,
+            n=15,
+            k=6,
         )
     h.finish()
 

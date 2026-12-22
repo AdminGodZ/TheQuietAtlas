@@ -1,3 +1,5 @@
+import { coats } from '../../world/coats'
+import { lids } from '../../world/lids'
 import * as T from 'three'
 import { Physics, yAxis } from '../../physics/world'
 import { grips } from '../../world/isles/motion'
@@ -66,19 +68,34 @@ export function guild(visit: Visit, song: Song) {
     0xffa32b,
     0.18,
   )
+  const coat = coats(visit.parts)
+  const lining = new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide })
   const keepers = city.wings.map((p, i) => {
     const body = action(piece('Owl' + i), 'owl', 'Clock owl')
     body.position.fromArray(p)
     body.scale.setScalar(1.183)
     const head = piece('Mask' + i, body)
+    coat.feathers(body, 384 + i, 0.38)
+    coat.fur(head, 35800)
     const wings = [-1, 1].map((d) => {
       const wing = piece('Wing' + i, body)
       wing.position.set(0.387 * d, 0.906, 0)
       wing.scale.x = d
       const eye = piece('Pupil', head)
-      eye.position.set(0.429 * d, 0.079, 0.739)
+      eye.position.set(0.411 * d, 0.074, 0.671)
+      eye.scale.setScalar(6.83)
       eye.rotation.y = d * 0.239
-      return { d, wing, eye }
+      const blink = lids(eye, {
+        side: d,
+        lining,
+        above: i ? 0x676783 : 0x743121,
+        below: i ? 0xacbcd8 : 0xbf6135,
+        converge: 0.143,
+        gape: [0.03, 0.029],
+        face: [0.006, 0, 0],
+        slant: 0,
+      })
+      return { d, wing, blink }
     })
     return { head, body, wings, i }
   })
@@ -169,9 +186,9 @@ export function guild(visit: Visit, song: Song) {
           0.277 * sin(a),
           0.093 * cos(1.39 * a),
         )
-        for (const { d, wing, eye } of wings) {
-          const open = Math.min(1, 0.183 + active + rise * 2.7)
-          eye.scale.y = Math.max(0.04, open * (1 - Math.max(0, cos(a * 1.71 - 1.347)) ** 121))
+        for (const { d, wing, blink } of wings) {
+          const open = Math.min(1, 0.38 + active + rise * 2.7)
+          blink(open * (world.still ? 1 : 1 - Math.max(0, cos(a * 1.71 - 1.347)) ** 121))
           wing.rotation.z =
             d * (0.013 + 0.043 * sin(2.117 * a) + rise * (0.627 + 0.429 * sin(19 * t)))
         }

@@ -2,6 +2,7 @@
 
 from random import Random
 from math import sin, cos, pi, tau, hypot
+from wild import blend
 from studio import Model, V, Q, UP, X, Y, Z, white, G, B, dims
 from octopus import stone, enamel, gilt, sea, pearl, teal, blue, pale, out
 from ornament import lantern
@@ -107,7 +108,9 @@ def city():
             UP,
             n=20,
         )
-    h.turn(enamel, p, [(3.87, 4.016), (4.21, 4.461), (4.187, 4.701), (3.187, 4.916)], blue, UP, n=28)
+    h.turn(
+        enamel, p, [(3.87, 4.016), (4.21, 4.461), (4.187, 4.701), (3.187, 4.916)], blue, UP, n=28
+    )
     for k in range(13):
         a = k * tau / 13
         q = p + out(a) * 3.761 + Y * 4.486
@@ -150,7 +153,12 @@ def city():
         for j in range(12):
             p = V((-0.41, 0.187 + j * 0.201, -1.371)) + d * (8.926 - 0.316 * j)
             h.box(
-                p, (1.437, 0.293, 0.381), r.choice([pale, 0x839E87, 0xBAAC83]), stone, 0.036, Q(Y, a)
+                p,
+                (1.437, 0.293, 0.381),
+                r.choice([pale, 0x839E87, 0xBAAC83]),
+                stone,
+                0.036,
+                Q(Y, a),
             )
             for sign in [-1, 1]:
                 h.box(
@@ -259,28 +267,27 @@ def shell():
     h.ball((0, 0.441, 1.01), (0.669, 0.674, 0.683), white, pearl, n=29, k=16)
     h.finish()
     h = Model("Lid")
-    for j in range(17):
-        a = (j - 8) * 0.17
-        h.ball(
-            (1.157 * sin(a), 1.218 * cos(a), -0.176),
-            (0.231, 1.229, 0.207),
-            [0xC9698D, 0xF8A494, 0xFCC883][j % 3],
-            enamel,
-            Q(Z, -a),
-            14,
-            9,
-        )
-        h.tube(
-            [
-                (0, 0.12, 0.03),
-                (0.961 * sin(a), 1.141 * cos(a), 0.117),
-                (2.141 * sin(a), 2.243 * cos(a), -0.143),
-            ],
-            0.037,
-            white,
-            gilt,
-            n=5,
-        )
+    # Scalloped lip, fluted mantle and nacre growth rings, hinged at the hinge line.
+    points, tones, faces = [], [], []
+    for j in range(32):
+        t = j / 31
+        for i in range(145):
+            a = 1.391 * (i / 72 - 1)
+            fold = 0.5 + 0.5 * cos(36 * a)
+            r = (0.079 + 2.219 * t) * (1 + 0.047 * fold)
+            z = -0.136 + 0.18 * fold * t + 0.13 * sin(t * pi) - 0.191 * abs(a / 1.391) ** 2
+            points.append((r * sin(a) * 0.89, r * cos(a), z))
+            tones.append(
+                blend(0x823E89, 0xFFF3AF, 0.1 + 0.5 * fold + 0.32 * t + 0.091 * cos(41 * t))
+            )
+            u = len(points) - 1
+            if i * j:
+                faces.append((u - 146, u - 145, u, u - 1))
+    h.part(enamel, points, faces, colors=tones, smooth=True)
+    h.part(pearl, points, [f[::-1] for f in faces], colors=tones, smooth=True)
+    h.tube(points[-145:], 0.029, white, gilt, 6)
+    for i in range(1, 145, 9):
+        h.tube(points[i::145], 0.015, white, pearl, 5)
     h.finish()
 
 

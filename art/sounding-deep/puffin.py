@@ -2,7 +2,10 @@
 
 from math import sin, cos, tau
 from studio import V, X, Y, Z, Q, Model, white, UP, C, D
-from wild import coat, blend
+from wild import blend
+import numpy as np
+from fauna import iris, groom, vane
+from sculpt import Clay, Coat, noise, ramp
 from nautilus import cream, ink
 
 feather = 0x132036
@@ -17,26 +20,18 @@ smoke = 0x61647E
 def body():
     h = Model("Puffin")
 
-    def chest(p, i, t):
-        return blend(feather, snow, 12 * (cos(t) - 0.027 - 0.44 * max(0, p.y - 0.652)))
+    c = Clay((-0.4, 0.077, -0.49), (0.4, 1.04, 0.45), 0.016)
+    c.press((0, 0.456, -0.047), (0.315, 0.301, 0.366), rot=Q(X, -0.212))
+    c.press((0, 0.647, 0.003), (0.243, 0.266, 0.266), soft=0.096)
 
-    coat(
-        h,
-        [
-            (0.141, 0.119, -0.031, 0.174, 0.144),
-            (0.167, 0.222, -0.033, 0.243, 0.277),
-            (0.241, 0.283, -0.061, 0.321, 0.341),
-            (0.374, 0.309, -0.066, 0.387, 0.341),
-            (0.543, 0.297, -0.018, 0.334, 0.351),
-            (0.697, 0.243, 0.024, 0.273, 0.262),
-            (0.798, 0.214, 0.041, 0.213, 0.202),
-            (0.913, 0.187, 0.072, 0.171, 0.172),
-        ],
-        chest,
-        2826,
-        0.021,
-        48,
-    )
+    def chest(p, n):
+        x, y, z = p.T
+        bib = ramp(-0.046, 0.036, z - 0.376 * np.maximum(0, y - 0.594) + 0.018 * noise(p, 0.029))
+        coat = Coat(len(p), feather).lay(snow, bib)
+        coat.dim(1 + 0.061 * noise(p, 0.039))
+        return coat.c, 0.079 + 0.017 * bib, np.stack((x * 1.4, y * 0 - 0.87, z * 0.41 - 0.149), 1)
+
+    groom(h, c, chest, 5500)
     for sign in [-1, 1]:
         x = sign * 0.146
         h.rod((x, 0.011, 0.026), (x, 0.255, 0.016), 0.039, foot, C, 0.054, n=12)
@@ -62,71 +57,61 @@ def body():
                 k=5,
             )
         h.ball((x, 0.038, 0.144), (0.146, 0.028, 0.166), 0xDB561D, C, Q(Y, sign * 0.161), n=13, k=6)
-    for j in range(7):
-        a = (j - 3) * 0.119
-        h.ball(
-            (0.227 * sin(a), 0.288, -0.414),
-            (0.094, 0.032, 0.227),
-            feather,
-            "Fur",
-            Q(Y, a) @ Q(X, 0.342),
-            n=9,
-            k=5,
+    for j in range(-3, 4):
+        vane(
+            h,
+            (0.032 * j, 0.224, -0.217),
+            (0.047 * j, 0.303, -0.47),
+            (0.049 * j, 0.377, -0.634 + 0.024 * abs(j)),
+            Y,
+            0.052,
+            navy,
+            tip=feather,
         )
     h.finish()
     h = Model("Flipper")
-    h.ball((0.013, -0.119, -0.054), (0.086, 0.244, 0.127), navy, "Fur", Q(X, 0.421), n=13, k=8)
-    for j in range(7):
-        v = j / 6
-        h.ball(
-            (0.037, -0.147 - 0.106 * v, 0.029 - 0.162 * v),
-            (0.044, 0.256 - 0.061 * v, 0.064),
-            blend(navy, feather, v),
-            "Fur",
-            Q(X, 0.78 - 0.373 * v),
-            n=12,
-            k=5,
-        )
-        h.ball(
-            (0.067, -0.129 - 0.102 * v, 0.063 - 0.156 * v),
-            (0.029, 0.083, 0.039),
-            blend(smoke, navy, v),
-            "Fur",
-            Q(X, 0.618),
-            n=9,
-            k=4,
-        )
+    h.ball((0.012, -0.104, -0.049), (0.082, 0.208, 0.145), navy, "Fur", Q(X, 0.413), n=16, k=10)
+    for row in range(3):
+        for j in range(8 - row):
+            u = j / (7 - row)
+            vane(
+                h,
+                (0.04, -0.011, 0.041 - 0.106 * u),
+                (0.139, -0.246 + 0.064 * row, 0.137 - 0.263 * u),
+                (
+                    0.064 + 0.026 * row,
+                    -0.361 - 0.141 * u + 0.109 * row,
+                    0.031 - 0.377 * u + 0.059 * row,
+                ),
+                X,
+                0.044 + row * 0.008,
+                blend(navy, feather, u),
+                tip=smoke if row == 1 else navy,
+            )
     h.finish()
 
 
 def head():
     h = Model("PuffinHead")
 
-    def mask(p, k, t):
-        x = abs(p.x)
-        crown = 0.204 - 0.641 * (x - 0.172) ** 2 - 0.073 * max(0, 1 - 12 * x)
-        return blend(feather, snow, min(9 * (cos(t) + 0.129), 33 * (crown - p.y), 34 * (p.y + 0.18)))
+    c = Clay((-0.407, -0.291, -0.38), (0.407, 0.396, 0.396), 0.012)
+    c.press((0, 0.056, 0), (0.318, 0.274, 0.291))
+    c.press((0.151, -0.019, 0.08), (0.159, 0.176, 0.195), both=True, soft=0.072)
 
-    coat(
-        h,
-        [
-            (-0.219, 0.137, 0, 0.173, 0.184),
-            (-0.148, 0.246, 0, 0.226, 0.216),
-            (-0.082, 0.303, 0, 0.273, 0.269),
-            (0.013, 0.322, 0, 0.317, 0.296),
-            (0.094, 0.321, 0, 0.293, 0.304),
-            (0.147, 0.307, 0, 0.273, 0.288),
-            (0.191, 0.281, 0, 0.251, 0.277),
-            (0.232, 0.251, 0, 0.226, 0.233),
-            (0.281, 0.193, 0, 0.166, 0.157),
-            (0.316, 0.123, 0, 0.092, 0.103),
-            (0.337, 0.048, 0, 0.03, 0.043),
-        ],
-        mask,
-        2837,
-        0.017,
-        54,
-    )
+    def mask(p, n):
+        x, y, z = p.T
+        a = np.abs(x)
+        crown = 0.209 - 0.88 * (a - 0.172) ** 2 - 0.057 * ramp(0.088, 0, a)
+        cheeks = ramp(-0.021, 0.051, z) * ramp(0.022, -0.009, y - crown + 0.016 * noise(p, 0.017))
+        coat = Coat(len(p), feather).lay(snow, cheeks)
+        coat.lay(0xD8CFC8, 0.63 * cheeks * ramp(0.126, -0.166, y))
+        return (
+            coat.c,
+            0.021 + 0.022 * ramp(0.214, 0.036, z),
+            np.stack((x, y - 0.069, -0.38 + x * 0), 1),
+        )
+
+    groom(h, c, mask, 7000)
     for sign in [-1, 1]:
         q = Q(Y, 0.636 * sign)
         o = V((sign * 0.204, 0.077, 0.232))
@@ -174,7 +159,9 @@ def head():
             for i in range(n):
                 u = tau * i / n
                 f = sin(u)
-                vs.append((w * cos(u), a + off + height * f * (1 if f > 0 else 0.291), z + j * 0.036))
+                vs.append(
+                    (w * cos(u), a + off + height * f * (1 if f > 0 else 0.291), z + j * 0.036)
+                )
                 cs.append([smoke, navy, 0x22445C, amber, foot, bill, amber, bill, 0xB62916][j])
                 if j:
                     p = (j - 1) * n + i
@@ -184,9 +171,26 @@ def head():
         h.part(C, vs, fs, colors=cs, smooth=True)
 
     bill_half(-0.014, 0.233)
+    for j, w in [(2, 0.143), (4, 0.118), (6, 0.081)]:
+        arc = [
+            (
+                w * cos(a),
+                0.116 * sin(a) * (w / 0.143) + 0.01 - 0.012 * (j - 2),
+                0.236 + j * 0.036 + 0.017 * sin(a),
+            )
+            for a in (t * tau / 32 for t in range(17))
+        ]
+        h.tube(arc, 0.005, amber, C, 5)
+
     for sign in [-1, 1]:
         h.ball(
-            (sign * 0.138, 0.034, 0.317), (0.012, 0.017, 0.034), ink, C, Q(Y, sign * 0.133), n=8, k=4
+            (sign * 0.138, 0.034, 0.317),
+            (0.012, 0.017, 0.034),
+            ink,
+            C,
+            Q(Y, sign * 0.133),
+            n=8,
+            k=4,
         )
         h.ball((sign * 0.151, -0.069, 0.259), (0.049, 0.053, 0.033), amber, C, n=12, k=6)
     h.finish()
@@ -195,9 +199,7 @@ def head():
     h.ball((0, -0.038, 0.104), (0.096, 0.031, 0.129), 0x5D2B26, C, Q(X, 0.296), n=13, k=6)
     h.finish()
     h = Model("PuffinEye")
-    h.ball((0, 0, 0.014), (0.068, 0.079, 0.044), white, "Onyx", n=15, k=9)
-    h.ball((-0.021, 0.029, 0.053), (0.018, 0.019, 0.012), white, "Wick", n=9, k=5)
-    h.ball((0.022, 0.001, 0.056), (0.009, 0.009, 0.006), snow, C, n=8, k=4)
+    iris(h, (0, 0, 0), 0.0382, 0xAC4727, depth=1, pupil=0.564)
     h.finish()
 
 

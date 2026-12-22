@@ -15,6 +15,7 @@ export const opening: Framing = {
 }
 export const views: Record<string, Framing> = {
   sun: { target: [0.164, 10.371, 0.237], width: 39.317, height: 34.117, yaw: 0.027, pitch: 0.991 },
+  dawn: { target: [-10.94, 19.17, -10.26], width: 6.617, height: 5.62, yaw: -0.17, pitch: 0.081 },
   moon: { target: [11.736, 18.719, -10.711], width: 9.468, height: 7.517, yaw: 0.327, pitch: 0.163 },
   garden: {
     target: [-6.181, 5.334, -0.914],

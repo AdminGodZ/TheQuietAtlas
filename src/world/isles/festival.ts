@@ -77,7 +77,13 @@ export function flags(parent: T.Group, colors: number[], id: string) {
             uv.push(u, t)
             if (i && j) ind.push(x - 9, x - 1, x, x, x - 8, x - 9)
           }
-        pennants.part(panel(coords, ind, uv), [0, 0, 0], [1, 1, 1], colors[k % colors.length]!, cloth)
+        pennants.part(
+          panel(coords, ind, uv),
+          [0, 0, 0],
+          [1, 1, 1],
+          colors[k % colors.length]!,
+          cloth,
+        )
       }
     },
     staff(p: Point, y: number) {
@@ -89,6 +95,72 @@ export function flags(parent: T.Group, colors: number[], id: string) {
       action(pennants.build(), id, 'Bunting')
       return (w: number) => (wind.value = w)
     },
+  }
+}
+
+// Curved, overlapping primaries carry a raised keel between their vanes.
+// Fold the wrist on recovery without changing the bird's path.
+export function pinions(
+  parent: T.Group,
+  fabric: T.Material,
+  kind: 'swift' | 'gull' | 'fulmar' | 'ibis',
+) {
+  const swift = kind === 'swift',
+    ibis = kind === 'ibis'
+  const mantle = swift ? 0x253342 : ibis ? 0xffedd3 : kind === 'fulmar' ? 0x899bb9 : 0xb9c4cc
+  const tips = swift ? 0x121c2f : 0x273647
+  const wings = [-1, 1].map((side) => {
+    const pivot = new T.Group()
+    parent.add(pivot)
+    pivot.position.set(side * 0.062, 0.04, 0)
+    pivot.scale.set(side, 1, 1).multiplyScalar(ibis ? 1.87 : 1)
+    const arm = new Craft(pivot, 'Secondaries')
+    const hand = new Craft(arm.root, 'Primaries', [0.264, 0.085, 0.063])
+    function plume(craft: Craft, start: Point, end: Point, radius: number, color: number) {
+      const a = v(...start),
+        b = v(...end)
+      const cross = v(b.z - a.z, 0, a.x - b.x).normalize()
+      const coords: number[] = [],
+        faces: number[] = []
+      for (let i = 0; i <= 6; i++) {
+        const u = i / 6
+        const r = radius * (0.017 + sin(Math.PI * u ** 1.28) ** 0.63)
+        const p = a.clone().lerp(b, u)
+        p.y += 0.026 * sin(Math.PI * u)
+        for (const sign of [-1, 0, 1]) {
+          const q = p.clone().addScaledVector(cross, r * sign)
+          coords.push(q.x, q.y + (sign ? 0 : 0.337 * r), q.z)
+        }
+        const k = i * 3
+        if (i)
+          faces.push(k - 3, k - 2, k, k - 2, k + 1, k, k - 2, k - 1, k + 1, k - 1, k + 2, k + 1)
+      }
+      craft.part(panel(coords, faces), [0, 0, 0], [1, 1, 1], color, fabric)
+    }
+    arm.rod([0, 0, 0.048], [0.267, 0.084, 0.061], 0.056, mantle, fabric, 0.026, 8)
+    for (let i = 0; i <= 7; i++) {
+      const t = i / 7
+      plume(
+        arm,
+        [0.231 * t, 0.078 * t, 0.064],
+        [0.067 + 0.24 * t, 0.086 * t, -0.133],
+        0.045,
+        mantle,
+      )
+      const end: Point = swift
+        ? [0.385 - 0.341 * t, 0.031, -0.404 + 0.244 * t]
+        : [0.379 - 0.299 * t, 0.025 - 0.059 * t, -0.081 - 0.156 * t]
+      plume(hand, [0, 0, -0.101 * t], end, 0.044, i < 5 ? tips : mantle)
+      plume(hand, [-0.021, 0.012, -0.067 * t], [end[0] * 0.72, 0.037, end[2] * 0.71], 0.039, mantle)
+    }
+    return { hand: hand.build(), arm: arm.build() }
+  })
+  return (stroke: number, lag: number) => {
+    for (const { arm, hand } of wings) {
+      arm.rotation.z = stroke
+      hand.rotation.z = 0.54 * lag
+      hand.rotation.y = 0.34 * Math.max(0, stroke - lag)
+    }
   }
 }
 
@@ -104,34 +176,37 @@ export function flock(
       side: T.DoubleSide,
       roughness: 0.812,
     })
-    const b = new Craft(parent, 'Sea bird')
-    b.ball([0, 0, 0], [0.092, 0.107, 0.227], white, feathers)
-    b.ball([0, 0.056, 0.144], [0.089, 0.092, 0.091], white, feathers)
-    b.rod([0, 0.042, 0.187], [0, 0.026, 0.311], 0.031, 0xe99128, feathers, 0.007, 9)
-    for (const d of [-1, 1])
-      b.ball([d * 0.069, 0.064, 0.184], [0.018, 0.016, 0.017], 0x1f1816, feathers)
-    b.box([0, -0.013, -0.221], [0.148, 0.037, 0.206], white, feathers, [-0.17, 0, 0])
-    const wings = [-1, 1].map((side) => {
-      const h = new Craft(b.root, 'Feathers', [side * 0.061, 0.034, 0])
-      const outline = panel(
-        [
-          0, 0, -0.093, 0.253, 0.112, -0.109, 0.361, 0.118, -0.124, 0.566, 0.032, -0.187, 0.478,
-          0.087, -0.046, 0.302, 0.141, 0.094, 0, 0, 0.11,
-        ],
-        [0, 1, 6, 1, 5, 6, 1, 2, 5, 2, 4, 5, 2, 3, 4],
-      )
-      h.part(outline, [0, 0, 0], [side, 1, 1], white, feathers)
-      for (let j = 0; j < 5; j++)
-        h.ball(
-          [side * (0.343 + 0.043 * j), 0.084 - 0.008 * j, -0.092 - 0.021 * j],
-          [0.049, 0.014, 0.111],
-          0x2e434b,
+    const kind = id === 'flight' ? 'swift' : id === 'gulls' ? 'gull' : 'fulmar'
+    const swift = kind === 'swift'
+    const b = new Craft(parent, kind)
+    const crown = swift ? 0x24314a : white
+    b.ball([0, 0, 0], [0.086, 0.098, 0.224], crown, feathers)
+    b.ball([0, -0.037, 0.042], [0.081, 0.076, 0.158], swift ? 0x617387 : white, feathers)
+    b.ball([0, 0.056, 0.144], [0.084, 0.087, 0.101], crown, feathers)
+    b.rod(
+      [0, 0.042, 0.195],
+      [0, 0.036, swift ? 0.265 : 0.321],
+      0.029,
+      swift ? 0x171326 : 0xf0982a,
+      feathers,
+      0.006,
+      9,
+    )
+    for (const d of [-1, 1]) {
+      b.ball([d * 0.068, 0.069, 0.186], [0.019, 0.019, 0.016], 0x151324, feathers)
+      b.ball([d * 0.078, 0.075, 0.192], [0.006, 0.006, 0.006], white, feathers)
+      for (let j = 0; j < 3; j++) {
+        b.ball(
+          [d * (0.026 + j * 0.018), 0.006, -0.208],
+          [0.028, 0.018, swift ? 0.102 + 0.054 * j : 0.143 - 0.012 * j],
+          crown,
           feathers,
-          [0, -0.379 * side, 0],
+          [0.136, -d * (0.047 + 0.16 * j), 0],
         )
-      return h.build()
-    })
-    const body = action(b.build(), id, 'Sea bird')
+      }
+    }
+    const wings = pinions(b.root, feathers, kind)
+    const body = action(b.build(), id, kind)
     body.scale.setScalar(0.681 + i * 0.032)
     return { origin, width, depth, wings, body }
   })
@@ -155,14 +230,14 @@ export function flock(
           origin[1] + 0.68 * sin(1.733 * a) + rise.angle,
           origin[2] + depth * cos(a),
         )
-        body.rotation.set(0.139 * cos(a), Math.atan2(width * cos(a), -depth * sin(a)), 0.176 * sin(a))
-        wings.forEach(
-          (w, j) =>
-            (w.rotation.z =
-              (j ? 1 : -1) *
-              (0.113 +
-                (0.169 + 0.358 * Math.max(0, b) + 0.33 * rise.angle) * cos(8.181 * t + 4.736 * k))),
+        body.rotation.set(
+          0.139 * cos(a),
+          Math.atan2(width * cos(a), -depth * sin(a)),
+          0.176 * sin(a),
         )
+        const beat = (id === 'flight' ? 12.7 : 8.181) * t + 4.736 * k
+        const effort = 0.169 + 0.358 * Math.max(0, b) + 0.33 * rise.angle
+        wings(0.113 + effort * cos(beat), effort * cos(beat - 0.92))
       }
     },
   }

@@ -1,3 +1,4 @@
+import { coats } from '../../world/coats'
 import * as T from 'three'
 import { action, sin, cos, type Point } from '../../world/craft'
 import { mist } from '../../world/isles/mist'
@@ -58,6 +59,7 @@ export function habitat(visit: Visit, song: Song) {
     return { body, face, eyes, i }
   })
   const bird = action(piece('Plumage'), 'wings', 'Sunbird')
+  coats(visit.parts).feathers(bird, 890)
   const wings = [-1, 1].map((d) => {
     const w = piece('Feather', bird)
     w.position.set(0.117 * d, 0.089, 0.017)
@@ -250,7 +252,11 @@ export function habitat(visit: Visit, song: Song) {
           0.045 * cos(a * 1.37),
         )
         eyes.forEach(
-          (m) => (m.scale.y = Math.max(0.046, 1 - Math.max(0, cos(1.123 * a - 2.14)) ** 123)),
+          (m) =>
+            (m.scale.y = Math.max(
+              0.046,
+              still ? 1 : 1 - Math.max(0, cos(1.123 * a - 2.14)) ** 123,
+            )),
         )
       }
       const a = 0.461 * t,
@@ -261,7 +267,8 @@ export function habitat(visit: Visit, song: Song) {
         4.217 + 0.614 * cos(a) - 0.871 * fly,
       )
       bird.rotation.set(-0.112 + 0.141 * sin(1.65 * t), 1.537 + 0.57 * cos(a), 0.082 * sin(3.8 * t))
-      for (const { w, d } of wings) w.rotation.z = d * (0.191 + 0.913 * sin(t * 49.84))
+      for (const { w, d } of wings)
+        w.rotation.z = d * (still ? 0.953 : 0.191 + 0.913 * sin(t * 49.84))
     },
   }
 }

@@ -41,6 +41,7 @@ export const { pack, unpack, valid, solved } = records(
 )
 const objectsAt = objects({
   sun: 'High city',
+  dawn: 'Dawn owl',
   moon: 'Moon garden',
   garden: 'Star stair',
   rings: 'Orrery',

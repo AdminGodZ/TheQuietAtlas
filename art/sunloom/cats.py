@@ -1,8 +1,11 @@
 """The tailor's two cats with separate eye, head, ear and tail pivots."""
 
-from math import cos, sin, pi, exp
-from studio import Model, Q, X, Y, Z, V, UP, white, bez, B, G, C, D
-from wild import coat, blend, stripe
+from math import sin, pi
+from studio import Model, Q, X, Y, Z, UP, white, bez, B, G, C, D
+from wild import stripe
+import numpy as np
+from fauna import iris, whiskers, groom, brush, lip
+from sculpt import Clay, Coat, noise, bell, ramp
 from machine import azure, cream, red, ink
 from ornament import blossom
 
@@ -18,113 +21,74 @@ def face(orange):
     name = "Kit" if orange else "Cat"
     h = Model(name + "Head")
 
-    def mask(p, i, a):
-        x = abs(p.x)
-        y = p.y
-        front = max(0, cos(a))
-        color = blend(apricot, ginger, 0.547 + 0.477 * cos(19 * a + 1.14 * y)) if orange else coal
-        if orange:
-            dark = exp(-((x - 0.11 - 0.136 * y) ** 2) / 0.0011) * min(1, max(0, (y - 0.062) * 7.74))
-            color = blend(color, 0x763215, dark)
-        patch = exp(-((x - 0.018) ** 2) / (0.0011 + 0.087 * max(0, 0.186 - y))) * 1.79
-        lower = max(0, -y + 0.037) * 7.21
-        return blend(color, milk, max(patch, lower) * front)
+    base = apricot if orange else coal
+    c = Clay((-0.449, -0.355, -0.382), (0.449, 0.369, 0.48), 0.012)
+    c.press((0, 0.039, -0.027), (0.351, 0.269, 0.306))
+    c.press((0, -0.031, 0.087), (0.303, 0.208, 0.243), soft=0.088)
+    c.press((0.219, -0.119, 0.084), (0.128, 0.099, 0.169), both=True, soft=0.064)
+    c.press((0, -0.13, 0.173), (0.211, 0.121, 0.169), soft=0.071)
+    c.press((0.068, -0.112, 0.317), (0.124, 0.092, 0.097), both=True, soft=0.046)
+    c.press((0, -0.197, 0.239), (0.092, 0.061, 0.117), soft=0.037)
+    eye = (0.165, 0.041, 0.248)
+    c.carve(eye, (0.087, 0.087, 0.089), both=True, soft=0.016)
 
-    coat(
-        h,
-        [
-            (-0.272, 0.113, 0.084, 0.156, 0.176),
-            (-0.223, 0.233, 0.066, 0.239, 0.273),
-            (-0.134, 0.313, 0.051, 0.307, 0.333),
-            (-0.032, 0.353, 0.026, 0.329, 0.334),
-            (0.072, 0.353, 0.004, 0.318, 0.328),
-            (0.163, 0.317, -0.018, 0.279, 0.304),
-            (0.241, 0.227, -0.032, 0.254, 0.268),
-            (0.289, 0.109, -0.009, 0.149, 0.168),
-            (0.31, 0.04, -0.016, 0.067, 0.08),
-        ],
-        mask,
-        3546,
-        0.028,
-        49,
-    )
+    def mask(p, n):
+        x, y, z = p.T
+        a = np.abs(x)
+        fine = noise(p, 0.016)
+        coat = Coat(len(p), base)
+        if orange:
+            stripe = np.cos(28 * np.arctan2(x, z) + y * 5 + 0.39 * fine)
+            coat.lay(ginger, ramp(0.07, 0.82, stripe) * ramp(0.049, 0.177, y))
+            coat.lay(ginger, 0.87 * bell(a, 0.112 + 0.121 * y, 0.024) * ramp(0.107, 0.188, y))
+            coat.lay(ginger, 0.94 * ramp(0.247, 0.304, a) * ramp(0.1, 0.7, np.cos(49 * y - 17 * z)))
+        triangle = ramp(0.061, 0.021, a + 0.28 * y + 0.006 * fine - 0.034 * (1 - orange))
+        coat.lay(
+            milk,
+            ramp(0.083, 0.246, z) * np.maximum(triangle, ramp(-0.041, -0.144, y + 0.011 * fine)),
+        )
+        orbit = np.linalg.norm(np.stack((a, y, z), 1) - eye, axis=1)
+        coat.lay(sable, 0.796 * ramp(0.119, 0.077, orbit)).dim(1 + 0.19 * fine)
+        length = (
+            (0.033 + 0.048 * ramp(0.191, 0.334, a))
+            * ramp(0.078, 0.118, orbit)
+            * ramp(0.421, 0.246, z)
+        )
+        return coat.c, length, np.stack((x * 1.97, y - 0.109, -0.451 + x * 0), 1)
+
+    lip(h, groom(h, c, mask, 10600), -0.077, -0.14, 0.0061, sable)
+    whiskers(h, (0.127, -0.114, 0.399), 0.331, count=9)
     for d in [-1, 1]:
         tag = name + ("R" if d > 0 else "L")
-        h.ball((d * 0.093, -0.111, 0.319), (0.119, 0.093, 0.098), milk, F, n=18, k=10)
-        h.tube(
-            [
-                (0, -0.141, 0.397),
-                (0.037 * d, -0.168, 0.403),
-                (0.081 * d, -0.173, 0.401),
-                (0.111 * d, -0.159, 0.403),
-            ],
-            [0.006, 0.007, 0.006, 0.002],
-            sable,
-            C,
-        )
-        for i in range(3):
-            p = V((d * (0.152 - 0.012 * i), -0.076 - 0.032 * i, 0.394))
-            h.ball(p, (0.008, 0.008, 0.007), sable, F, n=7, k=5)
-            h.tube(
-                [
-                    p,
-                    p + V((d * 0.147, 0.016 - i * 0.016, 0.013)),
-                    p + V((d * 0.337, 0.033 - i * 0.054, -0.026)),
-                ],
-                [0.0041, 0.0027, 0.001],
-                milk,
-                C,
-                n=4,
-            )
-        pt = V((d * 0.167, 0.048, 0.287))
         q = Q(Y, d * 0.457)
-        h.tube(
-            [pt + q @ V((j * 0.027, -0.014 + 0.00353 * j * j, 0.061)) for j in range(-3, 4)],
-            [0.004, 0.007, 0.009, 0.011, 0.01, 0.007, 0.003],
-            0x150D12,
-            C,
+        lens = Model(tag + "Eye", (eye[0] * d, eye[1], eye[2]), q, parent=h.root)
+        iris(
+            lens,
+            (0, 0, 0),
+            0.0382,
+            0x89AE4A if orange else 0x389774,
+            depth=1,
+            shape=(0.683, 1.09),
+            pupil=0.668,
         )
-        h.ball(
-            pt + q @ V((0, 0.109, -0.046)),
-            (0.071, 0.021, 0.017),
-            milk if not orange else cream,
-            F,
-            q @ Q(Z, -d * 0.227),
-            11,
-            6,
-        )
-        eye = Model(tag + "Eye", pt + q @ Z * 0.015, q, parent=h.root)
-        eye.ball((0, 0, 0), (0.079, 0.091, 0.043), 0x658347 if orange else 0x8BBF9B, C, n=17, k=10)
-        eye.ball((0, 0.01, 0.024), (0.041, 0.076, 0.037), white, "Onyx", n=17, k=10)
-        eye.ball((-0.013, 0.034, 0.057), (0.014, 0.018, 0.008), white, "Wick", n=9, k=5)
-        eye.finish()
+        lens.finish()
         ear = Model(tag + "Ear", (d * 0.214, 0.184, -0.043), parent=h.root)
-        ear.tube(
-            [
-                (0, 0, 0),
-                (0.02 * d, 0.056, 0),
-                (0.058 * d, 0.148, -0.012),
-                (0.102 * d, 0.314, -0.057),
-                (0.098 * d, 0.332, -0.062),
-            ],
-            [0.107, 0.135, 0.094, 0.018, 0.002],
-            ginger if orange else coal,
-            F,
-            n=19,
-            shape=lambda j, a, s: (s * (1 - 0.396 * cos(a) ** 2), 0.976),
-        )
-        ear.tube(
-            [(0.014 * d, 0.042, 0.066), (0.031 * d, 0.117, 0.052), (0.087 * d, 0.279, 0.007)],
-            [0.069, 0.052, 0.002],
-            0xE49788,
-            F,
-            n=14,
-            shape=lambda j, a, s: (s * (1 - 0.58 * cos(a) ** 2), 1.0),
-        )
+        c = Clay((-0.192, -0.106, -0.161), (0.192, 0.399, 0.166), 0.008)
+        c.press((d * 0.025, 0.071, -0.016), (0.136, 0.128, 0.069))
+        c.press((0.031 * d, 0.096, -0.014), (0.097 * d, 0.312, -0.056), 0.086, 0.011, soft=0.051)
+        c.carve((0.04 * d, 0.129, 0.047), (0.079, 0.144, 0.081), rot=Q(Z, -d * 0.261), soft=0.018)
+
+        def inside(p, n):
+            x, y, z = p.T
+            rim = bell(x, 0.018 * d + 0.253 * d * y, 0.064) * ramp(-0.039, -0.008, z + 0.161 * y)
+            coat = Coat(len(p), base).lay(0xEC9279, rim).lay(milk, ramp(0.038, 0.069, z))
+            return coat.c, 0.017 + 0.011 * rim, np.stack((x, 0.701 + 0 * y, z + 0.114), 1)
+
+        groom(ear, c, inside, 2400)
+        ear.ball((0.031 * d, 0.036, -0.053), (0.057, 0.072, 0.021), base, F)
         ear.finish()
     h.ball((0, -0.072, 0.399), (0.051, 0.033, 0.026), 0xAB5655, C, n=19, k=9)
     h.ball((0, -0.092, 0.398), (0.036, 0.021, 0.019), 0xB06C5F, C, n=17, k=8)
-    h.rod((0, -0.092, 0.403), (0, -0.141, 0.398), 0.007, sable, C, n=6)
     h.finish()
 
 
@@ -132,51 +96,30 @@ def body(orange):
     name = "Kit" if orange else "Cat"
     h = Model(name + "Body")
 
-    def pelt(p, j, a):
-        if orange:
-            dye = blend(apricot, ginger, (0.461 + 0.551 * cos(p.y * 36 + a * 0.863)) ** 3)
-        else:
-            dye = coal
-        return blend(dye, milk, max(0, cos(a) * 4.891 - 3.577))
+    c = Clay((-0.489, -0.066, -0.691), (0.489, 1.06, 0.568), 0.017)
+    c.press((0, 0.341, -0.157), (0.344, 0.332, 0.437))
+    c.press((0, 0.415, -0.053), (0, 0.804, -0.017), 0.281, 0.201, soft=0.114)
+    c.press((0.259, 0.221, -0.177), (0.148, 0.199, 0.268), both=True, soft=0.056)
+    c.press((0.149, 0.457, 0.159), (0.139, 0.119, 0.264), 0.101, 0.079, both=True, soft=0.059)
+    c.press((0.139, 0.069, 0.332), (0.118, 0.071, 0.142), both=True, soft=0.044)
+    for j in [-1, 0, 1]:
+        c.press((0.141 + 0.067 * j, 0.044, 0.442), (0.039, 0.036, 0.052), both=True, soft=0.012)
+    c.floor(0.012, 0.008)
 
-    coat(
-        h,
-        [
-            (0.027, 0.218, -0.207, 0.213, 0.306),
-            (0.103, 0.314, -0.171, 0.336, 0.354),
-            (0.287, 0.374, -0.179, 0.466, 0.426),
-            (0.47, 0.337, -0.126, 0.387, 0.419),
-            (0.66, 0.271, -0.063, 0.289, 0.291),
-            (0.834, 0.201, -0.011, 0.233, 0.24),
-            (0.897, 0.119, 0, 0.136, 0.154),
-        ],
-        pelt,
-        3142,
-        0.036,
-        35,
-    )
-    for d in [-1, 1]:
-        h.ball(
-            (d * 0.267, 0.211, -0.177),
-            (0.154, 0.203, 0.299),
-            apricot if orange else coal,
-            F,
-            n=17,
-            k=11,
+    def pelt(p, n):
+        x, y, z = p.T
+        grain = noise(p, 0.032)
+        coat = Coat(len(p), apricot if orange else coal)
+        if orange:
+            coat.lay(ginger, 0.924 * ramp(-0.06, 0.84, np.cos(32 * y + 4 * z + 0.32 * grain)))
+        collar = ramp(0.216, 0.086, np.abs(x) + 0.011 * grain) * ramp(0.034, 0.193, z)
+        coat.lay(milk, np.maximum(collar, ramp(0.183, 0.094, y) * ramp(0.028, 0.168, z))).dim(
+            1 + 0.19 * grain
         )
-        h.ball(
-            (d * 0.142, 0.322, 0.209),
-            (0.113, 0.273, 0.107),
-            ginger if orange else coal,
-            F,
-            Q(X, -0.176),
-            16,
-            11,
-        )
-        h.ball((d * 0.144, 0.111, 0.268), (0.104, 0.111, 0.12), milk, F, n=15, k=9)
-        h.ball((d * 0.139, 0.068, 0.32), (0.122, 0.068, 0.169), milk, F, n=15, k=8)
-        for i in [-1, 0, 1]:
-            h.ball((d * 0.143 + i * 0.061, 0.041, 0.442), (0.041, 0.036, 0.049), cream, F, n=8, k=5)
+        length = (0.039 + 0.015 * collar) * ramp(0.023, 0.124, y)
+        return coat.c, length, np.stack((x, -1 + x * 0, 0.43 * z - 0.21), 1)
+
+    groom(h, c, pelt, 11200)
     h.pipe((0, 0.738, -0.027), 0.239, 0.039, red if not orange else azure, D, UP, n=22)
     if not orange:
         for i in [-1, 1]:
@@ -203,18 +146,38 @@ def body(orange):
     h.finish()
     h = Model(name + "Tail")
     knots = [
-        bez((0, 0, 0), (0.29, -0.041, -0.323), (0.606, -0.217, -0.021), (0.56, -0.196, 0.513), j / 24)
+        bez(
+            (0, 0, 0),
+            (0.29, -0.041, -0.323),
+            (0.606, -0.217, -0.021),
+            (0.56, -0.196, 0.513),
+            j / 24,
+        )
         for j in range(25)
     ]
+
+    def bands(p, t):
+        coat = Coat(len(p), apricot if orange else coal)
+        if orange:
+            coat.lay(ginger, ramp(0, 0.51, np.cos(21 * t)))
+        return coat.lay(milk, ramp(0.795, 0.847, t)).c
+
+    brush(
+        h,
+        knots,
+        [0.073 + 0.021 * sin(pi * i / 24) - 0.033 * (i / 24) ** 9 for i in range(25)],
+        bands,
+        0.048,
+    )
     stripe(
         h,
         knots,
-        [0.082 + 0.023 * sin(pi * i / 24) - 0.046 * (i / 24) ** 9 for i in range(25)],
+        [0.054 + 0.017 * sin(pi * i / 24) - 0.046 * (i / 24) ** 9 for i in range(25)],
         [
             (apricot if i // 4 % 2 else ginger) if orange else coal if i < 19 else milk
             for i in range(25)
         ],
-        1304,
+        0,
         0.022,
     )
     h.finish()

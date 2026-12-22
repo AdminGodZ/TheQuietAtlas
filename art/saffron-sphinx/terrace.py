@@ -2,6 +2,7 @@
 
 from math import sin, pi, tau, atan2, log2
 from random import Random
+from fauna import vane
 from studio import V, Q, Y, Z, UP, G, B, white, Model, dims
 from guardian import blue, lapis, slate, river, stone, faience, gold, carved, ochre, pale, flat
 
@@ -167,7 +168,9 @@ def bridge(i, d):
         h.box((w * s, -0.027, 0), (0.11, 0.081, length - 0.071), white, gold, 0.017)
         h.box(((w + 0.053) * s, -0.174, 0), (0.032, 0.123, length - 0.134), hue, "Enamel", 0.007)
         if symbol:
-            h.box(((w - 0.104) * s, -0.013, 0), (0.067, 0.041, length - 0.057), hue, "Enamel", 0.006)
+            h.box(
+                ((w - 0.104) * s, -0.013, 0), (0.067, 0.041, length - 0.057), hue, "Enamel", 0.006
+            )
         n = int(length / 0.336)
         for j in range(n):
             h.ball(
@@ -265,16 +268,27 @@ def beetle():
             k=10,
         )
         for j in range(9):
-            a = j * 0.12
-            h.ball(
-                (d * (0.353 + j * 0.026), 0.38 - j * 0.068, 0),
-                (0.37, 0.081, 0.069),
-                white if not j % 2 else lapis,
-                gold if not j % 2 else faience,
-                Q(Z, d * (0.71 - a)),
-                12,
-                6,
+            tip = V((d * (0.787 + 0.022 * j), 0.622 - 0.124 * j, 0.01))
+            vane(
+                h,
+                (d * 0.187, 0.216 - j * 0.037, 0),
+                (0.473 * d, 0.461 - 0.123 * j, 0.166),
+                tip,
+                Z,
+                0.078,
+                lapis if j % 2 else river,
+                tip=white,
+                mat=faience,
+                n=7,
             )
+            h.tube(
+                [(0.182 * d, 0.192 - j * 0.036, 0.067), tip * 0.63 + Z * 0.101, tip],
+                [0.009, 0.015, 0.007],
+                white,
+                gold,
+                5,
+            )
+        h.ball((0.148 * d, 0.361, 0.147), (0.042,) * 3, white, gold, n=9)
     h.ball((0, 0.571, 0), (0.213, 0.214, 0.216), white, "Amber")
     h.finish()
 

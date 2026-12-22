@@ -203,6 +203,7 @@ export const levels: readonly Level[] = [
       { id: 'grove', label: 'Rain garden' },
       { id: 'fall', label: 'Curtain falls' },
       { id: 'hatch', label: 'Frog hollow' },
+      { id: 'nectar', label: 'Sunbird flight' },
       { id: 'ruin', label: 'Vine temple' },
       { id: 'pool', label: 'Mirror pool' },
       { id: 'roots', label: 'Understory' },
@@ -251,6 +252,7 @@ export const levels: readonly Level[] = [
     controls: meridian.controls,
     views: [
       { id: 'sun', label: 'High city' },
+      { id: 'dawn', label: 'Dawn owl' },
       { id: 'moon', label: 'Moon garden' },
       { id: 'garden', label: 'Star stair' },
       { id: 'rings', label: 'Orrery' },

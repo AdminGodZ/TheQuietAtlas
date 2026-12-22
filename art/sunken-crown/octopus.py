@@ -6,6 +6,8 @@ import numpy as np
 from studio import Model, V, Y, Z, Q, UP, white, G, B, dims, scale, bez
 from paint import field, rgb, maps
 from wild import blend, coat
+from fauna import iris
+from sculpt import curve as smooth
 
 r = Random(1182)
 skin = "Chromatophore"
@@ -127,7 +129,7 @@ def arm(index, nodes):
             tint = blend(
                 0xA61B5A, 0xFF6540, 0.617 + 0.367 * cos(4.176 * u + index) + 0.182 * sin(a * 3.674)
             )
-            tint = blend(tint, 0xFFC875, max(0, min(1, ((cos(k * tau / m) - 0.526) * 3.867))))
+            tint = blend(tint, 0xFFB245, max(0, min(1, ((cos(k * tau / m) - 0.526) * 3.867))))
             cols.append(scale(tint, 0.881 + 0.126 * sin(a * 5 + u * 4.631)))
             uv.append((k / m, lengths[j] / 4.696))
             if j:
@@ -136,6 +138,18 @@ def arm(index, nodes):
                 fs.append((x0, x1, x1 + m, x0 + m))
     fs += [tuple(reversed(range(m))), tuple(range(n * m, n * m + m))]
     h.part(skin, vs, fs, uv=uv, colors=cols, smooth=True)
+    # Each arm carries a tapering trail of blue-ringed ocelli.
+    for j in range(4, n - 3, 5):
+        p = path[j]
+        u, v = frames[j]
+        for sign in [-1, 1]:
+            a = 0.519 * sin(lengths[j] / stride * 7.231 + index) + sign * 1.18
+            normal = u * cos(a) + v * sin(a)
+            w = radii[j]
+            at = p + normal * w * 0.992
+            q = Z.rotation_difference(normal)
+            h.ball(at, (0.132 * w, 0.147 * w, 0.059 * w), 0x631049, skin, q, 10, 6)
+            h.pipe(at + normal * w * 0.046, 0.083 * w, 0.018 * w, 0x6AF8EB, pearl, q, n=12, k=4)
     uv0 = 0.683
     j = 0
     while j < n:
@@ -167,7 +181,14 @@ def arm(index, nodes):
                 12,
             )
             h.pipe(
-                q + normal * 0.361 * rad, 0.814 * rad, rad * 0.147, 0xFFDB80, skin, orient, n=11, k=4
+                q + normal * 0.361 * rad,
+                0.814 * rad,
+                rad * 0.147,
+                0xFFDB80,
+                skin,
+                orient,
+                n=11,
+                k=4,
             )
             h.ball(
                 q + normal * 0.09 * rad,
@@ -209,7 +230,14 @@ def head():
             0xB2135E, 0xFF6739, 0.53 + 0.221 * cos(t * 5 + 0.436 * p.y) + 0.23 * sin(1.371 * p.y)
         )
 
-    coat(h, profile, dye, 0, n=82, mat=skin)
+    # Continuous folds across the mantle. Pairs of darker chromatophore
+    # bands break up the silhouette where the arms join.
+    def mantle(p, i, a):
+        b = 0.5 + 0.5 * cos(12 * a + 0.94 * p.y + 0.85 * sin(3 * a))
+        tone = blend(dye(p, i, a), 0x71104C, 0.41 * b**4)
+        return blend(tone, 0xFFAD57, 0.44 * max(0, cos(5 * a - 0.7 * p.y)) ** 6)
+
+    coat(h, smooth(profile, 45).tolist(), mantle, 0, n=108, mat=skin)
     for i in range(3, 9):
         y, w, z, fr, ba = profile[i]
         for j in range(61):
@@ -257,28 +285,40 @@ def head():
                 )
             )
             h.ball(q, (0.052, 0.083, 0.066), white, pearl, n=7, k=5)
-        h.ball((d * 3.16, -0.632, 1.873), (0.487, 0.494, 0.694), ruby, skin, Q(Y, d * 0.276), 17, 12)
+        h.ball(
+            (d * 3.16, -0.632, 1.873), (0.487, 0.494, 0.694), ruby, skin, Q(Y, d * 0.276), 17, 12
+        )
     for j in range(3):
         q = V((0, 0.527 + 0.341 * j, 2.993 - 0.047 * j))
         h.ball(q, (0.181, 0.204, 0.051), white, sea if j == 2 else G, n=12, k=9)
     h.finish()
     h = Model("Eye")
-    h.ball((0, 0, 0), (1.036, 1.033, 0.587), 0x6EFDED, enamel, n=31, k=19)
-    h.pipe((0, 0, 0.377), 0.737, 0.132, 0x0C8794, enamel, n=31)
-    for j in range(37):
-        a = tau * j / 37
-        h.ball(
-            (0.681 * cos(a), 0.681 * sin(a), 0.459),
-            (0.197, 0.031, 0.041),
-            white if j % 4 == 0 else 0x1DABB1,
-            sea if j % 4 == 0 else enamel,
-            Q(Z, a),
-            8,
-            4,
-        )
-    h.ball((0, 0, 0.49), (0.731, 0.33, 0.271), white, "Onyx", n=26, k=17)
-    h.ball((-0.347, 0.241, 0.717), (0.151, 0.12, 0.084), white, "Wick", n=13, k=8)
-    h.ball((0.26, -0.172, 0.784), (0.061, 0.067, 0.046), white, pearl, n=11, k=6)
+    iris(
+        h,
+        (0, 0, 0),
+        1.012,
+        0x32FCE9,
+        depth=0.681,
+        pupil=0.696,
+        shape=(1.07, 0.478),
+        count=96,
+        glint="Wick",
+    )
+    # A pair of fleshy, rolled rims frame the eye, with little copper flecks.
+    for s in (-1, 1):
+        arc = [
+            V(
+                (
+                    1.037 * cos(i * pi / 30),
+                    s * 0.871 * sin(i * pi / 30),
+                    0.081 + 0.297 * sin(i * pi / 30),
+                )
+            )
+            for i in range(31)
+        ]
+        h.tube(arc, [0.057 + 0.094 * sin(i * pi / 30) for i in range(31)], 0xDE3647, skin, 11)
+        for j in range(4, 28, 3):
+            h.ball(arc[j] + Z * 0.135, (0.036, 0.029, 0.023), 0xFFD38D, pearl, n=9, k=5)
     h.finish()
 
 

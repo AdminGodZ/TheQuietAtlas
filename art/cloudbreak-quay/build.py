@@ -7,6 +7,7 @@ here = Path(__file__).resolve().parent
 sys.dont_write_bytecode = True
 sys.path[:0] = [str(here), str(here.parent / "common")]
 from chapter import build
+from fauna import skins
 import airship, hares, heights, hostel, yard
 
 if __name__ == "__main__":
@@ -14,6 +15,7 @@ if __name__ == "__main__":
         here,
         "cloud",
         [airship, hares, heights, hostel, yard],
+        combed=skins,
         fixed=["Spurs", "WestJetty", "EastJetty", "Shelter", "Inn", "Viaduct", "Mill", "Windhouse"],
         moving=[
             "Screw",

@@ -1,50 +1,38 @@
 """Two observatory keepers and the bows of their floating roosts."""
 
 from math import sin, cos, pi
-from random import Random
+import numpy as np
+from sculpt import Clay, Coat, ramp, noise
+from fauna import groom, iris, vane
 from studio import X, Y, Z, Q, V, UP, Model, G, B, white, dims, bez
-from wild import blend, coat
+from wild import blend
 from academy import peacock, wine, fillet, marble
 from ornament import lantern
 
 
 def keeper(i):
-    r = Random(777 + i)
     primary = 0x9D4325 if not i else 0xA7B7C7
     shade = 0x482228 if not i else 0x424876
     light = 0xFFF2CE if not i else 0xF2F7FF
     down = 0xF39833 if not i else 0x8FA4CC
     scarf = peacock if not i else wine
     h = Model("Owl" + str(i))
-    coat(
-        h,
-        [
-            (0.163, 0.283, 0.019, 0.341, 0.424),
-            (0.236, 0.472, 0, 0.416, 0.574),
-            (0.437, 0.653, -0.013, 0.59, 0.604),
-            (0.659, 0.683, -0.014, 0.641, 0.636),
-            (0.953, 0.587, 0, 0.579, 0.633),
-            (1.217, 0.437, 0.02, 0.386, 0.486),
-        ],
-        lambda p, k, a: blend(primary, light, max(0, cos(a)) ** 2),
-        2801,
-        0.038,
-        38,
-    )
-    for j in range(7):
-        for k in range(8):
-            a = (k - 3.5) * 0.283 + 0.11 * (j % 2)
-            w = 0.503 + 0.122 * sin(pi * j / 6)
-            q = V((w * sin(a), 0.316 + 0.103 * j, w * cos(a)))
-            h.ball(
-                q,
-                (0.103, 0.154, 0.053),
-                blend(down, light, r.uniform(0.227, 0.981)),
-                "Fur",
-                Q(Y, a) @ Q(X, -0.231),
-                9,
-                6,
-            )
+    c = Clay((-0.81, 0, -0.789), (0.81, 1.39, 0.769), 0.032)
+    c.press((0, 0.627, 0), (0.642, 0.491, 0.616))
+    c.press((0, 0.846, -0.043), (0.554, 0.381, 0.528), soft=0.18)
+
+    def mantle(p, n):
+        x, y, z = p.T
+        chest = ramp(0.079, 0.501, z + 0.062 * noise(p, 0.096))
+        coat = Coat(len(p), primary).lay(light, chest)
+        coat.lay(shade, 0.486 * ramp(0.62, 0.949, y)).dim(1 + 0.193 * noise(p, 0.093, 7))
+        return (
+            coat.c,
+            0.126 + 0.021 * chest,
+            np.stack((x * 0.613, -np.ones(len(p)), z * 0.39 - 0.12), 1),
+        )
+
+    groom(h, c, mantle)
     for d in [-1, 1]:
         for k in range(3):
             p = V((0.29 * d + (k - 1) * 0.104, 0.094, 0.271))
@@ -57,70 +45,86 @@ def keeper(i):
     h.ball((0, 0.861, 0.72), (0.109, 0.11, 0.071), white, "Corona" if not i else "Aether")
     h.finish()
     h = Model("Mask" + str(i))
-    coat(
-        h,
-        [
-            (-0.446, 0.26, 0, 0.281, 0.317),
-            (-0.316, 0.587, 0.074, 0.484, 0.557),
-            (-0.143, 0.774, 0.047, 0.564, 0.664),
-            (0.131, 0.791, 0.041, 0.596, 0.621),
-            (0.379, 0.677, -0.047, 0.541, 0.546),
-            (0.551, 0.491, -0.087, 0.476, 0.449),
-            (0.636, 0.176, -0.113, 0.194, 0.181),
-        ],
-        lambda p, k, a: blend(primary, light, 0.377 * max(0, cos(a))),
-        3421,
-        0.033,
-        39,
-    )
-    for d in [-1, 1]:
-        q = V((0.363 * d, 0.077, 0.502))
-        rot = Q(Y, d * 0.263)
-        h.ball(q, (0.434, 0.451, 0.216), light, "Fur", rot, 23, 14)
-        h.ball(q + rot @ Z * 0.147, (0.347, 0.34, 0.151), shade, "Fur", rot, 23, 14)
-        h.pipe(q + rot @ Z * 0.226, 0.342, 0.03, white, B, rot, n=28)
-        h.rod(q + rot @ X * 0.341 * d, q - V((-0.327 * d, 0.121, 0.591)), 0.031, white, G, n=8)
-        for k in range(4):
+    # Two overlapping heart-shaped facial discs behind the brass spectacles.
+    c = Clay((-0.912, -0.532, -0.708), (0.912, 0.859, 0.812), 0.024)
+    c.press((0, 0.097, -0.028), (0.794, 0.534, 0.604))
+    c.press((0.339, 0.067, 0.402), (0.433, 0.426, 0.274), both=True, soft=0.168)
+    c.press((0.502, 0.327, -0.074), (0.737, 0.717, -0.144), 0.194, 0.046, both=True, soft=0.118)
+
+    def disc(p, n):
+        x, y, z = p.T
+        a = np.abs(x)
+        r = np.hypot(a - 0.371, y - 0.064)
+        front = ramp(0.208, 0.471, z)
+        coat = Coat(len(p), primary).lay(shade, ramp(0.323, 0.631, y))
+        coat.lay(light, front * ramp(0.497, 0.39, r + 0.027 * noise(p, 0.044)))
+        coat.lay(down, 0.68 * front * ramp(0.408, 0.311, r)).lay(
+            shade, front * ramp(0.339, 0.301, r)
+        )
+        flow = np.stack(
+            (x * 0.74 + np.sign(x) * (a - 0.343) * front, y - 0.021, np.full(len(x), -0.413)), 1
+        )
+        return coat.c, 0.062 + 0.053 * ramp(0.377, -0.181, z), flow
+
+    groom(h, c, disc, 9400)
+    for s in [-1, 1]:
+        q = Q(Y, 0.244 * s)
+        rim = V((s * 0.406, 0.074, 0.704))
+        h.ball(rim - q @ Z * 0.063, (0.319, 0.32, 0.127), shade, "Lacquer", q, n=28, k=14)
+        h.pipe(rim, 0.317, 0.026, white, fillet, q, n=42)
+        h.pipe(rim + q @ Z * 0.019, 0.281, 0.012, white, G, q, n=36)
+        for j in range(12):
+            a = j * pi / 6
             h.ball(
-                (d * (0.491 + 0.076 * k), 0.441 + 0.057 * k, -0.094),
-                (0.141, 0.316, 0.166),
-                [light, down, primary, shade][k],
-                "Fur",
-                Q(Z, -0.474 * d),
-                12,
-                7,
+                rim + q @ V((0.32 * cos(a), 0.32 * sin(a), 0.022)), (0.016,) * 3, white, G, n=7, k=5
+            )
+        h.rod(rim + q @ X * (0.314 * s), (0.746 * s, 0.086, 0.059), 0.019, white, G, n=9)
+        for j in range(5):
+            vane(
+                h,
+                (s * (0.293 + j * 0.087), 0.323, 0.151),
+                (s * (0.417 + j * 0.074), 0.524, 0.263),
+                (s * (0.643 + 0.055 * j), 0.826 - 0.047 * j, -0.17),
+                Z,
+                0.109,
+                blend(primary, shade, j / 5),
+                tip=down,
             )
         for j in range(6):
-            h.ball(
-                (0.39 * d + 0.047 * (j - 2.5), 0.417 - 0.023 * abs(j - 3), 0.552),
-                (0.079, 0.097, 0.057),
+            vane(
+                h,
+                (s * 0.127, 0.291, 0.616),
+                (s * (0.262 + 0.041 * j), 0.511, 0.551),
+                (s * (0.356 + 0.074 * j), 0.574 - 0.051 * j, 0.372),
+                Z,
+                0.079,
                 light,
-                "Fur",
-                n=10,
-                k=6,
+                tip=down,
             )
-    h.rod((0, 0.043, 0.677), (0, -0.146, 0.89), 0.136, 0xF79F23, "Enamel", 0.019, n=9)
+    h.tube(
+        [(0, 0.128, 0.561), (0, 0.072, 0.716), (0, -0.021, 0.833), (0, -0.177, 0.887)],
+        [0.091, 0.135, 0.084, 0.011],
+        0xFFAA3C,
+        "Enamel",
+        14,
+    )
     h.finish()
     h = Model("Wing" + str(i))
-    for j in range(12):
-        h.ball(
-            (0.184 + j * 0.023, -0.19 - j * 0.027, 0.311 - j * 0.077),
-            (0.117, 0.391 + 0.076 * sin(j * 0.29), 0.081),
-            blend(primary, shade, j / 12),
-            "Fur",
-            Q(X, 0.464) @ Q(Z, 0.231),
-            11,
-            7,
-        )
-        h.ball(
-            (0.211 + j * 0.021, -0.11 - j * 0.014, 0.341 - j * 0.061),
-            (0.132, 0.247, 0.079),
-            r.choice([light, primary, down]),
-            "Fur",
-            Q(X, 0.186),
-            11,
-            7,
-        )
+    h.ball((0.216, -0.214, 0), (0.186, 0.326, 0.361), primary, "Fur", n=19, k=10)
+    for row in range(3):
+        for j in range(10 - row):
+            f = j / (9 - row)
+            z = 0.341 - 0.729 * f
+            vane(
+                h,
+                (0.147, 0.016, z * 0.54),
+                (0.394 + 0.047 * row, -0.238, z),
+                (0.249 + 0.072 * row, -0.695 - 0.151 * f + 0.218 * row, z - 0.18 + 0.06 * row),
+                X,
+                0.091,
+                blend(primary, shade, 0.49 + 0.38 * cos(j)),
+                tip=light if (j + row) % 3 else down,
+            )
     h.finish()
 
 
@@ -174,8 +178,5 @@ def build():
         keeper(i)
     h.finish()
     h = Model("Pupil")
-    h.ball((0, 0, 0), (0.234, 0.247, 0.141), 0xDB7725, "Enamel", n=22, k=12)
-    h.ball((0, 0.012, 0.076), (0.187, 0.216, 0.116), white, "Onyx", n=17, k=10)
-    h.ball((-0.067, 0.094, 0.174), (0.048, 0.047, 0.026), white, "Wick", n=10, k=6)
-    h.ball((0.031, 0.036, 0.191), (0.02, 0.02, 0.016), white, "Wick", n=7, k=4)
+    iris(h, (0, 0, 0), 0.0382, 0xF59529, pupil=0.515, depth=1, count=54)
     h.finish()

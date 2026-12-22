@@ -1,3 +1,4 @@
+import { pinions } from '../../world/isles/festival'
 import * as T from 'three'
 import { Physics, box, yAxis } from '../../physics/world'
 import { grips, hinge } from '../../world/isles/motion'
@@ -14,7 +15,7 @@ import type { Visit } from '../../world/isles/stage'
 import layout from './layout.json' with { type: 'json' }
 
 function flight(root: T.Group) {
-  const m = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.653 })
+  const m = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.653, side: T.DoubleSide })
   const dark = 0x0c2844,
     white = 0xfff3c7
   const flock = Array.from({ length: 5 }, () => {
@@ -43,21 +44,20 @@ function flight(root: T.Group) {
       0xc85d26,
       m,
     )
-    const wings = [-1, 1].map((d) => {
+    for (const d of [-1, 1]) {
       bird.rod([0.07 * d, 0, -0.291], [0.06 * d, -0.079, -0.797], 0.021, 0xff9f4f, m, 0.009, 6)
       bird.ball([0.071 * d, 0.121, 0.832], [0.024, 0.018, 0.026], 0xffaf45, m)
-      const group = new Craft(bird.root, 'Pinions', [d * 0.111, 0.039, 0.04])
-      for (let j = 0; j < 14; j++) {
-        group.ball(
-          [d * (0.053 + j * 0.076), 0.031 * sin(j * 0.241), -0.06 - 0.111 * (j / 14) ** 2],
-          [0.103, 0.034, 0.357 - j * 0.008],
-          j < 9 ? white : dark,
+      bird.ball([0.086 * d, 0.121, 0.847], [0.013, 0.011, 0.016], 0x121421, m)
+      for (let j = 0; j < 3; j++)
+        bird.ball(
+          [d * (0.024 + 0.032 * j), 0.039, -0.36],
+          [0.064, 0.024, 0.236 - 0.022 * j],
+          dark,
           m,
-          [0, -d * (0.063 + j * 0.046), 0],
+          [0, -d * j * 0.12, 0],
         )
-      }
-      return { wing: group.build(), d }
-    })
+    }
+    const wings = pinions(bird.root, m, 'ibis')
     return { body: action(bird.build(), 'falcon', 'River bird'), wings }
   })
   return (t: number, gust: number) => {
@@ -70,12 +70,9 @@ function flight(root: T.Group) {
         14.117 * s * cos(a),
       )
       body.rotation.set(-0.176 * cos(a * 2.087), a + Math.PI * 0.5, 0.136 + 0.131 * sin(a), 'YXZ')
-      for (const { d, wing } of wings)
-        wing.rotation.z =
-          d *
-          (0.14 +
-            0.163 * sin(a) +
-            (0.181 + 0.356 * Math.max(0, cos(a * 5))) * sin(t * 6.167 + i * 0.762))
+      const beat = t * 6.167 + i * 0.762
+      const effort = 0.181 + 0.356 * Math.max(0, cos(a * 5))
+      wings(0.14 + 0.163 * sin(a) + effort * sin(beat), effort * sin(beat - 0.84))
     }
   }
 }
@@ -97,7 +94,11 @@ export function sunset(v: Visit, song: Song) {
   const gates = [-1, 1].map((d) => {
     const door = action(piece(d < 0 ? 'CryptL' : 'CryptR', arch), 'jar', 'Crypt lattice')
     door.position.set(0.934 * d, 0, 1.118)
-    touch(door, new T.BoxGeometry(0.861, 1.89, 0.114), 'jar', 'Crypt lattice', [-d * 0.446, 1.67, 0])
+    touch(door, new T.BoxGeometry(0.861, 1.89, 0.114), 'jar', 'Crypt lattice', [
+      -d * 0.446,
+      1.67,
+      0,
+    ])
     return { door, d }
   })
   const market = action(piece('Souk'), 'bargain', 'Spice stalls')

@@ -188,7 +188,12 @@ export function makeIsland(create: Library) {
               10.611 + (i % 4) * 0.611 + 0.717 * cos(a * 3) + rush,
               15.527 * cos(a),
             )
-            fish.rotation.y = a + Math.PI * 0.5
+            fish.rotation.set(
+              0.104 * sin(3 * a),
+              Math.atan2(19.816 * cos(a), -15.527 * sin(a)),
+              0.14 * cos(2 * a + i),
+              'YXZ',
+            )
             tail.rotation.y = 0.653 * sin(11 * t + i)
           }
           jelly.forEach((j, i) => {
@@ -198,6 +203,10 @@ export function makeIsland(create: Library) {
               14.681 + 1.917 * sin(i * 2.41) + 0.471 * sin(1.47 * t + i),
               13.371 * cos(a),
             )
+            const pulse = Math.sin(2.14 * t + i * 2.41)
+            const width = 1 + 0.053 * pulse
+            const size = 0.931 + 0.171 * (i % 3)
+            j.scale.set(size * width, size / (width * width), size * width)
             j.rotation.z = 0.179 * sin(0.714 * t + i)
           })
         },

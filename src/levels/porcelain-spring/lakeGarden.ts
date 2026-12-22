@@ -94,11 +94,14 @@ export function lilies(root: T.Group, water: WaveField) {
       ])
       if (!j || random() < 0.218) {
         const r = 0.41 + 0.241 * random()
-        c.part(blossom, [p - x, up, q - z], [r, r, r], random() > 0.71 ? 0xffabc2 : 0xffefca, stem, [
-          0,
-          a,
-          0,
-        ])
+        c.part(
+          blossom,
+          [p - x, up, q - z],
+          [r, r, r],
+          random() > 0.71 ? 0xffabc2 : 0xffefca,
+          stem,
+          [0, a, 0],
+        )
       }
     }
     const group = action(c.build(), 'petal', 'Water lilies')
@@ -138,17 +141,53 @@ export function visitors(root: T.Group) {
     body.ball([0, 0, 0.086], [0.033, 0.027, 0.031], 0x194a4f, m)
     for (let i = 0; i < 6; i++)
       body.rod([0, 0, -0.138 + i * 0.027], [0, 0, -0.13 + i * 0.027], 0.016, 0x385a43, m, 0.018, 6)
+    for (const s of [-1, 1]) {
+      body.ball([s * 0.024, 0.011, 0.096], [0.019, 0.023, 0.019], 0x0c4437, m)
+      body.ball([s * 0.028, 0.024, 0.107], [0.006, 0.006, 0.004], 0xb1fcff, m)
+      for (let n = 0; n < 3; n++) {
+        const z = n * 0.021
+        body.line(
+          [
+            [0, 0, z],
+            [0.034 * s, -0.017, z],
+            [s * 0.014, -0.039, z + 0.017],
+          ],
+          0.0026,
+          0x161b23,
+          m,
+          6,
+        )
+      }
+    }
     const insect = action(body.build(), 'dragonfly', 'Dragonfly')
-    const foil = new T.SphereGeometry(1, 8, 4)
     const wings = Array.from({ length: 4 }, (_, i) => {
       const side = i % 2 ? 1 : -1
       const patch = new Craft(insect, 'Gauze wings', [0, 0, i < 2 ? -0.016 : 0.042])
-      patch.part(foil, [side * 0.114, 0, 0], [0.138, 0.004, 0.031], 0xe6edda, wing, [
-        0,
-        i < 2 ? side * 0.184 : -0.118 * side,
-        0,
-      ])
-      patch.rod([0, 0, 0], [side * 0.227, 0, i < 2 ? -0.02 : 0.042], 0.002, 0x49351d, m, 0.001, 4)
+      const points: number[] = [],
+        faces: number[] = []
+      const edge = (u: number, v: number): Point => [
+        side * u * (i < 2 ? 0.231 : 0.264),
+        sin(u * Math.PI) * (0.009 - 0.005 * Math.abs(v)),
+        (i < 2 ? -0.059 : 0.046) * u + (0.002 + 0.034 * sin(Math.PI * u ** 1.32) ** 0.66) * v,
+      ]
+      for (let j = 0; j <= 16; j++) {
+        const u = j / 16
+        for (const v of [-1, 0, 1]) points.push(...edge(u, v))
+        if (!j) continue
+        const a = j * 3
+        faces.push(a - 3, a - 2, a, a - 2, a + 1, a, a - 2, a - 1, a + 1, a - 1, a + 2, a + 1)
+        patch.rod(
+          edge(u - 1 / 16, 1),
+          edge(u, 1),
+          0.0014,
+          j === 14 ? color : 0x698484,
+          m,
+          0.0014,
+          4,
+        )
+        if (j % 2 === 0) patch.rod(edge(u * 0.71, 1), edge(u, -1), 0.0007, 0x7e9b91, m, 0.0003, 4)
+      }
+      patch.part(panel(points, faces), [0, 0, 0], [1, 1, 1], i < 2 ? 0x9cebd9 : 0xf8eccc, wing)
       return patch.build()
     })
     return { insect, wings, phase: tau * random(), speed: 0.647 + random() * 0.628 }

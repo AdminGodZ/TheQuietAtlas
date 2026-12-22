@@ -1,120 +1,116 @@
 """A harbour seal and two pups on the pressure ridge."""
 
-from math import sin, cos
-from random import Random
+import numpy as np
 from studio import V, Q, Y, Z, X, UP, Model, dims, white
-from wild import coat, blend
+from fauna import iris, groom, whiskers
+from sculpt import Clay, Coat, noise, bell, ramp
 from glacier import ice, snow, pale
-
-r = Random(191)
 
 
 def build():
-    for j, dye in enumerate([0x637588, 0xFFF6D8]):
+    for j, dye in enumerate([0x687C96, 0xFFEDCE]):
         h = Model("Seal" + str(j))
+        c = Clay((-0.7, -0.08, -1.51), (0.7, 1.184, 0.854), 0.032)
+        c.press((0, 0.331, -0.37), (0.541, 0.351, 0.973), rot=Q(X, -0.061))
+        c.press((0, 0.48, 0.155), (0.53, 0.484, 0.47), soft=0.186)
+        c.press((0, 0.496, 0.212), (0, 0.895, 0.346), 0.423, 0.309, soft=0.164)
+        c.floor(0.011)
 
-        def tint(p, j, a):
-            return blend(dye, 0xFFF4D3, max(0, cos(a) - 0.277) * 1.243)
+        def back(p, n):
+            x, y, z = p.T
+            fine = noise(p, 0.029, 55)
+            coat = Coat(len(p), dye)
+            coat.lay(0xFFF6DE, ramp(0.12, 0.573, z + 0.081 * fine))
+            if not j:
+                coat.lay(0x283652, ramp(0.26, 0.531, noise(p, 0.092, 358)) * ramp(0.51, -0.141, z))
+                coat.lay(0xB9CAD6, 0.41 * ramp(0.37, 0.63, fine))
+            coat.dim(1 + 0.123 * fine)
+            return (
+                coat.c,
+                (0.043 + j * 0.038) * ramp(0.03, 0.113, y),
+                np.stack((x, -0.635 - y, -1 + x * 0), 1),
+            )
 
-        coat(
-            h,
-            [
-                (0.029, 0.274, -0.216, 0.461, 0.877),
-                (0.081, 0.469, -0.181, 0.671, 1.217),
-                (0.363, 0.574, -0.079, 0.743, 1.254),
-                (0.571, 0.507, 0.117, 0.604, 1.161),
-                (0.72, 0.416, 0.269, 0.448, 0.767),
-                (0.937, 0.321, 0.361, 0.324, 0.46),
-                (1.071, 0.263, 0.374, 0.227, 0.267),
-            ],
-            tint,
-            1631,
-            0.024,
-            n=32,
-        )
+        groom(h, c, back, 9700)
         for s in [-1, 1]:
+            # Flat webbing and articulated-looking finger ridges.
             h.ball(
-                (s * 0.539, 0.177, 0.24),
-                (0.171, 0.094, 0.536),
+                (s * 0.57, 0.159, 0.274),
+                (0.167, 0.081, 0.477),
                 dye,
                 "Fur",
-                Q(Y, -0.736 * s) @ Q(X, 0.111),
-                18,
-                9,
+                Q(Y, s * 0.867) @ Q(X, 0.131),
+                22,
+                10,
             )
-            h.ball(
-                (s * 0.173, 0.231, -1.373),
-                (0.234, 0.081, 0.457),
-                dye,
-                "Fur",
-                Q(Y, -0.287 * s) @ Q(X, 0.196),
-                19,
-                9,
-            )
-            for i in range(4):
+            for i in range(5):
+                v = (i - 2) * 0.061
+                p = V((s * (0.813 + v), 0.092, 0.576 - v))
+                tip = p + V((s * (0.161 - 0.029 * abs(i - 2)), 0, 0.108))
+                h.tube([(s * 0.433, 0.223, 0.216), p, tip], [0.049, 0.055, 0.024], dye, "Fur", 9)
+                h.rod(
+                    tip, tip + V((0.029 * s, -0.009, 0.021)), 0.018, 0x614841, "Lacquer", 0.004, 7
+                )
                 h.ball(
-                    (s * (0.766 + 0.068 * i), 0.103, 0.693 - 0.047 * i),
-                    (0.041, 0.042, 0.121),
+                    (s * (0.168 + v), 0.223, -1.324),
+                    (0.079, 0.061, 0.442 - 0.014 * i),
                     dye,
                     "Fur",
-                    Q(Y, 0.747 * s),
-                    7,
-                    5,
+                    Q(Y, -s * (0.274 + 0.07 * (i - 2))) @ Q(X, 0.211),
+                    14,
+                    8,
                 )
-        if not j:
-            for _ in range(64):
-                t = r.uniform(-1.29, -0.107)
-                s = r.choice([-1, 1])
-                a = r.uniform(0.2, 1.3)
-                f = (1.37 + t) * 0.307 + 0.129
-                at = V((f * s * sin(a), 0.364 + f * 0.93 * cos(a) + t * 0.094, t))
-                w = r.uniform(0.036, 0.079)
-                h.ball(at, (w, 0.044, w * 1.139), 0x33445A, "Fur", Q(Z, -a * s), 6, 4)
         h.finish()
         h = Model("Muff" + str(j))
-        coat(
-            h,
-            [
-                (-0.336, 0.19, 0, 0.261, 0.243),
-                (-0.274, 0.334, 0, 0.33, 0.377),
-                (-0.081, 0.476, 0, 0.434, 0.414),
-                (0.163, 0.436, 0, 0.384, 0.403),
-                (0.264, 0.368, -0.01, 0.276, 0.363),
-                (0.353, 0.217, -0.016, 0.143, 0.226),
-                (0.379, 0.099, -0.017, 0.077, 0.106),
-            ],
-            tint,
-            2077,
-            0.022,
-            31,
-        )
-        for d in [-1, 1]:
-            h.ball((0.119 * d, -0.111, 0.424), (0.176, 0.143, 0.116), 0xFFF1D3, "Fur", n=15, k=11)
-            h.tube(
-                [(0, -0.134, 0.526), (d * 0.058, -0.181, 0.523), (d * 0.161, -0.174, 0.523)],
-                0.009,
-                0x512A24,
-                "Fur",
-                5,
+        c = Clay((-0.576, -0.42, -0.532), (0.576, 0.494, 0.622), 0.0135)
+        c.press((0, 0.012, -0.038), (0.467, 0.364 + j * 0.024, 0.411))
+        c.press((0, -0.088, 0.154), (0.361, 0.237, 0.262), soft=0.1)
+        c.press((0.109, -0.112, 0.385), (0.173, 0.133, 0.14), soft=0.067, both=True)
+        c.press((0, -0.199, 0.353), (0.158, 0.084, 0.099), soft=0.058)
+        eye = (0.257, 0.043, 0.29)
+        c.carve(eye, (0.091, 0.09, 0.093), both=True, soft=0.026)
+
+        def face(p, n):
+            x, y, z = p.T
+            fine = noise(p, 0.027)
+            coat = Coat(len(p), dye)
+            coat.lay(0xFFF3D5, ramp(-0.104, 0.361, z + 0.029 * fine))
+            d = np.linalg.norm(np.stack((np.abs(x), y, z), 1) - eye, axis=1)
+            coat.lay(0x393540, ramp(0.151, 0.067, d) * 0.81)
+            coat.lay(0xAB917B, 0.44 * bell(y, -0.124, 0.043) * ramp(0.433, 0.511, z))
+            coat.dim(1 + 0.11 * fine)
+            length = (0.056 + 0.022 * j) * ramp(0.078, 0.136, d) * (1 - 0.886 * ramp(0.281, 0.5, z))
+            return coat.c, length, np.stack((x, y - 0.105, -0.423 + 0 * x), 1)
+
+        groom(h, c, face, 9700)
+        h.ball((0, -0.034, 0.492), (0.097, 0.059, 0.059), 0x2A2024, "Lacquer", n=26, k=14)
+        for s in [-1, 1]:
+            h.ball(
+                (s * 0.044, -0.035, 0.546),
+                (0.019, 0.009, 0.012),
+                0x060611,
+                "Lacquer",
+                Q(Z, s * 0.431),
+                11,
+                7,
             )
-            for i in range(6):
-                p = V((0.163 * d, -0.083 - 0.021 * i, 0.507))
-                h.tube(
-                    [
-                        p,
-                        p + V((0.224 * d, 0.016, 0.146)),
-                        p + V((0.477 * d, 0.083 - 0.043 * i, 0.224)),
-                    ],
-                    [0.006, 0.006, 0.001],
-                    0xD4CAAA,
-                    "Fur",
-                    4,
-                )
-        h.ball((0, -0.029, 0.519), (0.082, 0.056, 0.04), white, "Onyx")
+            h.tube(
+                [
+                    (0, -0.071, 0.513),
+                    (0, -0.152, 0.504),
+                    (0.071 * s, -0.193, 0.496),
+                    (s * 0.124, -0.201, 0.489),
+                    (s * 0.18, -0.173, 0.502),
+                ],
+                [0.008, 0.008, 0.008, 0.006, 0.003],
+                0x4D2820,
+                "Lacquer",
+                7,
+            )
+        whiskers(h, (0.136, -0.125, 0.517), 0.471, count=10)
         h.finish()
     h = Model("SealEye")
-    h.ball((0, 0, 0), (0.081, 0.092, 0.071), white, "Onyx", n=15, k=9)
-    h.ball((-0.023, 0.024, 0.067), (0.023, 0.023, 0.02), white, "Wick")
+    iris(h, (0, 0, 0), 0.0382, 0x74482D, pupil=0.572, depth=1)
     h.finish()
     h = Model("Ledge")
     for x, y, z, _, w in dims["seals"]:

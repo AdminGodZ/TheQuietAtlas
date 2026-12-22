@@ -1,8 +1,11 @@
 """Red-eyed tree frog and long-billed sunbird."""
 
-from math import sin, cos
+from math import sin, cos, pi
+import numpy as np
+from fauna import iris, vane, groom
+from sculpt import Clay, Coat, noise, ramp
 from random import Random
-from studio import V, Q, X, Y, C, Model, white, bez
+from studio import V, Q, X, Y, Z, C, Model, bez
 
 r = Random(279)
 lime = 0x88CD20
@@ -84,25 +87,31 @@ def build():
     h.verts = [(x, y, max(z, -0.002)) for x, y, z in h.verts]
     h.finish()
     h = Model("Mask")
-    h.ball((0, 0, 0.046), (0.741, 0.471, 0.624), lime, C, n=33, k=22)
-    h.ball((0, -0.203, 0.174), (0.696, 0.252, 0.576), cream, C, n=28, k=17)
-    h.ball((0, 0.006, 0.284), (0.683, 0.318, 0.457), 0xA2D735, C, n=26, k=16)
-    h.tube(
-        [
-            (
-                0.6 * (j / 12 - 1),
-                -0.103 + 0.151 * (j / 12 - 1) ** 2,
-                0.725 - 0.354 * (j / 12 - 1) ** 2 - 0.081 * (j / 12 - 1) ** 6,
-            )
-            for j in range(25)
-        ],
-        0.013,
-        0x662E22,
-        C,
-        n=7,
-    )
+    # The eye ridges grow out of the skull. A single painted surface
+    # carries the lips, the ivory throat and the lime crown.
+    c = Clay((-0.87, -0.53, -0.71), (0.87, 0.737, 0.871), 0.021)
+    c.press((0, 0.015, 0.036), (0.737, 0.444, 0.613))
+    c.press((0, -0.157, 0.221), (0.691, 0.286, 0.511), soft=0.119)
+    c.press((0, 0.016, 0.269), (0.683, 0.319, 0.475), soft=0.089)
+    c.press((0.436, 0.322, 0.202), (0.342, 0.337, 0.307), both=True, soft=0.126)
+    p, faces, n = c.skin(11600, 2)
+    x, y, z = p.T
+    d = noise(p, 0.043, 54)
+    tone = Coat(len(p), green).lay(lime, 0.52 + 0.53 * noise(p, 0.18, 17))
+    tone.lay(0xCAEA36, ramp(0.381, 0.74, z))
+    tone.lay(0xF2F68A, 0.7 * ramp(0.38, 0.58, d))
+    tone.lay(cream, ramp(-0.081, -0.131, y - 0.364 * x * x + 0.008 * d))
+    tone.dim(1 + 0.11 * d)
+    h.part(C, p, faces, colors=tone.c.tolist(), smooth=True)
+    from mathutils.bvhtree import BVHTree
+
+    tree = BVHTree.FromPolygons(p, faces)
+    line = []
+    for x in np.linspace(-0.591, 0.591, 37):
+        y = -0.105 + 0.364 * x * x
+        line.append(tree.ray_cast((x, y, 1), -Z)[0] + Z * 0.002)
+    h.tube(line, [0.004 + 0.009 * sin(pi * j / 36) for j in range(37)], 0x5A3421, C, 7)
     for d in [-1, 1]:
-        h.ball((d * 0.436, 0.319, 0.202), (0.341, 0.337, 0.306), lime, C, n=26, k=17)
         h.ball((d * 0.122, 0.17, 0.662), (0.036, 0.023, 0.023), 0x366E29, C)
         for i in range(5):
             h.ball(
@@ -115,27 +124,43 @@ def build():
             )
     h.finish()
     h = Model("Eye")
-    h.ball((0, 0, 0), (0.308, 0.317, 0.211), 0xE23513, C, n=23, k=15)
-    h.ball((0, 0, 0.127), (0.154, 0.294, 0.111), 0xFC5411, C, n=17, k=11)
-    h.ball((0, 0, 0.179), (0.071, 0.249, 0.073), white, "Onyx", n=17, k=12)
-    h.ball((-0.072, 0.137, 0.197), (0.064, 0.052, 0.047), white, "Wick", n=10, k=6)
-    h.ball((0.097, -0.142, 0.161), (0.021, 0.022, 0.014), white, "Dew", n=8, k=4)
+    iris(h, (0, 0, 0), 0.309, 0xFF4108, depth=0.75, pupil=0.711, shape=(0.332, 1.177), count=64)
     h.finish()
     h = Model("Plumage")
-    h.ball((0, 0, 0), (0.233, 0.243, 0.493), 0x087F7D, "Enamel", Q(X, -0.619), 21, 13)
-    h.ball((0, -0.091, 0.111), (0.184, 0.154, 0.256), 0xFAA129, C, Q(X, -0.636), 15, 9)
-    h.ball((0, 0.279, 0.294), (0.239, 0.209, 0.229), 0x054F69, "Enamel", n=18, k=12)
-    h.ball((0, 0.152, 0.376), (0.163, 0.167, 0.111), 0xD41259, "Enamel")
+    c = Clay((-0.32, -0.496, -0.519), (0.32, 0.611, 0.623), 0.012)
+    c.press((0, 0, 0), (0.226, 0.236, 0.471), rot=Q(X, -0.619))
+    c.press((0, 0.264, 0.272), (0.216, 0.204, 0.217), soft=0.088)
+    c.press((0, 0.087, 0.243), (0.159, 0.166, 0.164), soft=0.057)
+
+    def colours(p, n):
+        x, y, z = p.T
+        coat = Coat(len(p), 0x045175)
+        coat.lay(0x32CAB0, ramp(-0.09, 0.286, y - z) * 0.94)
+        coat.lay(0xFFB225, ramp(0.093, -0.012, y - z * 0.57) * ramp(0.186, 0.04, y))
+        coat.lay(0xEC2767, ramp(0.171, 0.328, z) * ramp(0.24, 0.159, y) * ramp(-0.057, 0.076, y))
+        coat.dim(1 + 0.176 * noise(p, 0.017))
+        return (
+            coat.c,
+            0.079 + 0.021 * ramp(0.346, -0.12, y),
+            np.stack((0.479 * x, -0.625 + y * 0.63, -0.81 + 0.123 * z), 1),
+        )
+
+    groom(h, c, colours, 6000)
     for d in [-1, 1]:
-        h.ball((d * 0.168, 0.308, 0.417), (0.061, 0.061, 0.054), white, "Onyx")
-        h.ball((d * 0.188, 0.326, 0.451), (0.019, 0.019, 0.019), white, "Wick")
-        for i in range(5):
-            h.ball(
-                (d * (0.044 + 0.042 * i), -0.341, -0.427),
-                (0.048, 0.062, 0.492 - 0.031 * i),
-                0x12516B if i % 2 else 0x157770,
-                "Enamel",
-                Q(X, -0.561) @ Q(Y, d * i * -0.111),
+        iris(
+            h, (d * 0.157, 0.308, 0.409), 0.059, 0x8F4119, q=Q(Y, d * 0.836), pupil=0.572, count=28
+        )
+        for j in range(5):
+            vane(
+                h,
+                (d * 0.043, -0.061, -0.179),
+                (d * (0.048 + 0.051 * j), -0.236, -0.531),
+                (d * (0.061 + 0.089 * j), -0.593 + 0.072 * j, -0.849 + 0.061 * j),
+                Y,
+                0.061,
+                0x154A83 if j % 2 else 0x14876B,
+                tip=0x4FDAD2,
+                n=8,
             )
     limb(
         h,
@@ -150,16 +175,27 @@ def build():
     h.finish()
     h = Model("Feather")
     for i in range(12):
-        q = Q(Y, 0.097 * i - 0.177)
-        l = 0.467 - 0.029 * max(i - 3, 0)
-        h.ball(
-            q @ V((l, 0, 0)),
-            (l, 0.027, 0.094),
-            [0x036481, 0x126C84, 0x299862, 0x2FC986][i // 3],
-            C,
-            q,
-            13,
-            6,
+        t = i / 11
+        tip = Q(Y, 0.097 * i - 0.177) @ X * (0.917 - 0.058 * max(i - 3, 0))
+        vane(
+            h,
+            (0, 0, 0),
+            (0.47, 0.103, 0.08 - t * 0.471),
+            tip,
+            Y,
+            0.083,
+            [0x04347B, 0x0F5282, 0x18A98C, 0x68C446][i // 3],
+            tip=0x8DDAC2,
         )
-        h.rod((0, 0.021, 0), q @ V((l * 1.634, 0.02, 0)), 0.012, 0xDCD966, C, 0.002, n=5)
+        vane(
+            h,
+            (0, 0.037, 0),
+            (0.26, 0.143, 0.05 - 0.161 * t),
+            tip * 0.61 + Y * 0.081,
+            Y,
+            0.062,
+            0x36B792,
+            tip=0xF8CB51,
+            n=6,
+        )
     h.finish()

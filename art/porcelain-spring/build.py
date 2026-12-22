@@ -12,6 +12,7 @@ here = Path(__file__).resolve().parent
 sys.dont_write_bytecode = True
 sys.path[:0] = [str(here), str(here.parent / "common")]
 import studio, pack, occlusion
+from fauna import skins
 from uv import end_grain
 import glaze, porcelain, inn, baths, family, atelier, garden
 
@@ -64,7 +65,12 @@ def main():
                 "Lock",
             ),
         )
-    pack.export(studio.ROOT / "src/assets/porcelain-spring/spring.glb", options.draft)
+    spring = studio.ROOT / "src/assets/porcelain-spring/spring.glb"
+    pack.export(spring, options.draft)
+    with tempfile.TemporaryDirectory() as folder:
+        coat = Path(folder) / "coats.glb"
+        pack.export(coat, options.draft, only=skins())
+        pack.join(spring, coat)
     if options.source:
         import diorama
 

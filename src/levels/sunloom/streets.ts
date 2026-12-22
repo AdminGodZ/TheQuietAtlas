@@ -1,3 +1,4 @@
+import { coats } from '../../world/coats'
 import * as T from 'three'
 import { action, cos, sin, tau } from '../../world/craft'
 import { skyTime, noiseMap } from '../../world/materials'
@@ -99,6 +100,7 @@ export function street(visit: Visit, sound: Song, motor: ReturnType<typeof drive
     p.name = 'Basin water'
     p.position.set(-7.716, h - 0.05, 5.249)
   }
+  const coat = coats(parts)
   const cats = layout.cats.map(({ at, yaw, size }, i) => {
     const tag = i ? 'Kit' : 'Cat'
     const body = action(piece(tag + 'Body'), 'cat', 'Tailor’s cat')
@@ -115,7 +117,19 @@ export function street(visit: Visit, sound: Song, motor: ReturnType<typeof drive
     }
     tail.position.set(0, 0.376, -0.411)
     const ears = ['L', 'R'].map((s) => named(head, tag + s + 'Ear'))
-    const eyes = ['L', 'R'].map((s) => named(head, tag + s + 'Eye'))
+    coat.fur(body, 24100)
+    coat.fur(head, 29700, 0.017)
+    coat.fur(tail, 7300)
+    for (const ear of ears) coat.fur(ear, 4100, 0.014)
+    const eyes = ['L', 'R'].map((s, side) =>
+      coat.eye(
+        named(head, tag + s + 'Eye'),
+        side ? 1 : -1,
+        0.088,
+        i ? 0xad5123 : 0x29202a,
+        0x684438,
+      ),
+    )
     return { head, body, ears, eyes, tail }
   })
   const drawer = hinge(0, 0.254),
@@ -213,9 +227,8 @@ export function street(visit: Visit, sound: Song, motor: ReturnType<typeof drive
         head.rotation.x = 0.047 + focus * 0.411 + 0.04 * cos(2.318 * a)
         head.rotation.z = 0.102 * sin(2.371 * a)
         head.position.y = 1.044 + 0.012 * cos(2.6 * a)
-        eyes.forEach(
-          (eye) => (eye.scale.y = Math.max(0.024, 1 - Math.max(0, cos(2.19 * a - 1.13)) ** 71)),
-        )
+        for (const blink of eyes)
+          blink(world.still ? 1 : 1 - Math.max(0, cos(2.19 * a - 1.13)) ** 71)
         ears.forEach(
           (ear, k) =>
             (ear.rotation.z =

@@ -32,6 +32,7 @@ const scenery = objects({
   grove: 'Rain garden',
   fall: 'Curtain falls',
   hatch: 'Frog hollow',
+  nectar: 'Sunbird flight',
   ruin: 'Vine temple',
   pool: 'Mirror pool',
   roots: 'Understory',

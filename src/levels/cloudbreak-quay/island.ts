@@ -1,3 +1,4 @@
+import { coats } from '../../world/coats'
 import * as T from 'three'
 import { chapter } from '../../world/isles/stage'
 import { prepare, type Library } from '../../world/isles/finishes'
@@ -108,6 +109,7 @@ export function makeIsland(create: Library) {
       numeral(gauge, i, 0, 0, 0.273, 0.389, 0xffdd88),
     )
     const warm = lamp(zeppelin, [0, 1.909, 3.887], 0xffb662, 6.627, 6.293)
+    const coat = coats(v.parts)
     const hares = stations.colors.map((_, i) => {
       const key = 'hare-' + i,
         label = 'Courier ' + (i + 1)
@@ -115,16 +117,19 @@ export function makeIsland(create: Library) {
       body.scale.setScalar(1.213)
       touch(body, new T.BoxGeometry(0.946, 1.41, 0.71), key, label, [0, 0.68, 0.037])
       const head = piece('Face' + i, body)
+      coat.fur(head, 12300, 0.015)
       const limbs = [-1, 1].map((d) => {
         const ear = piece('Ear', head)
         ear.position.set(0.138 * d, 0.216, -0.061)
+        coat.fur(ear, 2600, 0.012)
         const eye = piece('Pupil', head)
-        eye.position.set(0.193 * d, 0.037, 0.251)
+        eye.position.set(0.173 * d, 0.031, 0.203)
         eye.rotation.y = d * 0.619
         const wing = piece('Wing', body)
         wing.position.set(0.132 * d, 0.361, -0.347)
         wing.scale.x = d
-        return { d, wing, ear, eye }
+        const blink = coat.eye(eye, d, 0.059, 0x865542, 0xe6ccb3)
+        return { d, wing, ear, blink }
       })
       return { body, head, limbs }
     })
@@ -182,7 +187,16 @@ export function makeIsland(create: Library) {
       }
     }
     return [
-      { opening, views, light, orbit, tour, audio, probe: [0.127, 7.633, 3.916], indoor: ['cabin'] },
+      {
+        opening,
+        views,
+        light,
+        orbit,
+        tour,
+        audio,
+        probe: [0.127, 7.633, 3.916],
+        indoor: ['cabin'],
+      },
       {
         place(id) {
           inn.place(id)
@@ -284,8 +298,8 @@ export function makeIsland(create: Library) {
               0.276 * sin(a),
               0.117 * cos(1.917 * a),
             )
-            for (const { d, ear, eye, wing } of limbs) {
-              eye.scale.y = Math.max(0.047, 1 - Math.max(0, cos(2.155 * a - 1.17)) ** 98)
+            for (const { d, ear, blink, wing } of limbs) {
+              blink(v.world.still ? 1 : 1 - Math.max(0, cos(2.155 * a - 1.17)) ** 98)
               ear.rotation.z = -d * (0.169 + 0.091 * sin(a * 3.271 + d * 0.232) + 0.046 * i)
               wing.rotation.z = d * (0.083 * cos(3.147 * a) + 0.753 * beat * sin(24 * a))
             }

@@ -1,3 +1,4 @@
+import { coats } from '../../world/coats'
 import * as T from 'three'
 import { action, cos, sin, Craft, sequence, tau } from '../../world/craft'
 import { hinge } from '../../world/isles/motion'
@@ -9,6 +10,7 @@ import site from './layout.json' with { type: 'json' }
 export function birds(v: Visit, sound: Song) {
   const { piece } = v.parts,
     { root } = v.world
+  const coat = coats(v.parts)
   const family = site.birds.map(({ at, yaw, size }, i) => {
     const body = action(piece('Puffin'), 'puffin', 'Puffin')
     body.position.fromArray(at)
@@ -16,13 +18,15 @@ export function birds(v: Visit, sound: Song) {
     body.rotation.y = yaw
     const head = piece('PuffinHead', body)
     head.position.set(0, 0.885, 0.092)
+    coat.feathers(body, 981)
+    coat.fur(head, 24800, 0.012)
     const beak = piece('LowerBill', head)
     beak.position.set(0, -0.048, 0.262)
     const eyes = [-1, 1].map((d) => {
       const o = piece('PuffinEye', head)
-      o.position.set(d * 0.231, 0.077, 0.269)
+      o.position.set(d * 0.218, 0.077, 0.248)
       o.rotation.y = 0.636 * d
-      return o
+      return coat.eye(o, d, 0.074, 0x272338, 0x35324b)
     })
     if (i === 0) piece('Collar', body)
     if (i === 1) {
@@ -66,7 +70,17 @@ export function birds(v: Visit, sound: Song) {
         const u = x + sin(a + 0.041 * k) * d,
           b = z + cos(a + 0.041 * k) * d
         stars.ball([u, -0.049, b], [w, w * 0.77, w], c, m)
-        stars.ball([u, -0.039 + w * 0.736, b], [0.017, 0.016, 0.017], 0xffd78f, m)
+        // Paired rows of nodules follow the curve of each arm.
+        for (const side of [-1, 1]) {
+          const r = 0.201 * w
+          const shift = side * 0.416 * w
+          stars.ball(
+            [u + shift * cos(a), -0.046 + w * 0.699, b - shift * sin(a)],
+            [r, r, r],
+            k % 2 ? 0xffd78f : 0xffeece,
+            m,
+          )
+        }
       }
     }
   }
@@ -127,13 +141,13 @@ export function birds(v: Visit, sound: Song) {
         head.rotation.x =
           0.063 * cos(2.14 * a) + 0.25 * Math.max(0, sin(0.971 * a)) ** 5 - 0.181 * call
         head.rotation.z = 0.14 * cos(2.11 * a) + 0.072 * d * peer
-        eyes.forEach(
-          (o) => (o.scale.y = Math.max(0.053, 1 - Math.max(0, cos(2.22 * a - 1.074)) ** 126)),
-        )
+        for (const blink of eyes)
+          blink(v.world.still ? 1 : 1 - Math.max(0, cos(2.22 * a - 1.074)) ** 126)
         wings.forEach(
           (o, j) =>
             (o.rotation.z =
-              (j ? 1 : -1) * (0.211 + 0.041 * cos(2.73 * a) + call * (0.417 + 0.142 * sin(17 * a)))),
+              (j ? 1 : -1) *
+              (0.211 + 0.041 * cos(2.73 * a) + call * (0.417 + 0.142 * sin(17 * a)))),
         )
         beak.rotation.x =
           (0.088 * Math.max(0, cos(2.43 * a)) ** 12 + 0.287 * call) * (0.537 + 0.46 * cos(23.1 * a))

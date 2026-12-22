@@ -16,6 +16,15 @@ import { grove, clearance } from './banks'
 import { guardian } from './guardian'
 import asset from '../../assets/ember-archive/ember.glb?url'
 export const load = prepare(asset, makeIsland, (m) => {
+  if (m.name === 'FireEye') {
+    m.onBeforeCompile = (s) => {
+      s.fragmentShader = s.fragmentShader.replace(
+        '#include <opaque_fragment>',
+        'outgoingLight += diffuseColor.rgb * vec3(1.37, .68, .19);\n#include <opaque_fragment>',
+      )
+    }
+    m.customProgramCacheKey = () => 'ember-eye'
+  }
   if (m.name === 'Scales') m.envMapIntensity = 1.084
 })
 export function makeIsland(create: Library) {

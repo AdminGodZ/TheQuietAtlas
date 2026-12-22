@@ -2,72 +2,14 @@
 
 from math import pi, cos, sin, tau
 from random import Random
-from studio import V, Q, Y, Z, Model, D, white, scale
+import numpy as np
+from fauna import groom, iris, whiskers, lip
+from sculpt import Clay, Coat, ramp, noise
+from studio import V, Q, X, Y, Z, Model, D, scale
 
 F = "Fur"
 nose = 0x4B2823
 muzzle = 0x8E4A2F
-
-
-def signpow(x, k):
-    return (1 if x > 0 else -1) * abs(x) ** k
-
-
-def pelt(h, rows, tints, seed, clumps, power=1):
-    # Rings run from the chest to the crown. Each ring has non-concentric
-    # front and rear radii so the snout can protrude without swelling the nape.
-    r = Random(seed)
-    n = 38
-    k = len(rows)
-    vs = []
-    fs = []
-    color = []
-    uv = []
-    for j, (y, x, z, front, back) in enumerate(rows):
-        for i in range(n):
-            a = tau * i / n
-            u, v = sin(a), cos(a)
-            p = V((x * signpow(u, power), y, z + (front if v >= 0 else back) * signpow(v, power)))
-            vs.append(p)
-            uv.append((i / n, j / k))
-            q = 0.941 + 0.041 * cos(11 * a + 0.2 * y) + r.uniform(-0.112, 0.099)
-            if abs(u) > 0.6 and v > 0:
-                q += 0.049
-            color.append(scale(tints[j], q))
-            if j:
-                a0 = (j - 1) * n + i
-                a1 = (j - 1) * n + (i + 1) % n
-                fs.append((a0, a1, a1 + n, a0 + n))
-    fs.extend([tuple(reversed(range(n))), tuple(range(n * (k - 1), n * k))])
-    h.part(F, vs, fs, colors=color, uv=uv, smooth=True)
-    # Individually inclined locks. Use the surface tangents for both their
-    # direction and their occlusion gradient, including along the silhouette.
-    fibers = []
-    tones = []
-    quads = []
-    for _ in range(clumps):
-        a, b, c, d = r.choice(fs[:-2])
-        u = r.random()
-        v = r.random()
-        p = vs[a].lerp(vs[b], u).lerp(vs[d].lerp(vs[c], u), v)
-        t = vs[b] - vs[a]
-        up = vs[d] - vs[a]
-        nrm = t.cross(up).normalized()
-        if nrm.length < 0.97:
-            continue
-        direction = V((r.uniform(-0.24, 0.24), -0.55, -0.981))
-        direction -= nrm * direction.dot(nrm)
-        direction.normalize()
-        left = direction.cross(nrm).normalized()
-        radius = r.uniform(0.0022, 0.0076)
-        base = p - nrm * 0.005
-        tip = p + direction * r.uniform(0.025, 0.073) + nrm * r.uniform(0.004, 0.022)
-        j = len(fibers)
-        fibers.extend([base - left * radius, base + left * radius, tip])
-        dye = color[a] if v < 0.62 else color[d]
-        tones.extend([scale(dye, 0.619), scale(dye, 0.685), scale(dye, r.uniform(0.73, 1.77))])
-        quads.append((j, j + 1, j + 2))
-    h.part(F, fibers, quads, colors=tones)
 
 
 def fruit():
@@ -112,146 +54,130 @@ def fruit():
 
 def build():
     h = Model("Capybara")
-    pelt(
-        h,
-        [
-            (-0.528, 0.247, -0.367, 0.364, 0.49),
-            (-0.473, 0.497, -0.295, 0.723, 0.844),
-            (-0.281, 0.646, -0.224, 0.754, 0.962),
-            (-0.013, 0.686, -0.182, 0.746, 0.977),
-            (0.182, 0.669, -0.178, 0.717, 0.918),
-            (0.298, 0.637, -0.193, 0.681, 0.824),
-            (0.423, 0.578, -0.207, 0.643, 0.717),
-            (0.521, 0.484, -0.154, 0.572, 0.507),
-            (0.612, 0.418, -0.079, 0.47, 0.418),
-            (0.7, 0.296, -0.021, 0.306, 0.36),
-            (0.749, 0.153, 0.027, 0.174, 0.205),
-        ],
-        [
-            0x633A27,
-            0x894A28,
-            0x764025,
-            0x78391C,
-            0x8F4323,
-            0xA9512B,
-            0xB76837,
-            0xC4793B,
-            0x9D4A28,
-            0x904027,
-            0x843A19,
-        ],
-        412,
-        3331,
-    )
-    for sign in [-1, 1]:
-        paw = Model("Paw" + ("R" if sign == 1 else "L"), (0.453 * sign, 0.217, 0.206), parent=h.root)
-        paw.ball((0, -0.113, 0.128), (0.149, 0.141, 0.242), 0xA95528, F, Q(Y, sign * 0.13), 15, 8)
-        for j in range(3):
-            paw.ball(((j - 1) * 0.069, -0.129, 0.318), (0.042, 0.05, 0.083), 0x6D321F, F, n=10, k=6)
-        paw.finish()
-    head = Model("CapyHead", (0, 0.704, 0.168), parent=h.root)
-    pelt(
-        head,
-        [
-            (-0.368, 0.135, 0.147, 0.229, 0.319),
-            (-0.329, 0.261, 0.114, 0.445, 0.512),
-            (-0.272, 0.375, 0.111, 0.566, 0.592),
-            (-0.163, 0.476, 0.092, 0.672, 0.61),
-            (-0.045, 0.517, 0.082, 0.703, 0.64),
-            (0.075, 0.519, 0.049, 0.703, 0.621),
-            (0.173, 0.479, 0.021, 0.602, 0.566),
-            (0.261, 0.445, 0, 0.504, 0.496),
-            (0.353, 0.379, -0.031, 0.412, 0.422),
-            (0.423, 0.304, -0.063, 0.332, 0.327),
-            (0.47, 0.211, -0.062, 0.234, 0.256),
-            (0.485, 0.071, -0.062, 0.124, 0.116),
-        ],
-        [
-            0xB67842,
-            0xCD8D50,
-            0xD0965B,
-            0xDA9049,
-            0xD28640,
-            0xBA6231,
-            0xAD552D,
-            0xB56737,
-            0xBD7037,
-            0xCF8348,
-            0xCC814A,
-            0xC87C42,
-        ],
-        5947,
-        4783,
-        0.886,
-    )
-    # The dark velvet muzzle, twin nostrils and forked lip are sculpted
-    # separately so the mouth keeps its shape as the head nods.
-    head.ball((0, -0.027, 0.655), (0.349, 0.223, 0.197), muzzle, F, n=30, k=14)
-    head.ball((0, 0.05, 0.741), (0.301, 0.161, 0.138), 0x78402D, F, n=28, k=12)
-    for sign in [-1, 1]:
-        label = "R" if sign == 1 else "L"
-        head.ball(
-            (sign * 0.147, 0.065, 0.856),
-            (0.044, 0.025, 0.017),
-            0x2C1614,
-            D,
-            Q(Z, sign * 0.241),
-            12,
-            7,
+    body = Clay((-0.818, -0.668, -1.326), (0.818, 0.866, 0.711), 0.031)
+    body.press((0, -0.049, -0.236), (0.672, 0.493, 0.903), rot=Q(X, -0.061))
+    body.press((0, 0.193, -0.105), (0.601, 0.434, 0.641), soft=0.177)
+    body.press((0, 0.443, 0.015), (0.428, 0.311, 0.391), soft=0.127)
+
+    def coat(p, n):
+        x, y, z = p.T
+        fine = noise(p, 0.031, 24)
+        dry = ramp(-0.087, 0.219, y + 0.019 * fine)
+        tint = Coat(len(p), 0x643620).lay(0xBA6334, dry)
+        tint.lay(0xFCB869, 0.342 * ramp(0.13, 0.54, z) * dry).dim(1 + 0.141 * fine)
+        return (
+            tint.c,
+            0.02 + 0.065 * dry,
+            np.stack((0.54 * x, -0.621 + x * 0, -0.812 + z * 0.132), 1),
         )
-        head.ball((sign * 0.144, 0.085, 0.856), (0.021, 0.006, 0.009), 0xCD8451, D, n=8, k=4)
-        head.ball((sign * 0.127, -0.115, 0.766), (0.165, 0.095, 0.091), 0xA86039, F, n=18, k=8)
-        head.tube(
-            [
-                (0, -0.146, 0.85),
-                (sign * 0.035, -0.174, 0.852),
-                (sign * 0.077, -0.186, 0.846),
-                (sign * 0.136, -0.177, 0.844),
-                (sign * 0.171, -0.152, 0.842),
-            ],
-            [0.01, 0.013, 0.012, 0.009, 0.003],
-            nose,
-            D,
+
+    groom(h, body, coat, 8300)
+    for sign in [-1, 1]:
+        h.ball((sign * 0.424, 0.182, 0.206), (0.147, 0.139, 0.173), 0x944321, F, n=18, k=9)
+        paw = Model(
+            "Paw" + ("R" if sign == 1 else "L"), (0.453 * sign, 0.217, 0.206), parent=h.root
         )
-        for j in range(3):
-            anchor = V((sign * (0.209 - 0.009 * j), -0.089 - j * 0.029, 0.839))
-            head.ball(anchor, (0.014, 0.012, 0.012), 0x64311A, D, n=7, k=4)
-            head.tube(
-                [
-                    anchor,
-                    anchor + V((0.112 * sign, 0.022 - j * 0.016, 0.003)),
-                    anchor + V((sign * (0.274 + j * 0.027), 0.034 - 0.042 * j, -0.051)),
-                ],
-                [0.0058, 0.004, 0.0012],
-                0x4D2D1E,
-                D,
-                n=4,
+        paw.ball((0, -0.096, 0.134), (0.148, 0.127, 0.233), 0xAB582C, F, Q(Y, sign * 0.13), 22, 11)
+        for j in range(4):
+            x = (j - 1.5) * 0.061
+            p = V((x, -0.131, 0.301 - 0.017 * abs(j - 1.5)))
+            paw.ball(p, (0.043, 0.061, 0.089), 0x844426, F, Q(Y, x * 1.61), 12, 7)
+            paw.tube(
+                [p + Z * 0.061, p + Z * 0.083, p + Z * 0.102 - Y * 0.019],
+                [0.024, 0.021, 0.004],
+                0x51281C,
+                "Lacquer",
+                7,
             )
-        # Eye pads turn out from the long face. Lids close independently.
-        anchor = V((sign * 0.426, 0.122, 0.404))
-        q = Q(Y, sign * 0.896)
-        head.ball(anchor, (0.147, 0.088, 0.051), 0x9F5329, F, q, 18, 8)
-        lid = Model("Iris" + label, anchor + q @ Z * 0.038, q, parent=head.root)
-        lid.ball((0, 0, 0), (0.061, 0.069, 0.041), white, "Onyx", n=18, k=10)
-        lid.ball((-0.012, 0.026, 0.037), (0.013, 0.014, 0.006), white, "Wick", n=7, k=5)
-        lid.finish()
+        paw.finish()
+
+    head = Model("CapyHead", (0, 0.704, 0.168), parent=h.root)
+    c = Clay((-0.604, -0.444, -0.677), (0.604, 0.566, 0.994), 0.017)
+    c.press((0, 0.093, -0.054), (0.497, 0.381, 0.521))
+    c.press((0, 0.064, 0.191), (0.481, 0.342, 0.486), soft=0.148)
+    c.press((0, -0.109, 0.186), (0.421, 0.243, 0.424), soft=0.136)
+    c.press((0.269, -0.063, 0.303), (0.217, 0.211, 0.281), both=True, soft=0.132)
+    c.press((0, -0.029, 0.566), (0.357, 0.257, 0.282), soft=0.102)
+    c.press((0.162, -0.016, 0.632), (0.197, 0.198, 0.186), both=True, soft=0.107)
+    c.press((0.115, -0.129, 0.732), (0.153, 0.104, 0.127), both=True, soft=0.047)
+    c.press((0, -0.249, 0.56), (0.198, 0.097, 0.211), soft=0.113)
+    eye = (0.412, 0.144, 0.421)
+    c.carve(eye, (0.082, 0.081, 0.082), both=True, soft=0.023)
+
+    def mask(p, n):
+        x, y, z = p.T
+        fine = noise(p, 0.018, 96)
+        orbit = np.linalg.norm(np.stack((np.abs(x), y, z), 1) - eye, axis=1)
+        tint = Coat(len(p), 0xBD6B32).lay(0xDA995A, 0.531 * ramp(0.039, 0.337, y))
+        tint.lay(0xE8B577, 0.61 * ramp(-0.127, -0.29, y))
+        pad = ramp(0.55, 0.793, z + 0.017 * fine)
+        tint.lay(0x834425, pad).lay(0x61311E, ramp(0.149, 0.054, orbit)).dim(1 + 0.14 * fine)
+        length = (
+            (0.061 + 0.028 * ramp(0.101, -0.403, z)) * (1 - 0.91 * pad) * ramp(0.078, 0.152, orbit)
+        )
+        return tint.c, length, np.stack((x * 1.2, y - 0.059, -0.79 + 0.11 * z), 1)
+
+    lip(head, groom(head, c, mask, 13400), -0.021, -0.144, 0.009, nose)
+    whiskers(head, (0.191, -0.118, 0.846), 0.33, 0x694431, count=10)
+
+    # A broad wet nose, with recessed nostrils and a short median groove.
+    pad = Clay((-0.34, -0.154, 0.574), (0.34, 0.261, 0.962), 0.008)
+    pad.press((0, 0.041, 0.751), (0.304, 0.152, 0.141))
+    pad.press((0.173, 0.046, 0.767), (0.139, 0.092, 0.11), both=True, soft=0.056)
+    pad.carve(
+        (0.153, 0.052, 0.883),
+        (0.056, 0.029, 0.058),
+        both=True,
+        rot=Q(Y, 0.429) @ Q(Z, 0.232),
+        soft=0.014,
+    )
+    pad.carve((0, -0.105, 0.84), (0, -0.031, 0.888), 0.006, 0.003, soft=0.008)
+    p, faces, n = pad.skin(4700)
+    colour = Coat(len(p), 0x5B3023).lay(0x9A5942, 0.66 * ramp(0.146, 0.89, n[:, 1]))
+    colour.dim(1 + 0.14 * noise(p, 0.009))
+    head.part("Lacquer", p, faces, colors=colour.c.tolist(), smooth=True)
+    for s in (-1, 1):
+        tag = "L" if s < 0 else "R"
+        head.ball(
+            (s * 0.151, 0.052, 0.831),
+            (0.044, 0.018, 0.026),
+            0x210F12,
+            "Lacquer",
+            Q(Y, s * 0.414),
+            n=14,
+        )
+        lens = Model("Iris" + tag, (s * eye[0], *eye[1:]), Q(Y, s * 0.781), head.root)
+        iris(lens, (0, 0, 0), 0.0382, 0x7D4127, depth=1, pupil=0.57)
+        lens.finish()
         head.tube(
             [
-                anchor + q @ V((i * 0.029, 0.011 * (i * 0.31) ** 2 - 0.005, 0.056))
-                for i in range(-3, 4)
+                (s * (0.342 + 0.014 * i), 0.232 + 0.012 * sin(pi * i / 8), 0.477 - 0.014 * i)
+                for i in range(9)
             ],
-            [0.004, 0.011, 0.012, 0.012, 0.012, 0.011, 0.004],
-            0x351B19,
-            D,
+            [0.002 + 0.012 * sin(pi * i / 8) for i in range(9)],
+            0xE6AA6A,
+            F,
+            6,
         )
-        head.ball(anchor + q @ V((0, 0.109, 0.017)), (0.114, 0.024, 0.018), 0xDB8E45, F, q, 12, 6)
-        ear = Model("Ear" + label, (sign * 0.307, 0.317, -0.209), parent=head.root)
-        q = Q(Z, -sign * 0.606)
-        ear.ball((sign * 0.074, 0.092, -0.031), (0.117, 0.166, 0.081), 0x713A23, F, q, 16, 10)
-        ear.ball((sign * 0.078, 0.098, 0.011), (0.091, 0.121, 0.049), 0x3D241D, F, q, 15, 8)
-        ear.ball((sign * 0.071, 0.088, 0.039), (0.052, 0.079, 0.032), 0xB36043, F, q, 12, 7)
+        ear = Model("Ear" + tag, (s * 0.307, 0.317, -0.209), parent=head.root)
+        e = Clay((-0.246, -0.119, -0.201), (0.246, 0.328, 0.189), 0.0087)
+        e.press((s * 0.074, 0.092, -0.031), (0.117, 0.161, 0.084), rot=Q(Z, -s * 0.604))
+        e.carve((s * 0.082, 0.107, 0.024), (0.076, 0.111, 0.064), rot=Q(Z, -s * 0.601), soft=0.019)
+
+        def lining(p, n):
+            x, y, z = p.T
+            tint = Coat(len(p), 0x6F3721).lay(
+                0xC68054, ramp(0.071, 0.011, np.abs(x) - 0.31 * y) * ramp(-0.069, 0.041, z)
+            )
+            return (
+                tint.c,
+                0.026 + 0.019 * ramp(-0.039, 0.043, z),
+                np.stack((x, y + 0.074, z + 0.062), 1),
+            )
+
+        groom(ear, e, lining, 2400)
+        ear.ball((s * 0.046, 0.061, 0.006), (0.05, 0.051, 0.023), muzzle, F)
         ear.finish()
-    head.tube([(0, -0.05, 0.876), (0, -0.115, 0.862), (0, -0.151, 0.852)], 0.011, nose, D)
     head.finish()
     h.finish()
     fruit()

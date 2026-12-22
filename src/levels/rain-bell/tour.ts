@@ -17,6 +17,7 @@ export const views: Record<string, Framing> = {
   canopy: { target: [-1.27, 15.746, 0.91], width: 18.461, height: 13.648, yaw: -0.219, pitch: 0.078 },
   grove: { target: [1.173, 7.584, 1.126], width: 23.842, height: 18.434, yaw: 0.341, pitch: 0.764 },
   fall: { target: [1.876, 3.261, 3.467], width: 7.114, height: 5.417, yaw: 0.318, pitch: 0.124 },
+  nectar: { target: [-7.21, 12.82, 4.18], width: 5.71, height: 4.41, yaw: 0.716, pitch: 0.261 },
   hatch: { target: [-5.133, 3.989, 3.112], width: 5.817, height: 4.243, yaw: 0.161, pitch: 0.173 },
   ruin: { target: [4.863, 4.092, -0.792], width: 7.273, height: 5.682, yaw: 1.252, pitch: 0.227 },
   pool: { target: [-1.907, 1.316, 5.313], width: 6.617, height: 4.736, yaw: -0.186, pitch: 0.246 },

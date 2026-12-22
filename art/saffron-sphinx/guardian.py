@@ -3,6 +3,7 @@
 from math import cos, sin, tau, pi
 from random import Random
 import numpy as np
+from fauna import iris
 from studio import Model, V, Q, Y, Z, UP, G, B, white, scale, bez, dims
 from paint import rgb, field, maps
 from wild import coat, blend
@@ -257,16 +258,32 @@ def cat():
                     u = (2 * k - 1) * 1.137
                     v = b * (t * 1.092 - 0.48)
                     vs.append(
-                        centre + q @ V((s * u, s * v, offset + s * 0.266 * b * sin(pi * t) ** 0.671))
+                        centre
+                        + q @ V((s * u, s * v, offset + s * 0.266 * b * sin(pi * t) ** 0.671))
                     )
                     cols.append(scale(col, 0.796 + 0.299 * t))
                     a = len(vs) - 1
                     if j and i:
                         fs.append((a - 35, a - 34, a, a - 1))
             h.part(m, vs, fs, colors=cols, smooth=True)
-        h.ball(centre + q @ Z * 0.381, (0.396, 0.421, 0.116), 0x1A5C66, faience, q, n=26, k=13)
-        h.ball(centre + q @ Z * 0.429, (0.164, 0.421, 0.104), 0x051322, CAT, q, n=22, k=13)
-        h.ball(centre + q @ V((-0.147, 0.163, 0.476)), (0.064, 0.066, 0.042), white, "Wick")
+        iris(
+            h,
+            centre + q @ Z * 0.339,
+            0.421,
+            0x1BC5A5,
+            q=q,
+            depth=0.484,
+            shape=(0.414, 1.16),
+            pupil=0.79,
+            count=64,
+            glint="Wick",
+        )
+        for row in range(3):
+            for k in range(5 - row):
+                pt = V(
+                    (d * (0.449 + 0.147 * k), -1.186 - 0.142 * row, 2.867 - 0.017 * row - 0.024 * k)
+                )
+                h.ball(pt, (0.034, 0.039, 0.021), white, gold, n=8, k=5)
         h.tube(
             [
                 centre + q @ V((d * (0.89 + 0.971 * t), 0.072 + 0.466 * t * t, 0.113 - 0.274 * t))
@@ -288,7 +305,8 @@ def cat():
             8,
         )
         brow = [
-            centre + q @ V((d * (2.291 * t - 1.056), 0.686 + 0.279 * sin(pi * t), 0.081 - 0.231 * t))
+            centre
+            + q @ V((d * (2.291 * t - 1.056), 0.686 + 0.279 * sin(pi * t), 0.081 - 0.231 * t))
             for t in [i / 28 for i in range(29)]
         ]
         h.tube(brow, [0.117 - 0.066 * j / 28 for j in range(29)], lapis, faience, n=7)
@@ -446,7 +464,13 @@ def headdress():
     h.ball((0, 1.934, 3.039), (0.357, 0.421, 0.171), 0xA21D27, "Enamel", n=23, k=13)
     # Cobra standing proud of the brow. Hammered hood and turquoise scales.
     path = [
-        bez((0, 2.291, 2.829), (0.117, 3.46, 2.226), (-0.119, 3.695, 2.639), (0, 3.17, 3.127), j / 31)
+        bez(
+            (0, 2.291, 2.829),
+            (0.117, 3.46, 2.226),
+            (-0.119, 3.695, 2.639),
+            (0, 3.17, 3.127),
+            j / 31,
+        )
         for j in range(32)
     ]
     h.tube(path, 0.146, white, gold, 13)
@@ -481,7 +505,9 @@ def headdress():
         d = V((sin(a), cos(a), 0))
         h.ball(q + d * 1.779, (0.067, 0.113, 0.129), river, faience, Q(Z, -a))
         if 2 < i < 28:
-            h.rod(q + d * 1.837, q + d * (2.154 if i % 2 else 2.436), 0.081, white, gold, 0.013, n=7)
+            h.rod(
+                q + d * 1.837, q + d * (2.154 if i % 2 else 2.436), 0.081, white, gold, 0.013, n=7
+            )
     h.finish()
 
 

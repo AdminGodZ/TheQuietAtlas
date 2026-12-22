@@ -1,8 +1,11 @@
 """One brass-buckled pair of wings per member of the flying post."""
 
-from math import cos, pi
+from math import pi
+import numpy as np
+from fauna import iris, groom, vane, whiskers
+from sculpt import Clay, Coat, noise, bell, ramp
 from studio import Model, X, Y, Z, Q, V, UP, white, dims, B, C, G, D, TIM
-from wild import coat, blend
+from wild import blend, coat
 from airship import cream, night, E
 
 
@@ -20,7 +23,7 @@ def build():
                 (0.573, 0.161, 0.024, 0.146, 0.156),
             ],
             lambda p, j, a: blend(color, 0xF7D896, 1 if j == 1 else 0),
-            576,
+            0,
             0.018,
             24,
             711 + i,
@@ -39,29 +42,45 @@ def build():
         h.pipe((0, 0.503, 0.023), 0.197, 0.041, 0xFFF5BF, D, UP, n=23, k=6)
         h.finish()
         h = Model("Face" + str(i))
-        coat(
-            h,
-            [
-                (-0.191, 0.126, 0, 0.127, 0.126),
-                (-0.14, 0.234, 0.013, 0.199, 0.183),
-                (-0.066, 0.306, 0.021, 0.274, 0.226),
-                (0.047, 0.321, 0, 0.297, 0.254),
-                (0.136, 0.289, -0.021, 0.243, 0.231),
-                (0.209, 0.198, 0, 0.136, 0.182),
-                (0.256, 0.084, 0, 0.086, 0.078),
-            ],
-            lambda p, j, a: (
-                blend(wool, 0xFFF1D4, min(1, max(0, 9 * (cos(a) - 0.836)))) if i != 3 else wool
-            ),
-            1312,
-            0.021,
-            32,
-            87,
-        )
+        c = Clay((-0.38, -0.239, -0.327), (0.38, 0.312, 0.401), 0.012)
+        c.press((0, 0.033, -0.026), (0.301, 0.221, 0.269))
+        c.press((0, -0.025, 0.096), (0.253, 0.159, 0.179), soft=0.097)
+        c.press((0.174, -0.061, 0.095), (0.124, 0.103, 0.129), both=True, soft=0.059)
+        c.press((0.061, -0.068, 0.254), (0.097, 0.079, 0.09), both=True, soft=0.034)
+        c.carve((0.173, 0.031, 0.203), (0.059, 0.06, 0.061), both=True, soft=0.012)
+
+        def cheek(p, n):
+            x, y, z = p.T
+            a = np.abs(x)
+            dot = noise(p, 0.019)
+            coat = Coat(len(p), wool)
+            coat.lay(0xFFF2DE, ramp(-0.043, -0.117, y + 0.014 * dot))
+            blaze = bell(x, 0.009 * (i - 2), [0.04, 0.069, 0.026, 0.102, 0.032][i])
+            coat.lay(0xFFFAE9, ramp(0.056, 0.224, z) * blaze)
+            coat.lay(0xFFEAC4, ramp(0.198, 0.312, z) * ramp(0.067, -0.039, y))
+            d = np.linalg.norm(np.stack((a, y, z), 1) - (0.173, 0.031, 0.203), axis=1)
+            coat.lay(0x4C2924, 0.61 * ramp(0.087, 0.05, d)).dim(1 + 0.13 * dot)
+            length = (
+                (0.023 + 0.031 * ramp(0.13, 0.247, a))
+                * ramp(0.047, 0.087, d)
+                * ramp(0.356, 0.199, z)
+            )
+            return coat.c, length, np.stack((x * 2, y - 0.136, -0.36 + 0 * x), 1)
+
+        groom(h, c, cheek, 5800)
+        whiskers(h, (0.092, -0.081, 0.334), 0.269, count=6)
         h.ball((0, 0.171, -0.013), (0.324, 0.169, 0.263), color, D, n=23, k=12)
         h.pipe((0, 0.159, -0.008), 0.292, 0.033, 0.621, TIM, UP, n=28, k=6)
         for d in [-1, 1]:
-            h.ball((d * 0.077, -0.064, 0.291), (0.092, 0.067, 0.056), cream, "Fur")
+            for k in range(3):
+                h.ball(
+                    (d * (0.209 + 0.017 * k), 0.158, 0.178 - 0.027 * k),
+                    (0.011,) * 3,
+                    white,
+                    G,
+                    n=7,
+                    k=5,
+                )
             q = Q(Y, d * 0.436)
             p = V((d * 0.118, 0.206, 0.233))
             h.ball(p, (0.106, 0.081, 0.051), night, E, q)
@@ -79,36 +98,49 @@ def build():
                 C,
                 n=5,
             )
-            for j in range(3):
-                h.rod(
-                    (d * 0.117, -0.047, 0.303),
-                    (0.349 * d, 0.021 - 0.069 * j, 0.367 - 0.017 * j),
-                    0.004,
-                    cream,
-                    C,
-                    0.002,
-                    n=4,
-                )
         h.finish()
     h = Model("Ear")
-    h.ball((0, 0.222, -0.034), (0.089, 0.258, 0.067), 0xF6E9CB, "Fur", Q(X, -0.131), n=15, k=10)
-    h.ball((0, 0.229, 0.012), (0.051, 0.194, 0.029), 0xE68F86, "Fur", Q(X, -0.131), n=14, k=7)
+    c = Clay((-0.131, -0.054, -0.182), (0.131, 0.562, 0.117), 0.009)
+    c.press((0, 0.224, -0.034), (0.087, 0.253, 0.068), rot=Q(X, -0.131))
+    c.carve((0, 0.252, 0.026), (0.059, 0.199, 0.049), rot=Q(X, -0.131))
+
+    def inner(p, n):
+        x, y, z = p.T
+        pink = ramp(0.068, 0.043, np.abs(x)) * ramp(-0.037, 0.003, z + 0.113 * y)
+        coat = Coat(len(p), 0xFFEDC6).lay(0xEA8578, pink).lay(0xAD7855, 0.63 * ramp(0.361, 0.48, y))
+        return coat.c, 0.018 + 0.008 * pink, np.stack((x, 0 * x + 0.717, z), 1)
+
+    groom(h, c, inner, 2300)
+    h.pipe((0, 0.064, -0.008), 0.076, 0.007, white, G, UP, n=18)
     h.finish()
     h = Model("Pupil")
-    h.ball((0, 0, 0), (0.051, 0.067, 0.034), white, "Onyx", n=16, k=8)
-    h.ball((-0.016, 0.026, 0.031), (0.014, 0.016, 0.011), white, "Wick", n=8, k=4)
+    iris(h, (0, 0, 0), 0.0382, 0x8A421D, pupil=0.557, depth=1)
     h.finish()
     h = Model("Wing")
     for k in range(6):
         f = k / 5
-        h.ball(
-            (0.204 + 0.051 * f, 0.154 - 0.276 * f, 0.036 * f),
-            (0.226 - 0.067 * f, 0.057, 0.028),
+        vane(
+            h,
+            (0, 0, 0),
+            (0.184, 0.169 - 0.239 * f, 0.076),
+            (0.41 - 0.119 * f, 0.268 - 0.429 * f, 0.012),
+            Z,
+            0.061,
             cream,
-            E,
-            Q(Z, 0.607 - 1.174 * f),
-            n=10,
-            k=5,
+            tip=0xF4BF5B,
+            mat=E,
+            n=7,
+        )
+        vane(
+            h,
+            (0, 0, 0),
+            (0.124, 0.099 - 0.117 * f, 0.082),
+            (0.232, 0.146 - 0.23 * f, 0.073),
+            Z,
+            0.038,
+            0xFFF9E4,
+            mat=E,
+            n=6,
         )
     h.rod((0, 0, 0.041), (0.361, 0.181, 0.066), 0.024, white, B, n=8)
     h.rod((0, 0, 0.042), (0.282, -0.143, 0.071), 0.016, white, G, n=7)

@@ -2,11 +2,15 @@
 
 from math import sin, cos, tau, pi
 from random import Random
-from studio import Model, X, Y, Z, V, Q, B, TIM, G, UP, white, dims
+from studio import C, Model, X, Y, Z, V, Q, B, TIM, G, UP, white, dims
 from ornament import lantern
 from dragon import T, E, A, F, curl, spline
 from rim import escarpment, ash, char
 from wild import blend, coat
+from fauna import iris
+from mathutils.bvhtree import BVHTree
+from sculpt import Clay, Coat, ramp, noise
+import numpy as np
 
 r = Random(5296)
 night = 0x162435
@@ -212,28 +216,19 @@ def newt(k):
     h.finish()
     h = Model(key + "Head")
 
-    def face(p, i, t):
-        col = blend(main, marking, 0.507 * max(0, cos(t) - 0.621))
-        return blend(peach, col, 21 * (p.y + 0.067))
-
-    coat(
-        h,
-        [
-            (-0.16, 0.131, 0, 0.157, 0.164),
-            (-0.133, 0.281, 0.031, 0.286, 0.271),
-            (-0.083, 0.374, 0.04, 0.371, 0.286),
-            (-0.022, 0.421, 0.02, 0.413, 0.351),
-            (0.097, 0.401, -0.017, 0.391, 0.324),
-            (0.187, 0.347, -0.029, 0.326, 0.286),
-            (0.249, 0.237, -0.057, 0.22, 0.216),
-            (0.271, 0.113, -0.083, 0.147, 0.123),
-            (0.28, 0.011, -0.061, 0.011, 0.013),
-        ],
-        face,
-        0,
-        n=41,
-        mat=T,
-    )
+    c = Clay((-0.488, -0.221, -0.413), (0.488, 0.394, 0.51), 0.013)
+    c.press((0, 0.051, -0.021), (0.404, 0.222, 0.347))
+    c.press((0, -0.021, 0.157), (0.354, 0.126, 0.277), soft=0.129)
+    c.press((0.239, 0.123, 0.139), (0.166, 0.178, 0.153), soft=0.08, both=True)
+    p, faces, n = c.skin(6400)
+    x, y, z = p.T
+    pattern = noise(p, 0.043, k)
+    tone = Coat(len(p), main)
+    tone.lay(marking, ramp(0.247, 0.527, pattern) * ramp(0.36, 0.16, z))
+    tone.lay(lemon, ramp(0.63, 0.789, pattern))
+    tone.lay(peach, ramp(-0.063, -0.096, y - 0.241 * x * x)).dim(1 + 0.127 * noise(p, 0.016, 156))
+    h.part(C, p, faces, colors=tone.c.tolist(), smooth=True)
+    p_head = p
     for sign in [-1, 1]:
         p = V((0.266 * sign, 0.147, 0.234))
         q = Q(Y, sign * 0.581)
@@ -254,15 +249,29 @@ def newt(k):
             x = 0.356 * sign
             p = (x, 0.107 - 0.047 * j, -0.148 - 0.047 * j)
             q = (x + sign * 0.179, 0.309 - 0.126 * j, -0.227 - 0.067 * j)
-            h.rod(p, q, 0.071, marking, T, 0.021, n=11)
-            h.ball(q, (0.061, 0.059, 0.063), lemon, E, n=11, k=6)
+            a, b = V(p), V(q)
+            h.tube([a, a.lerp(b, 0.54) + Y * 0.024, b], [0.041, 0.027, 0.009], marking, T, 10)
+            for n in range(7):
+                root = a.lerp(b, 0.18 + 0.108 * n)
+                for side in [-1, 1]:
+                    end = root + V((sign * (0.039 + 0.02 * side), side * 0.046, -0.04))
+                    h.tube(
+                        [root, root.lerp(end, 0.62) + Y * 0.011, end],
+                        [0.014, 0.011, 0.002],
+                        0xFFB326 if k else tangerine,
+                        E,
+                        5,
+                    )
+            h.ball(q, (0.024,) * 3, lemon, E, n=9, k=5)
         h.ball((0.211 * sign, 0.251, -0.089), (0.096, 0.076, 0.104), marking, E, n=13, k=6)
         h.ball((0.111 * sign, 0.267, 0.057), (0.037, 0.021, 0.042), marking, E, n=9, k=5)
-    path = [
-        (0.431 * (u - 0.5), -0.061 + 0.088 * (u - 0.5) ** 2, 0.428 - 0.234 * (u - 0.5) ** 2)
-        for u in (j / 22 for j in range(23))
-    ]
-    h.tube(path, 0.009, white, "Onyx", n=5)
+    # Place the smile on the finished skin, from one cheek to the other.
+    surface = BVHTree.FromPolygons(p_head, faces)
+    line = []
+    for x in np.linspace(-0.262, 0.262, 29):
+        lip = surface.ray_cast((x, -0.061 + 0.321 * x * x, 0.55), -Z)[0]
+        line.append(lip + Z * 0.003)
+    h.tube(line, [0.004 + 0.005 * sin(pi * i / 28) for i in range(29)], white, "Onyx", 6)
     h.finish()
     h = Model(key + "Tail")
     points = [
@@ -290,8 +299,5 @@ def build():
     for i in [0, 1]:
         newt(i)
     h = Model("NewtEye")
-    h.ball((0, 0, 0.067), (0.126, 0.136, 0.093), white, "Onyx", n=16, k=8)
-    h.pipe((0, 0, 0.109), 0.104, 0.014, white, G, n=19, k=5)
-    h.ball((-0.043, 0.048, 0.151), (0.032, 0.034, 0.019), white, "Wick")
-    h.ball((0.023, 0.003, 0.164), (0.013, 0.012, 0.012), white, "Wick", n=8, k=4)
+    iris(h, (0, 0, 0.054), 0.128, 0xFDB22C, depth=0.809, pupil=0.61, shape=(1.09, 0.86), count=44)
     h.finish()
