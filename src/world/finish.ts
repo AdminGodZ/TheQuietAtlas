@@ -48,45 +48,47 @@ void main(){
  float stepSize=clamp(min(opaque,center+7.)-start,0.,16.)/float(AIR_SAMPLES);
  float sum=0.;
  vec3 p=eye+ray*(start+stepSize*texture2D(weatherNoise,gl_FragCoord.xy/512.).b);
- for(int i=0;i<AIR_SAMPLES;i++){
-   vec3 uv=(lightMatrix*vec4(p,1.)).xyz;
-   float vis=texture(occluders,uv);
-   float gap=0.;
-   vec2 lane=vec2(p.x+.88*p.y,p.z-.31*p.y);
-   float clearing=exp(-.16*dot(lane-vec2(-.45,1.1),lane-vec2(-.45,1.1)));
-   if(autumn>.5){
-      // Long shafts from breaks in a layer of high cloud. Evaluate them
-      // in the plane normal to the key light and march to the first solid.
-      vec2 q=beamPlane(p)-vec2(-.724,.851);
-      float cone=exp(-.111*q.x*q.x-.235*q.y*q.y);
-      vec2 bands=textureLod(weatherNoise,vec2(q.x*.168+.009*sin(skyTime*.53),.23+.017*q.y+skyTime*.003),0.).rg;
-      float slits=smoothstep(.209,.812,.319*bands.r+.681*bands.g);
-      gap=lightGap(p)*.755+cone*(.986+2.686*slits)*(.553+.621*smoothstep(1.,6.,p.y));
-   }else gap=lightGap(p)*(.73+2.18*clearing);
-   float density=1.-smoothstep(4.8+afternoon*1.9+twilight*1.85,9.+afternoon*2.9+twilight*3.7,length(p-vec3(-1.926*autumn,3.+afternoon*.73+1.462*autumn,0.)));
-   if(terrain>.5){
-      vec2 q=vec2(p.x+.841*p.y,p.z-.413*p.y);
-      float w=textureLod(weatherNoise,vec2(.144*q.x+skyTime*.003,.041*q.y+.013*sin(.352*skyTime)),1.).g;
-      gap=.373+.381*lightGap(p)+1.21*smoothstep(.263,.781,w);
-      density=(1.-smoothstep(7.,14.,length(p-vec3(-.7,4.244,0.))))*(.487+.96*smoothstep(1.,6.,p.y));
+ // Most samples lie outside the lit volume or in shadow and add nothing.
+ // Settle that first. The patterns of light are by far the larger expense.
+ if(stepSize>0.)for(int i=0;i<AIR_SAMPLES;i++){
+   float density;
+   if(afternoon>.5)density=(1.-smoothstep(6.,13.5,length(p-vec3(-.8,4.17,.45))))*(.796+.55*smoothstep(2.,7.,p.y));
+   else if(morning>.5)density=(1.-smoothstep(8.,14.,distance(p,vec3(-1.13,4.4,1.5))))*(.616+.88*smoothstep(2.,8.,p.y));
+   else if(terrain>.5)density=(1.-smoothstep(7.,14.,length(p-vec3(-.7,4.244,0.))))*(.487+.96*smoothstep(1.,6.,p.y));
+   else density=1.-smoothstep(4.8+twilight*1.85,9.+twilight*3.7,length(p-vec3(-1.926*autumn,3.+1.462*autumn,0.)));
+   float vis=density>0.?texture(occluders,(lightMatrix*vec4(p,1.)).xyz):0.;
+   if(vis>0.){
+     float gap;
+     if(afternoon>.5){
+        vec2 across=vec2(p.x+.901*p.y,p.z-.411*p.y)-vec2(1.418,-1.142);
+        float r=length(across*vec2(1.644,.679));
+        float band=textureLod(weatherNoise,vec2(.133*across.x+.006*sin(.72*skyTime),.047*across.y+.003*skyTime),1.).g;
+        float cone=exp(-.097*r*r);
+        gap=.285+.49*lightGap(p)+(.728+cone*1.147)*smoothstep(.31,.796,band);
+     }else if(morning>.5){
+        vec2 uvSun=vec2(p.x+.83*p.y,p.z-.508*p.y);
+        float bands=textureLod(weatherNoise,vec2(uvSun.x*.127+.013*sin(.22*skyTime),.068*uvSun.y+.003*skyTime),1.).g;
+        gap=.274+1.04*smoothstep(.34,.774,bands);
+     }else if(terrain>.5){
+        vec2 q=vec2(p.x+.841*p.y,p.z-.413*p.y);
+        float w=textureLod(weatherNoise,vec2(.144*q.x+skyTime*.003,.041*q.y+.013*sin(.352*skyTime)),1.).g;
+        gap=.373+.381*lightGap(p)+1.21*smoothstep(.263,.781,w);
+     }else if(autumn>.5){
+        // Long shafts from breaks in a layer of high cloud. Evaluate them
+        // in the plane normal to the key light and march to the first solid.
+        vec2 q=beamPlane(p)-vec2(-.724,.851);
+        float cone=exp(-.111*q.x*q.x-.235*q.y*q.y);
+        vec2 bands=textureLod(weatherNoise,vec2(q.x*.168+.009*sin(skyTime*.53),.23+.017*q.y+skyTime*.003),0.).rg;
+        float slits=smoothstep(.209,.812,.319*bands.r+.681*bands.g);
+        gap=lightGap(p)*.755+cone*(.986+2.686*slits)*(.553+.621*smoothstep(1.,6.,p.y));
+     }else{
+        vec2 lane=vec2(p.x+.88*p.y,p.z-.31*p.y);
+        float clearing=exp(-.16*dot(lane-vec2(-.45,1.1),lane-vec2(-.45,1.1)));
+        gap=lightGap(p)*(.73+2.18*clearing);
+     }
+     float cloud=textureLod(weatherNoise,p.xz*.125+vec2(.01*skyTime,.028*p.y),1.).r;
+     sum+=density*vis*gap*gap*(.33+cloud*.98);
    }
-   if(morning>.5){
-      vec2 uvSun=vec2(p.x+.83*p.y,p.z-.508*p.y);
-      float bands=textureLod(weatherNoise,vec2(uvSun.x*.127+.013*sin(.22*skyTime),.068*uvSun.y+.003*skyTime),1.).g;
-      float shafts=smoothstep(.34,.774,bands);
-      gap=.274+1.04*shafts;
-      density=(1.-smoothstep(8.,14.,distance(p,vec3(-1.13,4.4,1.5))))*(.616+.88*smoothstep(2.,8.,p.y));
-   }
-   if(afternoon>.5){
-      vec2 across=vec2(p.x+.901*p.y,p.z-.411*p.y)-vec2(1.418,-1.142);
-      float r=length(across*vec2(1.644,.679));
-      float band=textureLod(weatherNoise,vec2(.133*across.x+.006*sin(.72*skyTime),.047*across.y+.003*skyTime),1.).g;
-      float cone=exp(-.097*r*r);
-      gap=.285+.49*lightGap(p)+(.728+cone*1.147)*smoothstep(.31,.796,band);
-      density=(1.-smoothstep(6.,13.5,length(p-vec3(-.8,4.17,.45))))*(.796+.55*smoothstep(2.,7.,p.y));
-   }
-   float cloud=textureLod(weatherNoise,p.xz*.125+vec2(.01*skyTime,.028*p.y),1.).r;
-   sum+=density*vis*gap*gap*(.33+cloud*.98);
    p+=ray*stepSize;
  }
  float angle=dot(ray,towardsSun);
