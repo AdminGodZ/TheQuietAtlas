@@ -288,25 +288,23 @@ export function paper() {
     shader.uniforms.fibres = { value: noiseMap }
     shader.uniforms.phase = skyTime
     shader.vertexShader =
-      'varying vec3 sheet;\n' +
+      'varying vec2 sheet;\n' +
       shader.vertexShader.replace(
         '#include <begin_vertex>',
         `
    #include <begin_vertex>
-   sheet=position;`,
+   sheet=uv;`,
       )
     shader.fragmentShader =
-      'varying vec3 sheet;uniform sampler2D fibres;uniform float phase;\n' +
+      'varying vec2 sheet;uniform sampler2D fibres;uniform float phase;\n' +
       shader.fragmentShader.replace(
         '#include <opaque_fragment>',
         `
-   vec2 p=sheet.xy;
-   vec3 grain=texture2D(fibres,p*.75).rgb;
-   float height=p.y>.9?p.y-2.13:p.y;
-   vec2 uv=vec2(p.x*1.48+.045*sin(phase*2.1),height);
-   float cell=exp(-dot(uv,uv)*3.45);
+   vec3 grain=texture2D(fibres,sheet*.75).rgb;
+   vec2 offset=vec2(sheet.x*2.12+.045*sin(phase*2.1),sheet.y-.61);
+   float cell=exp(-dot(offset,offset)*2.41);
    float light=.76+.06*sin(phase*4.)+.115*sin(phase*1.3)+.16*grain.r-.3*exp(-pow(abs(mod(phase,12.)-7.)*3.6,2.));
-   outgoingLight=mix(vec3(.65,.134,.018),vec3(3.7,1.12,.17),cell)*light*(.71+grain.b*.38+grain.g*.19);
+   outgoingLight=diffuseColor.rgb*mix(vec3(.74,.188,.034),vec3(3.9,1.82,.5),cell)*light*(.71+grain.b*.38+grain.g*.19);
    #include <opaque_fragment>`,
       )
   }

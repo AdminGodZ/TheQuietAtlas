@@ -314,11 +314,17 @@ summary {
     bottom: max(20px, env(safe-area-inset-bottom));
   }
 }
-@media (max-height: 520px) and (orientation: landscape) {
+@media (max-height: 650px) and (orientation: landscape), (max-height: 520px) {
   .title .tools.right {
-    right: 6%;
-    bottom: 8%;
+    top: max(7%, env(safe-area-inset-top));
+    right: max(6%, env(safe-area-inset-right));
+    bottom: auto;
     transform: none;
+  }
+}
+@media (max-height: 520px) and (orientation: portrait) {
+  .title .tools.right {
+    flex-direction: column;
   }
 }
 .still *,

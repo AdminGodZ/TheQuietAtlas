@@ -90,17 +90,23 @@ export function controls(
       h = canvas.clientHeight || 1
     camera.clearViewOffset()
     camera.aspect = w / h
-    const mobile = w / h <= 0.8
+    const portrait = w <= h
     const menu = mode === 'title'
     const span = menu
-      ? Math.max(13.95, (mobile ? 16.1 : 24.15) / camera.aspect)
+      ? portrait
+        ? Math.max(32, 16.6 / camera.aspect)
+        : Math.max(15.4, 25.2 / camera.aspect)
       : mode === 'atlas'
         ? Math.max(13.4, 17.8 / camera.aspect)
         : Math.max(12.2, 17.5 / camera.aspect)
     const framed = framing
       ? Math.max(framing.height, framing.width / camera.aspect) * (mode === 'atlas' ? 1.17 : 1)
       : span
-    if (menu) camera.setViewOffset(w, h, mobile ? 0 : -0.197 * w, mobile ? 0.259 * h : 0, w, h)
+    if (menu) {
+      // Centre the model in the space above or beside the menu, including
+      // its reflections and the boat, which sits to the right of the pier.
+      camera.setViewOffset(w, h, portrait ? 0 : -0.186 * w, portrait ? 0.261 * h : 0.014 * h, w, h)
+    }
     // Keep portrait cameras inside the distant treeline, including at maximum zoom out.
     camera.fov = Math.max(
       25,
@@ -133,9 +139,9 @@ export function controls(
       target.y = 2.13
     }
     if (mode === 'title') {
-      yaw = -0.53
-      pitch = 0.423
-      target.set(0, 3.42, 0)
+      yaw = -0.445
+      pitch = 0.306
+      target.set(0, 4.32, 0)
     }
     if (framing) {
       target.set(...framing.target)

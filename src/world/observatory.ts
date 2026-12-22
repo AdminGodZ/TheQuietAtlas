@@ -1,8 +1,10 @@
 import { kingfisher } from './kingfisher'
-import { paper } from './materials'
+import { celestialGlobe } from './globe'
 import * as T from 'three'
+import { paper } from './materials'
 import {
   action,
+  panel,
   brass,
   cos,
   Craft,
@@ -17,16 +19,242 @@ import {
   type Point,
 } from './craft'
 import { boat, lamp } from './boats'
-import { garden, maple } from './garden'
+import { flower, garden, maple } from './garden'
+
+const flat: Point = [PI / 2, 0, 0]
+const y = (height: number): Point => [0, height, 0]
+const gold = 0xe9ab57
+const enamel = 0x146375
+const walnut = 0x532c23
+
+// A row of round-headed lights with brass fanlights. Build the reveal, bars
+// and capitals together so the whole gallery only needs one draw per finish.
+function gallery(
+  h: Craft,
+  radius: number,
+  bottom: number,
+  height: number,
+  bays: number,
+  entrance = false,
+) {
+  const width = radius * Math.tan(PI / bays)
+  const arch = width * 0.72
+  const spring = bottom + height - arch - 0.19
+  const sill = bottom + 0.23
+  const stone = 0xc78850
+  const contour = new T.Shape()
+  contour.moveTo(-arch, 0)
+  contour.lineTo(arch, 0)
+  contour.absarc(0, spring - sill, arch, 0, PI, false)
+  contour.closePath()
+  const pane = new T.ShapeGeometry(contour)
+  const windows = paper()
+  const petals = flower()
+  const foliage = new T.IcosahedronGeometry(1)
+  const rand = sequence(6131)
+  h.rod(y(bottom), y(bottom + height), radius, walnut, mat.wood, radius, 64)
+  for (let i = 0; i < bays; i++) {
+    const t = (tau * i) / bays
+    const pos = (x: number, level: number, depth = 0): Point => [
+      (radius + depth) * sin(t) + x * cos(t),
+      level,
+      (radius + depth) * cos(t) - x * sin(t),
+    ]
+    const rot: Point = [0, t, 0]
+    h.rod(pos(width, bottom), pos(width, bottom + height), 0.079, stone, mat.paint, 0.063, 8)
+    for (const level of [sill - 0.07, spring, bottom + height - 0.1])
+      h.box(pos(width, level), [0.213, 0.084, 0.244], brass, mat.gold, rot)
+    if (i === 0 && entrance) continue
+    h.part(pane, pos(0, sill, 0.074), [1, 1, 1], i % 3 === 0 ? 0xffbd99 : 0xffedcd, windows, rot)
+    h.ring(pos(0, spring, 0.095), arch, 0.05, gold, mat.gold, rot, PI)
+    for (const s of [-1, 1]) {
+      h.box(
+        pos(s * arch, (spring + sill) / 2, 0.095),
+        [0.082, spring - sill, 0.135],
+        gold,
+        mat.gold,
+        rot,
+      )
+      h.box(
+        pos(s * arch * 0.4, (spring + sill) / 2, 0.1),
+        [0.031, spring - sill, 0.041],
+        walnut,
+        mat.wood,
+        rot,
+      )
+    }
+    for (let k = 0; k < 4; k++)
+      h.box(
+        pos(0, spring - (k * (spring - sill)) / 4, 0.107),
+        [2 * arch, 0.039, 0.04],
+        walnut,
+        mat.wood,
+        rot,
+      )
+    for (let k = 1; k < 6; k++) {
+      const a = (k * PI) / 6
+      h.rod(pos(0, spring, 0.1), pos(arch * cos(a), spring + arch * sin(a), 0.1), 0.015, walnut)
+    }
+    h.box(pos(0, sill, 0.07), [width * 1.81, 0.104, 0.308], enamel, mat.gold, rot)
+    if (height > 2 && i % 3 !== 1) {
+      h.box(pos(0, sill + 0.041, 0.202), [width * 1.63, 0.176, 0.174], walnut, mat.wood, rot)
+      h.box(pos(0, sill + 0.111, 0.2), [width * 1.71, 0.037, 0.215], gold, mat.gold, rot)
+      for (let k = 0; k < 31; k++) {
+        const x = width * 1.62 * (rand() - 0.5),
+          level = sill + 0.141 + 0.088 * rand()
+        h.part(
+          foliage,
+          pos(x, level, 0.27),
+          [0.071, 0.059, 0.082],
+          k % 2 ? 0x529864 : 0x24512e,
+          mat.leaf,
+        )
+        h.part(
+          petals,
+          pos(x, level + 0.073, 0.283 + rand() * 0.055),
+          [0.058, 0.06, 0.058],
+          k % 3 === 0 ? 0xffdfad : 0xff5066,
+          mat.blossom,
+          [rand() * 0.98 + 0.69, t, rand()],
+        )
+      }
+    }
+    if (i % 2 === 1) radiance(h.root, pos(0, (spring + sill) / 2, 0.2), width * 3.4, 0xff8717, 0.66)
+  }
+}
+
+// Overlapping, staggered courses of glazed tiles follow the curve of the roof.
+function cupola(h: Craft, eaves: number, radius: number, rise: number) {
+  const random = sequence(521)
+  const tile = panel(
+    [
+      -0.5, 0, -0.5, 0.5, 0, -0.5, 0.52, 0, 0.24, 0.32, 0.02, 0.456, 0, 0.052, 0.54, -0.32, 0.02,
+      0.456, -0.52, 0, 0.24, 0, 0.08, 0,
+    ],
+    [7, 1, 0, 7, 2, 1, 7, 3, 2, 7, 4, 3, 7, 5, 4, 7, 6, 5, 7, 0, 6],
+  )
+  const bands = 8
+  const profile = (u: number) => {
+    const a = 0.13 + 1.18 * u
+    return { r: radius * cos(a), level: eaves + rise * (sin(a) - 0.129) }
+  }
+  h.rod(y(eaves - 0.196), y(eaves), radius * 0.91, walnut, mat.wood, radius, 52)
+  h.ring(y(eaves - 0.152), radius * 0.946, 0.044, brass, mat.gold, flat)
+  h.ring(y(eaves), radius, 0.061, gold, mat.gold, flat)
+  for (let k = 0; k < bands; k++) {
+    const lower = profile(k / bands),
+      upper = profile((k + 1) / bands)
+    h.rod(y(lower.level), y(upper.level), lower.r, enamel, mat.gold, upper.r, 56)
+    const length = Math.hypot(lower.r - upper.r, upper.level - lower.level)
+    const tilt = Math.atan2(upper.level - lower.level, lower.r - upper.r)
+    const count = Math.round((48 * lower.r) / radius)
+    for (let i = 0; i < count; i++) {
+      const a = (tau * (i + 0.5 * (k % 2))) / count
+      const r = (lower.r + upper.r) / 2 + 0.016
+      const color = new T.Color(enamel).lerp(new T.Color(0x42b6b6), random() * 0.59)
+      h.part(
+        tile,
+        [r * sin(a), (upper.level + lower.level) / 2 + 0.027, r * cos(a)],
+        [(tau * lower.r) / count, 0.56, length * 1.22],
+        color,
+        mat.gold,
+        new T.Quaternion().setFromEuler(new T.Euler(tilt, a, 0, 'YXZ')),
+      )
+    }
+  }
+  for (let i = 0; i < 12; i++) {
+    const t = (tau * (i + 0.5)) / 12
+    h.line(
+      Array.from({ length: 9 }, (_, j) => {
+        const { r, level } = profile(j / 8)
+        return [(r + 0.065) * sin(t), level + 0.074, (r + 0.065) * cos(t)]
+      }),
+      0.036,
+      gold,
+      mat.gold,
+    )
+    h.ball([radius * sin(t), eaves + 0.08, radius * cos(t)], [0.096, 0.15, 0.096], gold, mat.gold)
+  }
+}
+
+function portal(h: Craft) {
+  const face = 2.68
+  h.box([0, 2.23, 2.372], [1.471, 2.39, 0.57], walnut, mat.wood)
+  for (const s of [-1, 1]) {
+    h.box([s * 0.309, 1.989, face], [0.59, 1.794, 0.115], 0x174253, mat.gold)
+    h.rod([s * 0.696, 1.05, face], [s * 0.696, 3.37, face], 0.108, brass, mat.gold, 0.094, 10)
+    for (const level of [1.182, 2.791, 3.302])
+      h.box([s * 0.692, level, face], [0.268, 0.104, 0.27], gold, mat.gold)
+    for (const x of [0.062, 0.551])
+      h.box([x * s, 2.03, face + 0.067], [0.033, 1.61, 0.042], gold, mat.gold)
+    for (const level of [1.243, 1.81, 2.738])
+      h.box([s * 0.309, level, face + 0.067], [0.525, 0.034, 0.045], gold, mat.gold)
+    h.ball([0.142 * s, 1.94, face + 0.104], [0.05, 0.052, 0.058], gold, mat.gold)
+    h.rod([0, 3.847, face + 0.09], [s * 0.97, 3.188, face + 0.09], 0.073, gold)
+    h.box([s * 0.464, 3.521, 2.41], [1.245, 0.122, 0.866], enamel, mat.gold, [0, 0, -s * 0.602])
+  }
+  // A clock at the apex of the gable, above the paired doors.
+  h.rod([0, 3.137, 2.529], [0, 3.137, 2.81], 0.483, walnut, mat.wood, 0.464, 32)
+  h.rod([0, 3.137, 2.809], [0, 3.137, 2.827], 0.398, 0xffcf69, mat.glow, 0.398, 32)
+  h.ring([0, 3.137, 2.83], 0.424, 0.043, gold)
+  for (let i = 0; i < 12; i++) {
+    const t = (i * tau) / 12
+    h.rod(
+      [0.308 * sin(t), 3.137 + 0.308 * cos(t), 2.846],
+      [0.37 * sin(t), 3.137 + 0.37 * cos(t), 2.846],
+      0.021,
+      iron,
+    )
+  }
+  h.rod([0, 3.137, 2.85], [0.195, 3.345, 2.85], 0.022, iron)
+  h.rod([0, 3.137, 2.85], [-0.18, 3.198, 2.85], 0.025, iron)
+  h.ring([0, 2.32, 2.78], 0.206, 0.028, gold)
+  for (let i = 0; i < 4; i++) {
+    const a = (i * PI) / 2
+    h.rod(
+      [0, 2.32, 2.79],
+      [0.246 * sin(a), 2.32 + 0.246 * cos(a), 2.79],
+      0.079,
+      0xffd572,
+      mat.glow,
+      0.001,
+      6,
+    )
+  }
+}
+
+function tower(parent: T.Group) {
+  const h = new Craft(parent, 'West tower', [-3.56, 0, -0.95])
+  h.rod(y(0.2), y(1.18), 1.258, 0x625655, mat.stone, 1.132, 18)
+  gallery(h, 1.02, 1.13, 2.14, 9)
+  h.rod(y(3.21), y(3.48), 1.13, enamel, mat.gold, 1.39, 36)
+  for (const level of [3.48, 3.62, 4.02]) h.ring(y(level), 1.34, 0.037, gold, mat.gold, flat)
+  for (let i = 0; i < 24; i++) {
+    const a = (i * tau) / 24
+    h.rod([sin(a) * 1.34, 3.48, cos(a) * 1.34], [sin(a) * 1.34, 4.03, cos(a) * 1.34], 0.029, brass)
+  }
+  h.rod(y(3.46), y(4.58), 0.29, brass, mat.gold, 0.122)
+  h.ball(y(4.58), [0.269, 0.269, 0.269], brass, mat.gold)
+  const scope = new Craft(h.root, 'Telescope', [0, 4.59, 0])
+  scope.root.rotation.set(-0.51, -1.91, 0, 'YXZ')
+  const axis = (z: number): Point => [0, 0, z]
+  scope.rod(axis(-0.924), axis(1.75), 0.157, 0x184054, mat.gold, 0.37, 24)
+  for (const z of [-0.942, -0.669, 0.04, 0.607, 1.368, 1.729]) {
+    const r = 0.27 + 0.081 * z
+    scope.rod(axis(z - 0.072), axis(z + 0.076), r, gold, mat.gold, r, 24)
+    scope.ring(axis(z + 0.074), r, 0.025, brass)
+  }
+  scope.rod(axis(1.804), axis(1.823), 0.349, 0x16213b, mat.gold, 0.346, 24)
+  scope.rod(axis(-1.21), axis(-0.96), 0.108, brass)
+  h.build()
+  return action(scope.build(), 'telescope', 'Tilt the telescope')
+}
 
 // A circular reading room with a verdigris dome, surrounded by a stone terrace.
 export function observatory(parent: T.Group) {
   const h = new Craft(parent, 'Tide observatory', [-0.58, 0, -0.2])
   const random = sequence(845)
-  const green = 0x387678,
-    earth = 0x47322b
-  const y = (height: number): Point => [0, height, 0]
-  const axis: Point = [PI / 2, 0, 0]
+  const earth = 0x47322b
   h.rod(y(-0.27), y(1.04), 3.32, 0x515249, mat.stone, 2.93, 36)
   for (let k = 0; k < 3; k++) {
     const n = 36 + k * 3
@@ -43,124 +271,16 @@ export function observatory(parent: T.Group) {
       )
     }
   }
-  const ring = (height: number, r: number, thickness: number, color: number) =>
-    h.ring(y(height), r, thickness, color, mat.gold, axis)
-  h.rod(y(1.04), y(3.48), 2.39, earth, mat.wood, 2.39, 18)
-  for (const height of [1.15, 1.32, 3.14, 3.42]) ring(height, 2.42, 0.062, brass)
-  const windows = paper()
-  for (let i = 0; i < 18; i++) {
-    const t = (i * tau) / 18
-    const side = new Craft(h.root, 'Arched window', [sin(t) * 2.38, 0, cos(t) * 2.38])
-    side.root.rotation.y = t
-    side.box([0.42, 2.23, 0.036], [0.122, 2.34, 0.15], oak)
-    for (const level of [1.6, 2.99])
-      side.box([0.42, level, 0.048], [0.16, 0.076, 0.178], brass, mat.gold)
-    if (i === 0) {
-      side.box([0, 2.06, 0.067], [0.704, 1.86, 0.1], 0x532319)
-      side.ball([0.2, 2.06, 0.166], [0.058, 0.06, 0.06], brass, mat.gold)
-      side.ring([0, 2.46, 0.143], 0.154, 0.024, brass)
-      side.rod([0, 2.46, 0.123], [0, 2.46, 0.138], 0.149, 0xffd787, windows)
-      side.box([0, 3.019, 0.301], [1.24, 0.098, 0.91], green, mat.gold, [0.24, 0, 0])
-    } else {
-      side.box([0, 2.17, 0.068], [0.546, 1.11, 0.064], 0xffad47, windows)
-      side.rod([0, 2.705, 0.09], [0, 2.705, 0.104], 0.268, 0xffb458, windows, 0.268, 24)
-      side.ring([0, 2.705, 0.103], 0.29, 0.038, brass, mat.gold, [0, 0, 0], PI)
-      for (const s of [-1, 1]) {
-        side.box([s * 0.291, 2.159, 0.106], [0.064, 1.149, 0.074], brass, mat.gold)
-        side.box([s * 0.084, 2.283, 0.131], [0.025, 1.32, 0.042], earth)
-      }
-      for (const l of [1.77, 2.1, 2.45, 2.71]) side.box([0, l, 0.135], [0.57, 0.034, 0.035], earth)
-      side.box([0, 1.56, 0.119], [0.744, 0.125, 0.199], green, mat.gold)
-      if (i % 2 === 1) radiance(side.root, [0, 2.26, 0.26], 2.12, 0xff9220, 0.71)
-    }
-    side.build()
-  }
-  h.rod(y(3.45), y(3.59), 2.82, green, mat.gold, 2.68, 48)
-  ring(3.45, 2.79, 0.048, brass)
-  h.part(new T.SphereGeometry(1, 68, 32), y(3.56), [2.65, 1.13, 2.65], green, mat.copper)
-  for (let j = 0; j < 34; j++) {
-    const t = (tau * j) / 34
-    h.line(
-      Array.from({ length: 9 }, (_, i) => {
-        const r = cos(i * 0.163) * 2.66
-        return [r * sin(t), 3.56 + sin(i * 0.163) * 1.14, r * cos(t)]
-      }),
-      0.023,
-      0xb78042,
-      mat.gold,
-    )
-  }
-  for (const r of [1.6, 2.38]) ring(3.58 + 1.13 * Math.sqrt(1 - (r / 2.65) ** 2), r, 0.028, brass)
-  h.rod(y(4.35), y(4.68), 1.38, iron, mat.gold, 1.28, 48)
-  ring(4.43, 1.39, 0.041, brass)
-  ring(4.66, 1.31, 0.057, brass)
-  ring(4.695, 1.24, 0.024, brass)
-  h.rod(y(4.688), y(4.72), 1.22, 0x2d463a, mat.copper, 1.22, 64)
-  h.rod(y(4.71), y(4.81), 0.32, brass, mat.gold, 0.18, 32)
-  for (let i = 0; i < 64; i++) {
-    const t = (tau * i) / 64,
-      ri = i % 8 === 0 ? 0.365 : i % 2 === 0 ? 0.94 : 1.05
-    h.rod([sin(t) * ri, 4.728, cos(t) * ri], [sin(t) * 1.176, 4.728, cos(t) * 1.176], 0.013, 0xbf9957)
-  }
-  for (const s of [-1, 1]) {
-    for (let k = 0; k < 5; k++) {
-      const x = s * 1.011,
-        z = 4.2 - k * 0.298,
-        b = 0.424 + k * 0.13
-      h.rod([x, b, z], [x, b + 0.43, z], 0.031, brass)
-      h.ball([x, b + 0.426, z], [0.057, 0.063, 0.057], brass, mat.gold)
-    }
-    h.rod([s * 1.01, 0.844, 4.24], [s * 1.01, 1.39, 2.97], 0.029, oak, mat.wood)
-    h.box([s * 0.345, 2.08, 2.58], [0.087, 1.82, 0.129], 0x633b28)
-    for (let i = 0; i < 8; i++) {
-      const a = (i * PI) / 4
-      h.ball(
-        [s * 0.307 + 0.016 * cos(a), 1.229 + i * 0.212, 2.651],
-        [0.022, 0.022, 0.02],
-        brass,
-        mat.gold,
-      )
-    }
-  }
-  const center: Point = [0, 6.31, 0]
-  const gyre = new Craft(h.root, 'Star atlas', center)
-  for (let i = 0; i < 3; i++) {
-    const hoop = new Craft(gyre.root, 'Armillary ring')
-    hoop.root.rotation.set(i * 0.84, -0.63 + i * 0.79, i * 0.3)
-    const r = 1.23 + 0.173 * i
-    hoop.ring([0, 0, 0], r, 0.053, brass)
-    hoop.ring([0, 0, 0.027], r + 0.09, 0.017, 0xffd185)
-    for (let k = 0; k < 60; k++) {
-      const a = (tau * k) / 60,
-        size = k % 5 === 0 ? 0.142 : 0.067
-      hoop.rod(
-        [r * cos(a), r * sin(a), 0],
-        [(r + size) * cos(a), (r + size) * sin(a), 0],
-        0.014,
-        0xe2ad50,
-      )
-    }
-    hoop.build()
-  }
-  gyre.ring([0, 0, 0], 1.675, 0.031, brass, mat.gold, [PI / 2, 0, 0])
-  gyre.rod([0, -1.81, 0], [0, 1.854, 0], 0.034, brass)
-  gyre.ball([0, 1.83, 0], [0.085, 0.104, 0.085], 0xffcb73, mat.gold)
-  gyre.ball([0, 0, 0], [0.285, 0.285, 0.285], 0xffdc77, mat.glow)
-  for (let i = 0; i < 26; i++) {
-    const a = (tau * i) / 26,
-      r = i % 2 === 0 ? 0.57 : 0.421
-    gyre.rod(
-      [0.276 * cos(a), 0.276 * sin(a), 0],
-      [r * cos(a), r * sin(a), 0],
-      0.03,
-      0xffb13e,
-      mat.glow,
-      0.004,
-    )
-  }
-  radiance(gyre.root, [0, 0, 0.36], 4.49, 0xff9316, 1.17)
-  const rings = action(gyre.build(), 'atlas', 'Spin the brass rings')
-  // Split staircase, low timber landing and path lights.
+  gallery(h, 2.27, 1.06, 2.37, 14, true)
+  for (const height of [1.12, 1.26, 3.282]) h.ring(y(height), 2.374, 0.068, brass, mat.gold, flat)
+  cupola(h, 3.54, 2.798, 1.48)
+  portal(h)
+  gallery(h, 1.05, 4.56, 0.831, 10)
+  h.rod(y(5.26), y(5.421), 1.191, enamel, mat.gold, 1.298, 48)
+  for (const height of [5.304, 5.416]) h.ring(y(height), 1.279, 0.04, gold, mat.gold, flat)
+  const spin = celestialGlobe(h.root)
+  const scope = tower(parent)
+  // Low timber landing and path lights.
   for (let j = 0; j < 6; j++) {
     h.box(
       [0, 0.4 + j * 0.125, 4.27 - j * 0.28],
@@ -172,9 +292,28 @@ export function observatory(parent: T.Group) {
     )
   }
   for (let i = 0; i < 18; i++) {
-    h.box([(i - 8.5) * 0.214, 0.269, 4.73], [1.12, 0.146, 0.203], oak, mat.wood, [0, PI / 2, 0], true)
+    h.box(
+      [(i - 8.5) * 0.214, 0.269, 4.73],
+      [1.12, 0.146, 0.203],
+      oak,
+      mat.wood,
+      [0, PI / 2, 0],
+      true,
+    )
   }
   for (const s of [-1, 1]) {
+    h.line(
+      [
+        [s * 1.67, 0.677, 4.88],
+        [s * 1.38, 0.56, 4.49],
+        [s * 1.12, 1.02, 3.959],
+        [s * 1.12, 1.032, 3.48],
+        [s * 1.12, 1.35, 3.038],
+      ],
+      0.029,
+      0xb6905c,
+      mat.wood,
+    )
     for (const k of [0, 3, 6]) {
       const l = lamp(h.root, 0, 0)
       l.root.position.set(
@@ -182,7 +321,7 @@ export function observatory(parent: T.Group) {
         k === 0 ? 0.352 : 0.45 + (k - 1) * 0.118,
         4.88 - 0.307 * k,
       )
-      l.root.scale.setScalar(0.78)
+      l.root.scale.setScalar(0.674)
       l.pane.emissive.set(0xff9821)
       l.pane.emissiveIntensity = 1.82
       l.aura.material.opacity = 0.92
@@ -210,16 +349,16 @@ export function observatory(parent: T.Group) {
   h.build()
   garden(parent, true).scale.x = -1
   const blossom = maple(parent, true)
-  blossom.scale.set(-0.853, 1.19, 0.864)
-  blossom.position.set(1.03, 0, -1.33)
+  blossom.scale.set(-0.762, 1.127, 0.84)
+  blossom.position.set(1.71, 0, -1.2)
   const skiff = boat(parent)
-  const focus = new T.PointLight(0xff9b35, 9, 7)
-  focus.position.set(-0.58, 5.89, 0.13)
+  const focus = new T.PointLight(0xffab57, 8, 6)
+  focus.position.set(-1.85, 6.91, 2.11)
   parent.add(focus)
   const steps = new T.PointLight(0xff9437, 3.2, 4.3)
   steps.position.set(-0.58, 1.88, 3.29)
   parent.add(steps)
-  return { rings, skiff, blossom, ...flume(parent) }
+  return { spin, scope, skiff, blossom, ...flume(parent) }
 }
 
 // A small flume along the left bank. Each thread follows a ballistic path into the lake.
@@ -227,7 +366,8 @@ function flume(parent: T.Group) {
   const source = new Craft(parent, 'Spring', [-0.58, 0, -0.2])
   source.root.rotation.y = -0.923
   source.box([0, 1.05, 3.347], [0.82, 0.19, 1.69], 0x575848, mat.stone)
-  for (const s of [-1, 1]) source.box([s * 0.39, 1.13, 3.35], [0.1, 0.28, 1.77], 0x776955, mat.stone)
+  for (const s of [-1, 1])
+    source.box([s * 0.39, 1.13, 3.35], [0.1, 0.28, 1.77], 0x776955, mat.stone)
   source.box([0, 1.153, 3.381], [0.7, 0.03, 1.62], 0x415c5b, mat.slate)
   source.build()
   const bird = kingfisher(source.root)
@@ -244,7 +384,12 @@ function flume(parent: T.Group) {
   )
   const drops = Array.from({ length: ribbons.count }, (_, i) => {
     ribbons.setColorAt(i, new T.Color(i % 3 ? 0x94b9c7 : 0xd2f4fc))
-    return { u: seed(), x: (seed() - 0.5) * 0.67, speed: 1.55 + seed() * 0.5, k: 0.013 + seed() * 0.021 }
+    return {
+      u: seed(),
+      x: (seed() - 0.5) * 0.67,
+      speed: 1.55 + seed() * 0.5,
+      k: 0.013 + seed() * 0.021,
+    }
   })
   ribbons.frustumCulled = false
   ribbons.raycast = () => {}

@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { lastLevel, resumeState } from '../game/progress'
 import { panel, showBadges } from '../game/session'
 import { observatory } from '../game/atlas'
+import AtlasCrest from '../components/AtlasCrest.vue'
 import CompassFrame from '../components/CompassFrame.vue'
 import Icon from '../components/Icon.vue'
 import Plate from '../components/Plate.vue'
@@ -18,103 +19,121 @@ const select = { name: 'atlas' }
     <div class="shade"></div>
     <CompassFrame />
     <div class="mast">
-      <svg class="crest" aria-hidden="true" viewBox="0 0 180 100"><use href="#crest" /></svg>
-      <h1 aria-label="The Quiet Atlas">
-        <span class="pre">The</span><span class="word">Quiet</span>
-        <span class="word atlas">Atlas</span>
-      </h1>
-      <nav aria-label="Main">
-        <Plate
-          v-if="resume"
-          id="continue"
-          :to="{ name: 'play', params: { id: lastLevel.id } }"
-          icon="right"
-          >Continue</Plate
-        >
-        <Plate v-else id="begin" :to="select" icon="book">Select level</Plate>
-        <RouterLink v-if="resume" id="begin" :to="select" class="navitem choose"
-          ><Icon name="book" />Select level</RouterLink
-        >
-        <div class="options">
-          <button class="navitem" id="badges" @click="showBadges(lastLevel.id)">
-            <Icon name="badge" />Badges
-          </button>
-          <svg viewBox="0 0 20 20" class="spark" aria-hidden="true"><use href="#star" /></svg>
-          <button class="navitem" id="settings" @click="panel = 'settings'">
-            <Icon name="dial" />Settings
-          </button>
-          <svg viewBox="0 0 20 20" class="spark" aria-hidden="true"><use href="#star" /></svg>
-          <button class="navitem" id="credits" @click="panel = 'credits'">
-            <Icon name="edit" />Credits
-          </button>
-        </div>
-      </nav>
+      <div>
+        <AtlasCrest class="crest" />
+        <h1 aria-label="The Quiet Atlas">
+          <span class="pre">The</span><span class="word">Quiet</span
+          ><span class="word atlas">Atlas</span>
+        </h1>
+        <nav aria-label="Main">
+          <Plate
+            gilt
+            v-if="resume"
+            id="continue"
+            :to="{ name: 'play', params: { id: lastLevel.id } }"
+            icon="right"
+            >Continue</Plate
+          >
+          <Plate gilt v-else id="begin" :to="select" icon="book">Open atlas</Plate>
+          <RouterLink v-if="resume" id="begin" :to="select" class="navitem choose"
+            ><Icon name="book" />Open atlas</RouterLink
+          >
+          <div class="options">
+            <button class="navitem" id="badges" @click="showBadges(lastLevel.id)">
+              <Icon name="badge" />Badges
+            </button>
+            <svg viewBox="0 0 20 20" class="spark" aria-hidden="true"><use href="#star" /></svg>
+            <button class="navitem" id="settings" @click="panel = 'settings'">
+              <Icon name="dial" />Settings
+            </button>
+            <svg viewBox="0 0 20 20" class="spark" aria-hidden="true"><use href="#star" /></svg>
+            <button class="navitem" id="credits" @click="panel = 'credits'">
+              <Icon name="edit" />Credits
+            </button>
+          </div>
+        </nav>
+      </div>
     </div>
   </section>
 </template>
 
 <style scoped>
-.shade {
+#home {
+  --midpoint: 23.5%;
+  --unit: min(1vw, 1.82dvh);
+  background: radial-gradient(ellipse at 69% 36%, #284567, #071425 70%);
+}
+.shade,
+.mast {
   position: absolute;
   inset: 0;
   pointer-events: none;
+}
+.shade {
   background:
-    linear-gradient(92deg, #041922f5, #071f29d4 23%, #031a255e 42%, transparent 60%),
-    linear-gradient(0deg, #02121b93, transparent 22%);
+    linear-gradient(91deg, #050f22f5, #07182ef0 19%, #091931cf 31%, #09183139 47%, transparent 59%),
+    linear-gradient(0deg, #04102583, transparent 18%);
 }
 .mast {
-  position: absolute;
-  left: 22.6%;
-  top: 48.8%;
-  transform: translate(-50%, -50%);
-  width: 39em;
-  font-size: min(1vw, 1.77dvh);
+  width: calc(var(--midpoint) * 2);
+  display: grid;
+  place-items: center;
   text-align: center;
-  pointer-events: none;
-  animation: enter 1s ease-out;
+  font-size: var(--unit);
+  animation: enter 0.8s ease-out;
 }
 .crest {
-  width: 12em;
-  margin: 0 auto 0.6em;
-  color: var(--brass);
-  filter: drop-shadow(0 1px 9px #ffbb4559);
+  width: 14.7em;
+  margin: 0 auto 1.42em;
+  color: #edc17b;
+  filter: drop-shadow(0 1px 8px #ffbd3c4a);
 }
 h1 {
   font-size: 1em;
-  line-height: 1;
-  filter: drop-shadow(0 4px 15px #020f16bf);
+  line-height: 1.045;
+  filter: drop-shadow(0 4px 12px #020919be);
 }
 .pre {
   font-size: max(13px, 1.48em);
-  margin: 0 0 0.72em;
+  margin-bottom: 0.76em;
+  color: #ffcf82;
+  letter-spacing: 0.39em;
+  padding-left: 0.39em;
+}
+.pre::before,
+.pre::after {
+  width: min(5.1em, 9vw);
 }
 .word {
-  font-size: 7.55em;
+  /* Leave room below the baseline for Cinzel’s Q. */
+  padding-bottom: 0.07em;
+  margin-bottom: -0.07em;
+  font-size: 7.75em;
   display: block;
-  letter-spacing: 0.089em;
-  padding-left: 0.089em;
-  color: var(--pale);
   text-transform: uppercase;
-  background: linear-gradient(166deg, #f3e2ae 20%, #fff7da 45%, #d1ac72 85%);
+  color: var(--pale);
+  letter-spacing: 0.102em;
+  padding-left: 0.102em;
+  background: linear-gradient(172deg, #ffe6ad 14%, #fff6d6 43%, #f2ca87 78%, #aa7747);
   background-clip: text;
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
 }
 .word.atlas {
-  letter-spacing: 0.063em;
-  padding-left: 0.063em;
+  letter-spacing: 0.075em;
+  padding-left: 0.075em;
 }
 nav {
-  margin-top: 3.15em;
-  font-size: clamp(16px, 1.51em, 29px);
+  margin-top: 2em;
+  font-size: clamp(14px, 1.48em, 29px);
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 0.84em;
 }
 .resume nav {
-  margin-top: 2.25em;
-  gap: 0.48em;
+  margin-top: 1.48em;
+  gap: 0.42em;
 }
 nav a,
 nav button {
@@ -122,108 +141,116 @@ nav button {
 }
 .options {
   display: flex;
-  gap: 0.82em;
+  gap: 0.92em;
   align-items: center;
   justify-content: center;
 }
 .navitem {
-  font-size: 0.87em;
-  color: #f4e4c2;
-  letter-spacing: 0.025em;
+  font-size: 0.91em;
+  color: #fff0d1;
   display: flex;
   align-items: center;
-  gap: 0.48em;
+  gap: 0.49em;
   min-height: 44px;
-  padding: 0.25em;
+  padding: 0.22em;
   transition:
     color 0.2s,
     text-shadow 0.2s;
 }
 .navitem:hover {
-  color: #fff4cf;
-  text-shadow: 0 0 12px #f0c06eb0;
+  color: #fff8e8;
+  text-shadow: 0 0 9px #ffd178b0;
 }
 .navitem .icon {
   color: var(--brass);
-  width: 1.03em;
-  height: 1.03em;
+  width: 1.12em;
+  height: 1.12em;
 }
 .choose {
   font-size: 1em;
 }
 .spark {
-  width: 0.42em;
-  height: 0.42em;
+  width: 0.39em;
+  height: 0.39em;
   color: var(--brass);
 }
 @media (min-aspect-ratio: 2/1) {
-  .mast {
-    left: 25%;
+  #home {
+    --midpoint: 26%;
   }
 }
-@media (max-aspect-ratio: 5/4) {
-  .mast {
-    font-size: 1.07vw;
+@media (max-width: 900px), (max-height: 560px) {
+  .options {
+    gap: 0.5em;
+  }
+  .options .navitem {
+    gap: 0.33em;
+    padding-inline: 0.095em;
+    font-size: clamp(13px, 1.88vw, 16px);
   }
 }
-@media (max-aspect-ratio: 4/5) {
+@media (orientation: portrait) {
+  #home {
+    --midpoint: 50%;
+    --unit: min(1.84vw, 1dvh);
+  }
   .shade {
-    background: linear-gradient(transparent 30%, #08222c6b 41%, #051c26ed 58%, #04141e);
+    background: linear-gradient(transparent 34%, #08163082 46%, #07172ff0 60%, #051020);
   }
   .mast {
-    font-size: min(1.81vw, 1.03dvh);
-    top: auto;
-    bottom: max(11dvh, 75px);
-    width: 97vw;
-    left: 50%;
-    transform: translateX(-50%);
+    top: 46%;
+    bottom: max(68px, 8dvh);
   }
   .crest {
-    width: 10em;
+    width: 13em;
   }
   .word {
     display: inline;
-    font-size: 7.05em;
-    letter-spacing: 0.045em;
+    font-size: 6.66em;
+  }
+  .word,
+  .word.atlas {
+    letter-spacing: 0.042em;
+    padding-left: 0;
   }
   .word.atlas {
-    letter-spacing: 0.045em;
-    margin-left: 0.2em;
+    margin-left: 0.38em;
   }
   nav {
-    font-size: clamp(15px, 2.17em, 23px);
-    margin-top: 2.1em;
+    font-size: clamp(15px, 2.22em, 24px);
+    margin-top: 1.42em;
     gap: 0.5em;
   }
-  .resume nav {
-    margin-top: 1.4em;
-    gap: 0;
+  .options .navitem {
+    font-size: clamp(14px, 3.85vw, 20px);
   }
-  .resume .crest {
-    display: none;
+  .resume nav {
+    margin-top: 1em;
+    gap: 0;
   }
 }
 @media (max-aspect-ratio: 1/2) and (min-height: 780px) {
-  .mast {
-    font-size: min(2vw, 1dvh);
-    bottom: 10dvh;
-  }
   .word {
     display: block;
-    font-size: 7.8em;
+    font-size: 7.55em;
   }
   .word.atlas {
     margin: 0;
   }
 }
+@media (orientation: portrait) and (max-height: 750px) {
+  .resume .crest {
+    display: none;
+  }
+}
 @media (max-height: 560px) and (orientation: landscape) {
   .mast {
-    font-size: min(1.15vw, 1.63dvh);
+    font-size: min(1.1vw, 1.56dvh);
   }
   nav {
     font-size: clamp(13px, 1.7em, 16px);
-    margin-top: 1.95em;
-    gap: 0.1em;
+    margin-top: 1.42em;
+    gap: 0.12em;
   }
   .resume nav {
     margin-top: 1em;
@@ -233,21 +260,49 @@ nav button {
     display: none;
   }
   .navitem {
-    font-size: 14px;
     min-height: 37px;
   }
-  .pre {
-    font-size: 1.64em;
+}
+@media (orientation: landscape) and (max-width: 540px) {
+  .options .icon,
+  .spark,
+  .crest {
+    display: none;
+  }
+  .plate {
+    font-size: 2.45vw;
+  }
+  .options {
+    gap: 1em;
   }
 }
-@media (max-width: 780px), (max-height: 560px) {
-  .options {
-    gap: 0.47em;
+@media (orientation: portrait) and (max-height: 610px) {
+  nav {
+    margin-top: 1em;
+    gap: 0.17em;
+  }
+  .crest {
+    display: none;
+  }
+}
+@media (orientation: portrait) and (max-height: 520px) {
+  .mast {
+    bottom: 4%;
+  }
+  .navitem {
+    min-height: clamp(30px, 9dvh, 42px);
+  }
+  nav,
+  .resume nav {
+    margin-top: 0.25em;
   }
   .options .navitem {
-    gap: 0.25em;
-    padding-inline: 0.095em;
-    font-size: clamp(13px, 3.7vw, 16px);
+    font-size: 14px;
+  }
+}
+@media (forced-colors: active) {
+  .word {
+    -webkit-text-fill-color: currentColor;
   }
 }
 </style>

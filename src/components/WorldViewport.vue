@@ -168,10 +168,16 @@ watch(
     opacity: 0.35;
   }
 }
-@media (max-aspect-ratio: 4/5) {
+@media (orientation: portrait) {
   .title :is(.waiting, .unavailable) {
     left: 0;
     bottom: 50%;
+  }
+}
+@media (orientation: portrait) and (max-height: 520px) {
+  .title .unavailable {
+    padding-inline: 10px 24%;
+    font-size: 14px;
   }
 }
 </style>

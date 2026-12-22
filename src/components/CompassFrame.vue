@@ -70,8 +70,8 @@
 }
 .rose {
   width: min(61vw, 107dvh);
-  top: 47%;
-  left: 22%;
+  top: 49%;
+  left: calc(var(--midpoint) - var(--inset) / 2);
   transform: translate(-50%, -50%);
   opacity: 0.12;
 }
@@ -105,12 +105,12 @@
   bottom: 0;
   transform: scale(-1);
 }
-@media (min-aspect-ratio: 4/5) {
+@media (orientation: landscape) {
   .bear {
     mask-image: linear-gradient(to top, transparent 40%, black 62%);
   }
 }
-@media (max-aspect-ratio: 4/5) {
+@media (orientation: portrait) {
   .rose {
     top: 75%;
     left: 50%;

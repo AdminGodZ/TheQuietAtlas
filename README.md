@@ -1,6 +1,6 @@
 # The Quiet Atlas
 
-A browser puzzle game built with Vue 3, Vue Router, TypeScript, Vite and Three.js. From the observatory, select a level to open the atlas. Drag the miniature to inspect the island, then play. All 17 levels are playable independently.
+A browser puzzle game built with Vue 3, Vue Router, TypeScript, Vite and Three.js. Choose **Open atlas** at the observatory to browse the islands. Drag the miniature to inspect the island, then play. All 17 levels are playable independently.
 
 - **Chapter I · Familiar Shores** includes Still Water, The Blossom Line, Winter Quarters and The Velvet Tide.
 - **Chapter II · The Curious Isles** includes The Porcelain Spring, Mooncap Hollow, The Sunloom, The Sounding Deep and The Ember Archive.
@@ -32,6 +32,8 @@ Publish the **contents of `dist/`** together on a static host. Set the build com
 - `#/level/<id>` goes straight to an island. The IDs in the first chapter are `still-water`, `blossom-line`, `winter-quarters` and `velvet-tide`. The second chapter starts at `#/level/porcelain-spring`. Chapter III starts at `#/level/cloudbreak-quay`. Chapter IV starts at `#/level/sunken-crown`. The tables below list the remaining IDs.
 
 ## Controls and saves
+
+At the observatory, drag the globe sideways to spin it or the telescope up and down to tilt it.
 
 Click or tap objects. Drag the background or use the right mouse button to orbit. Scroll or pinch to zoom. Shift-drag or use two fingers to pan. Double-click scenery to inspect it. Repeated taps on controls keep the camera in place. With the canvas focused, Space recenters the view. The crosshair does the same. Escape backs out of a close view, then returns to the atlas and the title.
 
