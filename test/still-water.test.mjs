@@ -55,6 +55,43 @@ test('The entire camera path clears the island and returns to the opening compos
   assert.ok(eye.y > 4.8)
 })
 
+test('The ruff of the fox stays on its shoulders and meets the head as it wakes', async () => {
+  await withIsland((root, stage) => {
+    const head = root.getObjectByName('Mask'),
+      flank = root.getObjectByName('Flank')
+    const [skin, coat] = flank.children.filter((o) => o.isSkinnedMesh)
+    const rest = head.matrix.clone()
+    // The ends of the neck and the belly, by how firmly they follow the skull.
+    const { skinWeight, position } = skin.geometry.attributes
+    const ends = [],
+      belly = []
+    for (let i = 0; i < position.count; i++)
+      if (skinWeight.getZ(i) > 0.995) ends.push(i)
+      else if (skinWeight.getX(i) > 0.995) belly.push(i)
+    assert.ok(ends.length > 20 && belly.length > 200)
+    stage.hit('fox', new Vector3())
+    for (let i = 1; i < 90; i++) stage.animate(i / 60, 1 / 60)
+    root.updateMatrixWorld(true)
+    assert.ok(head.position.y - new Vector3().setFromMatrixPosition(rest).y > 0.15)
+    const move = head.matrix.clone().multiply(rest.invert())
+    const shown = new Vector3(),
+      expected = new Vector3()
+    const check = (list, by) => {
+      for (const i of list) {
+        expected.fromBufferAttribute(position, i).applyMatrix4(by)
+        assert.ok(skin.getVertexPosition(i, shown).distanceTo(expected) < 0.003)
+      }
+    }
+    check(ends, move)
+    check(belly, new Matrix4())
+    // Every hair moves as one with the skin it grows from.
+    const { skinWeight: hair } = coat.geometry.attributes,
+      { array } = coat.geometry.index
+    for (let i = 0; i < array.length; i += 3)
+      assert.equal(hair.getZ(array[i]), hair.getZ(array[i + 2]))
+  }, false)
+})
+
 test('The slow orbit repeats smoothly and frames the maple, vane, boat and buoy', async () => {
   await withIsland((root) => {
     const canopy = root

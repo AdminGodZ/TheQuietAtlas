@@ -37,7 +37,10 @@ def main():
     studio.materials.update(paint.palette())
     harbour.build()
     boathouse.build()
-    fox.build()
+    # An earlier fox drew this many random numbers. Skipping them leaves every
+    # leaf and tool that was placed after it exactly where it is.
+    for _ in range(17026):
+        studio.rng.random()
     maple.build()
     workshop.build()
     if not options.draft:
@@ -62,9 +65,14 @@ def main():
                 "Harness",
             },
             ("Shutter", "Knocker"),
-            {"Fox"},
         )
-    pack.export(studio.ROOT / "src/assets/still-water/boathouse.glb", options.draft)
+    house = studio.ROOT / "src/assets/still-water/boathouse.glb"
+    pack.export(house, options.draft)
+    fox.build()
+    with tempfile.TemporaryDirectory() as folder:
+        sleeper = Path(folder) / "fox.glb"
+        pack.export(sleeper, options.draft, only="Fox")
+        pack.join(house, sleeper)
 
     if options.source:
         import assembly
