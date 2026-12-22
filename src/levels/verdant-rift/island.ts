@@ -1,4 +1,3 @@
-import * as T from 'three'
 import { chapter } from '../../world/isles/stage'
 import { prepare, type Library } from '../../world/isles/finishes'
 import { music } from '../../world/isles/sound'
@@ -10,6 +9,7 @@ import { Physics, zAxis } from '../../physics/world'
 import { shaft } from '../../world/isles/rotor'
 import { opening, views, light, tour, orbit } from './tour'
 import { enchant, polish } from './sorcery'
+import { guardian, flock } from './wildlife'
 import { court } from './court'
 import map from './layout.json' with { type: 'json' }
 import asset from '../../assets/verdant-rift/rift.glb?url'
@@ -18,10 +18,9 @@ export const load = prepare(asset, makeIsland, polish)
 export function makeIsland(create: Library) {
   return chapter(create, function* (v) {
     const {
-        parts: { piece },
-        world,
-      } = v,
-      { root } = world
+      parts: { piece },
+      world,
+    } = v
     const sound = music([0, 13.41, -2.843])
     const sim = new Physics(),
       hand = grips(sim)
@@ -40,8 +39,7 @@ export function makeIsland(create: Library) {
     action(piece('Starwort'), 'rush', 'Starwort')
     const lamp = action(piece('Candles'), 'candles', 'Candlelight')
     const wicks = tint(lamp, 'Lantern')
-    const hart = action(piece('Wraith'), 'beast', 'Spirit of the hart')
-    const heart = tint(hart, 'Verdigris')
+    const hart = yield* guardian(v)
     const orbitals = ['Halo0', 'Halo1', 'Minor'].map((name, i) => {
       const ward = action(piece(name), i ? 'rune-' + i : 'ward', i ? 'Gilded seal' : 'Outer ward')
       ward.position.fromArray(map.gate)
@@ -50,17 +48,7 @@ export function makeIsland(create: Library) {
     })
     yield
     const stag = court(v, sound)
-    const group = action(new T.Group(), 'wings', 'Ravens')
-    group.name = 'Flight'
-    root.add(group)
-    const ravens = Array.from({ length: 8 }, (_, i) => {
-      const raven = piece('Raven', group)
-      const left = piece('Wing', raven),
-        right = piece('Wing', raven)
-      left.scale.x = -1
-      raven.scale.setScalar(0.857 + (i % 3) * 0.166)
-      return { left, right, raven, i }
-    })
+    const ravens = yield* flock(v)
     const rnd = sequence(511)
     const wreckage = Array.from({ length: 36 }, (_, i) => {
       const part = action(piece('Ruin' + (i % 3)), 'rush', 'Broken masonry')
@@ -81,15 +69,16 @@ export function makeIsland(create: Library) {
       warm = true
     function click(k: string) {
       if (k === 'beast') {
-        call = 1
+        call = world.still && call ? 0 : 1
         sound.play('voice', 137)
         v.gust(0.619)
         return
       }
-      if (k === 'wings' || k === 'rush') {
+      if (k === 'wings' || k === 'watch' || k === 'rush') {
+        if (k === 'watch') v.move('lookout')
         v.gust()
-        gust = 1
-        sound.play(k === 'wings' ? 'flap' : 'leaf')
+        gust = world.still && gust ? 0 : 1
+        sound.play(k === 'rush' ? 'leaf' : 'flap')
         return
       }
       if (k === 'keeper') {
@@ -154,15 +143,7 @@ export function makeIsland(create: Library) {
           hand.draw()
           const { impact, count } = stag.draw(t)
           const final = Math.min(1, v.celebration * 0.421)
-          hart.position.fromArray(map.hart)
-          hart.position.y += 0.146 * sin(t * 0.91) + final * 0.573 + call * 0.27
-          hart.position.z += 0.114 * cos(t * 0.683) + final * 0.846
-          hart.rotation.set(
-            -0.037 - 0.047 * cos(t * 0.66) - call * 0.084 + 0.023 * impact,
-            0.073 * sin(t * 0.591) + 0.049 * call,
-            0.023 * sin(t * 0.537),
-          )
-          heart.forEach((m) => (m.emissiveIntensity = 1.113 + 0.911 * call + 0.081 * count))
+          hart(t, call, final, impact, count)
           wicks.forEach((m) => (m.emissiveIntensity = warm ? 1.41 + 0.092 * sin(t * 11) : 0.014))
           spells(t, call + impact * 0.714, warm)
           for (const { part, i, offset, spin } of wreckage) {
@@ -175,21 +156,7 @@ export function makeIsland(create: Library) {
             )
             part.rotation.set(t * 0.313 * spin, i + t * 0.27, t * 0.321 * spin)
           }
-          for (const { raven, left, right, i } of ravens) {
-            const a = t * 0.253 + i * 0.786
-            raven.position.set(
-              21.483 * sin(a),
-              16.33 +
-                2.21 * sin(a * 3 + i * 0.731) +
-                0.743 * gust +
-                11.732 * Math.max(0, cos(a)) ** 2,
-              19.147 * cos(a),
-            )
-            raven.rotation.y = Math.atan2(21.483 * cos(a), -19.147 * sin(a))
-            raven.rotation.z = 0.279 * cos(a + 1.387) + 0.221
-            right.rotation.z = 0.426 * sin(t * (7.83 + 0.24 * (i % 4)) + i) + 0.15 + 0.163 * gust
-            left.rotation.z = -right.rotation.z
-          }
+          ravens(t, gust)
         },
       },
     ]

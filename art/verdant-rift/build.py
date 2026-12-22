@@ -9,11 +9,18 @@ sys.path[:0] = [str(here), str(here.parent / "common")]
 from chapter import build
 import keep, vault, hart, corvus, moor
 
+
+def animals():
+    hart.build()
+    corvus.build()
+    return ("Wraith", *corvus.parts)
+
+
 if __name__ == "__main__":
     build(
         here,
         "rift",
-        [keep, vault, hart, corvus, moor],
+        [keep, vault, moor],
         fixed=[
             "Crags",
             "Transept",
@@ -31,7 +38,7 @@ if __name__ == "__main__":
             "Candles",
             "Silent",
         ],
-        moving=["Seal", "Shard", "Key", "Wraith", "Halo", "Raven", "Wing", "Minor", "Ruin"],
+        moving=["Seal", "Shard", "Key", "Halo", "Minor", "Ruin"],
         groups={
             "Cathedral": (
                 "Transept",
@@ -45,7 +52,7 @@ if __name__ == "__main__":
             ),
             "Courtyard": ("Talons", "Seal", "Shard", "Key", "Terrace", "Foundation"),
             "Spirit": ("Wraith", "Halo", "Minor"),
-            "The moor": tuple(["Crags", "Ivy", "Thicket", "Starwort", "Silent", "Raven", "Wing"]),
+            "The moor": tuple(["Crags", "Ivy", "Thicket", "Starwort", "Silent", *corvus.parts]),
             "Landscape": ("Studio water", "Pose ·"),
         },
         setup=dict(
@@ -63,5 +70,6 @@ if __name__ == "__main__":
             ),
         ),
         extras=keep.extras,
+        combed=animals,
         texture_bits=16,
     )

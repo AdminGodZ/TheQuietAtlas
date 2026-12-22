@@ -287,6 +287,7 @@ export const levels: readonly Level[] = [
       { id: 'keep', label: 'High keep' },
       { id: 'vortex', label: 'The crossing' },
       { id: 'hart', label: 'Moonlit hart' },
+      { id: 'lookout', label: 'Raven lookout' },
       { id: 'crypt', label: 'Catacombs' },
       { id: 'claws', label: 'Raven court' },
       { id: 'tower', label: 'West spire' },

@@ -225,6 +225,40 @@ test('A keyboard journey survives a reload both in flight and just before the aw
 function kLabel(k) {
   return ornaments[k] ?? names[Number(k.slice(-1))] + ' sigil'
 }
+test('The tower raven and hart respond in reduced motion without advancing the puzzle', async () => {
+  await withIsland((root, scene) => {
+    const flight = root.getObjectByName('Flight')
+    const birds = flight.getObjectsByProperty('name', 'Raven')
+    assert.equal(birds.length, 8)
+    for (const bird of birds) assert.equal(bird.getObjectsByProperty('name', 'Primaries').length, 2)
+    const watcher = root.getObjectsByProperty('name', 'Raven').find((o) => o.userData.action === 'watch')
+    const feet = watcher.getObjectByName('Grasp')
+    const bill = watcher.getObjectByName('LowerBill')
+    const ear = root.getObjectByName('HartEarR')
+    const grip = feet.matrixWorld.clone()
+    const rest = ear.quaternion.clone()
+    const pose = (t) => {
+      scene.animate(t, 0)
+      root.updateMatrixWorld(true)
+      assert.ok(feet.matrixWorld.elements.every((n, i) => Math.abs(n - grip.elements[i]) < 1e-6))
+    }
+    scene.hit('watch', new Vector3())
+    scene.hit('beast', new Vector3())
+    pose(1)
+    assert.ok(bill.rotation.x > 0)
+    assert.ok(!ear.quaternion.equals(rest))
+    const alert = ear.quaternion.clone()
+    const wing = birds[0].getObjectByName('Primaries')
+    const angle = wing.quaternion.clone()
+    pose(11)
+    assert.ok(ear.quaternion.equals(alert) && wing.quaternion.equals(angle))
+    scene.hit('watch', new Vector3())
+    scene.hit('beast', new Vector3())
+    pose(12)
+    assert.equal(bill.rotation.x, 0)
+    assert.ok(ear.quaternion.equals(rest))
+  })
+})
 test('Wards, ravens, fragments, crumbling masonry and antlers clear the sanctuary throughout', async () => {
   let done = false
   await withIsland(

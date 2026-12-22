@@ -162,6 +162,7 @@ const sights = objects({
   keep: 'High keep',
   vortex: 'The crossing',
   hart: 'Moonlit hart',
+  lookout: 'Raven lookout',
   crypt: 'Catacombs',
   claws: 'Raven court',
   tower: 'West spire',

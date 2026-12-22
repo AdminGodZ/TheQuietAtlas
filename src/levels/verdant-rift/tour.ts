@@ -17,7 +17,8 @@ export const opening: Framing = {
 export const views: Record<string, Framing> = {
   keep: { target: [0.11, 15.171, -0.277], width: 24.581, height: 16.764, yaw: -0.291, pitch: 0.128 },
   vortex: { target: [0, 5.473, 7.847], width: 19.638, height: 16.483, yaw: 0.041, pitch: 0.971 },
-  hart: { target: [-0.02, 14.271, 0.771], width: 12.74, height: 10.623, yaw: 0.237, pitch: 0.03 },
+  hart: { target: [0, 13.36, 0.771], width: 13.58, height: 11.974, yaw: 0.159, pitch: 0.068 },
+  lookout: { target: [11.36, 14.93, 3.38], width: 3.43, height: 2.84, yaw: -0.956, pitch: 0.117 },
   crypt: { target: [-0.62, 3.745, -8.761], width: 13.154, height: 9.124, yaw: 3.047, pitch: 0.233 },
   claws: { target: [5.24, 5.321, 6.379], width: 9.31, height: 7.578, yaw: 0.426, pitch: 0.479 },
   tower: {

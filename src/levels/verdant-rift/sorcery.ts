@@ -6,18 +6,79 @@ import { mist } from '../../world/isles/mist'
 import { lamp } from '../../world/isles/shapes'
 import type { Visit } from '../../world/isles/stage'
 import map from './layout.json' with { type: 'json' }
+
+// The quill has its own coordinates. Give each side a sweep of barbs,
+// fading the individual lines out when a moving bird is too small.
+function ravenFeather(m: T.MeshStandardMaterial) {
+  m.roughness = 0.64
+  m.customProgramCacheKey = () => 'raven-vane'
+  m.onBeforeCompile = (s) => {
+    s.vertexShader = 'varying vec2 vane;\n' + s.vertexShader.replace(
+      '#include <begin_vertex>',
+      '#include <begin_vertex>\nvane=vec2(uv.x * 2. - 1., 1. - uv.y);',
+    )
+    s.fragmentShader = 'varying vec2 vane;\n' + s.fragmentShader.replace(
+      '#include <opaque_fragment>',
+      `
+      float x = min(abs(vane.x), 1.), y = clamp(vane.y, 0., 1.);
+      float sweep = y - .19*x + .082*x*x + .032*sin(7.*y + vane.x);
+      float detail = 1.-smoothstep(.003,.023,fwidth(sweep));
+      float barb = .51*sin(292.*sweep) + .32*sin(563.*sweep) + .17*sin(841.*sweep);
+      float shaft = (1.-smoothstep(.018,.069,x))*(1.-y*y);
+      vec3 eye = normalize(vViewPosition);
+      float rim = 1.-clamp(dot(eye,normal),0.,1.);
+      float sheen = .5+.5*cos(9.1*rim+1.47*normal.x+2.13*y);
+      vec3 iridescence = mix(vec3(.043,.024,.095),vec3(.006,.091,.136),sheen);
+      vec3 surface = outgoingLight*vec3(.81,.46,.81)+diffuseColor.rgb*.367;
+      surface += iridescence*(.15+.72*rim+.26*y) + .034*shaft;
+      surface *= (.64+.36*y) * (1.+.36*barb*detail-.27*x*x);
+      outgoingLight = surface + vec3(.039,.086,.122)*smoothstep(.91,.999,x)*detail;
+      #include <opaque_fragment>
+      `,
+    )
+  }
+}
+
+function emerald(m: T.MeshStandardMaterial) {
+  m.side = T.DoubleSide
+  m.customProgramCacheKey = () => 'hart-emerald'
+  m.onBeforeCompile = (s) => {
+    s.fragmentShader = s.fragmentShader.replace(
+      '#include <opaque_fragment>',
+      `
+      vec3 view = normalize(vViewPosition);
+      vec3 ray = reflect(-view, normal);
+      vec3 interior = refract(-view, normal, .59);
+      float cut = .5+.5*sin(16.*interior.x-13.*interior.y);
+      float strip = smoothstep(.72,.98,sin(12.*ray.x+5.6*ray.z));
+      vec3 jade = mix(vec3(.004,.08,.069),vec3(.018,.91,.51),cut);
+      outgoingLight = jade*(.5+diffuseColor.g) + .32*outgoingLight + strip*vec3(.69,1.15,.88);
+      #include <opaque_fragment>
+      `,
+    )
+  }
+}
+
 export function polish(m: T.MeshStandardMaterial) {
   const key = m.name
-  if (key === 'Spirit' || key === 'Feather') m.side = T.DoubleSide
+  if (key === 'Remex') return ravenFeather(m)
+  if (key === 'Emerald') return emerald(m)
+  if (key === 'Feather') {
+    m.roughness = 0.69
+    return
+  }
+  if (key === 'Iris') {
+    m.emissive.setHex(0x052417)
+    m.emissiveIntensity = 0.14
+    return
+  }
   if (key === 'Aurora' || key === 'Verdigris') m.emissiveIntensity = 0.81
   if (key === 'Lantern') m.emissiveIntensity = 0.753
   if (key === 'Stone') m.color.setRGB(1.367, 1.363, 1.411)
-  const spirit = key === 'Spirit',
-    engraving = key === 'Spell',
+  const engraving = key === 'Spell',
     horn = key === 'Antler'
   if (
-    !['Basalt', 'Orichalcum', 'Ebon', 'Feather', 'Silver'].includes(key) &&
-    !spirit &&
+    !['Basalt', 'Orichalcum', 'Ebon', 'Silver'].includes(key) &&
     !engraving &&
     !horn
   )
@@ -55,23 +116,18 @@ export function polish(m: T.MeshStandardMaterial) {
     outgoingLight+=vec3(.031,.661,.219)*k*(.079+.253*edge)*smoothstep(-6.,4.,site.y);
     outgoingLight+=vec3(.169,.677,.469)*edge*(.093+.327*wave);
     ${
-      spirit
+      horn
         ? `
-       vec3 thread=texture2D(fume,st*vec2(4.881,.686)+.217*ch.gb).rgb;
-       outgoingLight*=.517+.526*thread.g+.31*grit.b;
-       outgoingLight+=vec3(.019,.239,.11)*(.29+.641*thread.r)*edge;
-       outgoingLight+=diffuseColor.rgb*.277;
+       float glow = 0.54+0.46*sin(1.83*site.y-.94*bell+0.38*ch.g);
+       float tip = smoothstep(15.,21.3,site.y);
+       outgoingLight *= vec3(1.,.83,.87)*(.92+.15*grit.b);
+       outgoingLight += vec3(.102,.548,.271)*tip*(.56+.56*glow+.33*edge);
     `
-        : horn
+        : engraving
           ? `
-       float line=.381+.431*ch.g+.296*sin(2.13*hand.y-.946*bell+.616*grit.g);
-       outgoingLight+=line*vec3(.119,.548,.194)*(.413+.617*edge);
-    `
-          : engraving
-            ? `
        outgoingLight=diffuseColor.rgb*totalEmissiveRadiance*(1.393+.193*cos(bell+site.y)+.196*edge);
     `
-            : `
+          : `
        outgoingLight+=wave*vec3(.643,.653,.816)*(.227+.541*grit.r);
     `
     }
