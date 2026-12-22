@@ -25,8 +25,15 @@ def main():
     bpy.context.scene.unit_settings.system = "METRIC"
     studio.dims.update(json.loads((studio.ROOT / "src/levels/blossom-line/layout.json").read_text()))
     studio.materials.update(pigment.palette())
-    for module in (coach, depot, luggage, residents, canal, fittings):
+    for module in (coach, depot, luggage):
         module.build()
+    residents.cap()
+    # Earlier pandas drew three more random numbers. Skipping them leaves every
+    # plank and stone that is laid after them exactly where it is.
+    for _ in range(3):
+        studio.rng.random()
+    canal.build()
+    fittings.build()
     end_grain()
     if not options.draft:
         occlusion.bake(
@@ -73,7 +80,13 @@ def main():
                 "Tail",
             ),
         )
-    pack.export(studio.ROOT / "src/assets/blossom-line/railway.glb", options.draft)
+    railway = studio.ROOT / "src/assets/blossom-line/railway.glb"
+    pack.export(railway, options.draft)
+    residents.build()
+    with tempfile.TemporaryDirectory() as folder:
+        pandas = Path(folder) / "pandas.glb"
+        pack.export(pandas, options.draft, only=residents.animals)
+        pack.join(railway, pandas)
     if options.source:
         import diorama
 

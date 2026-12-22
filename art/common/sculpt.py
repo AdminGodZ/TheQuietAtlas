@@ -73,6 +73,18 @@ def curve(knots, count):
     return np.stack([np.interp(at, s, out[:, j]) for j in range(out.shape[1])], axis=1)
 
 
+def along(p, path):
+    """Nearest sample of a path as a share of its length, and its direction there."""
+    best = np.full(len(p), 9e9)
+    index = np.zeros(len(p), dtype=int)
+    for i, q in enumerate(path):
+        d = ((p - q[:3]) ** 2).sum(axis=1)
+        near = d < best
+        best[near], index[near] = d[near], i
+    way = unit(np.gradient(path[:, :3], axis=0))
+    return index / (len(path) - 1), way[index]
+
+
 class Clay:
     def __init__(self, low, high, voxel):
         self.low, self.voxel = np.array(low, dtype=float), voxel

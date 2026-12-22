@@ -71,7 +71,7 @@ def main():
     fox.build()
     with tempfile.TemporaryDirectory() as folder:
         sleeper = Path(folder) / "fox.glb"
-        pack.export(sleeper, options.draft, only="Fox")
+        pack.export(sleeper, options.draft, only=["Fox"])
         pack.join(house, sleeper)
 
     if options.source:

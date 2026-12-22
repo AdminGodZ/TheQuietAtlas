@@ -10,11 +10,11 @@ import studio
 
 
 def export(dest, draft=False, texture_bits=14, only=None):
-    """Write the scene, or "only" one combed animal by the name of its root."""
+    """Write the scene, or "only" the combed animals with these root names."""
     chosen = list(bpy.context.scene.objects)
     if only:
-        root = bpy.data.objects[only]
-        chosen = [root, *root.children_recursive]
+        roots = [bpy.data.objects[name] for name in only]
+        chosen = [o for root in roots for o in (root, *root.children_recursive)]
         for obj in bpy.context.scene.objects:
             obj.select_set(obj in chosen)
     for obj in chosen:

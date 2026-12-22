@@ -1,7 +1,7 @@
 import * as T from 'three'
-import { smooth } from '../../world/normals'
+import { lids } from '../../world/lids'
 import { grow, skinOf } from '../../world/pelt'
-import { action, cos, sin, sequence } from '../../world/craft'
+import { action, cos, sin } from '../../world/craft'
 import { moss } from './garden'
 import type { Models } from './assets'
 
@@ -30,8 +30,7 @@ function rig(flank: T.Object3D, head: T.Object3D) {
           y = at.getY(j),
           z = at.getZ(j)
         const free = smoothstep(y, 0.09, 0.25)
-        const nape =
-          smoothstep(z, -0.215, 0.015) * smoothstep(-x, 0.02, 0.17) * smoothstep(y, 0.1, 0.24)
+        const nape = smoothstep(z, -0.215, 0.015) * smoothstep(-x, 0.02, 0.17) * smoothstep(y, 0.1, 0.24)
         const raise = Math.round(nape * 255),
           breath = Math.round(free * (1 - nape) * 255)
         ids.set([0, 1, 2, 0], i * 4)
@@ -56,120 +55,6 @@ function rig(flank: T.Object3D, head: T.Object3D) {
   }
 }
 
-// Two lids slide over the eyeball. Their inner edges are the black rims of the
-// eye, and short hairs ride on them so a closed eye is as furry as the face.
-const ball = 0.0382,
-  brim = 0.0445
-function lids(eye: T.Object3D, side: number, lining: T.Material) {
-  const columns = 36,
-    rows = 10,
-    wide = columns + 1
-  const at = new T.BufferAttribute(new Float32Array(wide * 2 * rows * 3), 3).setUsage(T.DynamicDrawUsage)
-  const colors: number[] = [],
-    faces: number[] = []
-  const random = sequence(12424 + side)
-  const rim = new T.Color(0x150a08),
-    above = new T.Color(0xcf6620),
-    below = new T.Color(0xc06c30),
-    c = new T.Color()
-  for (let j = 0; j < rows * 2; j++) {
-    const upper = j >= rows,
-      k = upper ? j - rows : rows - 1 - j
-    for (let i = 0; i < wide; i++) {
-      c.copy(upper ? above : below)
-        .lerp(rim, k < 3 ? 1 : k === 3 ? 0.6 : 0)
-        .multiplyScalar(0.85 + 0.3 * random())
-        .toArray(colors, colors.length)
-      const a = j * wide + i
-      if (j && j !== rows && i) faces.push(a - wide - 1, a - wide, a, a - wide - 1, a, a - 1)
-    }
-  }
-  const shape = new T.BufferGeometry()
-  shape.setAttribute('position', at)
-  shape.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
-  shape.setIndex(faces)
-  const surface = new T.Mesh(shape, lining)
-  const hairs = Array.from({ length: 1500 }, () => {
-    const upper = random() > 0.3
-    const k = 2 + Math.floor(random() * (rows - 3))
-    return {
-      id: (upper ? rows + k : rows - 1 - k) * wide + Math.floor(random() * columns),
-      u: random(),
-      v: random(),
-      s: upper ? 1 : -1,
-      l: 0.006 + 0.008 * random(),
-      tone: 0.75 + 0.6 * random(),
-    }
-  })
-  const blades = new T.BufferAttribute(new Float32Array(hairs.length * 9), 3).setUsage(T.DynamicDrawUsage)
-  const tint = new Float32Array(hairs.length * 9),
-    normals = new Float32Array(hairs.length * 9)
-  hairs.forEach((h, j) => {
-    for (let i = 0; i < 3; i++) {
-      c.fromArray(colors, h.id * 3)
-        .multiplyScalar(h.tone * (i === 2 ? 1.2 : 0.8))
-        .toArray(tint, 9 * j + 3 * i)
-      normals.set([0.1 * side, 0.3 * h.s, 0.95], 9 * j + 3 * i)
-    }
-  })
-  const fur = new T.BufferGeometry()
-  fur.setAttribute('position', blades)
-  fur.setAttribute('normal', new T.BufferAttribute(normals, 3))
-  fur.setAttribute('color', new T.BufferAttribute(tint, 3))
-  const lashes = new T.Mesh(fur, lining)
-  const globe = new T.Group()
-  globe.add(...eye.children)
-  // Both eyes look at the same thing in front of the nose.
-  globe.rotation.y = -0.26 * side
-  eye.add(globe)
-  for (const mesh of [surface, lashes]) {
-    mesh.frustumCulled = false
-    mesh.raycast = () => {}
-    mesh.receiveShadow = true
-    eye.add(mesh)
-  }
-  let last = -1
-  return (awake: number) => {
-    if (Math.abs(awake - last) < 0.0004) return
-    last = awake
-    const lid = ball + 0.0022
-    globe.position.z = -0.0065 * (1 - awake)
-    for (let i = 0; i < wide; i++) {
-      const x = ((i * 2) / columns - 1) * brim * 0.985,
-        q = Math.sqrt(Math.max(0, 1 - (x / 0.0335) ** 2))
-      // The outer corner sits higher than the inner one.
-      const slant = 0.09 * x * side,
-        edge = Math.sqrt(brim ** 2 - x * x)
-      for (let j = 0; j < rows * 2; j++) {
-        const s = j >= rows ? 1 : -1,
-          k = s > 0 ? j - rows : rows - 1 - j
-        const open = s > 0 ? lerp(-0.0125, 0.0158, awake) * q ** 0.75 : lerp(-0.0135, -0.0145, awake) * q
-        const f = Math.max(0, k - 1) / (rows - 2)
-        const y = T.MathUtils.clamp(lerp(slant + open, s * edge, f), -edge, edge)
-        // Against the eyeball the lid is part of a sphere. Further out it
-        // flattens into the skin of the face, which slopes back at the temple.
-        const r = Math.hypot(x, y),
-          over = k === 0 ? ball - 0.001 : lid
-        const dome = Math.sqrt(Math.max(0, over * over - r * r)) - 0.004 * (1 - awake)
-        const face = 0.0245 - (0.0095 * x * side + 0.005 * y) / brim
-        at.setXYZ(j * wide + i, x, y, k === 0 ? dome : lerp(dome, face, smoothstep(r, 0.02, 0.042)))
-      }
-    }
-    at.needsUpdate = true
-    smooth(shape)
-    hairs.forEach(({ id, u, v, s, l }, j) => {
-      const up = id + s * wide
-      const mix = (n: number) =>
-        lerp(lerp(at.array[id * 3 + n]!, at.array[id * 3 + 3 + n]!, u), at.array[up * 3 + n]!, v)
-      const [x, y, z] = [mix(0), mix(1), mix(2)]
-      blades.setXYZ(3 * j, x - 0.0007, y, z)
-      blades.setXYZ(3 * j + 1, x + 0.0007, y, z)
-      blades.setXYZ(3 * j + 2, x + 0.4 * l * side, y + 0.75 * l * s, z + 0.35 * l)
-    })
-    blades.needsUpdate = true
-  }
-}
-
 export function fox(parts: Models, software = false) {
   const root = action(parts.piece('Fox'), 'fox', 'Sleeping fox')
   const find = (name: string) => root.getObjectByName(name)!
@@ -178,7 +63,11 @@ export function fox(parts: Models, software = false) {
     flank = find('Flank')
   root.updateWorldMatrix(true, true)
   const skeleton = rig(flank, head)
-  const hair = new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide, roughness: 1 })
+  const hair = new T.MeshStandardMaterial({
+    vertexColors: true,
+    side: T.DoubleSide,
+    roughness: 1,
+  })
   let under: T.MeshStandardMaterial | undefined
   for (const [name, hairs, locks] of [
     ['Flank', 16000, 0.034],
@@ -217,9 +106,20 @@ export function fox(parts: Models, software = false) {
     fur.raycast = () => {}
     fur.receiveShadow = true
   }
-  const lining = new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide, roughness: 1 })
+  const lining = new T.MeshStandardMaterial({
+    vertexColors: true,
+    side: T.DoubleSide,
+    roughness: 1,
+  })
   const ears = [find('EarL'), find('EarR')],
-    eyes = [lids(find('EyeL'), -1, lining), lids(find('EyeR'), 1, lining)]
+    eyes = [-1, 1].map((side) =>
+      lids(find(side < 0 ? 'EyeL' : 'EyeR'), {
+        side,
+        lining,
+        above: 0xcf6620,
+        below: 0xc06c30,
+      }),
+    )
   const nest = head.position.clone(),
     rest = new T.Euler().setFromQuaternion(head.quaternion, 'YXZ')
   const perk = ears.map((e) => new T.Euler().setFromQuaternion(e.quaternion, 'YXZ'))
@@ -266,9 +166,9 @@ export function fox(parts: Models, software = false) {
           'YXZ',
         )
       })
-      tail.quaternion.copy(wag).premultiply(
-        sway.setFromAxisAngle(vertical, 0.012 * breath + (still ? 0 : 0.05 * sin(3 * t) * lift)),
-      )
+      tail.quaternion
+        .copy(wag)
+        .premultiply(sway.setFromAxisAngle(vertical, 0.012 * breath + (still ? 0 : 0.05 * sin(3 * t) * lift)))
     },
   }
 }

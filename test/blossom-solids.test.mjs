@@ -18,7 +18,11 @@ const surroundings = [
   'Catenary',
   'Service passage',
 ]
-const solid = { include: (m) => m.userData.authored || surroundings.includes(m.parent?.name) }
+const solid = {
+  include: (m) => m.userData.authored || surroundings.includes(m.parent?.name),
+  // The pandas bend, so measure the pose they are in.
+  deform: true,
+}
 
 test('Sliding doors, bells, desk, clock, bow and sign clear their guides and neighbours', async () => {
   await withIsland((root, island) => {
