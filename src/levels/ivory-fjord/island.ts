@@ -11,26 +11,7 @@ export const load = prepare(asset, makeIsland, frost)
 export function makeIsland(create: Library) {
   return chapter(create, function* (v) {
     const { world } = v
-    const audio = music({
-      bars: [
-        [33, 69, 72, 76, 0],
-        [40, 71, 76, 74, 69],
-        [36, 67, 72, 76, 79],
-        [38, 81, 74, 0, 69],
-        [41, 72, 76, 77, 0],
-        [38, 69, 74, 77, 76],
-        [31, 71, 74, 79, 0],
-        [40, 76, 71, 72, 67],
-        [33, 69, 76, 81, 83],
-        [36, 84, 79, 76, 0],
-        [38, 74, 69, 65, 62],
-        [40, 64, 71, 74, 76],
-      ],
-      timbre: 'celesta',
-      location: [-7.941, 6.473, 0.813],
-      bed: [367, 1026, 2137],
-      seed: 396,
-    })
+    const audio = music([-7.941, 6.473, 0.813])
     yield
     const night = sky(world.root, {
       seed: 732,

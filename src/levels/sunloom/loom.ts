@@ -153,7 +153,7 @@ export function loom(v: Visit, sound: Song) {
     state = next
     if (previous.rows.length !== state.rows.length) {
       time = world.still ? 1 : 0
-      sound.play(state.rows.length > previous.rows.length ? 'cloth' : 'wood')
+      sound.play(state.rows.length > previous.rows.length ? 'shuttle' : 'wood')
     } else sound.play('tap')
     save()
   }

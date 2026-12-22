@@ -47,7 +47,7 @@ export function hostel(v: Visit, audio: Song) {
       }
       if (k === 'log') {
         book.toggle()
-        audio.play('cloth')
+        audio.play('page')
       }
       if (k === 'compass') {
         north.toggle()

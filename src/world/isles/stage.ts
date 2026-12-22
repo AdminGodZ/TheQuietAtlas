@@ -155,7 +155,6 @@ export function chapter(library: Library, make: (v: Visit) => Act | Steps<Act>):
       cutaway,
       orbit: s.orbit,
       ambience: s.audio.environment,
-      backgroundLevel: 0.29,
       waterSound() {
         s.audio.play('water')
       },

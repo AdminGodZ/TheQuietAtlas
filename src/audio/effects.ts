@@ -1,0 +1,312 @@
+import { type Clip, type Players, hz, midi } from './players'
+import { scores, harmony, type Place } from './scores'
+import { resolution } from './performance'
+
+export type Cue =
+  | 'leaf'
+  | 'foot'
+  | 'tap'
+  | 'turn'
+  | 'brass'
+  | 'glass'
+  | 'water'
+  | 'chime'
+  | 'wood'
+  | 'cloth'
+  | 'voice'
+  | 'flap'
+  | 'steam'
+  | 'strike'
+  | 'spark'
+  | 'answer'
+  | 'finale'
+  | 'horn'
+  | 'key'
+  | 'wire'
+  | 'kingfisher'
+  | 'telescope'
+  | 'globe'
+  | 'lamp'
+  | 'boat'
+  | 'ignition'
+  | 'shuttle'
+  | 'snip'
+  | 'page'
+  | 'whistle'
+  | 'valve'
+  | 'clock'
+  | 'lantern'
+  | 'splash'
+  | 'gear'
+  | 'thunder'
+
+export type MenuCue =
+  'open' | 'close' | 'page' | 'medal' | 'press' | 'reset' | 'travel' | 'focus' | 'preview'
+
+export function menu(p: Players, kind: MenuCue, t: number) {
+  const sound: Record<MenuCue, Clip> = {
+    open: 'open',
+    close: 'close',
+    page: Math.random() < 0.5 ? 'paper' : 'page',
+    medal: 'purse',
+    press: 'pin',
+    reset: 'bolt',
+    travel: 'swish',
+    focus: 'click',
+    preview: 'glass',
+  }
+  const pan = kind === 'page' ? -0.27 : 0
+  const level = kind === 'focus' ? 0.079 : 0.22
+  if (!p.clip(sound[kind], t, level, pan, 0.88 + Math.random() * 0.14, 0.73))
+    p.air(t, 1600, 580, 0.12, level * 0.7, pan)
+  if (kind === 'open' || kind === 'travel') {
+    p.play('harp', 62, t + 0.025, 1.6, 0.31, -0.21)
+    p.play('harp', 69, t + 0.148, 1.42, 0.26, 0.2)
+  }
+  if (kind === 'page') p.clip('leather', t + 0.17, 0.116, 0.32, 1.17)
+  if (kind === 'medal' || kind === 'preview')
+    p.play('glock', kind === 'medal' ? 83 : 81, t + 0.018, 1.11, 0.137, 0.18)
+  if (kind === 'reset') p.clip('oak', t + 0.082, 0.23, -0.19, 0.69)
+}
+
+// Calls have different pitch contours, syllable lengths and formants. Keep
+// the larger animals low in the mix without making the small ones shrill.
+function call(p: Players, place: Place, f: number, t: number, x: number) {
+  const chirp = (delay: number, pitch: number, life: number, amount: number, arc: number[]) => {
+    for (const [i, weight] of [1, 0.28, 0.093].entries())
+      p.tone(t + delay, pitch * (i + 1), amount * weight, life, x, life * 0.22, arc)
+    p.air(t + delay, pitch * 2.2, pitch * 1.4, life, 0.074, x, life * 0.16)
+  }
+  switch (place) {
+    case 'observatory':
+      chirp(0.02, 1960, 0.21, 0.048, [0.88, 1.26, 1.35, 1.08, 0.93])
+      chirp(0.174, 2270, 0.17, 0.037, [0.86, 1.22, 1.12, 0.85])
+      break
+    case 'rain-bell':
+      for (let i = 0; i < 3; i++) chirp(i * 0.142, f, 0.226, 0.084, [1.46, 1.46, 0.86, 0.83, 0.77])
+      break
+    case 'sunloom':
+      chirp(0, f, 0.94, 0.091, [0.73, 1.31, 1.38, 1.31, 1.14, 0.79, 0.61])
+      break
+    case 'last-meridian':
+      chirp(0, f, 0.72, 0.084, [0.82, 1, 1.01, 0.99, 0.88])
+      chirp(0.78, f * 0.87, 0.94, 0.064, [0.83, 1.04, 0.984, 0.95, 0.81])
+      break
+    case 'sounding-deep':
+    case 'ivory-fjord':
+      chirp(0, f, 0.53, 0.088, [0.76, 1.26, 1.12, 1.21, 0.81, 0.61])
+      chirp(0.44, f * 0.84, 0.34, 0.069, [0.87, 1.18, 0.91, 0.62])
+      break
+    case 'sunken-crown':
+    case 'verdant-rift':
+      p.clip('gong', t, 0.18, x, 0.41)
+      chirp(0.08, f, 1.92, 0.091, [0.61, 0.89, 1, 1.046, 0.991, 0.67, 0.48])
+      chirp(0.49, f * 0.503, 1.74, 0.064, [0.87, 1.04, 1.06, 0.77, 0.56])
+      break
+    case 'diamond-phoenix':
+      p.clip('roll', t, 0.23, x, 0.86)
+      chirp(0.021, f, 1.57, 0.1, [0.64, 1, 1.55, 1.94, 1.81, 1.73, 0.86])
+      chirp(0.31, f * 1.498, 1.17, 0.063, [0.97, 1.61, 1.88, 1.76, 1.51])
+      break
+    case 'mooncap-hollow':
+    case 'ember-archive':
+      for (const [i, r] of [1, 1.19, 0.93].entries())
+        chirp(i * 0.109, f * r, 0.164, 0.048, [0.71, 1.24, 1.38, 0.92])
+      break
+    default:
+      chirp(0, f, 0.327, 0.073, [0.74, 1.18, 1.34, 0.99, 0.76])
+      chirp(0.241, f * 1.13, 0.28, 0.056, [0.92, 1.24, 0.95, 0.76])
+  }
+}
+
+export function effect(
+  p: Players,
+  place: Place,
+  kind: Cue,
+  value: number,
+  t: number,
+  x: number,
+  strength = 1,
+) {
+  const score = scores[place]
+  const under = place === 'sunken-crown'
+  const forge = place === 'ember-archive'
+  const deep = place === 'verdant-rift'
+  const bright = place === 'diamond-phoenix'
+  const rate = 0.947 + 0.106 * Math.random()
+  const hit = (name: Clip, v: number, speed = 1, delay = 0, span = Infinity, where = x) => {
+    if (!p.clip(name, t + delay, v * strength, where, speed * rate, span))
+      p.air(t + delay, 1130 * speed, 438, 0.14, 0.28 * strength, where)
+  }
+  const ring = (f: number, vol: number, life: number, modes: number[], delay = 0) => {
+    modes.forEach((r, i) =>
+      p.tone(t + delay, f * r, (vol * strength) / (1 + i * 1.73), life / (1 + 0.43 * i), x),
+    )
+  }
+  switch (kind) {
+    case 'finale':
+      resolution(p, score, t)
+      break
+    case 'wire':
+      hit('pin', 0.093, 1.65, 0, 0.054)
+      ring(value, 0.123, 3.23, [1, 2, 3, 4, 5, 6])
+      break
+    case 'key':
+      hit('oak', 0.071, 1.35, 0, 0.11)
+      p.air(t, 1170, 441, 0.46, 0.042, x)
+      for (const [i, r] of [1, 2, 3, 4, 6, 8].entries())
+        p.tone(t, value * r, 0.122 / (1 + 1.63 * i), 3.7 - 0.29 * i, x, 0.09)
+      break
+    case 'horn': {
+      const f = value || hz(harmony(score, 0)[0] + 12)
+      if (place === 'cloudbreak-quay') hit('gong', 0.276, 0.83)
+      p.play('horn', midi(f), t, 1.82, 0.304, x)
+      p.tone(t, f, 0.055, 2.2, x, 0.16, [0.982, 1, 1, 1, 0.976])
+      p.tone(t + 0.08, f * 1.498, 0.026, 1.7, x * 0.62, 0.24)
+      break
+    }
+    case 'whistle':
+      p.air(t, 3500, 1360, 1.45, 0.138, x, 0.114)
+      for (const n of [67, 71, 74])
+        p.tone(t, hz(n), 0.065, 1.47, x, 0.17, [0.93, 1, 1.004, 1.001, 0.93])
+      break
+    case 'chime':
+    case 'glass':
+    case 'spark':
+    case 'answer':
+    case 'lantern': {
+      const f = value || hz(harmony(score, 0)[kind === 'spark' ? 3 : 2] + 12)
+      const bell = kind === 'chime'
+      if (kind === 'lantern') hit('click', 0.126, 0.78)
+      else if (kind === 'glass') hit(place === 'rain-bell' ? 'cup' : 'glass', 0.107, 1.23, 0, 0.13)
+      else if (bell)
+        hit(forge ? 'anvil' : 'bell', forge ? 0.19 : 0.073, forge ? 0.76 : 1.14, 0, 0.36)
+      else if (kind === 'answer') hit(under ? 'bubbles' : 'roll', 0.129, 1.21)
+      ring(
+        f,
+        0.093,
+        bell ? 4.8 : 2.24,
+        bell ? [1, 1.004, 2.72, 4.16, 5.42] : [1, 2.011, 3.982, 6.21],
+      )
+      if (kind === 'spark' || bright || kind === 'answer') {
+        p.play('harp', midi(f), t + 0.064, 1.71, 0.169, x)
+        p.tone(t + 0.159, f * 2, 0.024, 1.71, -x)
+      }
+      break
+    }
+    case 'voice':
+    case 'kingfisher':
+      call(p, place, value || 732, t, x)
+      if (kind === 'kingfisher') hit('fabric', 0.139, 1.91)
+      break
+    case 'water':
+    case 'splash':
+    case 'boat':
+      if (kind === 'boat') hit('hinge', 0.178, 0.97)
+      hit(
+        under ? 'bubbles' : 'splash',
+        under ? 0.27 : 0.279,
+        under ? 0.67 : 1.07,
+        0.008,
+        under ? 1.89 : 0.8,
+      )
+      p.air(t, under ? 297 : 846, under ? 113 : 341, 0.74, 0.107 * strength, x, 0.059)
+      for (let i = 0; i < 6; i++) {
+        const f = (under ? 213 : 486) * (0.76 + Math.random())
+        p.tone(t + Math.random() * 0.29, f, 0.011 * strength, 0.17, x, 0.008, [0.81, 1.14, 1.53])
+      }
+      break
+    case 'foot':
+      hit(
+        place === 'saffron-sphinx'
+          ? 'sand'
+          : place === 'ivory-fjord'
+            ? 'snow'
+            : place === 'last-meridian'
+              ? 'rock'
+              : 'step',
+        0.283,
+        0.89,
+      )
+      if (place === 'sunloom') hit('board', 0.211, 1.12, 0.061)
+      break
+    case 'leaf':
+      hit(place === 'ivory-fjord' ? 'snow' : 'fabric', 0.19, 0.69)
+      p.air(t, 2377, 487, 1.32, 0.126, x, 0.179)
+      break
+    case 'flap':
+      for (let i = 0; i < (bright ? 3 : 2); i++)
+        hit(
+          i % 2 ? 'fabric' : 'swish',
+          bright ? 0.229 : 0.134,
+          bright ? 0.65 : 1.48,
+          i * (bright ? 0.31 : 0.14),
+          0.48,
+          i % 2 ? -x : x,
+        )
+      if (bright) hit('felt', 0.233, 0.72, 0.062)
+      break
+    case 'cloth':
+      hit('fabric', 0.257, 0.78)
+      break
+    case 'page':
+      hit('paper', 0.28, 0.92)
+      break
+    case 'shuttle':
+      hit('swish', 0.241, 1.29)
+      hit('board', 0.24, 1.27, 0.16)
+      break
+    case 'snip':
+      hit('click', 0.36, 1.41)
+      hit('metal', 0.18, 1.73, 0.066)
+      break
+    case 'steam':
+    case 'valve':
+      if (kind === 'valve') hit('bolt', 0.31, 0.86)
+      p.air(t, 3674, 982, 1.33, 0.163, x, 0.106)
+      break
+    case 'lamp':
+    case 'ignition':
+      hit('click', 0.274, 1.24)
+      if (kind === 'ignition') {
+        hit('brush', 0.199, 0.57, 0.042)
+        p.air(t + 0.037, 547, 173, 1, 0.31, x, 0.061)
+      } else p.air(t + 0.032, 3121, 773, 0.46, 0.142, x)
+      break
+    case 'turn':
+    case 'globe':
+    case 'telescope':
+    case 'gear':
+      hit(deep ? 'stone' : under ? 'bubbles' : 'cog', 0.216, deep ? 0.77 : 1.19, 0, 0.393)
+      hit('bolt', 0.174, 0.812, 0.173)
+      if (kind === 'globe' || kind === 'telescope')
+        p.play('harp', kind === 'globe' ? 69 : 78, t + 0.096, 1.85, 0.21, x)
+      if (under || forge) hit('chain', 0.23, 0.75, 0, 0.66)
+      break
+    case 'brass':
+    case 'strike':
+      hit(deep ? 'iron' : forge ? 'anvil' : 'metal', 0.343, forge ? 0.694 : bright ? 1.14 : 0.839)
+      hit(kind === 'strike' ? 'felt' : 'pin', 0.24, 0.68, 0.031)
+      ring(value || hz(harmony(score, 0)[2]), 0.062, 1.07, [1, 2.72, 4.2])
+      break
+    case 'clock':
+      hit('cog', 0.23, 1.38, 0, 0.32)
+      hit('bell', 0.145, 1.43, 0.23)
+      break
+    case 'wood':
+      hit('oak', 0.31, 0.8)
+      hit('hinge', 0.146, 0.96, 0.024)
+      break
+    case 'tap':
+      hit(
+        deep ? 'rock' : bright ? 'glass' : place === 'last-meridian' ? 'click' : 'pin',
+        0.247,
+        bright ? 0.87 : 1.12,
+      )
+      if (value) ring(value, 0.063, 0.33, [1, 2.69])
+      break
+    case 'thunder':
+      hit('felt', 0.167, 0.43)
+      p.air(t, 127, 48, 2.64, 0.531, x, 0.32)
+  }
+}

@@ -49,7 +49,7 @@ function restart() {
   collected.value = !!profile.entries[level.id]?.completed
   stage.value?.reset()
   save('', false)
-  sound.note(220)
+  sound.menu('reset')
   homeButton.value?.focus({ preventScroll: true })
 }
 </script>

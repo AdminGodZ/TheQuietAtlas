@@ -29,12 +29,17 @@ onMounted(toggle)
 watch(panel, toggle, { flush: 'post' })
 function closeOutside(e: MouseEvent) {
   const box = dialog.value!.getBoundingClientRect()
-  if (e.clientX < box.left || e.clientX > box.right || e.clientY < box.top || e.clientY > box.bottom)
+  if (
+    e.clientX < box.left ||
+    e.clientX > box.right ||
+    e.clientY < box.top ||
+    e.clientY > box.bottom
+  )
     panel.value = null
 }
 function previewVolume() {
   if (!audible.value && profile.volume > 0) void setSound(true)
-  else sound.note(440)
+  else sound.menu('preview')
 }
 watch(
   () => profile.volume,
@@ -57,7 +62,12 @@ watch(
     <div v-if="panel === 'settings'" id="preferences">
       <label
         >Sound
-        <input type="checkbox" id="audio" role="switch" :checked="audible" @change="setSound(!audible)"
+        <input
+          type="checkbox"
+          id="audio"
+          role="switch"
+          :checked="audible"
+          @change="setSound(!audible)"
       /></label>
       <label
         >Volume
@@ -70,7 +80,13 @@ watch(
           @change="previewVolume"
       /></label>
       <label
-        >Reduce motion <input type="checkbox" id="still" role="switch" v-model="profile.still"
+        >Reduce motion
+        <input
+          type="checkbox"
+          id="still"
+          role="switch"
+          @change="sound.menu('press')"
+          v-model="profile.still"
       /></label>
       <ProgressFiles v-if="$route.name === 'title'" />
     </div>
@@ -87,6 +103,30 @@ watch(
             rel="noopener noreferrer"
             target="_blank"
             >SoundsLikeYukon · CC0</a
+          ></strong
+        >
+      </p>
+      <p>
+        Orchestral recordings<strong
+          ><a href="https://github.com/sgossner/VSCO-2-CE" rel="noopener noreferrer" target="_blank"
+            >VS Chamber Orchestra · Community Edition</a
+          ></strong
+        >
+      </p>
+      <p>
+        Object and page sounds<strong
+          ><a href="https://kenney.nl/assets/rpg-audio" rel="noopener noreferrer" target="_blank"
+            >Kenney · RPG Audio and Impact Sounds</a
+          ></strong
+        >
+      </p>
+      <p>
+        Field recordings<strong
+          ><a
+            href="https://github.com/rafaelmardojai/blanket/blob/master/SOUNDS_LICENSING.md"
+            rel="noopener noreferrer"
+            target="_blank"
+            >kvgarlic, Falcet, ezwa, gluckose, Lisa Redfern and Félix Blume</a
           ></strong
         >
       </p>

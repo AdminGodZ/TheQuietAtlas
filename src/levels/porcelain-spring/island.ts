@@ -111,7 +111,6 @@ export function makeIsland(create: Awaited<ReturnType<typeof fetchModels>>): Bui
       orbit,
       constrainCamera: cameraClearance(),
       ambience: audio.ambience,
-      backgroundLevel: 0.29,
       waterSound() {
         audio.play('splash')
       },
@@ -212,6 +211,7 @@ export function makeIsland(create: Awaited<ReturnType<typeof fetchModels>>): Bui
         else machine.settle()
         if (machine.impact > 0.456 && !fanfare) {
           fanfare = true
+          if (world.still) audio.play('chime')
           if (!world.still) {
             gust = 1.352
             visit('', false)

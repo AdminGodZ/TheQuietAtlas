@@ -229,7 +229,10 @@ export function makeIsland(create: Awaited<ReturnType<typeof fetchModels>>): Bui
       },
       hit(key, point) {
         if (Object.hasOwn(shots, key)) visit(key)
-        if (key === 'map') visit(location === 'chart' ? 'refuge' : 'chart')
+        if (key === 'map') {
+          world.sound.cue('page')
+          visit(location === 'chart' ? 'refuge' : 'chart')
+        }
         if (key.startsWith('key-')) press(Number(key.slice(4)))
         if (key === 'thumb' && !machine.won) {
           audio.play('catch')

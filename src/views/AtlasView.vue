@@ -42,11 +42,11 @@ onBeforeUnmount(stopFetching)
 watch(selected, () => nextTick(focusSelection))
 function choose(id: string) {
   if (id === selected.value.id) {
-    sound.note(293.66)
+    sound.menu('open')
     void router.push({ name: 'play', params: { id } })
     return
   }
-  sound.note(392)
+  sound.menu('page')
   void router.replace({ name: 'atlas', params: { id } })
 }
 // Pointing at a level is a good sign that it is wanted next. Only a few islands

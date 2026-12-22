@@ -57,7 +57,6 @@ export interface Island {
   orbit?: (seconds: number) => Framing
   maxDelta?: number
   ambience?: SoundEnvironment
-  backgroundLevel?: number
   waterSound?: (point: Vector3) => void
   ownWeather?: boolean
   submerged?: boolean

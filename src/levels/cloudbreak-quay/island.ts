@@ -24,26 +24,7 @@ export function makeIsland(create: Library) {
     const { world } = v,
       { root } = world,
       { piece } = v.parts
-    const audio = music({
-      bars: [
-        [38, 62, 66, 69, 73],
-        [43, 71, 69, 66, 64],
-        [35, 59, 62, 66, 69],
-        [40, 67, 66, 64, 0],
-        [38, 57, 62, 64, 66],
-        [45, 69, 73, 76, 74],
-        [47, 71, 69, 66, 62],
-        [42, 61, 66, 69, 0],
-        [43, 67, 71, 74, 78],
-        [40, 76, 74, 71, 69],
-        [45, 64, 61, 57, 61],
-        [38, 62, 69, 66, 0],
-      ],
-      timbre: 'strings',
-      location: [1.219, 2.447, 2.873],
-      bed: [514, 1022, 217],
-      seed: 537,
-    })
+    const audio = music([1.219, 2.447, 2.873])
     yield
     sky(root, {
       seed: 251,

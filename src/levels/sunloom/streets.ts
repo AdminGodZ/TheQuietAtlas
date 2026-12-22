@@ -156,7 +156,7 @@ export function street(visit: Visit, sound: Song, motor: ReturnType<typeof drive
       }
       if (k === 'scissors') {
         snip.toggle()
-        sound.play('tap')
+        sound.play('snip')
       }
       if (k === 'faucet') {
         tap.toggle()

@@ -59,7 +59,7 @@ export function survey(v: Visit, sound: Song) {
       }
       if (k === 'book') {
         leaf.toggle()
-        sound.play('cloth')
+        sound.play('page')
       }
       if (k === 'wind') {
         v.gust()

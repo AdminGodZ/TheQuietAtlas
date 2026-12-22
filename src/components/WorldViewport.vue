@@ -36,6 +36,7 @@ watch(
   [host, () => props.world.id, retry],
   async ([element], _, onCleanup) => {
     if (!element) return
+    sound.place(props.view === 'atlas' ? 'atlas' : props.world.id)
     let disposed = false
     onCleanup(() => {
       disposed = true

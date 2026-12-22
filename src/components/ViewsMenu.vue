@@ -27,11 +27,12 @@ function escape(event: KeyboardEvent) {
 }
 function tour(move: CameraMove) {
   open.value = false
+  sound.menu('travel')
   emit('tour', move)
 }
 function toggle() {
   open.value = !open.value
-  if (open.value) sound.note(493.88)
+  sound.menu(open.value ? 'press' : 'close')
 }
 onMounted(() => {
   document.addEventListener('pointerdown', dismiss)

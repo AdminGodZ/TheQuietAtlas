@@ -1,0 +1,399 @@
+import { effect, menu, type Cue, type MenuCue } from './effects'
+import { gain, Library, Players, type Clip } from './players'
+import { measure } from './performance'
+import { scores, type Place, type Score } from './scores'
+
+// A single stereo return for the entire stage. Closely spaced reflections
+// arrive before the diffuse tail. Short wavelengths die away first.
+function hall(ctx: BaseAudioContext, to: AudioNode) {
+  const rate = ctx.sampleRate
+  const impulse = ctx.createBuffer(2, Math.ceil(3.25 * rate), rate)
+  for (let ear = 0; ear < 2; ear++) {
+    const data = impulse.getChannelData(ear)
+    let low = 0
+    for (let i = Math.floor(0.037 * rate); i < data.length; i++) {
+      const t = i / rate,
+        white = Math.random() * 2 - 1
+      low += 0.24 * (white - low)
+      data[i] = low * Math.exp(-2.25 * t) + white * 0.24 * Math.exp(-6 * t)
+    }
+    for (const [i, ms] of [17, 29, 41, 53, 77, 103].entries())
+      data[Math.round(((ms + ear * (i % 2 ? 3 : -4)) * rate) / 1000)] = 3.2 / (1 + i * 0.4)
+  }
+  const reverb = ctx.createConvolver()
+  reverb.buffer = impulse
+  reverb.connect(to)
+  return reverb
+}
+
+const dragSounds: Record<string, Clip> = {
+  atlas: 'cog',
+  book: 'page',
+  log: 'paper',
+  door: 'hinge',
+  doors: 'hinge',
+  drawer: 'hinge',
+  cabinet: 'hinge',
+  shutter: 'hinge',
+  block: 'board',
+  sled: 'snow',
+  ice: 'ice',
+  bin: 'board',
+  bridge: 'hinge',
+  wind: 'fabric',
+  dress: 'fabric',
+  awning: 'fabric',
+  curtain: 'swish',
+  fan: 'swish',
+  shoji: 'swish',
+  globe: 'cog',
+  telescope: 'cog',
+  valve: 'cog',
+  compass: 'click',
+  scissors: 'click',
+  tongs: 'metal',
+  wheel: 'splash',
+  boat: 'splash',
+  float: 'splash',
+  buoy: 'splash',
+  paddle: 'splash',
+  bucket: 'splash',
+  fruit: 'splash',
+  prop: 'bubbles',
+  rotor: 'splash',
+  flywheel: 'cog',
+  dial: 'cog',
+  gear: 'cog',
+  handle: 'bolt',
+  phone: 'cog',
+  brass: 'brush',
+  ward: 'stone',
+  rune: 'stone',
+  lantern: 'click',
+  collector: 'bolt',
+  time: 'cog',
+  lens: 'click',
+  cart: 'chain',
+  rocker: 'block',
+  signal: 'bolt',
+}
+
+export class SceneAudio {
+  readonly score: Score
+  readonly fx: Players
+  readonly orchestra: Players
+  readonly field: Players
+  readonly local: GainNode
+  private group: GainNode
+  private weather: BiquadFilterNode
+  private focus: GainNode
+  private next = 0
+  private bar = 0
+  private event = 0
+  private fieldStarted = false
+  private lastMix = -1
+  private panning: AudioParam[] = []
+  private last = new Map<string, number>()
+  private pan = 0
+  private close = false
+  private contactPan = 0
+  private musicDeadline: number
+  private heldUntil = 0
+  private atPoint = 0
+  private timer?: number
+
+  constructor(
+    readonly ctx: BaseAudioContext,
+    readonly samples: Library,
+    readonly place: Place,
+    master: AudioNode,
+    room: AudioNode,
+  ) {
+    this.score = scores[place]
+    this.group = gain(ctx, 0, master)
+    const input = ctx.createBiquadFilter()
+    input.type = 'lowpass'
+    input.frequency.value = place === 'sunken-crown' ? 2380 : 16000
+    input.connect(this.group)
+    this.group.connect(gain(ctx, this.score.space, room))
+    this.focus = gain(ctx, 1, input)
+    this.orchestra = new Players(
+      ctx,
+      samples,
+      gain(ctx, place === 'velvet-tide' ? 1.84 : 1.51, this.focus),
+    )
+    this.fx = new Players(ctx, samples, input)
+    this.fx.out.gain.value = 0.84
+    this.local = gain(ctx, 0.64, input)
+    this.weather = ctx.createBiquadFilter()
+    this.weather.frequency.value = 11000
+    this.weather.connect(input)
+    this.field = new Players(ctx, samples, this.weather)
+    this.group.gain.setTargetAtTime(1, ctx.currentTime, 0.167)
+    this.next = ctx.currentTime + 0.07
+    this.musicDeadline = this.next + 1.6
+    this.event = ctx.currentTime + 1.41
+  }
+
+  start() {
+    const tick = () => {
+      if (this.ctx.state !== 'running') return
+      this.schedule(this.ctx.currentTime + 1.12)
+    }
+    tick()
+    this.timer = window.setInterval(tick, 167)
+  }
+
+  schedule(until: number) {
+    const now = this.ctx.currentTime
+    if (!this.fieldStarted && this.samples.effects) {
+      this.fieldStarted = true
+      for (const [i, [key, speed, level]] of this.score.field.entries()) {
+        // Different sections of a recording on either bank, without cloning
+        // the same waveform into both ears or relying on phase inversion.
+        for (const side of [-1, 1]) {
+          const { level: amp, pan } = this.field.loop(
+            key,
+            now,
+            side * 0.56,
+            speed * (1 + side * 0.014),
+            side === 1 ? 0.53 : 0.07,
+          )
+          amp.setTargetAtTime(level * 0.84, now, 0.53)
+          if (i === 0) {
+            this.panning.push(pan)
+            pan.setTargetAtTime(side * 0.47 + 0.44 * this.pan, now, 0.19)
+          }
+        }
+      }
+    }
+    if (this.samples.instruments || now > this.musicDeadline) {
+      this.next = Math.max(this.next, now + 0.018)
+      while (this.next < until) {
+        measure(this.orchestra, this.score, this.bar++, this.next)
+        this.next += this.score.seconds
+      }
+    }
+    this.event = Math.max(this.event, now + 0.012)
+    while (this.event < until) this.event += this.landmark(this.event)
+  }
+
+  // Short sounds heard across the landscape have their own clock. They
+  // are deliberately not synced to the bar line or the animation framerate.
+  private landmark(t: number) {
+    const p = this.field
+    const x = Math.random() * 1.44 - 0.72
+    switch (this.place) {
+      case 'observatory':
+        p.clip('click', t, 0.031, 0.22, 0.62)
+        p.clip('pin', t + 1, 0.028, 0.24, 0.77)
+        return 2
+      case 'atlas':
+        p.clip('hinge', t, 0.039, x, 0.64)
+        break
+      case 'mooncap-hollow':
+        for (let i = 0; i < 4; i++)
+          p.tone(t + 0.154 * i, 1340 + 91 * i, 0.004, 0.18, x, 0.016, [0.96, 1.13, 1])
+        break
+      case 'sunloom':
+        p.clip('swish', t, 0.055, x, 1.34)
+        p.clip('board', t + 0.23, 0.073, x, 1.16)
+        break
+      case 'sounding-deep':
+        p.air(t, 385, 91, 2.74, 0.123, x, 0.37)
+        p.clip('splash', t + 0.18, 0.083, x, 0.59, 1.8)
+        break
+      case 'ember-archive':
+        p.clip('felt', t, 0.158, x, 0.41)
+        p.clip('anvil', t + 0.37, 0.048, x, 0.68)
+        break
+      case 'cloudbreak-quay':
+        p.clip('fabric', t, 0.122, x, 0.59)
+        p.clip('hinge', t + 0.19, 0.038, x, 0.74)
+        break
+      case 'rain-bell':
+        for (let i = 0; i < 22; i++) {
+          const at = t + Math.random() * 1.7,
+            pan = Math.random() * 1.8 - 0.9
+          p.air(at, 1800 + Math.random() * 3400, 897, 0.114, 0.034, pan, 0.002)
+          if (i % 6 === 0)
+            p.tone(at, 562 + Math.random() * 725, 0.012, 0.132, pan, 0.004, [0.83, 1.31, 1.69])
+        }
+        if (Math.random() < 0.082) effect(p, this.place, 'thunder', 0, t, x)
+        return 1.57
+      case 'saffron-sphinx':
+        p.air(t, 341, 1732, 2.74, 0.086, x, 0.64)
+        p.clip('sand', t + 0.41, 0.059, x, 0.56)
+        break
+      case 'ivory-fjord':
+        p.clip('ice', t, 0.087, x, 0.31)
+        p.tone(t + 0.11, 271, 0.029, 2.1, x, 0.021, [1.76, 0.73, 0.58, 0.36])
+        break
+      case 'last-meridian':
+        p.clip('cog', t, 0.045, x, 0.81, 0.32)
+        p.clip('click', t + 0.37, 0.084, x, 0.55)
+        break
+      case 'sunken-crown':
+        p.clip('bubbles', t, 0.092, x, 0.54 + Math.random() * 0.29)
+        p.tone(t, 83, 0.028, 3.71, -x, 0.59, [0.78, 1, 1.02, 0.97])
+        return 4 + Math.random() * 4
+      case 'verdant-rift':
+        p.clip('stone', t, 0.086, x, 0.4, 1.8)
+        p.clip('rock', t + 0.4, 0.066, x, 0.46)
+        break
+      case 'diamond-phoenix':
+        p.clip('roll', t, 0.062, x, 1.41)
+        p.air(t, 612, 132, 2.52, 0.119, -x, 0.428)
+        break
+      case 'porcelain-spring':
+        p.air(t, 2509, 850, 1.97, 0.068, x, 0.39)
+        break
+      default:
+        return 10
+    }
+    return 6.5 + Math.random() * 13
+  }
+
+  perspective(pan: number, near: number, wind: number, inside: boolean) {
+    const t = this.ctx.currentTime
+    if (t - this.lastMix < 0.083 && this.close === inside) return
+    this.lastMix = t
+    this.close = inside
+    this.pan = pan
+    this.panning.forEach((p, i) => p.setTargetAtTime((i ? 0.47 : -0.47) + 0.44 * pan, t, 0.19))
+    this.weather.frequency.setTargetAtTime(inside ? 1390 : 11900, t, 0.22)
+    this.field.out.gain.setTargetAtTime(
+      (inside ? 0.32 : 1) * (0.83 + 0.51 * near + 0.37 * wind),
+      t,
+      0.22,
+    )
+  }
+
+  duck(duration: number, amount = 0.39) {
+    const t = this.ctx.currentTime
+    const control = this.focus.gain
+    const hold = Math.max(this.heldUntil, t + duration)
+    this.heldUntil = hold
+    control.cancelScheduledValues(t)
+    control.setTargetAtTime(amount, t, 0.038)
+    control.setTargetAtTime(1, hold, 0.42)
+  }
+
+  point(pan: number) {
+    this.atPoint = this.ctx.currentTime + 0.135
+    this.contactPan = pan
+  }
+
+  play(kind: Cue, value = 0) {
+    const t = this.ctx.currentTime
+    const instrument = kind === 'wire' || kind === 'key'
+    const pitched =
+      instrument || kind === 'chime' || kind === 'lantern' || kind === 'glass' || kind === 'horn'
+    if (!pitched && t - (this.last.get(kind) ?? -1) < 0.041) return
+    this.last.set(kind, t)
+    if (kind === 'finale') this.duck(4.22, 0.159)
+    else if (pitched || kind === 'answer')
+      this.duck(instrument ? 2.54 : 1.14, instrument ? 0.217 : 0.45)
+    const pan = t < this.atPoint ? this.contactPan : this.pan * 0.38
+    effect(this.fx, this.place, kind, value, t + 0.008, pan)
+  }
+
+  detail(
+    name: Clip,
+    volume: number,
+    rate = 1,
+    pan = this.ctx.currentTime < this.atPoint ? this.contactPan : this.pan,
+    delay = 0,
+    length = Infinity,
+  ) {
+    const now = this.ctx.currentTime
+    if (!delay && now - (this.last.get(name) ?? -1) < 0.054) return
+    this.last.set(name, now)
+    this.fx.clip(
+      name,
+      now + delay + 0.005,
+      volume,
+      pan,
+      rate * (0.95 + 0.098 * Math.random()),
+      length,
+    )
+  }
+
+  // Scrapes follow the material of the object being dragged. Pitched
+  // instruments already fire at their detents and need no extra sound.
+  drag(key: string, speed: number) {
+    const time = this.ctx.currentTime
+    if (speed < 0.6 || time - (this.last.get('motion') ?? -1) < 0.217) return
+    const clip = dragSounds[key.split('-')[0]!]
+    if (!clip) return
+    this.last.set('motion', time)
+    const effort = Math.min(1, speed / 21)
+    this.detail(clip, 0.077 + 0.126 * effort, 0.74 + 0.44 * effort, undefined, 0, 0.342)
+  }
+
+  fade() {
+    window.clearInterval(this.timer)
+    // Fade the reverb send too. Previously scheduled notes cannot bleed into
+    // the following island after their bus is retired.
+    this.group.gain.setTargetAtTime(0, this.ctx.currentTime, 0.16)
+  }
+  stop() {
+    window.clearInterval(this.timer)
+    for (const bus of [this.fx, this.orchestra, this.field]) bus.stop()
+    this.group.disconnect()
+    this.local.disconnect()
+  }
+}
+
+export class Mixer {
+  readonly library: Library
+  readonly master: GainNode
+  readonly room: ConvolverNode
+  private ui: Players
+  private retiring = new Map<SceneAudio, number>()
+  scene?: SceneAudio
+  constructor(readonly ctx: AudioContext) {
+    const compressor = ctx.createDynamicsCompressor()
+    compressor.threshold.value = -14
+    compressor.knee.value = 10
+    compressor.ratio.value = 5
+    compressor.attack.value = 0.004
+    compressor.release.value = 0.24
+    compressor.connect(ctx.destination)
+    this.master = gain(ctx, 0, gain(ctx, 1.48, compressor))
+    this.library = new Library(ctx)
+    this.room = hall(ctx, this.master)
+    this.ui = new Players(ctx, this.library, this.master)
+    this.ui.out.connect(gain(ctx, 0.17, this.room))
+  }
+  place(name: string) {
+    if (this.scene?.place === name) return
+    if (this.scene) {
+      const old = this.scene
+      old.fade()
+      this.retiring.set(
+        old,
+        window.setTimeout(() => {
+          old.stop()
+          this.retiring.delete(old)
+        }, 900),
+      )
+    }
+    const id = Object.hasOwn(scores, name) ? (name as Place) : 'observatory'
+    this.scene = new SceneAudio(this.ctx, this.library, id, this.master, this.room)
+    this.scene.start()
+  }
+  menu(kind: MenuCue) {
+    menu(this.ui, kind, this.ctx.currentTime + 0.006)
+  }
+  stop() {
+    this.scene?.stop()
+    this.scene = undefined
+    this.ui.cancel()
+    for (const [old, timer] of this.retiring) {
+      window.clearTimeout(timer)
+      old.stop()
+    }
+    this.retiring.clear()
+  }
+}

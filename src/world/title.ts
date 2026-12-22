@@ -58,19 +58,16 @@ export const build: Builder = function* (world) {
       switch (key) {
         case 'kingfisher':
           title.bird.hop(world.still)
-          sound.note(1318.51)
-          sound.note(1567.98, 0.095)
+          sound.cue('kingfisher')
           break
         case 'telescope':
           tilt = tilt < -0.7 ? -0.38 : -1
-          sound.note(880)
-          sound.note(1174.66, 0.14)
+          sound.cue('telescope')
           break
         case 'atlas':
           rotation += 0.37
           rotateSpeed = 2.2
-          sound.note(440)
-          sound.note(659.25, 0.19)
+          sound.cue('globe')
           break
         case 'torch': {
           const distance = (o: T.Group) => o.getWorldPosition(v()).distanceToSquared(point)
@@ -85,19 +82,18 @@ export const build: Builder = function* (world) {
             )
               o.material.emissiveIntensity = torch.userData.out ? 0 : 1.82
           })
-          sound.note(329.63)
+          sound.cue(torch.userData.out ? 'lamp' : 'ignition')
           break
         }
         case 'boat':
           boat = world.still && boat ? 0 : 1
           world.ripple(point.x, point.z)
-          sound.note(146.83)
+          sound.cue('boat')
           break
         case 'maple':
           wind = 1
           world.shake()
-          sound.note(493.88)
-          sound.note(659.25, 0.17)
+          sound.cue('leaf')
           break
       }
     },

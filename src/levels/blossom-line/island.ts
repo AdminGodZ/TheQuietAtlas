@@ -213,7 +213,7 @@ export function makeIsland(create: Awaited<ReturnType<typeof fetchModels>>): Bui
           ring()
           world.shake()
           world.checkpoint(pack(model.mask, true), true)
-          ;[392, 493.88, 587.33, 783.99].forEach((note, i) => sound.note(note, 0.16 + 0.19 * i))
+          sound.cue('finale')
         }
       }
       for (const p of pendulums) p.advance(dt)
@@ -248,7 +248,7 @@ export function makeIsland(create: Awaited<ReturnType<typeof fetchModels>>): Bui
         switch (id) {
           case 'stream':
             if (point) water.splash(point)
-            sound.note(587.33)
+            sound.cue('splash')
             break
           case 'light':
             headlights = !headlights
@@ -268,11 +268,11 @@ export function makeIsland(create: Awaited<ReturnType<typeof fetchModels>>): Bui
           case 'signal':
             arm.target = arm.target > 0 ? 0 : 0.86
             flags()
-            sound.note(130.81)
+            sound.cue('brass')
             break
           case 'valve':
             outlet.turn()
-            audio.play('switch')
+            sound.cue('valve')
             break
           case 'lamp':
             light = !light
@@ -292,14 +292,14 @@ export function makeIsland(create: Awaited<ReturnType<typeof fetchModels>>): Bui
             animals.cub.notice(world.still)
             animals.guardian.notice(world.still)
             audio.play('panda')
-            sound.note(1244.51, 0.175)
+            sound.cue('leaf')
             break
           case 'tree':
             petals.gust()
             wind = 1
             canal.ring('chime', 1.74, world.still)
             world.shake()
-            sound.note(1174.66)
+            sound.cue('leaf')
             break
           case 'phone':
             dial.target = dial.target ? 0 : dial.limit
@@ -311,11 +311,11 @@ export function makeIsland(create: Awaited<ReturnType<typeof fetchModels>>): Bui
             break
           case 'ledger':
             leaf.target = leaf.target ? 0 : leaf.limit
-            audio.play('wood')
+            sound.cue('page')
             break
           case 'time':
             clock += 60 * 5
-            sound.note(659.26)
+            sound.cue('clock')
             break
           case 'drawer':
             drawer.target = drawer.target > 0.01 ? 0 : 0.478
@@ -328,12 +328,12 @@ export function makeIsland(create: Awaited<ReturnType<typeof fetchModels>>): Bui
                 -1.1,
                 Math.min(1.1, model.velocity + (model.q < 1.43 ? 0.551 : -0.551)),
               )
-            sound.note(138.59)
+            sound.cue('gear')
             break
           case 'dial':
             desk.target = desk.target > 0 ? -0.882 : 0.882
             handle.push(1.32)
-            sound.note(220)
+            sound.cue('turn')
             break
           case 'doors':
             hinge.target = 1 - hinge.target
@@ -346,7 +346,7 @@ export function makeIsland(create: Awaited<ReturnType<typeof fetchModels>>): Bui
           case 'handle':
             if (world.still) handle.stop(handle.angle ? 0 : 0.313)
             else handle.push(4.22)
-            sound.note(369.99)
+            sound.cue('brass')
             break
         }
       settle()
@@ -388,7 +388,6 @@ export function makeIsland(create: Awaited<ReturnType<typeof fetchModels>>): Bui
         return tour(seconds)
       },
       ambience: audio.environment,
-      backgroundLevel: 0.266,
       waterSound() {
         audio.play('boat')
       },

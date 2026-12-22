@@ -169,7 +169,6 @@ export function makeIsland(create: Awaited<ReturnType<typeof fetchModels>>): Bui
     }
     return {
       ambience: shore.ambience,
-      backgroundLevel: 0.48,
       waterSound: (point) => shore.cue('water', point),
       ownWeather: true,
       framing: opening,
@@ -270,9 +269,9 @@ export function makeIsland(create: Awaited<ReturnType<typeof fetchModels>>): Bui
           if (complete) return
           const i = Number(key.slice(5))
           lit[i] = !lit[i]
-          sound.note(notes[i]! * (lit[i] ? 1 : 0.5))
+          sound.cue('lantern', notes[i]! * (lit[i] ? 1 : 0.5))
           const state = setLanterns()
-          if (complete) [293.66, 440, 587.33, 739.99].forEach((hz, k) => sound.note(hz, 0.32 + k * 0.22))
+          if (complete) sound.cue('finale')
           world.checkpoint(state, complete)
           return
         }
@@ -284,6 +283,7 @@ export function makeIsland(create: Awaited<ReturnType<typeof fetchModels>>): Bui
           shore.cue('creak', sim.shutters[i]![0]!.body.translation(), 0.72)
         }
         if (key.startsWith('bob-')) {
+          sound.cue('brass', 415)
           sim.nudge(key)
           settle(0.338)
         }
@@ -301,6 +301,7 @@ export function makeIsland(create: Awaited<ReturnType<typeof fetchModels>>): Bui
           shore.cue('wood', drawer.body.translation(), 0.364)
         }
         if (key.startsWith('float-')) {
+          sound.cue('splash')
           sim.nudge(key)
           settle(0.24)
         }

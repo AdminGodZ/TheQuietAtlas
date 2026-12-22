@@ -48,7 +48,7 @@ export function lakeside(world: WorldContext) {
     const lateral = ((p.x - b.x) * dz - (p.z - b.z) * dx) / Math.max(0.1, Math.hypot(dx, dz))
     return clamp(lateral / Math.max(3.45, 0.292 * a.distanceTo(b)), -0.9, 0.9)
   }
-  const ambience: SoundEnvironment = (ctx, out, noise) => {
+  const ambience: SoundEnvironment = (ctx, out, noise, scene) => {
     let live = true
     const bus = ctx.createGain(),
       walls = ctx.createDelay(),
@@ -146,13 +146,35 @@ export function lakeside(world: WorldContext) {
     const last = new Map<Cue, number>()
     play = (kind, at, strength = 1) => {
       const t = ctx.currentTime + 0.006
-      if (t - (last.get(kind) ?? -1) < (kind === 'bell' ? 0.24 : kind === 'creak' ? 0.65 : 0.066)) return
+      if (t - (last.get(kind) ?? -1) < (kind === 'bell' ? 0.24 : kind === 'creak' ? 0.65 : 0.066))
+        return
       last.set(kind, t)
       const p = ctx.createStereoPanner()
       p.pan.value = cast(at)
       p.connect(bus)
       p.connect(walls)
       const scale = Math.sqrt(clamp(strength, 0.04, 1.4))
+      const material = {
+        brass: 'metal',
+        tea: 'cup',
+        glass: 'glass',
+        bell: 'bell',
+        wood: 'board',
+        knocker: 'door',
+        creak: 'hinge',
+        bump: 'oak',
+        rustle: 'fabric',
+        water: 'splash',
+        chime: 'pin',
+      } as const
+      scene.detail(
+        material[kind],
+        (kind === 'water' ? 0.076 : 0.21) * scale,
+        kind === 'rustle' ? 0.72 : 1,
+        p.pan.value,
+        0,
+        kind === 'water' ? 0.28 : 0.63,
+      )
       const sound = (hz: number, a: number, d: number, delay = 0, q = 0, end = hz) =>
         voice(t + delay, p, hz, a * scale, d, q, end)
       switch (kind) {
@@ -221,6 +243,7 @@ export function lakeside(world: WorldContext) {
       const speed = Math.abs(sim.rotor.angvel().x)
       const boat = sim.boat.translation()
       const drift = sim.boat.linvel()
+      scene.perspective(cast(sim.rotor.translation()), speed * 0.22, gust, room)
       set(wet.gain, open * 1.146)
       set(muffle.frequency, room ? 1617 : 14200)
       set(walls.delayTime, room ? 0.063 : 0.181)
@@ -234,7 +257,8 @@ export function lakeside(world: WorldContext) {
       if (Math.hypot(drift.x, drift.z) > 0.549) play?.('creak', boat, 0.524)
       const q = sim.rotor.rotation()
       const tooth = Math.floor((24 * Math.atan2(q.x, q.w)) / Math.PI)
-      if (speed > 0.31 && tooth !== prevTick) play?.('water', sim.rotor.translation(), speed * 0.218)
+      if (speed > 0.31 && tooth !== prevTick)
+        play?.('water', sim.rotor.translation(), speed * 0.218)
       prevTick = tooth
     }
     return () => {

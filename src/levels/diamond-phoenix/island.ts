@@ -15,26 +15,7 @@ import asset from '../../assets/diamond-phoenix/phoenix.glb?url'
 export const load = prepare(asset, makeIsland, sparkle)
 export function makeIsland(create: Library) {
   return chapter(create, function* (v) {
-    const song = music({
-      bars: [
-        [37, 68, 72, 78, 0],
-        [32, 72, 75, 80, 78],
-        [34, 73, 77, 80, 0],
-        [30, 73, 78, 82, 75],
-        [32, 72, 75, 80, 77],
-        [37, 73, 80, 84, 85],
-        [35, 71, 75, 80, 0],
-        [30, 73, 78, 82, 80],
-        [34, 73, 77, 80, 0],
-        [39, 75, 78, 82, 78],
-        [32, 75, 80, 84, 0],
-        [37, 80, 77, 73, 68],
-      ],
-      timbre: 'bell',
-      location: [0, 15.26, -3.13],
-      bed: [173, 361, 817],
-      seed: 219,
-    })
+    const song = music([0, 15.26, -3.13])
     yield
     const fire = firebird(v),
       flock = roost(v, song)

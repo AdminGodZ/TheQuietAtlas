@@ -305,6 +305,7 @@ export function makeStage(sound: Soundscape) {
     inspect(spec) {
       stopTour()
       view.inspect(spec, still)
+      if (mode === 'play') sound.menu('focus')
     },
     shake() {
       wind = 1
@@ -316,19 +317,25 @@ export function makeStage(sound: Soundscape) {
   }
   function hit({ key, point }: Hit) {
     if (mode === 'atlas') return
+    if (sound.enabled) sound.point(point.lengthSq() ? point.clone().project(camera).x : 0)
     if (key === 'lake') {
       water.ripple(point.x, point.z, t)
       if (island?.waterSound) island.waterSound(point)
-      else sound.note(329.63)
+      else sound.cue('water')
     } else island?.hit(key, point)
     request()
   }
   function drag(hit: Hit, dx: number, dy: number) {
     if (!island?.drag(hit, dx, dy)) return false
+    if (sound.enabled) {
+      sound.point(hit.point.clone().project(camera).x)
+      sound.drag(hit.key, Math.hypot(dx, dy))
+    }
     request()
     return true
   }
   function center() {
+    if (mode === 'play') sound.menu('focus')
     island?.overview?.()
     view.reset()
     request(true)
@@ -543,7 +550,7 @@ export function makeStage(sound: Soundscape) {
       mode = next
       checkpoint = save
       if (builder !== current) throw new Error('Prepare an island before showing it.')
-      if (mode === 'play') sound.environment(island!.ambience, island!.backgroundLevel)
+      if (mode === 'play') sound.environment(island!.ambience)
       else sound.environment()
       island!.open(mode === 'play' ? state : '')
       water.horizon.visible = !island!.ownHorizon

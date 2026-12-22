@@ -43,6 +43,16 @@ Use Tab and Enter to interact from the keyboard. In the level index the arrow ke
 
 Progress belongs to the current browser and origin. Completing a level keeps its completion seal through replays. **Settings → Transfer progress** on the title screen lets you download and import a save when changing devices, hostnames or ports. Existing saves from the old version on the same origin are read automatically. To recover a save from the single-file build, open the rebuilt `dist/index.html` from disk at its previous location in the same browser. If the browser still exposes that save, a download link appears. Import it on the served site.
 
+## Music and sound
+
+Enable sound with the speaker control. The observatory, the open atlas and all 17 islands have separate scores. Web Audio plays the parts from two shared, locally served MP3 banks. The recordings load only after sound is enabled. Still Water also loads its own shore loop. The score softens during pitched clues, and turning pages keeps the atlas theme playing. Hidden tabs suspend audio.
+
+The bank files and their sample offsets are checked in. To rebuild them, use Python with numpy, scipy and soundfile, plus FFmpeg with libmp3lame. Run `python3 art/audio/recordings.py /path/to/sample-cache`. The first run downloads the selected recordings at pinned revisions. The regular game build does not need these tools.
+
+- The instruments and percussion come from [VS Chamber Orchestra Community Edition](https://github.com/sgossner/VSCO-2-CE), recorded by Sam Gossner and Simon Dalzell, with sample editing by Elan Hickler (CC0).
+- The interaction recordings are from Kenney’s [RPG Audio](https://kenney.nl/assets/rpg-audio) and [Impact Sounds](https://kenney.nl/assets/impact-sounds) (CC0).
+- The [Blanket field recordings](https://github.com/rafaelmardojai/blanket/blob/15b0f6c42e76f44493f2284e443eda75b3ca0671/SOUNDS_LICENSING.md) include birds by kvgarlic, boat by Falcet, stream by gluckose and wind by Félix Blume (CC0), plus fireplace by ezwa and summer night by Lisa Redfern (public domain). Short splashes also use the Still Water recording credited below.
+
 ## Difficulty and badges
 
 The atlas shows a rank mask, its name and a row of ten bars beneath the selected miniature. More lit bars mean a harder puzzle, and the masks grow less friendly with every rank. The ranks run from Easy through Normal, Hard, Very Hard, Extreme, Insane, Nightmare, Hell and Godlike to Impossible. Every puzzle can be solved.
@@ -112,13 +122,13 @@ npm run art:tide
 npm run art:tide -- --source "/path/to/The Velvet Tide Studio.blend"
 ```
 
-The second command also creates an editable still scene with packed textures. Three.js supplies the moving silk, live lights, reflections, weather and sound. The Blender scripts and the browser use the same dimensions in `src/levels/velvet-tide/layout.json`. The bell, wheel and moored lanterns use Rapier. The fabric simulation uses constraints on the warp, weft and diagonal threads. The original score and sound effects are synthesized locally with Web Audio.
+The second command also creates an editable still scene with packed textures. Three.js supplies the moving silk, live lights, reflections, weather and sound. The Blender scripts and the browser use the same dimensions in `src/levels/velvet-tide/layout.json`. The bell, wheel and moored lanterns use Rapier. The fabric simulation uses constraints on the warp, weft and diagonal threads. The waltz steps back during rehearsals so the actors’ cues and the stage bell are clear.
 
 ## The Porcelain Spring
 
 Chapter II opens with a working bathhouse in blue-and-white china. Turn the atlas page or open `#/atlas/porcelain-spring` to visit it. Try sliding the screens, nudging a yuzu or listening to the chimes. Each level is playable independently.
 
-The browser loads `src/assets/porcelain-spring/spring.glb` on demand. The optional studio file includes the resting scenery, carved porcelain, pools and waterfalls. Three.js animates the cloth, flowers, wildlife, steam and water. The game uses Rapier, the dimensions in `src/levels/porcelain-spring/layout.json` and a shared wave function for the floating objects and pool surfaces. Sound effects and music are synthesized locally.
+The browser loads `src/assets/porcelain-spring/spring.glb` on demand. The optional studio file includes the resting scenery, carved porcelain, pools and waterfalls. Three.js animates the cloth, flowers, wildlife, steam and water. The game uses Rapier, the dimensions in `src/levels/porcelain-spring/layout.json` and a shared wave function for the floating objects and pool surfaces. The flute, marimba and harp accompany the valves, porcelain and running water.
 
 ```sh
 npm run art:spring
@@ -127,7 +137,7 @@ npm run art:spring -- --source "/path/to/The Porcelain Spring Studio.blend"
 
 ## The rest of The Curious Isles
 
-The browser loads one compressed island model at a time. Each of these islands has seven inspection views, a 38.4-second scenic tour, a 12-second orbit and a score synthesized by Web Audio. You can play all four with sound off. Starting a camera tour leaves puzzle progress alone.
+The browser loads one compressed island model at a time. Each of these islands has seven inspection views, a 38.4-second scenic tour, a 12-second orbit and its own chamber score. You can play all four with sound off. Starting a camera tour leaves puzzle progress alone.
 
 | Level | Island | Route ID | Optional model build |
 | --- | --- | --- | --- |

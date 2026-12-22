@@ -22,26 +22,7 @@ export function makeIsland(create: Library) {
     const { piece } = v.parts,
       { world } = v,
       { root } = world
-    const sound = music({
-      bars: [
-        [34, 65, 69, 72, 0],
-        [38, 69, 74, 77, 72],
-        [43, 70, 77, 74, 0],
-        [41, 69, 65, 64, 60],
-        [34, 65, 67, 72, 74],
-        [39, 75, 70, 72, 0],
-        [31, 67, 70, 74, 77],
-        [38, 65, 69, 76, 74],
-        [36, 72, 67, 63, 0],
-        [41, 65, 69, 70, 72],
-        [43, 74, 77, 81, 79],
-        [33, 76, 72, 69, 0],
-      ],
-      timbre: 'celesta',
-      location: [-0.179, 7.417, -1.74],
-      bed: [146, 314, 853],
-      seed: 841,
-    })
+    const sound = music([-0.179, 7.417, -1.74])
     action(piece('Pillars'), 'ruin', 'Tidal colonnade')
     action(piece('Steps'), 'reef', 'Ancient stairways')
     action(piece('Reef'), 'reef', 'Coral reef')

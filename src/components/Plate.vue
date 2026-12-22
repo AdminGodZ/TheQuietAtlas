@@ -4,8 +4,7 @@ import { sound } from '../game/session'
 import Icon from './Icon.vue'
 defineProps<{ to: RouteLocationRaw; icon: string; gilt?: boolean }>()
 function chime() {
-  sound.note(293.66)
-  sound.note(440, 0.14)
+  sound.menu('open')
 }
 </script>
 <template>

@@ -82,11 +82,11 @@ export function artisan(v: Visit, sound: Song) {
       }
       if (k === 'book') {
         book.toggle()
-        sound.play('wood')
+        sound.play('page')
       }
       if (k === 'tongs') {
         snip.toggle()
-        sound.play('tap')
+        sound.play('snip')
       }
       if (k === 'lamp') {
         lit = !lit

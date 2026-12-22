@@ -46,7 +46,7 @@ const close = () => {
 onMounted(() => dialog.value?.showModal())
 onBeforeUnmount(() => dialog.value?.close())
 function select(level: Level) {
-  if (selected.value !== level) sound.note(277 + numberOf(level) * 11)
+  if (selected.value !== level) sound.menu('medal')
   featured.value = level.id
 }
 function inspect(item: Level) {
@@ -76,7 +76,12 @@ function navigate(e: KeyboardEvent) {
       dialog.value?.querySelector<HTMLButtonElement>('.token[aria-pressed=true]')?.focus(),
     )
 }
+function switchTab(ranking: boolean) {
+  if (ranking !== detail.value) sound.menu('page')
+  detail.value = ranking
+}
 function atlas() {
+  sound.menu('open')
   const destination = { name: 'atlas', params: { id: selected.value.id } }
   close()
   if (route.name === 'atlas') void router.replace(destination)
@@ -139,8 +144,8 @@ function outside(e: MouseEvent) {
       </section>
       <section class="trays">
         <nav aria-label="Collection view">
-          <button :aria-pressed="!detail" @click="detail = false">Collection</button>
-          <button :aria-pressed="detail" @click="detail = true">Difficulty ranks</button>
+          <button :aria-pressed="!detail" @click="switchTab(false)">Collection</button>
+          <button :aria-pressed="detail" @click="switchTab(true)">Difficulty ranks</button>
         </nav>
         <div v-if="!detail" class="counters">
           <section class="tray" v-for="c in chapters" :key="c.numeral">

@@ -22,26 +22,7 @@ export function makeIsland(create: Library) {
         world,
       } = v,
       { root } = world
-    const sound = music({
-      bars: [
-        [29, 65, 68, 72, 0],
-        [32, 68, 70, 75, 72],
-        [28, 64, 67, 71, 67],
-        [29, 65, 0, 72, 68],
-        [25, 68, 73, 77, 0],
-        [32, 72, 0, 75, 68],
-        [34, 70, 73, 77, 73],
-        [24, 67, 72, 71, 64],
-        [29, 68, 72, 77, 0],
-        [32, 75, 72, 68, 0],
-        [30, 70, 73, 78, 75],
-        [24, 67, 72, 76, 72],
-      ],
-      timbre: 'organ',
-      location: [0, 13.41, -2.843],
-      bed: [111, 290, 762],
-      seed: 638,
-    })
+    const sound = music([0, 13.41, -2.843])
     const sim = new Physics(),
       hand = grips(sim)
     yield

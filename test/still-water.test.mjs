@@ -286,7 +286,7 @@ test('The field recording is opt-in and navigation does not duplicate its audio 
   await page.locator('.trigger').waitFor()
   assert.equal(await page.locator('#instruments [aria-pressed=true]').count(), 0)
   await Promise.all([
-    page.waitForResponse((r) => r.url().endsWith('.mp3') && r.status() === 200),
+    page.waitForResponse((r) => /\/shore-[^/]+\.mp3$/.test(r.url()) && r.status() === 200),
     page.click('#sound'),
   ])
   await page.click('.trigger')
@@ -299,7 +299,8 @@ test('The field recording is opt-in and navigation does not duplicate its audio 
   await page.waitForSelector('#atlas .loaded')
   await page.click('#enter')
   await page.waitForSelector('#gameplay .loaded')
-  assert.equal(requests.filter((x) => x.endsWith('.mp3')).length, 1)
+  const audio = requests.filter((x) => x.endsWith('.mp3'))
+  assert.deepEqual(audio.map((x) => x.split('/').pop().split('-')[0]).sort(), ['chamber', 'foley', 'shore'])
   assert.equal(requests.filter((x) => x.endsWith('.glb')).length, 1)
   assert.equal(requests.filter((x) => x.endsWith('.wasm')).length, 1)
   assert.equal(await page.locator('#instruments [aria-pressed=true]').count(), 0)

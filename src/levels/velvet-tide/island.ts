@@ -184,7 +184,6 @@ export function makeIsland(create: Awaited<ReturnType<typeof fetchModels>>): Bui
         return tour(t)
       },
       ambience: audio.ambience,
-      backgroundLevel: 0.33,
       waterSound() {
         audio.play('wake')
       },
@@ -300,6 +299,7 @@ export function makeIsland(create: Awaited<ReturnType<typeof fetchModels>>): Bui
           if (show.playing) show.finish()
         } else ticks.step(dt)
         if (show.completed && !finished) {
+          if (world.still) audio.play('finale')
           finished = true
           world.checkpoint(pack(reader.order, true, true), true)
         }

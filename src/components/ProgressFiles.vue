@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { ref } from 'vue'
+import { sound } from '../game/session'
 import { exportSave, profile, readSave, sessionOnly, type Profile } from '../game/progress'
 
 const pending = ref<Profile>()
 const message = ref('')
 const input = ref<HTMLInputElement>()
 function download() {
+  sound.menu('page')
   const file = new Blob([exportSave()], { type: 'application/json' })
   const link = document.createElement('a')
   link.href = URL.createObjectURL(file)
@@ -21,12 +23,14 @@ async function select() {
   try {
     if (file.size > 1024 * 1024) throw new Error('File too large')
     pending.value = readSave(await file.text(), true)
+    sound.menu('page')
   } catch {
     message.value = 'That file is not a compatible Quiet Atlas save.'
   }
 }
 function confirm() {
   if (!pending.value) return
+  sound.menu('open')
   Object.assign(profile, pending.value)
   message.value = 'Save loaded.'
   pending.value = undefined

@@ -1,3 +1,4 @@
+import { sound } from './session'
 import { useRouter } from 'vue-router'
 import { lastLevel } from './progress'
 
@@ -6,6 +7,7 @@ import { lastLevel } from './progress'
 export function useReturn() {
   const router = useRouter()
   return (name: 'title' | 'atlas', id?: string) => {
+    sound.menu(name === 'title' ? 'close' : 'page')
     const previous = router.options.history.state.back
     if (typeof previous === 'string') {
       const destination = router.resolve(previous)

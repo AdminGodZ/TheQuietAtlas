@@ -1,35 +1,6 @@
 import type { Vector3 } from 'three'
 import type { SoundEnvironment } from '../../sound'
 
-// A little three-beat tune for the evening train. Each pair of bars lasts
-// as long as one camera key. The sound clock also runs during exploration.
-const bars = [
-  [38, 54, 57, 69, 73, 74],
-  [45, 54, 62, 78, 76, 0],
-  [47, 54, 62, 74, 71, 69],
-  [42, 57, 61, 66, 0, 0],
-  [43, 55, 59, 67, 71, 74],
-  [50, 54, 62, 78, 81, 78],
-  [40, 55, 62, 76, 74, 71],
-  [45, 55, 61, 73, 0, 0],
-  [38, 57, 62, 66, 69, 73],
-  [42, 57, 61, 76, 74, 0],
-  [43, 55, 59, 71, 74, 76],
-  [50, 57, 66, 78, 0, 69],
-  [47, 54, 62, 74, 73, 69],
-  [40, 55, 59, 71, 66, 64],
-  [45, 52, 62, 62, 64, 69],
-  [45, 55, 61, 73, 0, 0],
-  [43, 55, 59, 74, 71, 67],
-  [42, 57, 61, 73, 69, 66],
-  [40, 55, 59, 71, 74, 76],
-  [47, 54, 62, 78, 74, 71],
-  [43, 55, 59, 67, 71, 74],
-  [45, 55, 61, 76, 73, 69],
-  [38, 54, 57, 62, 66, 69],
-  [38, 57, 62, 74, 0, 0],
-] as const
-const frequency = (note: number) => 440 * 2 ** ((note - 69) / 12)
 type Effect =
   | 'boat'
   | 'wheel'
@@ -57,7 +28,7 @@ export function soundField() {
   const mix: Mix = { water: 0.46, pan: 0, engine: 0, wind: 0, indoor: false, valve: 0 }
   let dispatch: ((event: Effect) => void) | undefined
   let update: (() => void) | undefined
-  const environment: SoundEnvironment = (ctx, out, noise) => {
+  const environment: SoundEnvironment = (ctx, out, noise, scene) => {
     const bus = ctx.createGain()
     bus.gain.value = 0
     bus.gain.setTargetAtTime(0.83, ctx.currentTime, 0.12)
@@ -107,6 +78,7 @@ export function soundField() {
       if (ctx.currentTime - previous < 0.056) return
       previous = ctx.currentTime
       const { water, pan, engine, wind, indoor, valve } = mix
+      scene.perspective(pan, water, wind, indoor)
       const air = indoor ? 0.32 : 1
       timer(stream.amp, (0.072 + 0.226 * water) * (indoor ? 0.67 : 1))
       timer(stream.pan, pan)
@@ -158,40 +130,20 @@ export function soundField() {
       }
       partial(at, hz * 1.0037, size * 0.42, life * 0.89, pan)
     }
-    let bar = 0
-    let next = ctx.currentTime + 0.261
-    function key(at: number, note: number, amp: number, place: number, life: number) {
-      const hz = frequency(note)
-      partial(at, hz, amp, life, place)
-      partial(at + 0.011, hz * 1.00137, amp * 0.371, life * 1.073, place + 0.033)
-      partial(at, hz * 2.003, amp * 0.266, life * 0.82, place)
-      partial(at, hz * 3.008, amp * 0.079, life * 0.474, place)
-    }
-    function music() {
-      if (ctx.state !== 'running' || next - ctx.currentTime > 1.078) return
-      next = Math.max(ctx.currentTime + 0.039, next)
-      const [base, low, high, ...melody] = bars[bar % bars.length]!
-      const beat = 1.6 / 3
-      key(next, base, 0.039, -0.31, 3.116)
-      key(next + beat, low, 0.021, 0.13, 1.544)
-      key(next + beat + 0.021, high, 0.018, 0.266, 1.802)
-      if (bar % 2 === 0) key(next + 2 * beat, low + 12, 0.008, 0.284, 1.681)
-      for (const [j, n] of melody.entries()) {
-        if (n) key(next + 0.077 + beat * j, n, j === 0 ? 0.032 : 0.023, 0.163 + 0.066 * j, 2.167)
-      }
-      if (bar % 4 === 1)
-        partial(next, frequency(high), 0.013, 3.244, -0.17, [0.991, 1, 1.003, 0.997, 0.989])
-      bar = (bar + 1) % bars.length
-      next += 1.6
-    }
-    music()
-    const tempo = window.setInterval(music, 217)
-    let last = -1
+    const last = new Map<Effect, number>()
     dispatch = (kind) => {
       const at = ctx.currentTime + 0.007
-      if (at - last < 0.042) return
-      last = at
+      if (at - (last.get(kind) ?? -1) < 0.042) return
+      last.set(kind, at)
+      if (kind === 'gong') scene.play('whistle')
+      if (kind === 'contact' || kind === 'latch') scene.detail('bolt', 0.26, 0.88)
+      if (kind === 'switch') scene.detail('click', 0.31, 1.16)
+      if (kind === 'boat' || kind === 'wheel') scene.detail('hinge', 0.24, 0.81)
+      if (kind === 'wood') scene.detail('oak', 0.22, 0.87)
+      if (kind === 'phone') scene.detail('cog', 0.174, 1.24)
+      if (kind === 'bell') scene.detail('bell', 0.18, 1.24)
       if (kind === 'panda') {
+        scene.detail('fabric', 0.141, 0.86)
         partial(at, 553, 0.037, 0.243, 0.18, [0.87, 1.192, 1.331, 1.087, 0.94])
         partial(at + 0.146, 814, 0.022, 0.219, 0.18, [1.02, 1.268, 0.844, 0.72])
       } else if (kind === 'boat' || kind === 'wheel') {
@@ -209,7 +161,7 @@ export function soundField() {
         w.start(at, 1.11, 0.751)
       } else if (kind === 'phone') {
         for (let i = 0; i < 6; i++) strike(at + 0.083 * i, i % 2 ? 1029 : 1298, 0.043, 0.225, 0.23)
-      } else if (kind === 'gong') strike(at, 271.4, 0.175, 3.461, -0.46)
+      } else if (kind === 'gong') scene.detail('gong', 0.14, 1.16, -0.46)
       else if (kind === 'bell') strike(at, 618, 0.143, 3.224, 0.049)
       else if (kind === 'chime') {
         strike(at, 1244.51, 0.077, 1.921, -0.45)
@@ -226,7 +178,7 @@ export function soundField() {
         noiseHit.buffer = noise
         f.type = 'bandpass'
         f.frequency.value = wood ? 469 : 2014
-        hit.gain.setValueAtTime(0.58, at)
+        hit.gain.setValueAtTime(0.31, at)
         hit.gain.exponentialRampToValueAtTime(0.0001, at + 0.171)
         noiseHit.connect(f).connect(hit).connect(bus)
         noiseHit.start(at, 1, 0.2)
@@ -263,7 +215,6 @@ export function soundField() {
     return () => {
       dispatch = update = undefined
       clearTimeout(birds)
-      window.clearInterval(tempo)
       for (const s of moving) s.stop()
       trail.disconnect()
       bus.disconnect()

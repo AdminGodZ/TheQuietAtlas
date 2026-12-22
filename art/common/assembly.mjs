@@ -41,7 +41,7 @@ export async function assemble(level, model, visit, still = true, checkpoint) {
       shake() {},
       ripple() {},
       inspect() {},
-      sound: { note() {} },
+      sound: { cue() {} },
       checkpoint:
         checkpoint ??
         (() => {

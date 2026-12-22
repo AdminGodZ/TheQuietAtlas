@@ -19,6 +19,7 @@ function syncFullscreen() {
   full.value = !!document.fullscreenElement
 }
 async function fullscreen() {
+  sound.menu('press')
   try {
     if (document.fullscreenElement) await document.exitFullscreen()
     else await document.documentElement.requestFullscreen()

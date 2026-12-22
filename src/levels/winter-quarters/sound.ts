@@ -30,7 +30,7 @@ export function winterSounds() {
     stream = 0.2,
     indoors = false,
     warm = true
-  const environment: SoundEnvironment = (ctx, out, noise) => {
+  const environment: SoundEnvironment = (ctx, out, noise, scene) => {
     const bus = ctx.createGain(),
       delay = ctx.createDelay(1),
       walls = ctx.createBiquadFilter(),
@@ -78,6 +78,7 @@ export function winterSounds() {
       if (now - last < 0.083) return
       last = now
       const set = (p: AudioParam, v: number) => p.setTargetAtTime(v, now, 0.24)
+      scene.perspective(pan, stream, draft, indoors)
       const air = indoors ? 0.351 : 1
       set(north.gain, air * (0.21 + 0.29 * draft))
       set(north.tone, 271 + 561 * draft)
@@ -137,6 +138,16 @@ export function winterSounds() {
       const t = ctx.currentTime
       if (d === 0 && t - strike < 0.045 && !['arc', 'echo', 'large'].includes(kind)) return
       strike = t
+      if (kind === 'echo' || kind === 'large') scene.duck(d + 1.18, 0.245)
+      if (kind === 'arc' && index === 0) scene.play('finale')
+      if (kind === 'ice') scene.detail('ice', 0.193, 0.54)
+      if (kind === 'branch') scene.detail('snow', 0.27, 0.76)
+      if (kind === 'canvas') scene.detail('fabric', 0.235, 0.88)
+      if (kind === 'catch' || kind === 'lamp')
+        scene.detail('click', 0.25, kind === 'lamp' ? 1.23 : 0.81)
+      if (kind === 'wood') scene.detail('board', 0.31, 0.72)
+      if (kind === 'hatch') scene.detail('hinge', 0.246, 0.74)
+      if (kind === 'ratchet') scene.detail('cog', 0.247, 1.154, pan, 0, 0.336)
       switch (kind) {
         case 'large':
         case 'echo': {
@@ -225,7 +236,11 @@ export function winterSounds() {
       const x = -0.93 - at.x,
         z = 4.39 - at.z
       const range = Math.hypot(x, z, 1.92 - at.y)
-      pan = clamp((x * dz - z * dx) / Math.max(0.001, Math.hypot(dx, dz) * (1 + range)), -0.86, 0.86)
+      pan = clamp(
+        (x * dz - z * dx) / Math.max(0.001, Math.hypot(dx, dz) * (1 + range)),
+        -0.86,
+        0.86,
+      )
       fire = Math.min(1.1, 1.814 / (1 + range * 0.616))
       stream = 1 / (1 + 0.241 * Math.hypot(4 - at.x, 2 - at.y, at.z + 1))
       draft = wind

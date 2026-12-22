@@ -1,4 +1,4 @@
-import { ref, shallowRef } from 'vue'
+import { ref, shallowRef, watch } from 'vue'
 import { Soundscape } from '../sound'
 import { profile } from './progress'
 import type { Stage } from '../world/scene'
@@ -14,9 +14,15 @@ export function showBadges(id: string) {
   panel.value = 'badges'
 }
 sound.volume(profile.volume / 100)
+watch(panel, (next) => sound.menu(next === 'badges' ? 'medal' : next ? 'press' : 'close'))
 
 export async function setSound(value: boolean) {
-  await sound.toggle(value)
+  try {
+    await sound.toggle(value)
+  } catch (error) {
+    sound.dispose()
+    console.warn('Could not start audio', error)
+  }
   audible.value = sound.enabled
-  if (audible.value) sound.note(440)
+  if (audible.value) sound.menu('preview')
 }
