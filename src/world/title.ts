@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { cos, sin, v } from './craft'
+import { indexPicking } from './picking'
 import { observatory } from './observatory'
 import { firelight, hearths } from './materials'
 import { bamboo, understory } from './understory'
@@ -17,6 +18,7 @@ export const build: Builder = function* (world) {
   shoreline(root)
   nightfall(root)
   lanterns(root, title.skiff)
+  indexPicking(root)
   let tilt = -0.51,
     rotation = 0,
     rotateSpeed = 0,

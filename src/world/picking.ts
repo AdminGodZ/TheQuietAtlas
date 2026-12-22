@@ -9,6 +9,7 @@ export function indexPicking(root: T.Object3D) {
     inverse = new T.Matrix4(),
     local = new T.Ray()
   const span = 3 * 96
+  const spans = new WeakMap<T.BufferGeometry, T.Box3[]>()
   root.traverse((node) => {
     if (
       !(node instanceof T.Mesh) ||
@@ -29,6 +30,8 @@ export function indexPicking(root: T.Object3D) {
 
     let boxes: T.Box3[] | undefined
     function measure() {
+      const cached = spans.get(source)
+      if (cached) return cached
       const positions = source.getAttribute('position')
       const list: T.Box3[] = []
       for (let first = 0; first < idx!.count; first += span) {
@@ -39,6 +42,7 @@ export function indexPicking(root: T.Object3D) {
         }
         list.push(bounds)
       }
+      spans.set(source, list)
       return list
     }
 

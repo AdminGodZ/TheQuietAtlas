@@ -3,6 +3,7 @@ import { onBeforeUnmount, ref, watch } from 'vue'
 import type { View, World } from '../game/types'
 import { stage, sound, panel } from '../game/session'
 import { profile } from '../game/progress'
+import { startIsland } from './islandFiles'
 import { tallBook, type Preview } from './previews'
 
 const props = defineProps<{ world: World; view: View; initial?: string; preview?: Preview }>()
@@ -49,6 +50,7 @@ watch(
         await new Promise((resume) => setTimeout(resume, rest))
         if (disposed) return
       }
+      if (props.view !== 'title') startIsland(props.world.id)
       const [{ makeStage }, build] = await Promise.all([import('../world/scene'), props.world.load()])
       if (disposed) return
       const live = (stage.value ??= makeStage(sound))

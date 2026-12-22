@@ -25,7 +25,7 @@ npm run build
 npm run preview
 ```
 
-Publish the **contents of `dist/`** together on a static host. Set the build command to `npm run build` and the output directory to `dist`. The build uses relative asset URLs and hash routes, so refreshing a level link under a subdirectory works without server rewrites. Serve the site over HTTP or HTTPS. Use short caching for `index.html` and long caching for fingerprinted files in `assets/`. Serve `.wasm` as `application/wasm`, `.glb` as `model/gltf-binary` and `.mp3` as `audio/mpeg`. Enable compression for WebAssembly, JavaScript, CSS and SVG. The `.glb` files leave the build already gzipped and the game unpacks them, so the host does not need to.
+Publish the **contents of `dist/`** together on a static host. Set the build command to `npm run build` and the output directory to `dist`. The build uses relative asset URLs and hash routes, so refreshing a level link under a subdirectory works without server rewrites. Serve the site over HTTP or HTTPS. Use short caching for `index.html` and long caching for fingerprinted files in `assets/`. Serve `.wasm` as `application/wasm`, `.glb` as `model/gltf-binary`, `.bin` as `application/octet-stream` and `.mp3` as `audio/mpeg`. Enable compression for WebAssembly, JavaScript, CSS and SVG. The `.glb` files leave the build already gzipped and the game unpacks them, so the host does not need to. The build extracts identical textures into fingerprinted `.bin` files shared by the islands that use them. Keep these beside the models.
 
 - `#/` opens the title.
 - `#/atlas` opens the atlas. Append an island ID to select a specific page, such as `#/atlas/winter-quarters`.

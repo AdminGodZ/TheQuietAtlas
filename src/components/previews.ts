@@ -17,27 +17,19 @@ export function preview(id: string): Preview | undefined {
 }
 export const tallBook = '(max-aspect-ratio: 1/1)'
 
-// Fetch the photographs one after another, nearest first, while the atlas is
-// open. Together they are smaller than a single island.
+// Keep the previous and next page ready without downloading the whole book.
 const fetched = new Set<string>()
-let turn = 0
-export async function fetchPreviews(near: number) {
-  const mine = ++turn
-  const layout = matchMedia(tallBook).matches ? 'tall' : 'wide'
-  const order = levels
-    .map((level, i) => ({ url: preview(level.id)?.[layout], distance: Math.abs(i - near) }))
-    .sort((a, b) => a.distance - b.distance)
-  for (const { url } of order) {
-    if (!url || fetched.has(url)) continue
-    const image = new Image()
-    image.src = url
-    await image.decode().then(
-      () => fetched.add(url),
-      () => {},
-    )
-    if (mine !== turn) return
-  }
+export function cachePreview(id: string) {
+  if ((navigator as Navigator & { connection?: { saveData: boolean } }).connection?.saveData) return
+  const url = preview(id)?.[matchMedia(tallBook).matches ? 'tall' : 'wide']
+  if (!url || fetched.has(url)) return
+  fetched.add(url)
+  const image = new Image()
+  image.fetchPriority = 'low'
+  image.onerror = () => fetched.delete(url)
+  image.src = url
 }
-export function stopFetching() {
-  turn++
+
+export function fetchPreviews(index: number) {
+  for (const step of [-1, 1]) cachePreview(levels[(index + step + levels.length) % levels.length]!.id)
 }

@@ -68,17 +68,26 @@ export function repeated(shape: T.BufferGeometry, material: T.Material, { poses,
     'color',
     color?.clone() ?? new T.Float32BufferAttribute(new Float32Array(position.count * 3).fill(1), 3),
   )
-  g.setAttribute('pose', new T.InstancedBufferAttribute(new Float32Array(poses), 16))
+  // Picking and rendering use the same transform buffer. The original JS
+  // array can be released once the mesh has been built.
+  const matrices = new Float32Array(poses)
+  g.setAttribute('pose', new T.InstancedBufferAttribute(matrices, 16))
   g.setAttribute('tint', new T.InstancedBufferAttribute(new Float32Array(tints), 3))
-  g.instanceCount = poses.length / 16
+  g.instanceCount = matrices.length / 16
   shape.computeBoundingSphere()
   const { center, radius } = shape.boundingSphere!
+  // A ray usually misses nearly every copy. Transform each bounding sphere
+  // once alongside the mesh bounds instead of on every pointer movement.
+  const spheres = new Float64Array(matrices.length / 4)
   const bounds = new T.Box3(),
     pose = new T.Matrix4(),
     ball = new T.Sphere(),
     corner = new T.Vector3()
-  for (let i = 0; i < poses.length; i += 16) {
-    pose.fromArray(poses, i)
+  for (let i = 0; i < matrices.length; i += 16) {
+    pose.fromArray(matrices, i)
+    ball.set(center, radius).applyMatrix4(pose)
+    ball.center.toArray(spheres, i / 4)
+    spheres[i / 4 + 3] = ball.radius
     for (let j = 0; j < position.count; j++)
       bounds.expandByPoint(corner.fromBufferAttribute(position, j).applyMatrix4(pose))
   }
@@ -94,10 +103,11 @@ export function repeated(shape: T.BufferGeometry, material: T.Material, { poses,
     ray.copy(caster.ray).applyMatrix4(inverse.copy(mesh.matrixWorld).invert())
     if (!ray.intersectsBox(bounds)) return
     const start = hits.length
-    for (let i = 0; i < poses.length; i += 16) {
-      ball.set(center, radius).applyMatrix4(pose.fromArray(poses, i))
+    for (let i = 0; i < matrices.length; i += 16) {
+      ball.center.fromArray(spheres, i / 4)
+      ball.radius = spheres[i / 4 + 3]!
       if (!ray.intersectsSphere(ball)) continue
-      one.matrixWorld.multiplyMatrices(mesh.matrixWorld, pose)
+      one.matrixWorld.multiplyMatrices(mesh.matrixWorld, pose.fromArray(matrices, i))
       one.raycast(caster, hits)
     }
     for (let i = start; i < hits.length; i++) hits[i]!.object = mesh

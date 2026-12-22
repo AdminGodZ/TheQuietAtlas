@@ -57,3 +57,49 @@ test('A chosen island appears at once, and islands passed over on the way are ne
     () => getComputedStyle(document.querySelector('.photograph')).visibility === 'hidden',
   )
 })
+
+test('Browsing the atlas fetches only nearby previews and shares model data across selections', async (t) => {
+  const { page, base } = await game(t, ids[0])
+  const models = [], textures = [], photos = new Set()
+  page.on('request', (req) => {
+    const path = new URL(req.url()).pathname
+    if (path.endsWith('.glb')) models.push(path)
+    if (path.endsWith('.bin')) textures.push(path)
+    if (path.endsWith('.webp')) photos.add(ids.find((id) => path.includes(id)))
+  })
+  const photo = (id) => page.waitForRequest('**/' + id + '-wide-*.webp')
+  const neighbours = Promise.all([photo(ids[1]), photo(ids.at(-1))])
+  await page.goto(base + '#/atlas/' + ids[0])
+  await page.waitForSelector('#atlas .loaded canvas')
+  await neighbours
+  assert.deepEqual(photos, new Set([ids[0], ids[1], ids.at(-1)]))
+  assert.equal(models.length, 1)
+  assert.ok(textures.length > 0)
+
+  const hover = photo(ids[2])
+  await page.locator(`.row[data-level="${ids[2]}"]`).hover()
+  await hover
+  await page.locator(`.row[data-level="${ids[1]}"]`).click()
+  await page.waitForSelector(`.row.current[data-level="${ids[1]}"]`)
+  await page.waitForSelector('#atlas .loaded canvas')
+  assert.equal(models.length, 2)
+  assert.equal(photos.size, 4)
+  assert.equal(new Set(textures).size, textures.length, 'downloaded the same texture buffer twice')
+})
+
+test('Data saver leaves even adjacent and hovered photographs on demand', async (t) => {
+  const { page, base, frame } = await game(t, ids[0])
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'connection', { value: { saveData: true } })
+  })
+  const images = []
+  page.on('request', (req) => {
+    if (req.url().endsWith('.webp')) images.push(req.url())
+  })
+  await page.goto(base + '#/atlas/' + ids[0])
+  await page.waitForSelector('#atlas .loaded canvas')
+  await page.locator(`.row[data-level="${ids[2]}"]`).hover()
+  await frame()
+  assert.equal(images.length, 1)
+  assert.ok(images[0].includes(ids[0]))
+})

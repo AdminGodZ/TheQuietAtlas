@@ -11,6 +11,7 @@ export async function serve(t, base = '/games/quiet-atlas/') {
   const mime = {
     '.mp3': 'audio/mpeg',
     '.wasm': 'application/wasm',
+    '.bin': 'application/octet-stream',
     '.glb': 'model/gltf-binary',
     '.js': 'text/javascript',
     '.css': 'text/css',

@@ -131,3 +131,19 @@ test('Unavailable WebGL and blocked storage leave a usable menu', async (t) => {
   await page.click('.back')
   await page.waitForSelector('#home')
 })
+
+test('A missing shared texture can be retried without downloading the island twice', async (t) => {
+  const base = await serve(t)
+  const page = await pageFor(t)
+  const models = []
+  page.on('request', (req) => {
+    if (req.url().endsWith('.glb')) models.push(req.url())
+  })
+  await page.route('**/*.bin', (route) => route.fulfill({ status: 503 }))
+  await page.goto(base + '#/level/still-water')
+  await page.waitForSelector('.viewport .unavailable')
+  await page.unroute('**/*.bin')
+  await page.getByRole('button', { name: 'Try again' }).click()
+  await page.waitForSelector('#gameplay .loaded canvas')
+  assert.equal(models.length, 1)
+})

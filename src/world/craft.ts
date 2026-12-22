@@ -13,11 +13,13 @@ export function sequence(seed: number) {
 }
 
 // Tileable value noise, reused for the pigments and fine relief of the materials.
-function grain(wood: boolean) {
+function grains() {
   const size = 512,
     rand = sequence(779),
-    bytes = new Uint8Array(size * size * 4)
-  const noise = Float32Array.from({ length: 256 * 256 }, () => rand() - 0.5)
+    timber = new Uint8Array(size * size * 4),
+    stone = new Uint8Array(size * size * 4)
+  const noise = new Float32Array(256 * 256)
+  for (let i = 0; i < noise.length; i++) noise[i] = rand() - 0.5
   const sample = (x: number, y: number) => noise[(x & 255) + ((y & 255) << 8)]!
   function layer(x: number, y: number, f: number, g = f) {
     x *= f
@@ -33,29 +35,36 @@ function grain(wood: boolean) {
       t,
     )
   }
+  function write(bytes: Uint8Array, i: number, t: number, speckle: number) {
+    const b = Math.max(30, Math.min(255, 187 + 155 * t + speckle))
+    bytes[i] = bytes[i + 1] = bytes[i + 2] = b
+    bytes[i + 3] = 255
+  }
+  // Both finishes use the same seed, base noise and fine speckle.
   for (let i = 0; i < size * size; i++) {
     const x = (i % size) / size,
       y = Math.floor(i / size) / size
     const n = layer(x, y, 5) + 0.48 * layer(x, y, 14) + 0.25 * layer(x, y, 38)
     const u = y + 0.06 * n + 0.012 * sin(x * tau * 2)
-    const t = wood
-      ? 0.52 * layer(x, u, 4, 54) + 0.36 * layer(x, u, 10, 167) + 0.12 * sin(u * 145 * tau) + 0.1 * n
-      : 0.4 * n + 0.37 * layer(x, y, 64) + 0.29 * layer(x, y, 149)
-    const b = Math.max(30, Math.min(255, 187 + 155 * t + 42 * (rand() - 0.5)))
-    bytes.set([b, b, b, 255], i * 4)
+    const rings = 0.52 * layer(x, u, 4, 54) + 0.36 * layer(x, u, 10, 167) + 0.12 * sin(u * 145 * tau) + 0.1 * n
+    const speckle = 42 * (rand() - 0.5)
+    write(timber, i * 4, rings, speckle)
+    write(stone, i * 4, 0.4 * n + 0.37 * layer(x, y, 64) + 0.29 * layer(x, y, 149), speckle)
   }
-  const texture = new T.DataTexture(bytes, size, size)
-  texture.wrapS = texture.wrapT = T.RepeatWrapping
-  texture.generateMipmaps = true
-  texture.minFilter = T.LinearMipMapLinearFilter
-  texture.magFilter = T.LinearFilter
-  texture.anisotropy = 4
-  texture.needsUpdate = true
-  return texture
+  function grain(bytes: Uint8Array) {
+    const texture = new T.DataTexture(bytes, size, size)
+    texture.wrapS = texture.wrapT = T.RepeatWrapping
+    texture.generateMipmaps = true
+    texture.minFilter = T.LinearMipMapLinearFilter
+    texture.magFilter = T.LinearFilter
+    texture.anisotropy = 4
+    texture.needsUpdate = true
+    return texture
+  }
+  return { wood: grain(timber), rock: grain(stone) }
 }
 
-const wood = grain(true),
-  rock = grain(false)
+const { wood, rock } = grains()
 function finish(settings: T.MeshStandardMaterialParameters = {}) {
   return new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.83, ...settings })
 }

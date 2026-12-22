@@ -349,6 +349,8 @@ export function makeStage(sound: Soundscape) {
     constrainCamera: (eye, pivot) => island?.constrainCamera?.(eye, pivot),
     dragNormal: (key) => island?.dragNormal?.(key),
   })
+  let width = 0,
+    height = 0
   function resize() {
     const w = canvas.clientWidth,
       h = canvas.clientHeight
@@ -363,7 +365,13 @@ export function makeStage(sound: Soundscape) {
     if (ratio !== renderer.getPixelRatio()) renderer.setPixelRatio(ratio)
     if (canvas.width !== Math.floor(w * ratio) || canvas.height !== Math.floor(h * ratio))
       renderer.setSize(w, h, false)
-    view.fit()
+    // An observer always reports once on attachment. Re-fitting an unchanged
+    // view schedules another full draw, even with reduced motion enabled.
+    if (w !== width || h !== height) {
+      width = w
+      height = h
+      view.fit()
+    }
   }
   const pace = pacing()
   const observer = new ResizeObserver(resize)
@@ -485,14 +493,16 @@ export function makeStage(sound: Soundscape) {
       scene.environment = null
       await pause()
     }
-    const textures = new Set<T.Texture>()
+    const surfaces = new Set<T.Material>()
     root.traverse((node) => {
       if (!(node instanceof T.Mesh)) return
-      const surfaces: T.Material[] = Array.isArray(node.material) ? node.material : [node.material]
-      for (const surface of surfaces)
-        for (const value of Object.values(surface))
-          if (value instanceof T.Texture && !value.isRenderTargetTexture) textures.add(value)
+      if (Array.isArray(node.material)) node.material.forEach((m) => surfaces.add(m))
+      else surfaces.add(node.material)
     })
+    const textures = new Set<T.Texture>()
+    for (const surface of surfaces)
+      for (const value of Object.values(surface))
+        if (value instanceof T.Texture && !value.isRenderTargetTexture) textures.add(value)
     let slice = performance.now()
     for (const texture of textures) {
       if (superseded()) return

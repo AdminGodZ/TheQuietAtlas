@@ -28,10 +28,13 @@ function makeNoise() {
   const size = 512
   const data = new Uint8Array(size * size * 4)
   let seed = 231
-  const values = Float32Array.from(
-    { length: size * size },
-    () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296,
-  )
+  const values = new Float32Array(size * size)
+  for (let i = 0; i < values.length; i++) {
+    seed = (Math.imul(1664525, seed) + 1013904223) >>> 0
+    values[i] = seed / 4294967296
+  }
+  const broadWeights = Array.from({ length: 8 }, (_, j) => 2 ** (-j * 0.68))
+  const detailWeights = Array.from({ length: 8 }, (_, j) => 2 ** ((3 - j) * 0.35))
   function sample(x: number, y: number, period: number) {
     const k = period - 1
     const a = x * period,
@@ -56,8 +59,8 @@ function makeNoise() {
       detail = 0
     for (let j = 0; j < 8; j++) {
       const weight = sample(x, y, 4 << j) - 0.5
-      broad += weight * 2 ** (-j * 0.68)
-      if (j >= 3) detail += weight * 2 ** ((3 - j) * 0.35)
+      broad += weight * broadWeights[j]!
+      if (j >= 3) detail += weight * detailWeights[j]!
     }
     const value = (v: number) => Math.max(0, Math.min(255, 128 + v * 187))
     data[i * 4] = value(broad)
