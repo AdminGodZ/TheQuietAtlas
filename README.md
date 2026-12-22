@@ -45,7 +45,7 @@ Progress belongs to the current browser and origin. Completing a level keeps its
 
 ## Music and sound
 
-Enable sound with the speaker control. The observatory, the open atlas and all 17 islands have separate scores. Web Audio plays the parts from two shared, locally served MP3 banks. The recordings load only after sound is enabled. Still Water also loads its own shore loop. The score softens during pitched clues, and turning pages keeps the atlas theme playing. Hidden tabs suspend audio.
+Enable sound with the speaker control. The observatory, the open atlas and all 17 islands have separate scores. Each location has its own ensemble, rhythm, order of sections and closing phrase. The outgoing score and its reverb fade together before the next ensemble starts. Web Audio plays the parts from two shared, locally served MP3 banks. The recordings load only after sound is enabled. Still Water also loads its own shore loop. The score softens during pitched clues, and turning pages keeps the atlas theme playing. Hidden tabs suspend audio.
 
 The bank files and their sample offsets are checked in. To rebuild them, use Python with numpy, scipy and soundfile, plus FFmpeg with libmp3lame. Run `python3 art/audio/recordings.py /path/to/sample-cache`. The first run downloads the selected recordings at pinned revisions. The regular game build does not need these tools.
 

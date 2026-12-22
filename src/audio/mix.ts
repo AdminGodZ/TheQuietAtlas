@@ -3,22 +3,24 @@ import { gain, Library, Players, type Clip } from './players'
 import { measure } from './performance'
 import { scores, type Place, type Score } from './scores'
 
-// A single stereo return for the entire stage. Closely spaced reflections
-// arrive before the diffuse tail. Short wavelengths die away first.
-function hall(ctx: BaseAudioContext, to: AudioNode) {
+// Both the reflections and their decay scale with the space, from a dry
+// workshop to a cathedral. Route the return through the same fade as the
+// dry signal so even a long organ chord cannot ring into the next world.
+function hall(ctx: BaseAudioContext, to: AudioNode, space: number) {
   const rate = ctx.sampleRate
-  const impulse = ctx.createBuffer(2, Math.ceil(3.25 * rate), rate)
+  const size = space / 0.6
+  const impulse = ctx.createBuffer(2, Math.ceil(3.25 * size * rate), rate)
   for (let ear = 0; ear < 2; ear++) {
     const data = impulse.getChannelData(ear)
     let low = 0
-    for (let i = Math.floor(0.037 * rate); i < data.length; i++) {
-      const t = i / rate,
+    for (let i = Math.floor(0.037 * size * rate); i < data.length; i++) {
+      const t = i / (size * rate),
         white = Math.random() * 2 - 1
       low += 0.24 * (white - low)
       data[i] = low * Math.exp(-2.25 * t) + white * 0.24 * Math.exp(-6 * t)
     }
     for (const [i, ms] of [17, 29, 41, 53, 77, 103].entries())
-      data[Math.round(((ms + ear * (i % 2 ? 3 : -4)) * rate) / 1000)] = 3.2 / (1 + i * 0.4)
+      data[Math.round(((ms + ear * (i % 2 ? 3 : -4)) * size * rate) / 1000)] = 3.2 / (1 + i * 0.4)
   }
   const reverb = ctx.createConvolver()
   reverb.buffer = impulse
@@ -86,6 +88,7 @@ export class SceneAudio {
   readonly orchestra: Players
   readonly field: Players
   readonly local: GainNode
+  readonly room: ConvolverNode
   private group: GainNode
   private weather: BiquadFilterNode
   private focus: GainNode
@@ -109,7 +112,6 @@ export class SceneAudio {
     readonly samples: Library,
     readonly place: Place,
     master: AudioNode,
-    room: AudioNode,
   ) {
     this.score = scores[place]
     this.group = gain(ctx, 0, master)
@@ -117,7 +119,8 @@ export class SceneAudio {
     input.type = 'lowpass'
     input.frequency.value = place === 'sunken-crown' ? 2380 : 16000
     input.connect(this.group)
-    this.group.connect(gain(ctx, this.score.space, room))
+    this.room = hall(ctx, this.group, this.score.space)
+    input.connect(gain(ctx, this.score.space, this.room))
     this.focus = gain(ctx, 1, input)
     const scoreGain = place === 'velvet-tide' ? 0.92 : 0.755
     this.orchestra = new Players(ctx, samples, gain(ctx, scoreGain, this.focus))
@@ -129,7 +132,7 @@ export class SceneAudio {
     this.weather.connect(input)
     this.field = new Players(ctx, samples, this.weather)
     this.group.gain.setTargetAtTime(1, ctx.currentTime, 0.167)
-    this.next = ctx.currentTime + 0.07
+    this.next = ctx.currentTime + this.score.entry
     this.musicDeadline = this.next + 1.6
     this.event = ctx.currentTime + 1.41
   }
@@ -147,7 +150,7 @@ export class SceneAudio {
     const now = this.ctx.currentTime
     if (!this.fieldStarted && this.samples.effects) {
       this.fieldStarted = true
-      for (const [i, [key, speed, level]] of this.score.field.entries()) {
+      for (const [i, [key, speed, level, start = 0]] of this.score.field.entries()) {
         // Different sections of a recording on either bank, without cloning
         // the same waveform into both ears or relying on phase inversion.
         for (const side of [-1, 1]) {
@@ -156,7 +159,7 @@ export class SceneAudio {
             now,
             side * 0.56,
             speed * (1 + side * 0.014),
-            side === 1 ? 0.53 : 0.07,
+            (start + (side === 1 ? 0.53 : 0.07)) % 1,
           )
           const trim = key === 'boat' ? this.waveGain : 1
           amp.setTargetAtTime(level * 0.84 * trim, now, 0.53)
@@ -333,9 +336,10 @@ export class SceneAudio {
 
   fade() {
     window.clearInterval(this.timer)
-    // Fade the reverb send too. Previously scheduled notes cannot bleed into
-    // the following island after their bus is retired.
-    this.group.gain.setTargetAtTime(0, this.ctx.currentTime, 0.16)
+    // End on the audio clock, even if the renderer delays timer cleanup.
+    const now = this.ctx.currentTime
+    this.group.gain.setTargetAtTime(0, now, 0.053)
+    this.group.gain.setValueAtTime(0, now + 0.3)
   }
   stop() {
     window.clearInterval(this.timer)
@@ -348,7 +352,7 @@ export class SceneAudio {
 export class Mixer {
   readonly library: Library
   readonly master: GainNode
-  readonly room: ConvolverNode
+  private uiSend: GainNode
   private ui: Players
   private retiring = new Map<SceneAudio, number>()
   scene?: SceneAudio
@@ -362,9 +366,10 @@ export class Mixer {
     compressor.connect(ctx.destination)
     this.master = gain(ctx, 0, gain(ctx, 1.48, compressor))
     this.library = new Library(ctx)
-    this.room = hall(ctx, this.master)
+    this.uiSend = ctx.createGain()
+    this.uiSend.gain.value = 0.17
     this.ui = new Players(ctx, this.library, this.master)
-    this.ui.out.connect(gain(ctx, 0.17, this.room))
+    this.ui.out.connect(this.uiSend)
   }
   place(name: string) {
     if (this.scene?.place === name) return
@@ -376,11 +381,13 @@ export class Mixer {
         window.setTimeout(() => {
           old.stop()
           this.retiring.delete(old)
-        }, 900),
+        }, 320),
       )
     }
     const id = Object.hasOwn(scores, name) ? (name as Place) : 'observatory'
-    this.scene = new SceneAudio(this.ctx, this.library, id, this.master, this.room)
+    this.scene = new SceneAudio(this.ctx, this.library, id, this.master)
+    this.uiSend.disconnect()
+    this.uiSend.connect(this.scene.room)
     this.scene.start()
   }
   menu(kind: MenuCue) {
@@ -390,6 +397,7 @@ export class Mixer {
     this.scene?.stop()
     this.scene = undefined
     this.ui.cancel()
+    this.uiSend.disconnect()
     for (const [old, timer] of this.retiring) {
       window.clearTimeout(timer)
       old.stop()

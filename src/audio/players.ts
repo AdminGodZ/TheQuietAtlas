@@ -60,6 +60,11 @@ const sustained = new Set<Instrument>([
   'clarinet',
   'oboe',
   'horn',
+  'bassoon',
+  'solo',
+  'tremolo',
+  'mutedHorn',
+  'organ',
 ])
 
 // One bus owns every source it schedules, including notes still in the future.

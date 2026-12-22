@@ -4,27 +4,71 @@ import { game } from './isles.mjs'
 import atlas from '../src/game/honours.json' with { type: 'json' }
 import samples from '../src/assets/audio/samples.json' with { type: 'json' }
 import { scores, harmony } from '../src/audio/scores.ts'
+import { measure, resolution } from '../src/audio/performance.ts'
 
 test('Every location has a distinct score with playable parts and field recordings', () => {
   const places = ['observatory', 'atlas', ...Object.keys(atlas.badges)]
   assert.deepEqual(Object.keys(scores).sort(), places.sort())
   const themes = new Set()
-  for (const score of Object.values(scores)) {
-    assert.ok(score.seconds > 0 && score.bars.length >= 8)
-    themes.add(JSON.stringify(score.bars))
-    for (const name of score.voices) assert.ok(samples.instruments[name].length)
-    for (const [name, speed, amp] of score.field) {
+  const openings = new Set()
+  const endings = new Set()
+  const ensembles = {}
+  for (const [id, score] of Object.entries(scores)) {
+    assert.ok(score.seconds > 0 && score.beats > 0 && score.bars.length >= 8)
+    assert.ok(score.entry > 0.3, id + ' starts before the previous room is silent')
+    for (const [name, speed, amp, start = 0] of score.field) {
       assert.ok(samples.effects[name][0][2] > samples.rate * 5)
-      assert.ok(speed > 0 && amp > 0)
+      assert.ok(speed > 0 && amp > 0 && start >= 0 && start < 1)
     }
-    if (score.drum) assert.ok(samples.effects[score.drum[0]])
-    for (const slot of score.figure) assert.ok(Number.isInteger(slot) && slot >= -1 && slot <= 7)
-    score.bars.forEach(([_, ...line], i) => {
+
+    // Inspect the actual notes the conductor sends, including the backing
+    // parts. Distinct melody data alone can't catch a shared string bed.
+    const group = new Set()
+    const players = {
+      play(name, pitch, at, duration, gain, pan) {
+        assert.ok(samples.instruments[name]?.length, id + ' instrument ' + name)
+        assert.ok(pitch >= 24 && pitch <= 96 && at >= 0 && duration > 0 && gain > 0)
+        assert.ok(Math.abs(pan) <= 1)
+        group.add(name)
+      },
+      clip(name, at, gain, pan, rate) {
+        assert.ok(Math.abs(pan) <= 1)
+        assert.ok(samples.effects[name]?.length && at >= 0 && gain > 0 && rate > 0)
+      },
+    }
+    themes.add(JSON.stringify(score.bars))
+    for (const [, ...line] of score.bars) {
+      assert.ok(line.length && line.every((n) => n === -1 || n === 0 || (n >= 24 && n <= 96)))
+    }
+    const cycle = score.form.length * score.bars.length
+    for (let i = 0; i < cycle; i++) {
       assert.equal(harmony(score, i).length, 4)
-      assert.ok(line.length && line.every((n) => n === 0 || (n >= 24 && n <= 96)))
-    })
+      measure(players, score, i, i * score.seconds)
+      if (i === 1) {
+        assert.ok(group.size, id)
+        openings.add([...group].sort().join())
+      }
+    }
+    ensembles[id] = group
+    resolution(players, score, 0)
+    endings.add(JSON.stringify(score.coda))
   }
   assert.equal(themes.size, places.length)
+  assert.equal(
+    openings.size,
+    places.length,
+    'each opening pair of bars has its own instrumentation',
+  )
+  assert.equal(endings.size, places.length)
+  assert.deepEqual(
+    [...ensembles['still-water']].filter((name) => ensembles.observatory.has(name)),
+    [],
+  )
+  const islands = Object.keys(atlas.badges)
+  assert.deepEqual(
+    [...ensembles[islands[0]]].filter((name) => islands.every((id) => ensembles[id].has(name))),
+    [],
+  )
 })
 
 test('The live mix plays samples only after opt-in, and resumes without a second context or duplicate fetches', async (t) => {

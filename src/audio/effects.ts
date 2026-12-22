@@ -59,7 +59,7 @@ export function menu(p: Players, kind: MenuCue, t: number) {
   const level = kind === 'focus' ? 0.079 : 0.22
   if (!p.clip(sound[kind], t, level, pan, 0.88 + Math.random() * 0.14, 0.73))
     p.air(t, 1600, 580, 0.12, level * 0.7, pan)
-  if (kind === 'open' || kind === 'travel') {
+  if (kind === 'travel') {
     p.play('harp', 62, t + 0.025, 1.6, 0.31, -0.21)
     p.play('harp', 69, t + 0.148, 1.42, 0.26, 0.2)
   }

@@ -1,8 +1,8 @@
-import type { Instrument, Players } from './players'
-import { harmony, type Score } from './scores'
+import type { Clip, Instrument, Players } from './players'
+import { harmony, type Score } from './scores.ts'
 
-// Gain and seating for a chamber ensemble. Woodwinds have different useful
-// registers. Fold an answering line back into the instrument's natural range.
+// Playable range, relative gain and seat. These are the only defaults shared
+// by the island scores. An instrument has to be written into a part to sound.
 const desks: Record<Instrument, [number, number, number, number]> = {
   piano: [27, 93, 1, -0.13],
   harp: [36, 91, 1.07, 0.39],
@@ -17,117 +17,93 @@ const desks: Record<Instrument, [number, number, number, number]> = {
   horn: [35, 65, 0.73, -0.28],
   marimba: [42, 82, 0.86, 0.21],
   glock: [70, 98, 0.39, 0.41],
+  bassoon: [40, 65, 0.72, 0.23],
+  solo: [55, 82, 0.61, -0.22],
+  spiccato: [46, 78, 0.79, -0.19],
+  tremolo: [38, 67, 0.68, 0.32],
+  mutedHorn: [44, 66, 0.64, -0.25],
+  xylo: [60, 93, 0.45, 0.19],
+  organ: [35, 75, 0.66, 0.04],
+  swell: [41, 82, 0.86, -0.31],
 }
 
 function voice(
   players: Players,
   instrument: Instrument,
-  n: number,
-  t: number,
+  pitch: number,
+  at: number,
   duration: number,
-  volume: number,
-  legato = false,
+  level: number,
+  pan?: number,
+  soft = false,
 ) {
-  const [low, high, gain, pan] = desks[instrument]
-  while (n > high) n -= 12
-  while (n < low) n += 12
-  players.play(instrument, n, t, duration, gain * volume, pan, legato)
+  const [low, high, gain, seat] = desks[instrument]
+  while (pitch > high) pitch -= 12
+  while (pitch < low) pitch += 12
+  players.play(instrument, pitch, at, duration, gain * level, pan ?? seat, soft)
 }
 
-// Six passes through a theme: statement, answer, instrumental break,
-// development, tutti, and a quiet return. Schedule in audio time, never on
-// an animation frame. The lead drops out altogether in the two interludes.
-export function measure(players: Players, score: Score, index: number, at: number) {
-  const n = score.bars.length
-  const bar = index % n
-  const section = Math.floor(index / n) % 6
-  const [solo, answer, figure] = score.voices
-  const [bass, low, mid, high] = harmony(score, bar)
-  const length = score.seconds
-  const rise = 0.88 + 0.12 * Math.sin((Math.PI * (bar + 0.6)) / n)
-  const swell = rise * [0.8, 0.94, 0.69, 0.9, 1.06, 0.6][section]!
+// The conductor handles timing and articulation. Each score supplies its own
+// meter, orchestration, harmony, counterpoint, rests and order of sections.
+function part(players: Players, score: Score, index: number, at: number) {
+  const bar = index % score.bars.length
+  const pass = Math.floor(index / score.bars.length) % score.form.length
+  const section = score.form[pass]!
+  const beat = score.seconds / score.beats
+  const [root, low, mid, high] = harmony(score, bar)
+  const [, ...melody] = score.bars[bar]!
   const play = (
     name: Instrument,
     pitch: number,
-    offset: number,
-    life: number,
-    amount: number,
+    start: number,
+    beats: number,
+    level: number,
+    pan?: number,
     soft = false,
-  ) => voice(players, name, pitch, at + length * offset, life * length, amount * swell, soft)
-  const broad = section === 1 || section === 4
-  if (section !== 5 || bar % 2 === 0) {
-    play('cello', bass, 0, 1.09, 0.184, true)
-    if (broad || score.space > 0.42) play('bass', bass - 12, 0.018, 1.01, 0.141, true)
-  }
-  if (section !== 2 && section !== 5) {
-    play('violin', mid, 0.034, 1.06, 0.116, true)
-    if (broad || bar % 4 === 0) play('cello', low, 0.051, 0.96, 0.102, true)
-    if (section === 4 || (section === 3 && bar % 2)) play('violin', high, 0.16, 0.94, 0.094, true)
-  }
-  const notes = [bass, low, mid, high, bass + 12, low + 12, mid + 12, high + 12]
-  const pattern = score.figure
-  pattern.forEach((slot, i) => {
-    if (slot < 0 || (section === 5 && i % 3) || (section === 1 && i % 2 && bar % 2)) return
-    const pos = section === 2 ? 1 - (i + 1) / pattern.length : i / pattern.length
-    const delay = 0.003 * Math.sin((index * 7 + i) * 3.819)
-    play(
-      section === 3 ? 'harp' : figure,
-      notes[slot]! + (section === 2 ? 12 : 0),
-      Math.max(0, pos + delay),
-      0.62,
-      (i % 3 === 0 ? 0.126 : 0.091) * (1 + 0.11 * Math.cos(i + bar * 3)),
-    )
-  })
-  if (section !== 2 && section !== 5) {
-    const [, ...line] = score.bars[bar]!
-    line.forEach((pitch, i) => {
-      if (!pitch) return
-      const start = (i + 0.034 + 0.016 * Math.cos(bar * 7 + i * 2)) / line.length
-      const length = 1.04 / line.length
-      const lead = section === 1 || section === 3 ? answer : solo
-      const space = lead === 'piano' || lead === 'harp' || lead === 'glock' ? 0.31 : 0.046
-      play(
-        lead,
-        pitch,
-        start,
-        length + space,
-        (i === 0 ? 0.221 : 0.179) * (1 + 0.09 * Math.cos(index + i * 3)),
-      )
-      if (section === 4 && i === 0) play(answer, pitch - 12, 0.02, 0.64, 0.137, true)
+  ) => voice(players, name, pitch, at + start * beat, beats * beat, level, pan, soft)
+
+  // Equal subdivisions, with 0 for a rest and -1 for a tie. Separate
+  // controls for note length and offset allow staccato, echoes and canons.
+  function line(
+    name: Instrument,
+    notes: number[],
+    level: number,
+    gate = 1,
+    offset = 0,
+    pan?: number,
+  ) {
+    const step = (score.beats - offset) / notes.length
+    notes.forEach((pitch, i) => {
+      if (pitch <= 0) return
+      let count = 1
+      while (notes[i + count] === -1) count++
+      const touch = 1 + 0.07 * Math.sin((bar + 1) * 3.8 + i * 1.9 + pass * 0.91)
+      play(name, pitch, offset + i * step, step * (count - 1 + gate), level * touch, pan)
     })
-  } else if (bar % 2 === 0 || section === 2) {
-    play(answer, section === 2 ? high : low, 0.16, 0.86, 0.174, true)
-    if (bar % 2 === 0) play('harp', mid, 0.67, 0.62, 0.131)
   }
-  if (score.drum && section !== 5 && section !== 2) {
-    const [hit, ...beats] = score.drum
-    if (hit !== 'roll' || bar % 4 === 0)
-      beats.forEach((b, i) =>
-        players.clip(
-          hit,
-          at + length * b,
-          (i ? 0.069 : 0.113) * swell * (hit === 'shaker' ? 0.48 : 1),
-          i % 2 ? 0.23 : -0.23,
-          i % 2 ? 1.08 : 0.87,
-        ),
-      )
+  function lead(name: Instrument, level: number, gate = 1.04, transpose = 0) {
+    line(
+      name,
+      melody.map((n) => (n > 0 ? n + transpose : n)),
+      level,
+      gate,
+    )
   }
-  if ((section === 3 || section === 0) && bar === n - 1)
-    players.clip('roll', at + length * 0.51, 0.089, 0.31, 0.72)
+  function hit(name: Clip, start: number, level: number, rate = 1, pan = 0) {
+    players.clip(name, at + start * beat, level, pan, rate)
+  }
+  return { bar, section, root, low, mid, high, play, line, lead, hit }
 }
 
+export type Part = ReturnType<typeof part>
+
+export function measure(players: Players, score: Score, index: number, at: number) {
+  score.arrange(part(players, score, index, at))
+}
+
+// A solution is heard over a ducked score. Its closing voicing and timing
+// belong to the island, independent of where the player finished in the bar.
 export function resolution(players: Players, score: Score, t: number) {
-  const [bass, low, mid, top] = harmony(score, 0)
-  const [solo, reply] = score.voices
-  players.clip('felt', t, 0.244, 0, 0.83)
-  players.clip('roll', t + 0.11, 0.203, -0.38, 0.8)
-  voice(players, 'bass', bass - 12, t, 4.4, 0.23, true)
-  voice(players, 'cello', bass, t, 3.8, 0.29, true)
-  voice(players, 'violin', mid, t + 0.23, 3.48, 0.22, true)
-  voice(players, reply, top, t + 0.5, 3, 0.23, true)
-  for (const [i, n] of [bass, low, mid, top, mid + 12].entries()) {
-    const at = t + i * score.seconds * 0.045
-    voice(players, 'harp', n, at, 2.8, 0.263)
-    if (i >= 2) voice(players, solo, n, at + 0.08, 2.2, 0.21)
-  }
+  for (const [name, note, delay, duration, level] of score.coda)
+    voice(players, name, note, t + delay, duration, level)
 }

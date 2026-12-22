@@ -37,6 +37,18 @@ instruments = {
     "horn": ("Brass/F Horn/sus/MOHorn_sus_{}_v1_1", "C1 G1 D2 F2 A2 C3", 4.2),
     "glock": ("Percussion/Glock/glock_medium_{}", "G4 C5 G5 C6", 3),
     "marimba": ("Percussion/Marimba/Marimba_hit_Outrigger_{}_loud_01", "C2 G2 B2 F3 C4 G4", 2.25),
+    "bassoon": ("Woodwinds/Bassoon/sus/PSBassoon_{}_v1_1", "F1 A1 C2 G2 C3 D#3", 3.24),
+    "solo": ("Strings/Solo Violin/Arco Vib/LLVln_ArcoVib_{}_p", "G3 C4 E4 G4 C5 E5 G5", 3.35),
+    "spiccato": (
+        "Strings/Viola Section/spic/Violas_spic_{}_v1_rr1",
+        "C2 E2 G2 B2 D3 F3 A3 C4 E4",
+        0.69,
+    ),
+    "tremolo": ("Strings/Cello Section/trem/trem_{}_v1_1", "E1 G1 D2 F2 A2 C3 E3", 3.3),
+    "mutedHorn": ("Brass/F Horn/mute/MOHorn_mute_{}_v1_1", "A#1 D#2 F2 C3 D#3", 3.16),
+    "xylo": ("Percussion/Xylo/Xylo_Medium_{}_ff_01_far", "G3 C4 G4 C5 G5", 0.92),
+    "organ": ("Keys/Organ/Quiet/NT5_Man3Quiet_{}_rr1", "122 128 134 140 146 152 158", 4.6),
+    "swell": ("Keys/Upright Nr1/UR1_{}_pp_RR1", "G2 C3 G3 C4 G4 C5 G5", 2.3),
 }
 percussion = {
     "felt": "Percussion/BDrumNewhit_v1_rr1_Sum",
@@ -132,7 +144,12 @@ def edit(item):
         start = max(0, np.argmax(abs(y) > threshold) - int(0.006 * sr))
         y = y[start:]
     y = signal.resample_poly(y[: round(limit * sr)], rate, sr)
-    if key in beds:
+    if key == "swell":
+        # Bring the piano resonance in backwards, without the hammer attack.
+        y = y[round(0.07 * rate) :][::-1].copy()
+        y[: rate // 3] *= np.linspace(0, 1, rate // 3)
+        y[-rate // 8 :] *= np.linspace(1, 0, rate // 8)
+    elif key in beds:
         # Fold the first second over the end. Join the last sample to the
         # next point in the original recording, without a dip at the loop.
         t = np.linspace(0, np.pi / 2, rate)
@@ -158,9 +175,14 @@ def write_bank(name, items):
         samples.extend([pad, y])
         cursor += len(pad)
         pitch = 0
-        if n:
-            pitch = 12 * ((1 if key in ("harp", "piano") else 2) + int(n[-1]))
+        if key == "organ":
+            # The quiet manual is numbered chromatically starting at C2.
+            pitch = 36 + int(n) - 122
+        elif n:
+            pitch = 12 * ((1 if key in ("harp", "piano", "solo", "swell") else 2) + int(n[-1]))
             pitch += [0, 2, 4, 5, 7, 9, 11]["CDEFGAB".index(n[0])] + ("#" in n)
+            if key == "xylo":
+                pitch += 0.13  # Measured about 13 cents sharp.
         lookup.setdefault(key, []).append([pitch, cursor, len(y)])
         cursor += len(y)
     samples.append(pad)
