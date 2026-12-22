@@ -17,6 +17,11 @@ export interface Framing {
   height: number
 }
 
+export interface Opening extends Framing {
+  // A closer home for play when the full island dwarfs its puzzle.
+  playView?: Framing
+}
+
 export interface WorldContext {
   root: Group
   lake: WaveField
@@ -49,7 +54,7 @@ export interface Lighting {
 }
 
 export interface Island {
-  framing?: Framing
+  framing?: Opening
   probe?: [number, number, number]
   light?: 'afternoon' | 'twilight' | 'autumn' | 'sunset' | 'morning' | Lighting
   cutaway?: { weight: number; previous: () => void; current: () => void }

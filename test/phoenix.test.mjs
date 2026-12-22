@@ -20,7 +20,7 @@ import {
   canFly,
 } from '../src/levels/diamond-phoenix/rules.ts'
 import { expedition } from './horizon.mjs'
-import { useCamera, chromiumStart, checkTrip } from './isles.mjs'
+import { useCamera, chromiumStart, checkTrip, screen } from './isles.mjs'
 import { clearance } from './solids.mjs'
 const id = 'diamond-phoenix'
 // Reconstruct the flyways independently from the spacing of the roosts.
@@ -115,10 +115,44 @@ const pos = (i, active = false) => {
   const [x, y, z] = map.nests[i]
   return [x, y + (active ? 0.914 : 0.087), z]
 }
-test('The entire flight by touch, including an undo, redo, phone rotation and mid-flight checkpoint', async (t) => {
+test('Zooming in keeps the royal nest centered and the first move at the chosen zoom', async (t) => {
+  const a = await expedition(t, id, camera)
+  const canvas = a.page.locator('#world-canvas')
+  const { opening } = camera
+  const board = opening.playView
+  const zoom = Math.exp(-145 * 4 * 0.00165)
+  const close = { ...board, width: board.width * zoom, height: board.height * zoom }
+  const aim = (point) => screen(point, a.page.viewportSize(), opening, close)
+  const wheel = async (deltaY, steps) => {
+    for (let i = 0; i < steps; i++) await canvas.dispatchEvent('wheel', { deltaY })
+    await a.frame()
+  }
+  // The royal nest moves to the bottom of the wide shot, then back to the center.
+  const step = Math.log(opening.height / board.height) / (5 * 0.00165)
+  await wheel(step, 5)
+  await a.tap(screen(pos(map.cradle, true), a.page.viewportSize(), opening, opening))
+  assert.equal(await a.state(), pack(choose(initial(), map.cradle)))
+  await wheel(-step, 5)
+  await wheel(-145, 4)
+  const { width, height } = a.page.viewportSize()
+  await a.tap([width / 2, height / 2])
+  assert.equal(await a.state(), '')
+  await a.tap(aim(pos(18, true)))
+  assert.equal(await a.state(), pack(choose(initial(), 18)))
+  await a.tap(aim(pos(6)))
+  const moved = fly(initial(), 18, 6)
+  assert.equal(await a.state(), pack(moved))
+  await a.resize(390, 844)
+  await a.tap(aim(pos(6, true)))
+  assert.equal(await a.state(), pack(choose(moved, 6)))
+  await a.inspect('peak')
+  await a.inspect('')
+  await a.touch(map.undo)
+  assert.equal(await a.state(), pack(recall(moved, -1)))
+})
+test('The entire flight from the default view, including undo, redo, rotation and a checkpoint', async (t) => {
   const a = await expedition(t, id, camera)
   let s = initial()
-  await a.inspect('aerie')
   for (const [i, h] of answer.entries()) {
     if (i === 1) await a.resize(390, 844)
     if (i === 8) await a.resize(844, 390)
@@ -128,7 +162,6 @@ test('The entire flight by touch, including an undo, redo, phone rotation and mi
     assert.equal(await a.state(), pack(s), 'selection ' + i)
     if (i === 5) {
       await a.resume()
-      await a.inspect('aerie')
       assert.equal(await a.state(), pack(s))
     }
     await a.touch(pos(h.to))
@@ -138,7 +171,6 @@ test('The entire flight by touch, including an undo, redo, phone rotation and mi
       await a.touch(map.undo)
       assert.equal(await a.state(), pack(recall(s, -1)))
       await a.resume()
-      await a.inspect('aerie')
       await a.touch(map.redo)
       assert.equal(await a.state(), pack(s))
     }

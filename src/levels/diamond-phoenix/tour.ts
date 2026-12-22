@@ -1,7 +1,8 @@
-import type { Framing, Lighting } from '../../game/types'
+import type { Framing, Lighting, Opening } from '../../game/types'
 import { cameras } from '../../world/isles/camera.ts'
 
-export const opening: Framing = {
+export const opening: Opening = {
+  playView: { target: [0, 6.05, 8.6], width: 27.8, height: 22.8, yaw: 0, pitch: 0.671 },
   target: [0, 24.544, -0.991],
   width: 55.783,
   height: 70.33,

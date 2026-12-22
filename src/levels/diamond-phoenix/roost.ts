@@ -157,24 +157,16 @@ export function roost(v: Visit, sound: Song) {
     if (s.cursor !== prior.cursor) sound.play('flap')
     else sound.play(s.held < 0 ? 'tap' : 'chime', notes[rules.read(s)[s.held] ?? 0])
   }
-  function center() {
-    if (!['aerie', 'cradle'].includes(v.view)) v.move('aerie')
-  }
   function hit(k: string) {
     if (v.ending) return
     const s = motion.state,
-      i = code(k)
-    if (k === 'watch') {
-      center()
-      return
-    }
-    if (k === 'undo' || k === 'redo') {
-      center()
-      choose(rules.recall(s, k === 'undo' ? -1 : 1))
-    } else if (i >= 0) {
-      center()
-      choose(rules.choose(s, i))
-    }
+      i = code(k),
+      recall = k === 'undo' || k === 'redo'
+    if (k !== 'watch' && !recall && i < 0) return
+    // The trellis invites a closer look. Playing on the board keeps the user's zoom.
+    if ((k === 'watch' || v.view) && v.view !== 'cradle') v.move('aerie')
+    if (recall) choose(rules.recall(s, k === 'undo' ? -1 : 1))
+    else if (i >= 0) choose(rules.choose(s, i))
   }
   function dragNest(h: Hit) {
     const i = code(h.key)

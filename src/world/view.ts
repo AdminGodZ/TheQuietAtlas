@@ -1,4 +1,4 @@
-import type { View, Framing } from '../game/types'
+import type { View, Framing, Opening } from '../game/types'
 import * as T from 'three'
 import { v, PI } from './craft'
 
@@ -31,7 +31,7 @@ export function controls(
   },
 ) {
   let mode: View = 'title'
-  let framing: Framing | undefined
+  let framing: Opening | undefined
   let zoomed = false
   let detail: Framing | undefined
   let lastViewClick: { x: number; y: number; time: number } | undefined
@@ -70,6 +70,7 @@ export function controls(
     dragged = false,
     start = new T.Vector2()
   const clamp = T.MathUtils.clamp
+  const near = 2.6
   function clampTarget() {
     const [low, high] = framing?.panBounds ?? [[-8, 0.3, -5] as const, [8, 10, 6] as const]
     target.clamp(v(...low), v(...high))
@@ -88,6 +89,8 @@ export function controls(
   function fit() {
     const w = canvas.clientWidth || 1,
       h = canvas.clientHeight || 1
+    const board = mode === 'play' && !zoomed && !detail && !flight ? framing?.playView : undefined
+    const previousClose = board && framedRange(board)
     camera.clearViewOffset()
     camera.aspect = w / h
     const portrait = w <= h
@@ -113,16 +116,25 @@ export function controls(
       (360 / PI) * Math.atan(framed / (framing ? 2 * (framing.distance ?? 30) : 54)),
     )
     camera.updateProjectionMatrix()
-    base = framed / (2 * Math.tan((camera.fov * PI) / 360))
-    range = detail && !flight ? framedRange(detail) : base * zoom
+    const fitted = framed / (2 * Math.tan((camera.fov * PI) / 360))
+    if (board && previousClose && range < base) {
+      // Rotation changes the relative sizes of the board and the full island.
+      // Preserve close zoom or the current position between those two views.
+      const close = framedRange(board)
+      range =
+        range <= previousClose
+          ? Math.max(near, close * (range / previousClose))
+          : T.MathUtils.mapLinear(range, previousClose, base, close, fitted)
+    } else range = detail && !flight ? framedRange(detail) : fitted * zoom
+    base = fitted
     zoom = range / base
     apply()
   }
-  function reset(next: View = mode, layout: Framing | null | undefined = framing) {
+  function reset(next: View = mode, layout: Opening | null | undefined = framing) {
     lastViewClick = undefined
     framing = layout ?? undefined
     zoomed = false
-    detail = undefined
+    detail = next === 'play' ? framing?.playView : undefined
     flight = undefined
     mode = next
     pointers.clear()
@@ -143,16 +155,17 @@ export function controls(
       pitch = 0.306
       target.set(0, 4.32, 0)
     }
-    if (framing) {
-      target.set(...framing.target)
-      yaw = framing.yaw
-      pitch = framing.pitch + (mode === 'atlas' ? 0.065 : 0)
+    const start = detail ?? framing
+    if (start) {
+      target.set(...start.target)
+      yaw = start.yaw
+      pitch = start.pitch + (mode === 'atlas' ? 0.065 : 0)
     }
     fit()
   }
   function inspect(spec: Framing | undefined, instant: boolean) {
     if (!framing) return
-    zoomed = !!spec
+    zoomed = !!spec && spec !== framing.playView
     detail = spec
     const to = spec ?? framing
     const shortest = Math.atan2(Math.sin(to.yaw - yaw), Math.cos(to.yaw - yaw))
@@ -227,7 +240,22 @@ export function controls(
     // A wide island can start beyond the original lake's 39 metre
     // limit. The first scroll must not jump in when it asks to zoom out.
     const far = Math.min(Math.max(39, base * 1.12), base * 1.55)
-    range = clamp(range * factor, framing ? 2.6 : 3.4, far)
+    const next = clamp(range * factor, framing ? near : 3.4, far)
+    if (mode === 'play' && !zoomed && framing?.playView) {
+      // Pull back to the whole island only beyond the board. Apply the
+      // difference so manual panning and orbiting survive a zoom gesture.
+      const board = framing.playView
+      const close = framedRange(board)
+      const weight = (r: number) => T.MathUtils.smoothstep(r, close, base)
+      const delta = weight(next) - weight(range)
+      if (delta) {
+        target.addScaledVector(v(...framing.target).sub(v(...board.target)), delta)
+        clampTarget()
+        yaw += (framing.yaw - board.yaw) * delta
+        pitch = clamp(pitch + (framing.pitch - board.pitch) * delta, 0.042, 1.44)
+      }
+    }
+    range = next
     zoom = range / base
     apply()
   }

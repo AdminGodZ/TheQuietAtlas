@@ -24,7 +24,13 @@ export async function expedition(t, id, cam) {
       await a.page.setViewportSize({ width, height })
       await a.frame()
     },
-    aim: (p) => screen(p, a.page.viewportSize(), cam.opening, cam.views[view] ?? cam.opening),
+    aim: (p) =>
+      screen(
+        p,
+        a.page.viewportSize(),
+        cam.opening,
+        cam.views[view] ?? cam.opening.playView ?? cam.opening,
+      ),
     async touch(p) {
       const xy = this.aim(p)
       actions.push(xy)

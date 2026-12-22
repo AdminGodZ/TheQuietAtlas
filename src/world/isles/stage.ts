@@ -1,5 +1,5 @@
 import { Vector3, Mesh } from 'three'
-import type { Framing, Island, Lighting, Steps, WorldContext, Builder } from '../../game/types'
+import type { Framing, Island, Lighting, Opening, Steps, WorldContext, Builder } from '../../game/types'
 import type { Models } from '../models'
 import { indexPicking } from '../picking'
 import { focusGuide } from '../focus'
@@ -9,7 +9,7 @@ import type { Library } from './finishes'
 import type { Song } from './sound'
 
 interface Settings {
-  opening: Framing
+  opening: Opening
   views: Record<string, Framing>
   light: Lighting
   probe: [number, number, number]
@@ -120,7 +120,8 @@ export function chapter(library: Library, make: (v: Visit) => Act | Steps<Act>):
       cutaway.weight =
         !world.still && previous !== id && (inside(previous) || inside(location)) ? 1 : 0
       play.place?.(id)
-      world.inspect(s.views[id])
+      // Closing a viewpoint returns to play. The finale reveals the whole island.
+      world.inspect(id || won ? s.views[id] : s.opening.playView)
       world.invalidate(true)
     }
     const ticks = fixedClock((dt) => {
