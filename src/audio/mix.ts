@@ -117,11 +117,9 @@ export class SceneAudio {
     input.connect(this.group)
     this.group.connect(gain(ctx, this.score.space, room))
     this.focus = gain(ctx, 1, input)
-    this.orchestra = new Players(
-      ctx,
-      samples,
-      gain(ctx, place === 'velvet-tide' ? 1.84 : 1.51, this.focus),
-    )
+    const scoreGain = place === 'velvet-tide' ? 1.84 : 1.51
+    const gameplayTrim = place === 'observatory' || place === 'atlas' ? 1 : 0.5
+    this.orchestra = new Players(ctx, samples, gain(ctx, scoreGain * gameplayTrim, this.focus))
     this.fx = new Players(ctx, samples, input)
     this.fx.out.gain.value = 0.84
     this.local = gain(ctx, 0.64, input)
