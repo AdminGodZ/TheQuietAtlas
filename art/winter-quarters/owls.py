@@ -1,31 +1,29 @@
 """A barn owl and her downy owlets.
 
-Bodies, heads and wings are sculpted as blended volumes and combed. The browser
-lays feathers over the grown owl and grows down on the little ones. Only the
-long quills of the wings and tail are modelled here, one by one.
+Bodies and wings are blended volumes. The heads are shaped around the heart
+of the facial disc and the sockets of the moving eyes. The game grows contour
+feathers and down on these combed skins.
 """
 
-import numpy as np
 from math import cos, pi, sin
-from mathutils import Quaternion as Q, Vector as V
-from features import eyeball
+
+import numpy as np
+from mathutils import Quaternion as Q
+from mathutils import Vector as V
 from sculpt import Clay, Coat, bell, flatten, noise, pelt, ramp, rows, settle, unit
-from studio import Model, X, Y, Z, bez, frame, scale, tint
+from studio import Model, X, Y, Z, frame, scale, tint
 
 F = "Feathers"
-gold = 0xCF8858
 amber = 0xAA5836
 ash = 0x9A8C90
 cream = 0xF4E3C6
 snow = 0xFFF8EC
 umber = 0x4A2A1B
-sable = 0x20130F
 down = 0xF3EADC
-dove = 0xC3B6AA
 
 # The eyes, in the space of each head: centre, outward turn and size.
-grown = dict(name="Owl", eye=V((0.098, 0.03, 0.142)), turn=0.2, size=1.5)
-young = dict(name="Owlet", eye=V((0.084, 0.012, 0.128)), turn=0.2, size=1.38)
+grown = {"name": "Owl", "eye": V((0.102, 0.015, 0.161)), "turn": 0.24, "size": 1.82}
+young = {"name": "Owlet", "eye": V((0.092, -0.002, 0.132)), "turn": 0.24, "size": 1.66}
 
 
 def quill(h, base, tip, side, lift, wide, colour, bars=0, band=umber, rows_=16):
@@ -100,61 +98,134 @@ def toes(name, parent, x, high, thick, colour, scale_, ahead=0):
     return skin
 
 
-def eyes(kind, head, iris):
+def eyes(kind, head):
+    """Sloping sockets, with a chestnut iris that catches the fire along its lower rim."""
     at, size = kind["eye"], kind["size"]
+    count = 56
+    angles = np.arange(count) * 2 * pi / count
+    flecks = np.random.default_rng(17).uniform(0.65, 1.25, count)
+    radius = 0.0382  # Also used by the animated lids.
     for s in (-1, 1):
-        ball = eyeball(
+        h = Model(
             kind["name"] + "Eye" + "LR"[s > 0],
-            (at.x * s, at.y, at.z),
+            (s * at.x, at.y, at.z),
             Q(Y, kind["turn"] * s) @ Q(X, -0.03),
             head,
-            0.0382,
-            iris,
-            0.0,
-            (0.0115, (0.0066, 0.0072, 0.002)),
         )
-        ball.scale = (size,) * 3
+        points, tones, faces = [], [], []
+        for j, (r, base) in enumerate(
+            (
+                (0, 0x090713),
+                (0.25, 0x0F0C19),
+                (0.551, 0x0E0914),
+                (0.559, 0x73320F),
+                (0.593, 0xF3AE4E),
+                (0.64, 0xC37229),
+                (0.72, 0xA8501B),
+                (0.78, 0x73320F),
+                (0.808, 0x341823),
+                (0.84, 0x140D1A),
+                (0.905, 0x160A15),
+                (0.962, 0x261424),
+                (1, 0x20101E),
+            )
+        ):
+            x, y = r * np.cos(angles), r * np.sin(angles)
+            z = np.sqrt(1 - r * r)
+            paint = Coat(count, base)
+            if 3 <= j <= 8:
+                paint.dim((0.085 + 0.38 * ramp(0.4, -0.68, y)) * flecks)
+            # A cool reflection of the snowy sky across the glass, above the pupil.
+            paint.lay(0x6A91AA, 0.31 * ramp(0.18, 0.38, y + 0.25 * x * x) * ramp(0.87, 0.49, r))
+            for i in range(count):
+                points.append((radius * x[i], radius * y[i], radius * z))
+                tones.append(paint.c[i])
+                if j:
+                    a, b = (j - 1) * count + i, (j - 1) * count + (i + 1) % count
+                    faces.append((a, a + count, b + count, b) if j > 1 else (a, a + count, b + count))
+        h.part("Iris", points, faces, colors=tones, smooth=True)
+        for x, y, r in ((-0.295, 0.32, 0.133), (-0.055, 0.468, 0.054), (0.31, -0.39, 0.045)):
+            axis = V((x, y, (1 - x * x - y * y) ** 0.5))
+            h.ball(
+                axis * (radius + 0.00012),
+                V((r, r, r * 0.25)) * radius,
+                snow,
+                "Glimmer",
+                Z.rotation_difference(axis),
+                n=12,
+                k=5,
+            )
+        # Blender depth is Y. Flatten both the lens and the attached moving lids.
+        h.finish().scale = (size, 0.65 * size, size)
 
 
-def bill(kind, head, path, thick, colour):
-    """A short hooked bill, half buried in bristles."""
-    c = Clay((-0.06, -0.22, 0.1), (0.06, 0.06, 0.34), 0.003)
-    n = 14
-    line = [bez(*path, i / (n - 1)) for i in range(n)]
-    girth = [thick * (1 - (i / (n - 1)) ** 2.2) ** 0.8 + 0.0015 for i in range(n)]
-    for i in range(n - 1):
-        c.press(line[i], line[i + 1], girth[i], girth[i + 1], soft=0.006)
-    p, faces, n_ = c.skin(1200, 2)
-    # Narrow from side to side, with a ridge along the top.
-    p[:, 0] *= 0.82
-    coat = Coat(len(p), colour)
-    coat.lay(umber, 0.5 * ramp(path[-1][1] + 0.03, path[-1][1], p[:, 1]))
-    coat.lay(snow, 0.35 * bell(p[:, 0], 0, 0.006) * ramp(0.3, 0.9, n_[:, 2]))
-    root = frame(kind["name"] + "Beak", parent=head)
-    return pelt(root, p, faces, coat.c, 0, n_, "Lacquer")
+def bill(kind, head):
+    """A hooked upper mandible with a broad base, narrow keel and smoky tip."""
+    h = Model(kind["name"] + "Beak", parent=head)
+    points, tones, faces = [], [], []
+    count = 24
+    for j, (y, z, w, d, colour) in enumerate(
+        (
+            (0.021, 0.192, 0.007, 0.011, 0x934822),
+            (0.003, 0.205, 0.027, 0.031, 0xA55226),
+            (-0.019, 0.218, 0.035, 0.042, 0xE59035),
+            (-0.037, 0.231, 0.034, 0.044, 0xFFBF5C),
+            (-0.056, 0.241, 0.026, 0.04, 0xF7AA48),
+            (-0.077, 0.249, 0.017, 0.029, 0xCE722C),
+            (-0.094, 0.245, 0.009, 0.021, 0x924422),
+            (-0.107, 0.24, 0.003, 0.011, 0x562524),
+            (-0.108, 0.222, 0.0005, 0.001, 0x301922),
+        )
+    ):
+        for i in range(count):
+            t = i * 2 * pi / count
+            points.append((w * sin(t), y, z + d * (cos(t) - 0.21 * abs(sin(t)))))
+            tones.append(scale(colour, 0.63 + 0.58 * max(0, cos(t)) ** 4))
+            if j:
+                a, b = (j - 1) * count + i, (j - 1) * count + (i + 1) % count
+                faces.append((a, a + count, b + count, b))
+    h.part("Lacquer", points, faces, colors=tones, smooth=True)
+    for s in (-1, 1):
+        h.ball(
+            (s * 0.0235, -0.03, 0.251),
+            (0.0037, 0.007, 0.003),
+            umber,
+            "Lacquer",
+            Q(Y, s * 0.9) @ Q(Z, s * 0.36),
+            n=10,
+            k=5,
+        )
+    b = h.finish()
+    if kind is young:
+        b.scale = (0.82, 0.82, 0.77)
 
 
 # --- The grown owl ---------------------------------------------------------
 
 
 def body(root):
-    c = Clay((-0.36, 0.05, -0.42), (0.36, 0.95, 0.32), 0.0095)
-    c.press((0, 0.54, 0.01), (0.235, 0.23, 0.2), soft=0.05)
-    c.press((0, 0.38, -0.015), (0.185, 0.2, 0.17), soft=0.08)
-    c.press((0.12, 0.6, -0.035), (0.115, 0.115, 0.115), soft=0.08, both=True)
-    c.press((0, 0.4, -0.1), (0, 0.19, -0.255), 0.125, 0.05, soft=0.08)
-    c.press((0, 0.74, 0.0), (0.17, 0.14, 0.16), soft=0.08)
-    c.press((0.092, 0.235, 0.0), (0.066, 0.115, 0.074), soft=0.035, both=True)
-    p, faces, n = c.skin(7000, 2)
+    c = Clay((-0.38, 0, -0.42), (0.38, 0.93, 0.36), 0.0095)
+    # Broad shoulders and a deep chest, with the legs tucked under the belly.
+    c.press((0, 0.464, 0.012), (0.281, 0.285, 0.241), soft=0.05)
+    c.press((0, 0.323, -0.012), (0.237, 0.216, 0.208), soft=0.097)
+    c.press((0.143, 0.541, -0.046), (0.125, 0.139, 0.154), soft=0.066, both=True)
+    c.press((0, 0.384, -0.105), (0, 0.18, -0.254), 0.164, 0.062, soft=0.075)
+    c.press((0, 0.69, 0.025), (0.197, 0.168, 0.198), soft=0.069)
+    c.press((0.097, 0.152, 0.048), (0.086, 0.077, 0.096), soft=0.045, both=True)
+    p, faces, n = c.skin(6400, 2)
     x, y, z = p.T
-    fine, broad = noise(p, 0.03, 41), noise(p, 0.12, 42)
-    front = ramp(-0.2, 0.35, n[:, 2] + 0.1 * broad)
-    coat = Coat(len(p), gold)
-    coat.lay(amber, 0.35 + 0.4 * broad).lay(ash, 0.75 * ramp(0.0, 0.5, broad + 0.5 * fine) * ramp(0.2, -0.4, n[:, 2]))
-    coat.lay(cream, front).lay(snow, front * ramp(0.62, 0.42, y))
-    coat.dim(1 + 0.05 * fine)
-    length = 0.044 + 0.03 * ramp(0.1, -0.5, n[:, 2]) - 0.014 * ramp(0.28, 0.16, y) * ramp(-0.1, 0.1, z)
-    flow = rows((0, -1, 0)) + rows((0, 0, -0.5)) * ramp(0.1, -0.3, z)[:, None]
+    fine, broad = noise(p, 0.019, 41), noise(p, 0.09, 42)
+    front = ramp(-0.11, 0.14, z + 0.026 * broad)
+    coat = Coat(len(p), 0x713932)
+    coat.lay(amber, 0.35 + 0.4 * broad).lay(ash, 0.6 * ramp(0.0, 0.5, broad + 0.5 * fine))
+    coat.lay(0xB76239, front)
+    collar = y - 1.65 * x * x + 0.013 * fine
+    coat.lay(cream, front * ramp(0.613, 0.445, collar + x * x))
+    coat.lay(snow, front * ramp(0.482, 0.31, y + 0.05 * broad))
+    coat.lay(0xED9B50, 0.49 * bell(collar, 0.446, 0.031) * front)
+    coat.dim(1 + 0.09 * fine)
+    length = 0.053 + 0.02 * ramp(0.1, -0.15, z) - 0.016 * ramp(0.235, 0.09, y)
+    flow = np.stack((0.97 * x, -np.ones(len(x)), -0.66 * ramp(0.1, -0.1, z)), 1)
     part = frame("OwlBody", parent=root)
     skin = pelt(part, p, faces, coat.c, length, flatten(flow, n), F)
     h = Model("OwlTail", parent=root)
@@ -175,19 +246,21 @@ def body(root):
 
 
 def wing(root, s):
-    part = frame("OwlWing" + "LR"[s > 0], (s * 0.185, 0.63, -0.02), parent=root)
+    part = frame("OwlWing" + "LR"[s > 0], (s * 0.232, 0.588, 0.006), parent=root)
     c = Clay((-0.2, -0.56, -0.36), (0.2, 0.16, 0.22), 0.008)
-    c.press((s * 0.018, -0.05, 0.01), (0.07, 0.13, 0.115), soft=0.05)
-    c.press((s * 0.045, -0.17, -0.005), (0.048, 0.17, 0.125), soft=0.05, rot=Q(X, 0.22))
-    c.press((s * 0.03, -0.3, -0.085), (0.04, 0.14, 0.1), soft=0.06, rot=Q(X, 0.45))
+    c.press((s * 0.018, -0.05, 0.01), (0.074, 0.149, 0.155), soft=0.05)
+    c.press((s * 0.045, -0.17, -0.005), (0.06, 0.173, 0.16), soft=0.05, rot=Q(X, 0.22))
+    c.press((s * 0.03, -0.3, -0.085), (0.042, 0.14, 0.121), soft=0.06, rot=Q(X, 0.45))
     p, faces, n = c.skin(3600, 2)
-    x, y, z = p.T
+    _x, y, z = p.T
     fine, broad = noise(p, 0.03, 43), noise(p + 0.3 * s, 0.09, 44)
-    coat = Coat(len(p), gold)
-    coat.lay(amber, 0.45 + 0.45 * broad)
-    coat.lay(ash, 0.85 * ramp(-0.05, 0.45, broad + 0.55 * fine))
-    coat.lay(cream, 0.5 * ramp(0.06, 0.11, z))
-    length = 0.058 + 0.04 * ramp(-0.08, -0.34, y)
+    coat = Coat(len(p), 0xB55439)
+    coat.lay(0x432337, ramp(-0.08, -0.29, y + 0.06 * fine))
+    coat.lay(ash, 0.85 * ramp(0.03, 0.5, broad + 0.47 * fine))
+    coat.lay(cream, 0.2 * ramp(0.08, 0.15, z))
+    coat.lay(0x47252D, 0.58 * bell(y - 0.18 * z, -0.124, 0.037))
+    coat.lay(0xE69959, 0.72 * bell(y - 0.18 * z, -0.17, 0.024))
+    length = 0.075 + 0.035 * ramp(-0.08, -0.34, y)
     # None hang out below the wing, and those against the body stay short.
     length *= ramp(-0.8, -0.4, n[:, 1]) * (0.5 + 0.5 * ramp(-0.5, 0.1, n[:, 0] * s))
     skin = pelt(
@@ -204,169 +277,135 @@ def wing(root, s):
     for i in range(count):
         f = i / (count - 1)
         base = V((s * (0.062 - 0.05 * f), -0.17 - 0.16 * f, 0.03 - 0.12 * f))
-        tip = V((s * (0.06 - 0.12 * f**1.5), -0.43 - 0.12 * f**0.8, -0.06 - 0.32 * f))
+        tip = V((s * (0.06 - 0.12 * f**1.5), -0.445 - 0.084 * f**0.8, -0.06 - 0.32 * f))
         side = (tip - base).cross(X * s).normalized()
         quill(h, base, tip, side, X * (s * 0.012), 0.03, amber if i % 2 else 0xBC8560, 4.4)
     h.finish()
     return skin
 
 
-def heart(x, y, lobes, chin):
-    """One on the rim of the heart-shaped face, and less inside it."""
-    (lx, ly, rx, ry), (cy, cx, ch) = lobes, chin
-    a = np.sqrt(((np.abs(x) - lx) / rx) ** 2 + ((y - ly) / ry) ** 2)
-    b = np.sqrt((x / cx) ** 2 + ((y - cy) / ch) ** 2)
-    k = 0.12
-    h = np.clip(0.5 + 0.5 * (b - a) / k, 0, 1)
-    return b * (1 - h) + a * h - k * h * (1 - h)
-
-
-def disc_flow(p, eye):
-    """Bristles stream away from each eye, and down beside the bill."""
-    q = p.copy()
-    q[:, 0] = np.abs(q[:, 0])
-    away = q - rows(eye)
-    away[:, 2] *= 0.3
-    away[:, 0] *= np.where(p[:, 0] < 0, -1, 1)
-    return away
-
-
-def skull(root):
-    head = frame("OwlHead", (0, 0.885, 0.03), parent=root)
-    head.scale = (1.16,) * 3
-    c = Clay((-0.34, -0.33, -0.31), (0.34, 0.31, 0.34), 0.0075)
-    c.press((0, 0.03, -0.045), (0.225, 0.215, 0.205), soft=0.04)
-    c.press((0, -0.12, -0.05), (0.175, 0.13, 0.155), soft=0.08)
-    # The heart: two lobes that meet in a notch, and a rounded chin.
-    c.press((0.106, 0.042, 0.075), (0.152, 0.176, 0.11), soft=0.035, both=True)
-    c.press((0, -0.085, 0.085), (0.145, 0.15, 0.1), soft=0.05)
-    # Each side is hollowed into a dish around the eye.
-    c.carve((0.106, 0.022, 0.31), (0.128, 0.15, 0.15), soft=0.03, both=True)
-    c.carve((0.05, -0.11, 0.3), (0.085, 0.1, 0.13), soft=0.03, both=True)
-    # A feathered ridge runs from the brow down to the bill.
-    c.press((0, 0.13, 0.13), (0, 0.02, 0.185), 0.022, 0.02, soft=0.035)
-    c.press((0, 0.02, 0.185), (0, -0.06, 0.2), 0.02, 0.026, soft=0.03)
-    c.carve(grown["eye"], (0.057, 0.055, 0.058), soft=0.016, both=True)
-    p, faces, n = c.skin(9000, 1)
-    x, y, z = p.T
+def head_of(root, kind):
+    """Concentric rings follow the facial disc, roll around the crown and close at the nape."""
+    adult = kind is grown
+    name, at = kind["name"], kind["eye"]
+    head = frame(name + "Head", (0, 0.777, 0.081) if adult else (0, 0.537, 0.062), parent=root)
+    head_scale = 1.19 if adult else 1.12
+    head.scale = (head_scale,) * 3
+    count = 144 if adult else 120
+    latitude = np.r_[np.linspace(0, 1.25, 39), np.linspace(1.32, pi, 20)]
+    u, t = np.meshgrid(latitude, np.arange(count) * 2 * pi / count, indexing="ij")
+    u, t = u.ravel(), t.ravel()
+    r = np.sin(u)
+    x = r * np.cos(t)
+    y = r * np.sin(t)
+    # A soft widow's peak between two brows. The chin narrows into the bib.
+    front = ramp(1.53, 1.07, u)
+    x *= 1 - (0.25 if adult else 0.125) * ramp(0.05, -0.97, y) * front
+    y -= (0.28 if adult else 0.19) * bell(x, 0, 0.21) * ramp(0.05, 0.84, y) * front
+    x *= 0.297 if adult else 0.26
+    y *= 0.249 if adult else 0.218
+    z = np.cos(u) * (0.224 if adult else 0.191)
     a = np.abs(x)
-    fine, broad = noise(p, 0.016, 45), noise(p, 0.08, 46)
-    rim = heart(x, y, (0.106, 0.042, 0.152, 0.176), (-0.085, 0.145, 0.15))
-    face = (rim < 1.02) & (z > 0.04)
-    coat = Coat(len(p), gold)
-    coat.lay(amber, 0.4 + 0.4 * broad).lay(ash, 0.8 * ramp(0.0, 0.45, broad + 0.45 * fine) * ramp(0.12, 0.0, z))
-    coat.lay(cream, 0.8 * ramp(-0.1, -0.2, y))
-    # A fine dark seam and a rusty border frame the white dishes.
-    inner = ramp(0.87, 0.79, rim + 0.02 * fine) * ramp(0.03, 0.08, z)
-    ring = bell(rim, 0.92, 0.075) * ramp(0.0, 0.05, z)
-    coat.lay(snow, inner).lay(amber, 0.95 * ring).lay(umber, 0.85 * bell(rim, 0.95, 0.036) * ramp(0.0, 0.05, z))
-    eye = np.linalg.norm(np.stack((a, y, z), 1) - rows(grown["eye"]), axis=1)
-    # Rust gathers between each eye and the bill.
-    q = np.hypot((a - 0.05) / 0.024, (y + 0.02) / 0.05)
-    coat.lay(0x7A3E20, 0.85 * ramp(1.3, 0.3, q) * inner)
-    # Faint rays, as if every bristle were a little shaded at its root.
-    ray = np.arctan2(y - grown["eye"].y, a - grown["eye"].x)
-    coat.lay(0xD8B68E, 0.5 * inner * ramp(0.2, 1, np.sin(ray * 34 + 3 * fine)) * ramp(0.07, 0.12, eye))
-    coat.lay(umber, 0.8 * ramp(0.07, 0.058, eye))
-    coat.dim(1 + 0.07 * fine)
-    seam = bell(rim, 1.0, 0.06) * ramp(0.02, 0.08, z)
-    length = np.where(face, 0.018 - 0.007 * ramp(0.75, 0.9, rim) + 0.012 * bell(x, 0, 0.02), 0)
-    length = np.where(face, length * (0.3 + 0.7 * ramp(0.058, 0.08, eye)), 0.052 - 0.024 * seam + 0.022 * ramp(-0.05, -0.2, y))
-    around = np.stack((x, y - 0.02, np.full(len(p), -0.12)), axis=1)
-    flow = np.where(face[:, None], disc_flow(p, grown["eye"]), around)
-    flow = flow + np.where(face, 0, 1)[:, None] * rows((0, -0.12, -0.1)) * ramp(0.1, -0.1, z)[:, None]
-    skins = pieces(("OwlFace", "OwlCrown"), head, p, faces, coat.c, length, flatten(flow, n), face)
-    beak = bill(
-        grown,
-        head,
-        [(0, -0.03, 0.185), (0, -0.055, 0.232), (0, -0.1, 0.24), (0, -0.128, 0.2)],
-        0.0235,
-        0xE8CBA0,
-    )
-    eyes(grown, head, ((0.05, 0.02, 0.009), (0.022, 0.009, 0.006), (0.005, 0.003, 0.003)))
-    return [*skins, beak]
+    dx, dy = a - at.x, y - at.y
+    eye = np.hypot(dx, dy) / kind["size"]
+    angle = np.arctan2(dy, dx)
+    # Dish the face and raise the outer ruff. Set each eye into a sloping
+    # socket whose lip meets the moving eyelids, even when they are shut.
+    rim = u / (1.02 if adult else 0.97)
+    z += 0.019 * bell(rim, 0.9, 0.21)
+    z += 0.021 * bell(x, 0, 0.036) * bell(y, 0.006, 0.074) * front
+    socket = at.z + 0.024 - 0.24 * dx - 0.035 * dy - 0.033 * ramp(0.0355, 0.026, eye)
+    z += (socket - z) * ramp(0.054, 0.032, eye) * front
+    p = np.stack((x, y, z), 1)
+    fine, broad = noise(p, 0.016, 45), noise(p, 0.069, 46)
+    # Each pair of successive rings shares all of its vertices.
+    index = np.arange(len(p) - count)
+    nxt = index + 1 - count * (index % count == count - 1)
+    faces = np.stack((index, index + count, nxt + count, nxt), 1)
+    n = np.zeros_like(p)
+    normal = np.cross(p[index + count] - p[nxt], p[nxt + count] - p[index])
+    for corners in faces.T:
+        np.add.at(n, corners, normal)
+    n = unit(n)
+    coat = Coat(len(p), 0x8A3429 if adult else 0xBB9478)
+    coat.lay(0xCC7144 if adult else 0xFFDAAD, 0.45 + 0.4 * broad + 0.15 * fine)
+    coat.lay(0x573842 if adult else 0x938796, 0.9 * ramp(1.02, 1.85, u + 0.33 * broad))
+    # Dark trim and honey-coloured fringe following the curve of the face.
+    edge = rim + 0.014 * fine + 0.016 * np.sin(32 * t + 3 * broad)
+    coat.lay(0x572314 if adult else 0x855139, ramp(1.135, 0.999, edge))
+    coat.lay(0xDC854A if adult else 0xF1D1A7, ramp(0.97, 0.897, edge))
+    inside = ramp(0.875, 0.796, edge)
+    coat.lay(snow, inside)
+    ray = np.sin(angle * 21 + fine * 2.8)
+    coat.lay(0xBB662D, (0.22 + 0.29 * ray) * inside * ramp(0.54, 0.95, rim))
+    # Dark sockets, broken by the pale ridge between the eyes.
+    tear = np.hypot((dx + 0.056) / 0.027, (dy + 0.054) / 0.037)
+    coat.lay(0x9A4428, 0.92 * ramp(1.49, 0.33, tear) * front)
+    coat.lay(0x9F5427, 0.68 * ramp(0.054, 0.034, eye) * front)
+    coat.lay(0x49212A, ramp(0.042, 0.032, eye) * front)
+    # Russet crescents along the cheeks and pale dashes on the brow.
+    cheeks = bell(rim, 0.797, 0.114) * bell(y, -0.068, 0.058)
+    coat.lay(0xB56236, 0.54 * cheeks)
+    crown = bell(rim, 1.12, 0.115) * ramp(0.08, 0.17, y)
+    coat.lay(cream, crown * ramp(0.45, 0.94, np.cos(39 * t + broad)))
+    coat.lay(0xAC653C, 0.29 * ramp(0.47, 1.0, ray) * bell(rim, 0.768, 0.136))
+    coat.dim(1 + 0.09 * fine)
+    disc = rim <= 1.07
+    short = 0.008 + 0.005 * inside + 0.004 * bell(x, 0, 0.02)
+    long = (0.055 if adult else 0.041) + 0.01 * broad
+    length = np.where(disc, short * ramp(0.029, 0.041, eye), long * ramp(1.02, 1.26, rim))
+    outward = np.stack((np.sign(x) * dx, dy, np.zeros_like(x)), 1)
+    # Blend the dark rim of the moving lid into the surrounding down.
+    coat.lay(0x4C231D, 0.85 * ramp(0.042, 0.035, eye) * front)
+    around = np.stack((x, y - 0.135 * ramp(0.16, -0.16, z), np.full(len(p), -0.2)), 1)
+    flow = flatten(np.where(disc[:, None], outward, around), n)
+    if not adult:
+        # A cowlick of pale down, sweeping to one side across the crown.
+        tuft = bell(x, 0, 0.066) * ramp(0.165, 0.212, y) * bell(z, 0.049, 0.073)
+        flow = unit(flow + tuft[:, None] * rows((1.55, 0.58, 0.81)))
+        length += 0.032 * tuft
+        coat.lay(cream, tuft)
+    skins = pieces((name + "Face", name + "Crown"), head, p, faces, coat.c, length, flow, disc)
+    bill(kind, head)
+    eyes(kind, head)
+    return skins
 
 
 # --- The owlets ------------------------------------------------------------
 
 
 def chick(root):
-    c = Clay((-0.36, 0.03, -0.34), (0.36, 0.8, 0.34), 0.0095)
-    c.press((0, 0.3, 0.0), (0.21, 0.225, 0.195), soft=0.05)
-    c.press((0, 0.235, 0.015), (0.205, 0.15, 0.185), soft=0.07)
-    c.press((0, 0.5, 0.0), (0.15, 0.13, 0.145), soft=0.08)
-    c.press((0, 0.2, -0.15), (0.07, 0.07, 0.09), soft=0.07)
-    c.d += 0.006 * noise(c.p, 0.07, 51)
-    p, faces, n = c.skin(5200, 2)
-    x, y, z = p.T
-    fine, broad = noise(p, 0.03, 52), noise(p, 0.11, 53)
-    coat = Coat(len(p), down)
-    coat.lay(dove, 0.55 * ramp(0.3, -0.6, n[:, 2]) + 0.3 * ramp(0.1, 0.6, broad))
-    coat.lay(snow, 0.6 * ramp(0.3, 0.9, n[:, 2]))
-    coat.dim(1 + 0.07 * fine)
-    flow = flatten((0, -1, 0), n) + n * 0.75 + 0.35 * np.stack((fine, broad, -fine), 1)
-    length = 0.07 + 0.014 * broad - 0.04 * ramp(0.17, 0.1, y) * ramp(-0.05, 0.05, z)
-    skin = pelt(frame("OwletBody", parent=root), p, faces, coat.c, length, unit(flow), F)
-    return skin
+    c = Clay((-0.36, 0, -0.34), (0.36, 0.72, 0.34), 0.0095)
+    c.press((0, 0.273, 0.0), (0.242, 0.234, 0.207), soft=0.05)
+    c.press((0, 0.201, 0.018), (0.216, 0.135, 0.181), soft=0.07)
+    c.press((0, 0.429, 0.0), (0.178, 0.151, 0.16), soft=0.08)
+    c.press((0, 0.142, -0.15), (0.081, 0.061, 0.074), soft=0.06)
+    p, faces, n = c.skin(4200, 2)
+    _x, y, z = p.T
+    fine, broad = noise(p, 0.024, 52), noise(p, 0.11, 53)
+    coat = Coat(len(p), 0x968173)
+    coat.lay(0xDDA165, 0.74 * ramp(-0.09, 0.09, z + 0.039 * broad))
+    coat.lay(snow, ramp(0.083, 0.157, z + 0.06 * broad))
+    coat.dim(1 + 0.12 * fine)
+    flow = flatten((0, -1, 0), n) + 0.25 * np.stack((fine, broad, -fine), 1)
+    length = 0.038 + 0.009 * broad - 0.013 * ramp(0.14, 0.07, y)
+    return pelt(frame("OwletBody", parent=root), p, faces, coat.c, length, unit(flow), F)
 
 
 def stub(root, s):
-    """A little paddle of a wing, all down."""
-    part = frame("OwletWing" + "LR"[s > 0], (s * 0.185, 0.43, -0.01), parent=root)
-    c = Clay((-0.14, -0.27, -0.17), (0.14, 0.1, 0.15), 0.008)
-    c.press((s * 0.015, -0.02, 0.0), (0.045, 0.06, 0.065), soft=0.04)
-    c.press((s * 0.03, -0.1, -0.01), (0.03, 0.1, 0.07), soft=0.04, rot=Q(X, 0.25))
-    p, faces, n = c.skin(1400, 1)
+    """A downy shoulder with the first flight feathers growing in below it."""
+    part = frame("OwletWing" + "LR"[s > 0], (s * 0.195, 0.364, 0.035), parent=root)
+    c = Clay((-0.17, -0.36, -0.22), (0.17, 0.15, 0.18), 0.008)
+    c.press((s * 0.015, -0.05, 0.005), (0.065, 0.11, 0.107), soft=0.04)
+    c.press((s * 0.041, -0.135, -0.015), (0.043, 0.111, 0.097), soft=0.04, rot=Q(X, 0.25))
+    p, faces, n = c.skin(1800, 1)
+    _x, y, z = p.T
     fine = noise(p, 0.03, 54)
-    coat = Coat(len(p), down).lay(dove, 0.55 + 0.4 * fine)
-    flow = flatten((0, -1, -0.3), n) + n * 0.45
+    coat = Coat(len(p), 0xBC7757).lay(0x573230, ramp(-0.076, -0.181, y + 0.026 * fine))
+    coat.lay(0xEFD6AA, 0.53 * ramp(0.04, 0.1, z + 0.046 * fine))
+    flow = flatten((0, -1, -0.42), n)
     skin = frame("OwletPaddle" + "LR"[s > 0], parent=part)
-    return pelt(skin, p, faces, coat.c, 0.055 + 0.02 * ramp(-0.08, -0.18, p[:, 1]), unit(flow), F)
-
-
-def baby(root):
-    head = frame("OwletHead", (0, 0.645, 0.02), parent=root)
-    head.scale = (1.06,) * 3
-    c = Clay((-0.33, -0.3, -0.31), (0.33, 0.31, 0.32), 0.0075)
-    c.press((0, 0.03, -0.03), (0.215, 0.2, 0.195), soft=0.04)
-    c.press((0, -0.1, -0.03), (0.165, 0.12, 0.15), soft=0.08)
-    c.press((0.09, 0.022, 0.07), (0.13, 0.145, 0.1), soft=0.035, both=True)
-    c.press((0, -0.085, 0.075), (0.12, 0.12, 0.09), soft=0.05)
-    c.carve((0.092, 0.006, 0.285), (0.112, 0.128, 0.145), soft=0.03, both=True)
-    c.carve((0.045, -0.1, 0.275), (0.075, 0.085, 0.125), soft=0.03, both=True)
-    c.press((0, 0.1, 0.115), (0, 0.0, 0.165), 0.02, 0.02, soft=0.035)
-    c.press((0, 0.0, 0.165), (0, -0.05, 0.175), 0.02, 0.024, soft=0.03)
-    c.carve(young["eye"], (0.0525, 0.051, 0.054), soft=0.016, both=True)
-    p, faces, n = c.skin(7500, 1)
-    x, y, z = p.T
-    a = np.abs(x)
-    fine, broad = noise(p, 0.016, 55), noise(p, 0.08, 56)
-    rim = heart(x, y, (0.09, 0.022, 0.13, 0.145), (-0.085, 0.12, 0.12))
-    coat = Coat(len(p), down)
-    coat.lay(dove, 0.35 + 0.35 * ramp(0.05, -0.15, z) + 0.3 * ramp(0.1, 0.6, broad))
-    inner = ramp(0.93, 0.84, rim + 0.03 * fine) * ramp(0.03, 0.08, z)
-    coat.lay(snow, inner).lay(0x9A7350, 0.85 * bell(rim, 0.97, 0.07) * ramp(0.0, 0.05, z))
-    eye = np.linalg.norm(np.stack((a, y, z), 1) - rows(young["eye"]), axis=1)
-    q = np.hypot((a - 0.046) / 0.024, (y + 0.022) / 0.034)
-    coat.lay(0xA3785A, 0.55 * ramp(1.2, 0.3, q) * inner).lay(umber, 0.7 * ramp(0.066, 0.054, eye))
-    coat.dim(1 + 0.06 * fine)
-    face = ramp(1.06, 0.97, rim) * ramp(0.03, 0.07, z)
-    out = unit(p - rows((0, -0.02, -0.02)))
-    fluff = flatten(np.stack((x, y - 0.06, np.full(len(p), -0.1)), 1), n) * 0.7 + out * 0.8
-    fluff = fluff + 0.35 * np.stack((fine, broad, fine), 1)
-    flow = unit(flatten(disc_flow(p, young["eye"]), n)) * face[:, None] + unit(fluff) * (1 - face[:, None])
-    length = 0.06 * (1 - face) + 0.017 * face + 0.012 * bell(x, 0, 0.02) * face + 0.012 * broad * (1 - face)
-    length = length * (0.3 + 0.7 * ramp(0.054, 0.078, eye))
-    skin = pelt(frame("OwletFace", parent=head), p, faces, coat.c, length, unit(flow), F)
-    beak = bill(
-        young,
-        head,
-        [(0, -0.03, 0.165), (0, -0.048, 0.205), (0, -0.082, 0.212), (0, -0.104, 0.18)],
-        0.02,
-        0xC99A86,
-    )
-    eyes(young, head, ((0.04, 0.018, 0.01), (0.018, 0.009, 0.007), (0.004, 0.003, 0.003)))
-    return [skin, beak]
+    return pelt(skin, p, faces, coat.c, 0.052 + 0.015 * fine, flow, F)
 
 
 animals = ("Owl", "Owlet")
@@ -377,8 +416,8 @@ def build():
     settle(
         [
             body(owl),
-            toes("Owl", owl, 0.09, 0.2, 0.045, 0xC2A08C, 1.12),
-            *skull(owl),
+            toes("Owl", owl, 0.098, 0.177, 0.055, 0xE49B4C, 1.28, 0.073),
+            *head_of(owl, grown),
             *(wing(owl, s) for s in (-1, 1)),
         ],
         depth=0.5,
@@ -386,8 +425,8 @@ def build():
     settle(
         [
             chick(owlet),
-            toes("Owlet", owlet, 0.09, 0.14, 0.05, 0xD0A596, 1.15, 0.085),
-            *baby(owlet),
+            toes("Owlet", owlet, 0.089, 0.128, 0.05, 0xE49B50, 1.11, 0.104),
+            *head_of(owlet, young),
             *(stub(owlet, s) for s in (-1, 1)),
         ],
         depth=0.45,

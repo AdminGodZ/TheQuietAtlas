@@ -56,5 +56,6 @@ def palette():
     surface("Opal", 0xF7C178, 0.02, 0.251, lit=0xFF8E2A)
     surface("Coal", 0x0B0D16, 0.16, 0.152)
     surface("Glimmer", 0xBACEE5, 0.021, 0.162, lit=0xFAE8C9)
+    surface("Iris", 0xFFFFFF, 0.06, 0.34)
     surface("Feathers", 0xFFFFFF, 0, 0.83)
     return colors

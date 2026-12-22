@@ -9,6 +9,7 @@ import { aligned, pack } from '../src/levels/winter-quarters/rules.ts'
 import { winterWorld } from '../src/levels/winter-quarters/workings.ts'
 import { ready, position, pointOn, vec } from '../src/physics/world.ts'
 import { reachable } from './navigation.mjs'
+import { clearance as checkGroups } from './solids.mjs'
 
 // Each rigid part is tested against the rest of the actual assembled island,
 // including procedural objects like the snowy banks and the bridge piers.
@@ -237,4 +238,28 @@ test('Snow-laden boughs clear the camp, bridge and shell at the extremes of a gu
       }
     }
   })
+})
+
+test('The owlets can wake, turn and flap without hitting their neighbours', async () => {
+  await withIsland((root, island) => {
+    const chicks = root.getObjectsByProperty('name', 'Owlet')
+    assert.equal(chicks.length, 3)
+    const birds = new Set()
+    for (const bird of [root.getObjectByName('Owl'), ...chicks])
+      bird.traverse((node) => birds.add(node))
+    const clear = checkGroups(root, ['Owl', 'Owlet'], { include: (node) => birds.has(node) })
+    const sleeper = chicks[1].getObjectByName('OwletHead')
+    const resting = sleeper.position.y
+    // Two starts at different wing phases, including the return to sleep.
+    for (let frame = 0; frame <= 192; frame++) {
+      if (frame === 32 || frame === 111) {
+        island.hit('owl')
+        island.hit('owlet')
+      }
+      island.animate(frame / 16, 1 / 16)
+      clear()
+      if (frame === 48) assert.ok(sleeper.position.y > resting + 0.03)
+    }
+    assert.ok(Math.abs(sleeper.position.y - resting) < 0.015)
+  }, false)
 })

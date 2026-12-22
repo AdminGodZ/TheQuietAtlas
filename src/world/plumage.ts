@@ -2,6 +2,61 @@ import * as T from 'three'
 import { sequence } from './craft'
 import { combed } from './pelt'
 
+// One small, mipmapped strip for the whole flock. Across it are a plain
+// feather, a dusky spot for the breast and a cream one for the wings.
+// Paint the markings and fine barbs here instead of adding faces to every tip.
+export function plumage() {
+  const width = 256,
+    height = 128
+  const pixels = new Uint8Array(width * height * 4)
+  const { smoothstep } = T.MathUtils
+  const random = sequence(443)
+  for (let j = 0; j < height; j++) {
+    const t = j / height
+    for (let i = 0; i < width; i++) {
+      const tile = Math.floor(i / 64)
+      const x = Math.abs(((i % 64) - 32) / 29)
+      const r = Math.hypot(x * (1.1 - t * 0.65), t - 0.803)
+      const spot = 1 - smoothstep(r, 0.082, 0.125)
+      const bar = t - x * 0.18 + x * x * 0.05
+      const shaft = 1 - smoothstep(x, 0.007, 0.065)
+      const fringe = smoothstep(t + x * x * 0.22, 0.89, 0.98)
+      const grain = Math.sin(122 * bar + Math.sin(bar * 40) * 2 + random()) * 0.13
+      const tone = 1 + grain + 0.18 * shaft + 0.21 * fringe - 0.12 * x
+      const index = (j * width + i) * 4
+      pixels[index] = Math.min(255, Math.round(tone * 164))
+      pixels[index + 1] = tile === 1 ? Math.round(spot * 255) : 0
+      pixels[index + 2] = tile === 2 ? Math.round(spot * 255) : 0
+      pixels[index + 3] = 255
+    }
+  }
+  const map = new T.DataTexture(pixels, width, height)
+  map.generateMipmaps = true
+  map.minFilter = T.LinearMipmapLinearFilter
+  map.magFilter = T.LinearFilter
+  map.needsUpdate = true
+  const cloth = new T.MeshStandardMaterial({
+    vertexColors: true,
+    side: T.DoubleSide,
+    roughness: 1,
+    map,
+  })
+  cloth.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', '').replace(
+      '#include <color_fragment>',
+      `
+        #include <color_fragment>
+        vec3 pigment = texture2D(map, vMapUv).rgb;
+        diffuseColor.rgb *= pigment.r * 1.55;
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.19,.063,.027), pigment.g);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.,.85,.60), pigment.b);
+      `,
+    )
+  }
+  cloth.addEventListener('dispose', () => map.dispose())
+  return cloth
+}
+
 export interface Plumage {
   seed: number
   // Distance between two feathers, and half their width, as shares of the length.
@@ -11,14 +66,14 @@ export interface Plumage {
   relief?: number
   // The share of feathers with a drop of this colour at the tip.
   spots?: number
-  drop?: number
+  drop?: 'dark' | 'light'
 }
 
 // Lay contour feathers over a combed skin like shingles. Each one is a cupped
 // blade with a raised shaft, a dark root and a pale fringe.
 export function fledge(
   skin: T.BufferGeometry,
-  { seed, gap = 0.42, width = 0.33, relief = 1, spots = 0, drop = 0x2a1a14 }: Plumage,
+  { seed, gap = 0.42, width = 0.33, relief = 1, spots = 0, drop = 'dark' }: Plumage,
 ) {
   const random = sequence(seed)
   const { index, at, up, tint, comb } = combed(skin)
@@ -42,6 +97,7 @@ export function fledge(
   const position: number[] = [],
     normal: number[] = [],
     color: number[] = [],
+    uv: number[] = [],
     faces: number[] = [],
     roots: number[] = []
   // Even spacing: a feather is dropped where another one already sits.
@@ -62,14 +118,13 @@ export function fledge(
     taken.get(home)!.push(p)
     return true
   }
-  const mark = new T.Color(drop)
   const tries = Math.ceil((total / 2 / (0.7 * gap * gap)) * 9)
   // The outline along the shaft: distance from the root, breadth and shade.
   const rows = [
     [0, 0.4, 0.5],
-    [0.4, 0.95, 0.72],
-    [0.74, 1, 0.98],
-    [0.93, 0.62, 1.1],
+    [0.41, 0.97, 0.64],
+    [0.72, 1, 0.88],
+    [0.92, 0.61, 1.06],
   ] as const
   for (let i = 0; i < tries; i++) {
     const want = random() * total
@@ -100,27 +155,33 @@ export function fledge(
       length += tint[id * 4 + 3]! * w
     }
     if (length < 0.008 || !free(p, gap * length)) continue
-    const side = [d[1]! * n[2]! - d[2]! * n[1]!, d[2]! * n[0]! - d[0]! * n[2]!, d[0]! * n[1]! - d[1]! * n[0]!]
+    const side = [
+      d[1]! * n[2]! - d[2]! * n[1]!,
+      d[2]! * n[0]! - d[0]! * n[2]!,
+      d[0]! * n[1]! - d[1]! * n[0]!,
+    ]
     const twist = (random() - 0.5) * 0.3
     for (let k = 0; k < 3; k++) d[k]! += side[k]! * twist
     const l = Math.hypot(...side) || 1
     for (let k = 0; k < 3; k++) side[k] = side[k]! / l - twist * d[k]!
     length *= 0.9 + 0.25 * random()
     const half = length * width * (0.9 + 0.2 * random())
-    const shade = 1 + (0.3 * random() - 0.15) * relief,
-      spot = random() < spots
+    const shade = 1 + (0.44 * random() - 0.22) * relief,
+      tile = random() >= spots ? 0 : drop === 'dark' ? 1 : 2
     const root = index[low * 3]!,
       first = position.length / 3
-    const place = (t: number, x: number, tone: number, marked = false) => {
+    const place = (t: number, x: number, tone: number) => {
       // The tip stands off the skin, so it covers the root of the next one.
-      const out = length * (0.015 + 0.2 * t - 0.09 * t * t) - Math.abs(x) * half * 0.22
+      const out = length * (0.008 + 0.245 * t - 0.125 * t * t) - Math.abs(x) * half * 0.22
       for (let k = 0; k < 3; k++) {
         position.push(p[k]! + d[k]! * length * t + side[k]! * half * x + n[k]! * out)
-        normal.push(Math.max(-127, Math.min(127, 122 * (n[k]! + side[k]! * x * 0.42 + d[k]! * 0.25 * t))))
+        normal.push(
+          Math.max(-127, Math.min(127, 122 * (n[k]! + side[k]! * x * 0.42 + d[k]! * 0.25 * t))),
+        )
         const own = c[k]! * (1 + (tone - 1) * relief) * shade
-        const worn = marked ? own + (mark.toArray()[k]! - own) * 0.8 : own
-        color.push(Math.min(255, worn * 255))
+        color.push(Math.min(255, own * 255))
       }
+      uv.push((tile + 0.5 + 0.45 * x) / 4, Math.max(0, t))
       normal.push(0)
       color.push(255)
       roots.push(root)
@@ -128,7 +189,7 @@ export function fledge(
     rows.forEach(([t, w, tone], j) => {
       const slip = (random() - 0.5) * 0.05
       place(t + slip - 0.03, -w, tone * 1.08)
-      place(t, 0, tone * 0.9, spot && j === 3)
+      place(t, 0, tone * 0.97)
       place(t - slip - 0.03, w, tone * 1.08)
       if (j) {
         const b = first + j * 3
@@ -143,6 +204,7 @@ export function fledge(
   coat.setAttribute('position', new T.Float32BufferAttribute(position, 3))
   coat.setAttribute('normal', new T.BufferAttribute(Int8Array.from(normal), 4, true))
   coat.setAttribute('color', new T.BufferAttribute(Uint8Array.from(color), 4, true))
+  coat.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
   coat.setIndex(faces)
   return { coat, roots: Uint32Array.from(roots) }
 }
