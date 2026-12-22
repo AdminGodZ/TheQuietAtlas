@@ -133,7 +133,7 @@ export function terrace(parent: T.Group, software = false) {
   })
   const contact = new SurfaceField()
   contact.bake(platform, [mat.stone])
-  const h = new Craft(parent, 'Bracken, moss and knotgrass')
+  const h = new Craft(parent, 'Bracken, moss and knotgrass', [0, 0, 0], true)
   const pigment = () => olive[Math.floor(r() * olive.length)]!
   function fern(x: number, y: number, z: number, size: number) {
     for (let i = 0; i < 10; i++) {
@@ -247,7 +247,7 @@ export function terrace(parent: T.Group, software = false) {
 
 export function moss(parent: T.Object3D, center: Point, sx: number, sz: number, software = false) {
   const r = sequence(3929),
-    bed = new Craft(parent, 'Moss bolster', center)
+    bed = new Craft(parent, 'Moss bolster', center, true)
   for (let j = 0; j < (software ? 797 : 1746); j++) {
     const a = j * 2.399,
       d = Math.sqrt(r())

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { posesOf } from './repeated'
 
 // Neighbouring triangles share their corners, so move each corner only once.
 // Plain numbers in one reused list avoid an object for each of them.
@@ -53,12 +54,14 @@ export class SurfaceField {
       if (!idx || !pos) return
       const corners = idx.array,
         length = idx.count
-      const count = node instanceof T.InstancedMesh ? node.count : 1
+      const poses = posesOf(node)
+      const count = node instanceof T.InstancedMesh ? node.count : (poses?.count ?? 1)
       for (let i = 0; i < count; i++) {
         if (node instanceof T.InstancedMesh) {
           node.getMatrixAt(i, instance)
           instance.premultiply(node.matrixWorld)
-        } else instance.copy(node.matrixWorld)
+        } else if (poses) instance.fromArray(poses.array, i * 16).premultiply(node.matrixWorld)
+        else instance.copy(node.matrixWorld)
         const points = place(pos, instance)
         for (let k = 0; k < length; k += 3) {
           const a = corners[k]! * 3,

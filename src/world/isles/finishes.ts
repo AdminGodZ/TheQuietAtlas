@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { skyTime, noiseMap } from '../materials'
-import { loadModels } from '../models'
+import { keep, loadModels } from '../models'
 import { ready } from '../../physics/world'
 import type { Builder } from '../../game/types'
 
@@ -10,20 +10,16 @@ export function prepare(
   build: (parts: Library) => Builder,
   style?: (m: T.MeshStandardMaterial) => void,
 ) {
-  let loading: Promise<Builder> | undefined
-  return () =>
-    (loading ??= Promise.all([
+  return keep(async () => {
+    const [library] = await Promise.all([
       loadModels(asset, (m) => {
         finish(m)
         style?.(m)
       }),
       ready(),
     ])
-      .then(([library]) => build(library))
-      .catch((e) => {
-        loading = undefined
-        throw e
-      }))
+    return build(library)
+  })
 }
 
 export function finish(m: T.MeshStandardMaterial) {

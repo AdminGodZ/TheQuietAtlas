@@ -18,18 +18,14 @@ import { fetchModels } from './finishes'
 import { action } from '../../world/craft'
 import { indexPicking } from '../../world/picking'
 import { focusGuide } from '../../world/focus'
+import { keep } from '../../world/models'
 import { opening, views, tour, orbit } from './tour'
 import type { Builder } from '../../game/types'
 
-let preparation: Promise<Builder> | undefined
-export function load() {
-  return (preparation ??= Promise.all([fetchModels(), ready()])
-    .then(([model]) => makeIsland(model))
-    .catch((e) => {
-      preparation = undefined
-      throw e
-    }))
-}
+export const load = keep(async () => {
+  const [create] = await Promise.all([fetchModels(), ready()])
+  return makeIsland(create)
+})
 export function makeIsland(create: Awaited<ReturnType<typeof fetchModels>>): Builder {
   return function* (world) {
     const { root } = world

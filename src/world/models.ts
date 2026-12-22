@@ -1,12 +1,54 @@
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
+import type { Builder } from '../game/types'
+
+// The build gzips the models, because few static hosts do. Some of them say so
+// in a header, and then the browser has already unpacked the file.
+async function download(url: string) {
+  const response = await fetch(url)
+  if (!response.ok) throw new Error(`Could not download ${url}: ${response.status}`)
+  const data = await response.arrayBuffer()
+  const [first, second] = new Uint8Array(data)
+  if (first !== 0x1f || second !== 0x8b) return data
+  const unpacked = new Blob([data]).stream().pipeThrough(new DecompressionStream('gzip'))
+  return new Response(unpacked).arrayBuffer()
+}
+
+// An island holds on to some hundred megabytes of models and textures. Keep the
+// ones used last ready to show again, and let the browser have the others back.
+const capacity = 4
+const shelf = new Set<() => void>()
+export function keep(load: () => Promise<Builder>) {
+  let loading: Promise<Builder> | undefined
+  const forget = () => {
+    loading = undefined
+  }
+  return () => {
+    shelf.delete(forget)
+    shelf.add(forget)
+    const [oldest] = shelf
+    if (shelf.size > capacity && oldest) {
+      shelf.delete(oldest)
+      oldest()
+    }
+    if (!loading) {
+      const mine = load().catch((e) => {
+        if (loading === mine) forget()
+        throw e
+      })
+      loading = mine
+    }
+    return loading
+  }
+}
+
 export async function loadModels(
   assetUrl: string,
   finishMaterial: (material: T.MeshStandardMaterial) => void,
 ) {
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
-  const source = (await loader.loadAsync(assetUrl)).scene
+  const source = (await loader.parseAsync(await download(assetUrl), '')).scene
   const maps = new Set<T.Texture>()
   source.traverse((node) => {
     if (!(node instanceof T.Mesh)) return

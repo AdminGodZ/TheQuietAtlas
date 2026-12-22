@@ -24,18 +24,14 @@ import { viaduct } from './viaduct'
 import { cameraClearance } from './camera'
 import { butterflies } from './butterflies'
 import { family } from './pandas'
+import { keep } from '../../world/models'
 import { opening, tour, shots, orbit } from './tour'
 import { pack, unpack } from './rules'
 
-let preparation: Promise<Builder> | undefined
-export function load() {
-  return (preparation ??= Promise.all([fetchModels(), ready()])
-    .then(([model]) => makeIsland(model))
-    .catch((e) => {
-      preparation = undefined
-      throw e
-    }))
-}
+export const load = keep(async () => {
+  const [create] = await Promise.all([fetchModels(), ready()])
+  return makeIsland(create)
+})
 export function makeIsland(create: Awaited<ReturnType<typeof fetchModels>>): Builder {
   return function* (world) {
     const parts = create(world.root)

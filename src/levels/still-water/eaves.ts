@@ -15,8 +15,8 @@ export function roofGarden(roof: T.Object3D, pier: T.Object3D, software = false)
   })
   const field = new SurfaceField(512)
   field.bake(roof as T.Group, [...mats])
-  const h = new Craft(roof, 'Stonecrop and ivy')
-  const g = new Craft(pier, 'Trailing indigo vine')
+  const h = new Craft(roof, 'Stonecrop and ivy', [0, 0, 0], true)
+  const g = new Craft(pier, 'Trailing indigo vine', [0, 0, 0], true)
   const rand = sequence(19511)
   const tone = () => herb[Math.floor(rand() * herb.length)]!
   const up = v(0, 1, 0),

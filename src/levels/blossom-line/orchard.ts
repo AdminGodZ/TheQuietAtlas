@@ -262,7 +262,7 @@ function ivy(c: Craft, r: () => number, x: number, y: number, z: number, drop: n
 
 export function wildflowers(root: T.Group, roof: T.Group, officeRoof: T.Group) {
   const r = sequence(2994)
-  const patch = new Craft(root, 'Fern banks')
+  const patch = new Craft(root, 'Fern banks', [0, 0, 0], true)
   const stone: T.Mesh[] = []
   root.traverse((o) => {
     if (o instanceof T.Mesh && o.material === mat.stone) stone.push(o)
@@ -340,7 +340,7 @@ export function wildflowers(root: T.Group, roof: T.Group, officeRoof: T.Group) {
     sow(patch, r, x, 3.687, 2.7, 0.33 + r() * 0.31, 11)
     if (i % 3 === 0) ivy(patch, r, x, 3.69, 2.843, 0.28 + r() * 0.96)
   }
-  const garden = new Craft(roof, 'Living roof')
+  const garden = new Craft(roof, 'Living roof', [0, 0, 0], true)
   for (let j = 0; j < 429; j++) {
     const x = -3.754 + r() * 7.44,
       z = (r() - 0.5) * 2.11
@@ -357,7 +357,7 @@ export function wildflowers(root: T.Group, roof: T.Group, officeRoof: T.Group) {
     const s = r() > 0.5 ? 1 : -1
     ivy(garden, r, x, 3.15, 1.261 * s, 0.091 + r() ** 1.29 * 1.21, s > 0 ? 0 : Math.PI)
   }
-  const office = new Craft(officeRoof, 'Mossy shingles')
+  const office = new Craft(officeRoof, 'Mossy shingles', [0, 0, 0], true)
   for (const s of [-1, 1])
     for (let i = 0; i < 118; i++) {
       const x = (1.979 + r() * 0.312) * s,

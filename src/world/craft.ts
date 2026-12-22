@@ -1,4 +1,5 @@
 import { weathered } from './materials'
+import { copying, repeated, type Copies } from './repeated'
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 
@@ -72,7 +73,50 @@ export const mat = {
   glow: new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide, toneMapped: false }),
 }
 export type Surface = T.Material
-type Batch = { p: number[]; n: number[]; c: number[]; uv: number[]; idx: number[] }
+
+// Growing typed arrays. Plain arrays of numbers take twice the memory, several
+// times as long to fill, and a second pass to convert.
+class Batch {
+  p = new Float32Array(1536)
+  n = new Float32Array(1536)
+  c = new Float32Array(1536)
+  uv = new Float32Array(1024)
+  idx = new Uint32Array(2048)
+  vertices = 0
+  indices = 0
+  reserve(vertices: number, indices: number) {
+    const v = this.vertices + vertices,
+      i = this.indices + indices
+    if (v * 3 > this.p.length) {
+      const room = Math.max(v, this.vertices * 2)
+      const grow = (from: Float32Array, size: number) => {
+        const to = new Float32Array(room * size)
+        to.set(from)
+        return to
+      }
+      this.p = grow(this.p, 3) as typeof this.p
+      this.n = grow(this.n, 3) as typeof this.n
+      this.c = grow(this.c, 3) as typeof this.c
+      this.uv = grow(this.uv, 2) as typeof this.uv
+    }
+    if (i > this.idx.length) {
+      const to = new Uint32Array(Math.max(i, this.indices * 2))
+      to.set(this.idx)
+      this.idx = to
+    }
+  }
+}
+// The plain numbers of an attribute. Nearly every shape stores them as such.
+type Attribute = T.BufferAttribute | T.InterleavedBufferAttribute
+function values(attribute: Attribute) {
+  if ('array' in attribute && attribute.array instanceof Float32Array && !('data' in attribute))
+    return attribute.array
+  const { count, itemSize } = attribute
+  const all = new Float64Array(count * itemSize)
+  for (let i = 0; i < all.length; i++)
+    all[i] = attribute.getComponent(Math.floor(i / itemSize), i % itemSize)
+  return all
+}
 const cube = new T.BoxGeometry(),
   sphere = new T.SphereGeometry(1, 12, 8)
 const q = new T.Quaternion(),
@@ -83,15 +127,36 @@ const a = v(),
   nform = new T.Matrix3()
 const bevel = new RoundedBoxGeometry(1, 1, 1, 1, 0.055)
 const cylinder = new T.CylinderGeometry(1, 1, 1, 12)
+const cones = new Map<string, T.CylinderGeometry>()
+// Stems and spokes share a handful of proportions.
+function cone(ratio: number, segments: number) {
+  ratio = Math.round(ratio * 1e12) / 1e12
+  const key = ratio + ' ' + segments
+  let g = cones.get(key)
+  if (!g) {
+    if (cones.size > 400) cones.clear()
+    cones.set(key, (g = new T.CylinderGeometry(ratio, 1, 1, segments)))
+  }
+  return g
+}
 const axes = new T.Euler()
 const unit: Point = [1, 1, 1]
+const shade = new T.Color()
 
 // Bake the parts of each rigid object into one indexed mesh per surface.
 // Hinges, shutters, lamps, etc. have their own local coordinate systems.
 export class Craft {
   readonly root = new T.Group()
   private batches = new Map<Surface, Batch>()
-  constructor(parent: T.Object3D, name: string, origin: Point = [0, 0, 0]) {
+  private copies = new Map<Surface, Map<T.BufferGeometry, Copies>>()
+  // Dense planting repeats a few small shapes. Let it draw them as copies rather
+  // than bake them. Only for surfaces that do not use texture coordinates.
+  constructor(
+    parent: T.Object3D,
+    name: string,
+    origin: Point = [0, 0, 0],
+    private repeats = false,
+  ) {
     this.root.name = name
     this.root.position.set(...origin)
     parent.add(this.root)
@@ -104,33 +169,71 @@ export class Craft {
     m: Surface = mat.paint,
     rotation: Point | T.Quaternion = [0, 0, 0],
   ) {
-    if (!this.batches.has(m)) this.batches.set(m, { p: [], n: [], c: [], uv: [], idx: [] })
-    const out = this.batches.get(m)!
-    const tint = new T.Color(color)
-    const base = out.p.length / 3
+    const tint = shade.set(color)
     xform.compose(
       a.set(...position),
       rotation instanceof T.Quaternion ? rotation : q.setFromEuler(axes.set(...rotation)),
       b.set(...scale),
     )
-    nform.getNormalMatrix(xform)
-    const pos = g.getAttribute('position'),
-      normal = g.getAttribute('normal'),
-      uv = g.getAttribute('uv'),
-      rgb = g.getAttribute('color')
-    for (let i = 0; i < pos.count; i++) {
-      a.fromBufferAttribute(pos, i).applyMatrix4(xform)
-      b.fromBufferAttribute(normal, i).applyNormalMatrix(nform)
-      out.p.push(a.x, a.y, a.z)
-      out.n.push(b.x, b.y, b.z)
-      if (rgb) out.c.push(tint.r * rgb.getX(i), tint.g * rgb.getY(i), tint.b * rgb.getZ(i))
-      else out.c.push(tint.r, tint.g, tint.b)
-      if (uv) out.uv.push(uv.getX(i), uv.getY(i))
-      else out.uv.push(a.x + a.z, a.y + a.z * 0.3)
+    if (this.repeats && copying.allowed) {
+      let shapes = this.copies.get(m)
+      if (!shapes) this.copies.set(m, (shapes = new Map()))
+      let copies = shapes.get(g)
+      if (!copies) shapes.set(g, (copies = { poses: [], tints: [] }))
+      copies.poses.push(...xform.elements)
+      copies.tints.push(tint.r, tint.g, tint.b)
+      return
     }
-    const index = g.index
-    for (let i = 0, count = index?.count ?? pos.count; i < count; i++)
-      out.idx.push(base + (index ? index.getX(i) : i))
+    let out = this.batches.get(m)
+    if (!out) this.batches.set(m, (out = new Batch()))
+    nform.getNormalMatrix(xform)
+    const count = g.getAttribute('position').count,
+      pos = values(g.getAttribute('position')),
+      normal = values(g.getAttribute('normal')),
+      uv = g.hasAttribute('uv') ? values(g.getAttribute('uv')) : undefined,
+      rgb = g.hasAttribute('color') ? values(g.getAttribute('color')) : undefined,
+      colors = rgb ? g.getAttribute('color').itemSize : 0,
+      index = g.index,
+      corners = index?.count ?? count
+    out.reserve(count, corners)
+    const { p, n, c, uv: st, idx, vertices: base } = out
+    const [m0, m1, m2, , m4, m5, m6, , m8, m9, m10, , m12, m13, m14] = xform.elements
+    const [n0, n1, n2, n3, n4, n5, n6, n7, n8] = nform.elements
+    const { r, g: green, b: blue } = tint
+    for (let i = 0; i < count; i++) {
+      const i3 = i * 3,
+        o3 = (base + i) * 3,
+        o2 = (base + i) * 2
+      const x = pos[i3]!,
+        y = pos[i3 + 1]!,
+        z = pos[i3 + 2]!
+      const px = m0 * x + m4 * y + m8 * z + m12,
+        py = m1 * x + m5 * y + m9 * z + m13,
+        pz = m2 * x + m6 * y + m10 * z + m14
+      p[o3] = px
+      p[o3 + 1] = py
+      p[o3 + 2] = pz
+      const u = normal[i3]!,
+        v = normal[i3 + 1]!,
+        w = normal[i3 + 2]!
+      const nx = n0 * u + n3 * v + n6 * w,
+        ny = n1 * u + n4 * v + n7 * w,
+        nz = n2 * u + n5 * v + n8 * w
+      const unit = 1 / (sqrt(nx * nx + ny * ny + nz * nz) || 1)
+      n[o3] = nx * unit
+      n[o3 + 1] = ny * unit
+      n[o3 + 2] = nz * unit
+      const k = i * colors
+      c[o3] = rgb ? r * rgb[k]! : r
+      c[o3 + 1] = rgb ? green * rgb[k + 1]! : green
+      c[o3 + 2] = rgb ? blue * rgb[k + 2]! : blue
+      st[o2] = uv ? uv[i * 2]! : px + pz
+      st[o2 + 1] = uv ? uv[i * 2 + 1]! : py + pz * 0.3
+    }
+    const order = index?.array
+    for (let i = 0; i < corners; i++) idx[out.indices + i] = base + (order ? order[i]! : i)
+    out.vertices += count
+    out.indices += corners
   }
   box(
     p: Point,
@@ -159,7 +262,7 @@ export class Craft {
     const center = v(...start)
       .lerp(v(...end), 0.5)
       .toArray()
-    const g = r === r2 && segments === 12 ? cylinder : new T.CylinderGeometry(r2 / r, 1, 1, segments)
+    const g = r === r2 && segments === 12 ? cylinder : cone(r2 / r, segments)
     this.part(g, center, [r, length, r], c, m, q.setFromUnitVectors(up, dir.normalize()))
   }
   ring(
@@ -185,17 +288,25 @@ export class Craft {
     this.part(new T.TubeGeometry(path, steps, r, 6), [0, 0, 0], unit, c, m)
   }
   build() {
-    for (const [material, d] of this.batches) {
-      const g = new T.BufferGeometry()
-      g.setAttribute('position', new T.Float32BufferAttribute(d.p, 3))
-      g.setAttribute('normal', new T.Float32BufferAttribute(d.n, 3))
-      g.setAttribute('color', new T.Float32BufferAttribute(d.c, 3))
-      g.setAttribute('uv', new T.Float32BufferAttribute(d.uv, 2))
-      g.setIndex(d.idx)
-      const mesh = new T.Mesh(g, material)
+    const add = (mesh: T.Mesh, material: Surface) => {
       mesh.castShadow = mesh.receiveShadow = material !== mat.glow
       this.root.add(mesh)
     }
+    for (const [material, d] of this.batches) {
+      const g = new T.BufferGeometry()
+      const attribute = (from: Float32Array, size: number) =>
+        new T.BufferAttribute(from.slice(0, d.vertices * size), size)
+      g.setAttribute('position', attribute(d.p, 3))
+      g.setAttribute('normal', attribute(d.n, 3))
+      g.setAttribute('color', attribute(d.c, 3))
+      g.setAttribute('uv', attribute(d.uv, 2))
+      const index = d.idx.subarray(0, d.indices)
+      g.setIndex(new T.BufferAttribute(d.vertices > 65535 ? index.slice() : new Uint16Array(index), 1))
+      add(new T.Mesh(g, material), material)
+    }
+    for (const [material, shapes] of this.copies)
+      for (const [shape, copies] of shapes) add(repeated(shape, material, copies), material)
+    this.copies.clear()
     this.batches.clear()
     return this.root
   }

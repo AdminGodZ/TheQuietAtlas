@@ -35,7 +35,7 @@ const fern = [0x32642b, 0x5c8b29, 0xabbb3a, 0x668f27, 0x44680e]
 
 export function understory(parent: T.Group, home: boolean) {
   const rng = sequence(home ? 1727 : 8831)
-  const plants = new Craft(parent, 'Moss, maidenhair and starflowers')
+  const plants = new Craft(parent, 'Moss, maidenhair and starflowers', [0, 0, 0], true)
   const pick = (colors: number[]) => colors[Math.floor(rng() * colors.length)]!
   const tint = () => new T.Color(pick(greens)).multiplyScalar(0.55 + rng() * 0.67)
   const stem = (p: Point, end: Point, r: number) =>
@@ -229,7 +229,7 @@ export const roofHeight = (x: number, z: number) =>
 // Slender segmented stems and alternating sprays around the far bank.
 export function bamboo(root: T.Group, home: boolean) {
   const rnd = sequence(223)
-  const grove = new Craft(root, 'Bamboo thicket')
+  const grove = new Craft(root, 'Bamboo thicket', [0, 0, 0], true)
   const beds = home
     ? [
         [-2.75, -2.67, 4.54],

@@ -11,6 +11,8 @@ export interface Garden {
   size?: number
   count?: number
   bounds?: [number, number, number, number]
+  // Bake the stems and buds, for a level that reads their shape.
+  solid?: boolean
 }
 // Root plants on the upper envelope of the final eroded stones. All
 // flowers and blades share the same local breeze and three render batches.
@@ -20,7 +22,7 @@ export function beds(root: T.Group, setup: Garden) {
   const sample = (pal: number[]) => pal[Math.floor(r() * pal.length)]!
   const leaves = new Leaves(wind),
     petals = new Leaves(wind)
-  const c = new Craft(root, 'Buds and stems')
+  const c = new Craft(root, 'Buds and stems', [0, 0, 0], !setup.solid)
   const minnow = new T.IcosahedronGeometry(1)
   const m = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.716, side: T.DoubleSide })
   const height = groundHeight(setup.stone)

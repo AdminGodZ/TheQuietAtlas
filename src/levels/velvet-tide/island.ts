@@ -5,6 +5,7 @@ import { action } from '../../world/craft'
 import { indexPicking } from '../../world/picking'
 import { focusGuide } from '../../world/focus'
 import { fixedClock, Pivot } from '../../world/motion'
+import { keep } from '../../world/models'
 import { opening, views, orbit, tour } from './tour'
 import type { Builder } from '../../game/types'
 import { sunsetSky } from './lagoon'
@@ -23,15 +24,10 @@ import { audience } from './audience'
 import { musicRoom } from './salon'
 import { illumination } from './lights'
 
-let preparation: Promise<Builder> | undefined
-export function load() {
-  return (preparation ??= Promise.all([fetchModels(), ready()])
-    .then(([create]) => makeIsland(create))
-    .catch((e) => {
-      preparation = undefined
-      throw e
-    }))
-}
+export const load = keep(async () => {
+  const [create] = await Promise.all([fetchModels(), ready()])
+  return makeIsland(create)
+})
 export function makeIsland(create: Awaited<ReturnType<typeof fetchModels>>): Builder {
   return function* (world) {
     const { root } = world

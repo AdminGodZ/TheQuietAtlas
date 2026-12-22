@@ -4,17 +4,23 @@ import * as T from 'three'
 // surfaces that face away from a light, and then multiplies it by zero. Test
 // for those first. The picture is the same and every lamp costs far less.
 // Clear coats have a normal of their own, so they only get the reach test.
-T.ShaderChunk.lights_fragment_begin =
-  `
+// Call this before any shader compiles. Software renderers gain nothing by it.
+let skipping = false
+export function skipUnlit() {
+  if (skipping) return
+  skipping = true
+  T.ShaderChunk.lights_fragment_begin =
+    `
 #ifdef USE_CLEARCOAT
   #define FACES_LIGHT true
 #else
   #define FACES_LIGHT ( dot( geometryNormal, directLight.direction ) > 0.0 )
 #endif
 ` +
-  T.ShaderChunk.lights_fragment_begin
-    .replaceAll('RE_Direct( directLight,', 'if ( directLight.visible && FACES_LIGHT ) RE_Direct( directLight,')
-    .replaceAll('directLight.visible && receiveShadow', 'directLight.visible && FACES_LIGHT && receiveShadow')
+    T.ShaderChunk.lights_fragment_begin
+      .replaceAll('RE_Direct( directLight,', 'if ( directLight.visible && FACES_LIGHT ) RE_Direct( directLight,')
+      .replaceAll('directLight.visible && receiveShadow', 'directLight.visible && FACES_LIGHT && receiveShadow')
+}
 
 // Each channel repeats over the same period. The octaves are shared by the
 // surfaces, projected light and participating dust, including the reflection pass.

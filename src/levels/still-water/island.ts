@@ -24,18 +24,14 @@ import { fox } from './fox'
 import { pattern, posts, solved } from './rules'
 import { valley } from './valley'
 import { cameraClearance } from './camera'
+import { keep } from '../../world/models'
 import { opening, shots, tour, orbit, orbitDuration } from './tour'
 
 const notes = [293.66, 369.99, 440, 493.88, 587.33, 739.99]
-let preparation: Promise<Builder> | undefined
-export function load() {
-  return (preparation ??= Promise.all([fetchModels(), ready()])
-    .then(([create]) => makeIsland(create))
-    .catch((e) => {
-      preparation = undefined
-      throw e
-    }))
-}
+export const load = keep(async () => {
+  const [create] = await Promise.all([fetchModels(), ready()])
+  return makeIsland(create)
+})
 
 export function makeIsland(create: Awaited<ReturnType<typeof fetchModels>>): Builder {
   return function* (world) {

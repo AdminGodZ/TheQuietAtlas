@@ -10,6 +10,7 @@ import { firelight, traces } from './firelight'
 import { hand } from './hand'
 import { Carillon } from './mechanics'
 import { winterSounds } from './sound'
+import { keep } from '../../world/models'
 import { opening, orbit, tour } from './tour'
 import { interval } from './mechanics'
 import { pack, unpack, observations } from './rules'
@@ -34,15 +35,10 @@ const shots: Record<string, Framing> = {
   chart: { target: [-3.077, 4.516, -3.569], width: 3.527, height: 2.659, yaw: 0.396, pitch: 0.119 },
   works: { target: [2.31, 5.627, -2.23], width: 6.192, height: 4.733, pitch: 0.571, yaw: 1.124 },
 }
-let preparation: Promise<Builder> | undefined
-export function load() {
-  return (preparation ??= Promise.all([fetchModels(), ready()])
-    .then(([create]) => makeIsland(create))
-    .catch((e) => {
-      preparation = undefined
-      throw e
-    }))
-}
+export const load = keep(async () => {
+  const [create] = await Promise.all([fetchModels(), ready()])
+  return makeIsland(create)
+})
 export function makeIsland(create: Awaited<ReturnType<typeof fetchModels>>): Builder {
   return function* (world) {
     const parts = create(world.root)

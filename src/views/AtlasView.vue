@@ -49,9 +49,10 @@ function choose(id: string) {
   sound.note(392)
   void router.replace({ name: 'atlas', params: { id } })
 }
-// Pointing at a level is a good sign that it is wanted next.
+// Pointing at a level is a good sign that it is wanted next. Only a few islands
+// stay in memory, so mention the open one again to keep it among them.
 function anticipate(level: Level) {
-  if (level.id !== selected.value.id) level.load().catch(() => {})
+  for (const { load } of new Set([level, selected.value])) load().catch(() => {})
 }
 function move(index: number) {
   const next = levels[(index + levels.length) % levels.length]!

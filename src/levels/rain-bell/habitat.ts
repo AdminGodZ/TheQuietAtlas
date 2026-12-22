@@ -89,6 +89,8 @@ export function habitat(visit: Visit, song: Song) {
     color: [0xff4448, 0xf79f36, 0xff759c, 0xf9cc37, 0x99266a],
     size: 1.134,
     count: 2381,
+    // A pearl that misses its leaf can land on them.
+    solid: true,
     stone: [terrain, pillars, stone],
     free: (p) =>
       p.y < 5.124 &&

@@ -10,10 +10,12 @@ import {
   morning,
   twilight,
   polarLight,
+  skipUnlit,
 } from './materials'
 import { finish } from './finish'
 import { mat, v } from './craft'
 import { weather } from './weather'
+import { copying } from './repeated'
 import { lake } from './lake'
 import { controls, type Hit } from './view'
 import type { Soundscape } from '../sound'
@@ -70,6 +72,8 @@ export function makeStage(sound: Soundscape) {
     /swiftshader|llvmpipe|lavapipe|softpipe|software rasterizer|microsoft basic render/i.test(
       contextGL.getParameter(info.UNMASKED_RENDERER_WEBGL),
     )
+  copying.allowed = !software
+  if (!software) skipUnlit()
   // Reading the logs of a program makes the browser wait for its compiler.
   renderer.debug.checkShaderErrors = import.meta.env.DEV
   renderer.shadowMap.enabled = true
