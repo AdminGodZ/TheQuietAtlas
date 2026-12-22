@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { panel, v } from './craft'
+import { corners } from './surface'
 import { skyTime, noiseMap } from './materials'
 
 // Sample a top-down depth field directly from the authored stonework. This
@@ -7,42 +8,48 @@ import { skyTime, noiseMap } from './materials'
 export function groundHeight(surfaces: T.Object3D[], radius = 15, density = 20) {
   const n = radius * density * 2 + 1,
     heights = new Float32Array(n * n).fill(-10)
-  const a = v(),
-    b = v(),
-    c = v()
   for (const root of surfaces) {
     root.updateWorldMatrix(true, true)
     root.traverse((o) => {
       if (!(o instanceof T.Mesh)) return
       const g = o.geometry as T.BufferGeometry,
         p = g.attributes.position!,
-        idx = g.index
-      function project(k: number, to: T.Vector3) {
-        to.fromBufferAttribute(p, idx ? idx.getX(k) : k).applyMatrix4(o.matrixWorld)
-        to.x = (to.x + radius) * density
-        to.z = (to.z + radius) * density
+        idx = g.index?.array
+      const at = corners(p, o.matrixWorld)
+      for (let k = 0; k < p.count; k++) {
+        at[k * 3] = (at[k * 3]! + radius) * density
+        at[k * 3 + 2] = (at[k * 3 + 2]! + radius) * density
       }
-      for (let i = 0; i < (idx?.count ?? p.count); i += 3) {
-        project(i, a)
-        project(i + 1, b)
-        project(i + 2, c)
-        const dx = b.x - a.x,
-          dz = b.z - a.z,
-          ex = c.x - a.x,
-          ez = c.z - a.z
+      for (let i = 0; i < (idx?.length ?? p.count); i += 3) {
+        const a = (idx ? idx[i]! : i) * 3,
+          b = (idx ? idx[i + 1]! : i + 1) * 3,
+          c = (idx ? idx[i + 2]! : i + 2) * 3
+        const px = at[a]!,
+          py = at[a + 1]!,
+          pz = at[a + 2]!,
+          qx = at[b]!,
+          qz = at[b + 2]!,
+          rx = at[c]!,
+          rz = at[c + 2]!
+        const dx = qx - px,
+          dz = qz - pz,
+          ex = rx - px,
+          ez = rz - pz
         const denom = dx * ez - dz * ex
         if (Math.abs(denom) < 0.00001) continue
-        const x0 = Math.max(0, Math.ceil(Math.min(a.x, b.x, c.x))),
-          x1 = Math.min(n - 1, Math.max(a.x, b.x, c.x))
-        const z0 = Math.max(0, Math.ceil(Math.min(a.z, b.z, c.z))),
-          z1 = Math.min(n - 1, Math.max(a.z, b.z, c.z))
+        const dy = at[b + 1]! - py,
+          ey = at[c + 1]! - py
+        const x0 = Math.max(0, Math.ceil(Math.min(px, qx, rx))),
+          x1 = Math.min(n - 1, Math.max(px, qx, rx))
+        const z0 = Math.max(0, Math.ceil(Math.min(pz, qz, rz))),
+          z1 = Math.min(n - 1, Math.max(pz, qz, rz))
         for (let z = z0; z <= z1; z++)
           for (let x = x0; x <= x1; x++) {
-            const u = ((x - a.x) * ez - (z - a.z) * ex) / denom
-            const w = ((z - a.z) * dx - (x - a.x) * dz) / denom
+            const u = ((x - px) * ez - (z - pz) * ex) / denom
+            const w = ((z - pz) * dx - (x - px) * dz) / denom
             if (u >= 0 && w >= 0 && u + w <= 1) {
               const k = z * n + x
-              heights[k] = Math.max(heights[k]!, a.y + u * (b.y - a.y) + w * (c.y - a.y))
+              heights[k] = Math.max(heights[k]!, py + u * dy + w * ey)
             }
           }
       }

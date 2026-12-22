@@ -3,16 +3,21 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import type { Builder } from '../game/types'
 
+// Files stay packed in blobs, which the browser may move to disk. An island that
+// left memory opens again without the network, whatever the host says of caching.
+const files = new Map<string, Blob>()
 // The build gzips the models, because few static hosts do. Some of them say so
 // in a header, and then the browser has already unpacked the file.
 async function download(url: string) {
-  const response = await fetch(url)
-  if (!response.ok) throw new Error(`Could not download ${url}: ${response.status}`)
-  const data = await response.arrayBuffer()
-  const [first, second] = new Uint8Array(data)
-  if (first !== 0x1f || second !== 0x8b) return data
-  const unpacked = new Blob([data]).stream().pipeThrough(new DecompressionStream('gzip'))
-  return new Response(unpacked).arrayBuffer()
+  let file = files.get(url)
+  if (!file) {
+    const response = await fetch(url)
+    if (!response.ok) throw new Error(`Could not download ${url}: ${response.status}`)
+    files.set(url, (file = await response.blob()))
+  }
+  const [first, second] = new Uint8Array(await file.slice(0, 2).arrayBuffer())
+  if (first !== 0x1f || second !== 0x8b) return file.arrayBuffer()
+  return new Response(file.stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
 }
 
 // An island holds on to some hundred megabytes of models and textures. Keep the

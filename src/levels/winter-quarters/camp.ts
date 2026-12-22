@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { smooth } from '../../world/normals'
 import { action, Craft, tau, sin, cos, sequence, radiance, mat, type Point } from '../../world/craft'
 import {
   shell,
@@ -162,7 +163,7 @@ function pennant(parent: T.Group) {
       )
     }
     pos.needsUpdate = true
-    banner.computeVertexNormals()
+    smooth(banner)
     banner.computeBoundingSphere()
     banner.computeBoundingBox()
   }

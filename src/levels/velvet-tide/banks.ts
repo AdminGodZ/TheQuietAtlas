@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { smooth } from '../../world/normals'
 import { Craft, action, mat, v, tau, cos, sin, sequence, panel, type Point } from '../../world/craft'
 import { skyTime } from '../../world/materials'
 
@@ -45,7 +46,7 @@ function crag(seed: number) {
   const g = panel(p, tri)
   g.setAttribute('color', new T.Float32BufferAttribute(tones, 3))
   const flat = g.toNonIndexed()
-  flat.computeVertexNormals()
+  smooth(flat)
   return flat
 }
 
@@ -265,7 +266,7 @@ export function banks(root: T.Group) {
         a.setXYZ(idx, pt.x + q.x * d, pt.y + q.y * d, pt.z + q.z * d)
       }
     }
-    shape.computeVertexNormals()
+    smooth(shape)
     branches.part(shape, [0, 0, 0], scale, 0x573e2d, mat.bark)
   }
   function willow(x: number, z: number, s: number, H: number) {

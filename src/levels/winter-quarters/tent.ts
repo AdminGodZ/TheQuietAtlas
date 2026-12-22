@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { smooth } from '../../world/normals'
 import type { Models } from '../../world/models'
 import { action, Craft, mat, sequence, cos, sin, PI, tau, panel, type Point } from '../../world/craft'
 import {
@@ -133,7 +134,7 @@ function fly(parent: T.Group, s: number) {
       }
     }
     attr.needsUpdate = true
-    geometry.computeVertexNormals()
+    smooth(geometry)
   }
   animate(1, 0)
   // This deforming mesh needs full-res dynamic bounds for ray tests.

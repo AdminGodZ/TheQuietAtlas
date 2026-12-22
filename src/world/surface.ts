@@ -1,19 +1,36 @@
 import * as T from 'three'
 import { posesOf } from './repeated'
 
-// Neighbouring triangles share their corners, so move each corner only once.
-// Plain numbers in one reused list avoid an object for each of them.
+// Move all corners of a mesh to world space at once. Neighbouring triangles share
+// most of them. The models pack theirs into short integers between other data.
+// The list is reused, so finish with it before asking for the next.
 let moved = new Float64Array(3 * 65536)
-function place(pos: T.BufferAttribute | T.InterleavedBufferAttribute, matrix: T.Matrix4) {
-  const { count } = pos
+export function corners(pos: T.BufferAttribute | T.InterleavedBufferAttribute, matrix: T.Matrix4) {
+  const { count, normalized } = pos
   if (moved.length < count * 3) moved = new Float64Array(count * 3)
   const m = matrix.elements
-  const raw = pos instanceof T.BufferAttribute && !pos.normalized ? pos.array : undefined
-  const size = pos.itemSize
+  const packed = pos instanceof T.InterleavedBufferAttribute
+  const raw = pos.array,
+    stride = packed ? pos.data.stride : pos.itemSize,
+    offset = packed ? pos.offset : 0
+  const plain = !normalized || raw instanceof Int16Array
   for (let i = 0; i < count; i++) {
-    const x = raw ? raw[i * size]! : pos.getX(i),
-      y = raw ? raw[i * size + 1]! : pos.getY(i),
-      z = raw ? raw[i * size + 2]! : pos.getZ(i)
+    const at = i * stride + offset
+    let x, y, z
+    if (plain) {
+      x = raw[at]!
+      y = raw[at + 1]!
+      z = raw[at + 2]!
+      if (normalized) {
+        x = Math.max(x / 32767, -1)
+        y = Math.max(y / 32767, -1)
+        z = Math.max(z / 32767, -1)
+      }
+    } else {
+      x = pos.getX(i)
+      y = pos.getY(i)
+      z = pos.getZ(i)
+    }
     moved[i * 3] = m[0]! * x + m[4]! * y + m[8]! * z + m[12]!
     moved[i * 3 + 1] = m[1]! * x + m[5]! * y + m[9]! * z + m[13]!
     moved[i * 3 + 2] = m[2]! * x + m[6]! * y + m[10]! * z + m[14]!
@@ -52,7 +69,7 @@ export class SurfaceField {
       const idx = geom.index,
         pos = geom.getAttribute('position')
       if (!idx || !pos) return
-      const corners = idx.array,
+      const order = idx.array,
         length = idx.count
       const poses = posesOf(node)
       const count = node instanceof T.InstancedMesh ? node.count : (poses?.count ?? 1)
@@ -62,11 +79,11 @@ export class SurfaceField {
           instance.premultiply(node.matrixWorld)
         } else if (poses) instance.fromArray(poses.array, i * 16).premultiply(node.matrixWorld)
         else instance.copy(node.matrixWorld)
-        const points = place(pos, instance)
+        const points = corners(pos, instance)
         for (let k = 0; k < length; k += 3) {
-          const a = corners[k]! * 3,
-            b = corners[k + 1]! * 3,
-            c = corners[k + 2]! * 3
+          const a = order[k]! * 3,
+            b = order[k + 1]! * 3,
+            c = order[k + 2]! * 3
           const px = points[a]!,
             py = points[a + 1]!,
             pz = points[a + 2]!

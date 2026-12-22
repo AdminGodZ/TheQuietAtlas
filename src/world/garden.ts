@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { smooth } from './normals'
 import { action, Craft, cos, mat, panel, sequence, sin, tau, v, type Point } from './craft'
 
 export function branch(h: Craft, coords: Point[], radius: number, end: number) {
@@ -17,7 +18,7 @@ export function branch(h: Craft, coords: Point[], radius: number, end: number) {
       p.setXYZ(idx, b.x, b.y, b.z)
     }
   }
-  g.computeVertexNormals()
+  smooth(g)
   h.part(g, [0, 0, 0], [1, 1, 1], 0x54382a, mat.bark)
 }
 
@@ -256,7 +257,7 @@ export function garden(parent: T.Group, home = false) {
       tint.multiplyScalar(0.83 + a.y * 0.4)
       colors.push(tint.r, tint.g, tint.b)
     }
-    g.computeVertexNormals()
+    smooth(g)
     g.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
     island.part(g, [x, y, z], [rx, ry, rz], 0xffffff, mat.stone, [rand() * 0.5 - 0.25, rand() * tau, 0])
   }
@@ -269,7 +270,7 @@ export function garden(parent: T.Group, home = false) {
         z = positions.getZ(i) * 3.62 - 0.26
       if (x > 0.7 && Math.abs(z + 0.63) < 1.69) positions.setX(i, 0.7)
     }
-    bank.computeVertexNormals()
+    smooth(bank)
   }
   island.part(bank, [-0.32, -0.19, -0.26], [5.35, 0.79, 3.62], 0x414630, mat.stone)
   for (let i = 0; i < 75; i++) {

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { smooth } from '../../world/normals'
 import { action, Craft, mat, PI, tau, cos, sin, type Point } from '../../world/craft'
 import { noiseMap } from '../../world/materials'
 import { Pivot } from '../../world/motion'
@@ -88,7 +89,7 @@ export function curtains(root: T.Group) {
     shape.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
     shape.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
     shape.setIndex(indices)
-    shape.computeVertexNormals()
+    smooth(shape)
     h.part(shape, [0, 0, 0], [1, 1, 1], cardinal, cloth)
     h.line(hem, 0.027, brass, mat.gold, 38)
     h.line(
@@ -191,7 +192,7 @@ export function curtains(root: T.Group) {
         }
       }
       attr.needsUpdate = true
-      geom.computeVertexNormals()
+      smooth(geom)
       geom.computeBoundingBox()
       geom.computeBoundingSphere()
     }

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { smooth } from '../../world/normals'
 import { action, Craft, PI, tau, sin, cos, v, panel } from '../../world/craft'
 import { lamp, touch, tint } from '../../world/isles/shapes'
 import type { Visit } from '../../world/isles/stage'
@@ -75,7 +76,7 @@ function segment(root: T.Group, id: string, label: string, i: number) {
       }
       mat.emissiveIntensity = 0.319 + envelope * 0.971 + (lit ? 0.361 : 0)
       pos.needsUpdate = true
-      g.computeVertexNormals()
+      smooth(g)
       g.computeBoundingSphere()
     },
   }

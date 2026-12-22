@@ -29,16 +29,20 @@ export function shadeSnow(root: T.Group, field: SurfaceField) {
       const { x, y, z } = point
       if (y < 0.01 || y > 4.16 || Math.abs(x) > 10) continue
       let coverage = 0
-      for (const [dx, dz] of directions) {
+      for (let k = 0; k < directions.length; k++) {
+        const [dx, dz] = directions[k]!
         let horizon = 0
-        for (let j = 0; j < radii.length; j++) {
+        for (let j = 0; j < 4; j++) {
           const r = radii[j]!
           const rise = field.sample(x + r * dx, z + r * dz) - y - 0.063
           if (rise <= 0) continue
-          horizon = Math.max(horizon, (limit[j]! * rise) / Math.sqrt(rise * rise + r * r))
+          const blocked = (limit[j]! * rise) / Math.sqrt(rise * rise + r * r)
+          if (blocked > horizon) horizon = blocked
         }
         coverage += horizon
       }
+      // Open ground keeps its colour.
+      if (!coverage) continue
       const f = 1 - (0.79 * coverage) / directions.length
       colour.setXYZ(i, colour.getX(i) * f * f, colour.getY(i) * f ** 1.734, colour.getZ(i) * f ** 1.485)
     }

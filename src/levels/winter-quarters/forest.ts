@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { smooth } from '../../world/normals'
 import {
   Craft,
   action,
@@ -43,7 +44,7 @@ function limb(
       p.setXYZ(k, center.x + dir.x * radius, center.y + dir.y * radius, center.z + dir.z * radius)
     }
   }
-  g.computeVertexNormals()
+  smooth(g)
   c.part(g, [0, 0, 0], scale, color, material)
 }
 

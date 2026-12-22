@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { smooth } from '../../world/normals'
 import { Craft, mat, sequence, cos, sin, tau, v, type Point } from '../../world/craft'
 import { tuft, blade } from '../../world/understory'
 import { SurfaceField } from '../../world/surface'
@@ -32,7 +33,7 @@ function crag(seed: number, detail = 2) {
       .multiplyScalar(0.676 + 0.256 * y + 0.139 * rough)
     colors.push(tint.r, tint.g, tint.b)
   }
-  points.computeVertexNormals()
+  smooth(points)
   points.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
   return points
 }
@@ -129,7 +130,7 @@ export function terrace(parent: T.Group, software = false) {
       if (z > -2.143 && z < 0.919 && x > 3.628) x = 3.626
       p.setXYZ(i, x, y, z)
     }
-    o.geometry.computeVertexNormals()
+    smooth(o.geometry)
   })
   const contact = new SurfaceField()
   contact.bake(platform, [mat.stone])

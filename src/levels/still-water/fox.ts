@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { smooth } from '../../world/normals'
 import { action, cos, sin, sequence, v } from '../../world/craft'
 import { moss } from './garden'
 import type { Models } from './assets'
@@ -248,7 +249,7 @@ function lids(eye: T.Object3D, side: number) {
       }
     }
     p.needsUpdate = true
-    geo.computeVertexNormals()
+    smooth(geo)
     for (let k = 0; k < hairs.length; k++) {
       const { id, u, v: mix, dx, dy, dz, s } = hairs[k]!,
         other = id + s * (n + 1)

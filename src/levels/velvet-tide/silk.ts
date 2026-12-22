@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { smooth } from '../../world/normals'
 import { action, Craft, mat, sequence, sin, v, type Point } from '../../world/craft'
 import { clamp, step } from '../../world/motion'
 
@@ -128,7 +129,7 @@ export function silk(root: T.Group) {
         ),
       )
       cloth.setIndex([0, 1, 3, 0, 3, 2, 3, 1, 4])
-      cloth.computeVertexNormals()
+      smooth(cloth)
       flag.part(cloth, [0, 0, 0], [1, 1, 1], i % 4 === 1 ? 0x92172b : 0xc69432, textile)
       flag.build()
       streamers.push(flag.root)

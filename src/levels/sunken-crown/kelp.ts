@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { smooth } from '../../world/normals'
 import { sin, cos, tau, sequence, action, v } from '../../world/craft'
 import { groundHeight } from '../../world/botany'
 import { skyTime } from '../../world/materials'
@@ -64,7 +65,7 @@ export function garden(visit: Visit) {
   g.setAttribute('position', new T.Float32BufferAttribute(verts, 3))
   g.setAttribute('color', new T.Float32BufferAttribute(color, 3))
   g.setAttribute('wave', new T.Float32BufferAttribute(phase, 2))
-  g.computeVertexNormals()
+  smooth(g)
   const m = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.496, side: T.DoubleSide })
   const flow = { value: 0 }
   m.onBeforeCompile = (s) => {

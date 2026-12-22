@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { smooth } from '../../world/normals'
 import { sin, cos, panel, v, action } from '../../world/craft'
 import { step, g } from '../../world/motion'
 import { noiseMap } from '../../world/materials'
@@ -198,7 +199,7 @@ export function banner(root: T.Group) {
         attr.setXYZ(i, p.x, p.y, p.z)
       }
       attr.needsUpdate = true
-      clothGeo.computeVertexNormals()
+      smooth(clothGeo)
       clothGeo.computeBoundingSphere()
       for (let i = 0; i <= N; i++) {
         const p = points[points.length - 1 - i]!

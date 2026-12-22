@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { smooth } from '../../world/normals'
 import { action, Craft, panel, sequence, cos, sin, tau, type Point } from '../../world/craft'
 import { skyTime, noiseMap, polarLight } from '../../world/materials'
 import { copyPose } from '../../physics/world'
@@ -162,7 +163,7 @@ function shelf(h: Craft, s: number, r: () => number) {
   }
   h.part(panel(rimPositions, wall), [0, 0, 0], [1, 1, 1], 0xc9e1f1, snow)
   const cut = panel(cliff, wall).toNonIndexed()
-  cut.computeVertexNormals()
+  smooth(cut)
   h.part(cut, [0, 0, 0], [1, 1, 1], 0x524d56, rock)
 }
 
@@ -215,7 +216,7 @@ function skerry(
     for (let k = 0; k < 4; k++) quad(5 * j + k, 5 * ((j + 1) % sides) + k)
   }
   const geo = panel(base, indices).toNonIndexed()
-  geo.computeVertexNormals()
+  smooth(geo)
   h.part(geo, [x, y, z], [1, 1, 1], randColor(palette, r), rock)
   if (capped) h.part(panel(coat, indices), [x, y, z], [1, 1, 1], white, snow)
 }

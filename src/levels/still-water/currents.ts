@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { smooth } from '../../world/normals'
 import { Craft, mat, cos, sin, sequence, tau, v, PI } from '../../world/craft'
 import { skyTime, cloudBreak } from '../../world/materials'
 import { SurfaceField } from '../../world/surface'
@@ -41,7 +42,7 @@ function pad() {
   geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
   geo.setAttribute('color', new T.Float32BufferAttribute(tint, 3))
   geo.setIndex(indices)
-  geo.computeVertexNormals()
+  smooth(geo)
   return geo
 }
 
@@ -65,7 +66,7 @@ function petal() {
   geometry.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
   geometry.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
   geometry.setIndex(tri)
-  geometry.computeVertexNormals()
+  smooth(geometry)
   return geometry
 }
 

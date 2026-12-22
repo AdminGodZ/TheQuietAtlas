@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { smooth } from '../../world/normals'
 import { step, g } from '../../world/motion.ts'
 const { sin } = Math
 const v = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z)
@@ -105,7 +106,7 @@ export function pennant(pattern: number) {
     draw() {
       for (let i = 0; i < points.length; i++) attr.setXYZ(i, points[i]!.x, points[i]!.y, points[i]!.z)
       attr.needsUpdate = true
-      geo.computeVertexNormals()
+      smooth(geo)
       geo.computeBoundingBox()
       geo.computeBoundingSphere()
     },

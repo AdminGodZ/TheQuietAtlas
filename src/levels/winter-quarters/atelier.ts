@@ -1,5 +1,6 @@
 import { contour, radius } from './gearing'
 import * as T from 'three'
+import { smooth } from '../../world/normals'
 import {
   Craft,
   PI,
@@ -219,7 +220,7 @@ function rough(seed: number, detail: number, amount: number) {
     shade.push(s, s, s)
   }
   g.setAttribute('color', new T.Float32BufferAttribute(shade, 3))
-  if (amount > 0.105) g.computeVertexNormals()
+  if (amount > 0.105) smooth(g)
   return g
 }
 export const clumps = [

@@ -16,6 +16,7 @@ import { finish } from './finish'
 import { mat, v } from './craft'
 import { weather } from './weather'
 import { copying } from './repeated'
+import { pacing } from './pace'
 import { lake } from './lake'
 import { controls, type Hit } from './view'
 import type { Soundscape } from '../sound'
@@ -346,16 +347,18 @@ export function makeStage(sound: Soundscape) {
       h = canvas.clientHeight
     if (!w || !h) return
     const maxPixels = software ? 394000 : mode === 'atlas' ? 1000000 : 2900000
-    const ratio = Math.min(
+    const full = Math.min(
       Math.max(devicePixelRatio, mode === 'atlas' ? 1.65 : 1.18),
       software ? 0.85 : 2,
       Math.sqrt(maxPixels / (w * h)),
     )
+    const ratio = Math.max(full * pace.scale, Math.min(full, 0.8))
     if (ratio !== renderer.getPixelRatio()) renderer.setPixelRatio(ratio)
     if (canvas.width !== Math.floor(w * ratio) || canvas.height !== Math.floor(h * ratio))
       renderer.setSize(w, h, false)
     view.fit()
   }
+  const pace = pacing()
   const observer = new ResizeObserver(resize)
   function stopTour() {
     if (!film) return
@@ -370,7 +373,9 @@ export function makeStage(sound: Soundscape) {
     if (!still) frame = requestAnimationFrame(render)
     // Allow a little jitter in the browser's timestamps at 60 Hz.
     if (!changed && ms < deadline - 3.8) return
-    deadline = (Math.abs(ms - deadline) > 6 ? ms : deadline) + 1000 / (mode === 'atlas' ? 30 : 60)
+    const interval = 1000 / (mode === 'atlas' ? 30 : 60)
+    deadline = (Math.abs(ms - deadline) > 6 ? ms : deadline) + interval
+    if (!still && !software && pace.frame(ms - prevFrame, interval)) resize()
     const dt = still ? 0 : Math.min(Math.max(0, ms - prevFrame) / 1000, island.maxDelta ?? 0.06)
     prevFrame = ms
     t += dt
@@ -552,6 +557,7 @@ export function makeStage(sound: Soundscape) {
       host.append(canvas)
       observer.observe(host)
       view.reset(mode, island!.framing ?? null)
+      pace.restart()
       resize()
       request(true)
     },

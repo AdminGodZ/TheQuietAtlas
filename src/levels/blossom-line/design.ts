@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { smooth } from '../../world/normals'
 import layout from './layout.json' with { type: 'json' }
 import { Craft, mat, panel, PI, tau, cos, sin, v, type Point, type Surface } from '../../world/craft'
 
@@ -49,7 +50,7 @@ export function archBlock(inside: number, outside: number, a: number, b: number,
       4, 3, 4, 7,
     ],
   ).toNonIndexed()
-  g.computeVertexNormals()
+  smooth(g)
   return g
 }
 

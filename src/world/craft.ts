@@ -1,6 +1,7 @@
 import { weathered } from './materials'
 import { copying, repeated, type Copies } from './repeated'
 import * as T from 'three'
+import { smooth } from './normals'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 
 export const { sin, cos, PI, sqrt, pow } = Math
@@ -317,7 +318,7 @@ export const panel = (positions: number[], indices: number[], tex?: number[]) =>
   geo.setAttribute('position', new T.Float32BufferAttribute(positions, 3))
   if (tex) geo.setAttribute('uv', new T.Float32BufferAttribute(tex, 2))
   geo.setIndex(indices)
-  geo.computeVertexNormals()
+  smooth(geo)
   return geo
 }
 

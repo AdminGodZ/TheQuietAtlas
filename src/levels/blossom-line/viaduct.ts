@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { smooth } from '../../world/normals'
 import { Craft, mat, PI, tau, sin, cos, sequence, action, radiance } from '../../world/craft'
 import {
   eastWing,
@@ -135,7 +136,7 @@ function rockFace(rand: () => number, rough = 0.16) {
     colors.push(color.r, color.g, color.b)
   }
   geo.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
-  geo.computeVertexNormals()
+  smooth(geo)
   return geo
 }
 function outcrop(
@@ -275,7 +276,7 @@ export function viaduct(root: T.Group) {
       if (Math.abs(x + 4.765) < 0.818 && z > 3.435)
         p.setY(i, Math.min(p.getY(i), 0.318 + 0.486 * (5.089 - z)))
     }
-    g.computeVertexNormals()
+    smooth(g)
   })
   arcade(bridge, rand)
   const deck = new Craft(root, 'Station landing')
