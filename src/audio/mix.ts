@@ -79,6 +79,8 @@ const dragSounds: Record<string, Clip> = {
 }
 
 export class SceneAudio {
+  // About -3 dB for background waves only. Keep interactive splashes at full level.
+  readonly waveGain = 0.71
   readonly score: Score
   readonly fx: Players
   readonly orchestra: Players
@@ -117,9 +119,8 @@ export class SceneAudio {
     input.connect(this.group)
     this.group.connect(gain(ctx, this.score.space, room))
     this.focus = gain(ctx, 1, input)
-    const scoreGain = place === 'velvet-tide' ? 1.84 : 1.51
-    const gameplayTrim = place === 'observatory' || place === 'atlas' ? 1 : 0.5
-    this.orchestra = new Players(ctx, samples, gain(ctx, scoreGain * gameplayTrim, this.focus))
+    const scoreGain = place === 'velvet-tide' ? 0.92 : 0.755
+    this.orchestra = new Players(ctx, samples, gain(ctx, scoreGain, this.focus))
     this.fx = new Players(ctx, samples, input)
     this.fx.out.gain.value = 0.84
     this.local = gain(ctx, 0.64, input)
@@ -157,7 +158,8 @@ export class SceneAudio {
             speed * (1 + side * 0.014),
             side === 1 ? 0.53 : 0.07,
           )
-          amp.setTargetAtTime(level * 0.84, now, 0.53)
+          const trim = key === 'boat' ? this.waveGain : 1
+          amp.setTargetAtTime(level * 0.84 * trim, now, 0.53)
           if (i === 0) {
             this.panning.push(pan)
             pan.setTargetAtTime(side * 0.47 + 0.44 * this.pan, now, 0.19)
@@ -198,8 +200,8 @@ export class SceneAudio {
         p.clip('board', t + 0.23, 0.073, x, 1.16)
         break
       case 'sounding-deep':
-        p.air(t, 385, 91, 2.74, 0.123, x, 0.37)
-        p.clip('splash', t + 0.18, 0.083, x, 0.59, 1.8)
+        p.air(t, 385, 91, 2.74, 0.123 * this.waveGain, x, 0.37)
+        p.clip('splash', t + 0.18, 0.083 * this.waveGain, x, 0.59, 1.8)
         break
       case 'ember-archive':
         p.clip('felt', t, 0.158, x, 0.41)

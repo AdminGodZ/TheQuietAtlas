@@ -104,7 +104,7 @@ export function theatreSound() {
       if (life) source.stop(start + life + 0.037)
       return { gain: gain.gain, pan: pan.pan, frequency: filter.frequency }
     }
-    const channel = air(227, 0.911, -0.639, 0.049)
+    const channel = air(227, 0.911, -0.639, 0.049 * scene.waveGain)
     const ropes = air(619, 1.66, 0.672, 0.029)
     const leaves = air(3068, 2.188, 0.207, 0.013)
     let then = -1
@@ -119,7 +119,7 @@ export function theatreSound() {
         time,
         0.24,
       )
-      set(channel.gain, sea * (0.134 + 0.062 * Math.sin(time * 0.903)))
+      set(channel.gain, scene.waveGain * sea * (0.134 + 0.062 * Math.sin(time * 0.903)))
       set(ropes.gain, (0.037 + 0.113 * wind) * (indoors ? 0.241 : 1))
       set(ropes.frequency, 547 + 331 * wind)
       set(leaves.gain, (0.009 + 0.042 * wind) * (indoors ? 0.36 : 1))
@@ -135,8 +135,9 @@ export function theatreSound() {
       if (t >= lap) {
         lap = t + 0.605 + Math.random() * 1.72
         const side = (Math.random() - 0.5) * 1.231
-        air(516 + 277 * Math.random(), 0.883, side, 0.119 * sea, 0.01, 0.533)
-        air(1377, 1.41, side, 0.061 * sea, 0.263, 0.251)
+        const swell = sea * scene.waveGain
+        air(516 + 277 * Math.random(), 0.883, side, 0.119 * swell, 0.01, 0.533)
+        air(1377, 1.41, side, 0.061 * swell, 0.263, 0.251)
       }
       if (t >= gull) {
         const side = (Math.random() - 0.5) * 1.53

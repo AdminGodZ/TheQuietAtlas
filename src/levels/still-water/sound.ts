@@ -80,7 +80,7 @@ export function lakeside(world: WorldContext) {
         s.loop = true
         const fade = ctx.createGain()
         fade.gain.value = 0
-        fade.gain.setTargetAtTime(1, ctx.currentTime, 0.78)
+        fade.gain.setTargetAtTime(scene.waveGain, ctx.currentTime, 0.78)
         s.connect(fade).connect(wet)
         track(s)
         s.start()
