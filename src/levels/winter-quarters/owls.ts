@@ -96,7 +96,13 @@ function owl(root: T.Group, models: Models, { dress, lining }: Tailor, seat: Sea
 export function brood(root: T.Group, parts: Models) {
   const coats = tailor()
   const birds = [
-    owl(root, parts, coats, { at: [1.338, 0.086, 1.958], size: 1.124, yaw: -0.217, phase: 1.72, open: 1 }, true),
+    owl(
+      root,
+      parts,
+      coats,
+      { at: [1.338, 0.086, 1.958], size: 1.124, yaw: -0.217, phase: 1.72, open: 1 },
+      true,
+    ),
     owl(root, parts, coats, { at: [0.455, 0.081, 2.222], size: 0.92, yaw: 0.193, phase: 5.52, open: 1 }),
     owl(root, parts, coats, { at: [-0.254, 0.086, 2.174], size: 0.79, yaw: -0.038, phase: 3.19, open: 0.12 }),
     owl(root, parts, coats, { at: [-0.957, 0.091, 1.968], size: 0.87, yaw: 0.19, phase: 7.68, open: 1 }),

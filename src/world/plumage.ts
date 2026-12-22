@@ -55,7 +55,8 @@ export function fledge(
       for (let b = -far; b <= far; b++)
         for (let c = -far; c <= far; c++)
           for (const q of taken.get(key(i + a, j + b, k + c)) ?? [])
-            if ((q[0]! - p[0]!) ** 2 + (q[1]! - p[1]!) ** 2 + (q[2]! - p[2]!) ** 2 < space * space) return false
+            if ((q[0]! - p[0]!) ** 2 + (q[1]! - p[1]!) ** 2 + (q[2]! - p[2]!) ** 2 < space * space)
+              return false
     const home = key(i, j, k)
     if (!taken.has(home)) taken.set(home, [])
     taken.get(home)!.push(p)
