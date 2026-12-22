@@ -26,6 +26,29 @@ const pause = (ms = 0) => new Promise<void>((resume) => setTimeout(resume, ms))
 
 const shared = new Set<T.Material>(Object.values(mat))
 
+// Three specialises every lit shader for the number of visible lights.
+// A cutaway can hide lamps along with an entire wall or hillside. Keep
+// their slots dark so the room uses the programs compiled for the island.
+function cutawayLights(root: T.Group) {
+  const lamps: T.PointLight[] = []
+  root.traverse((node) => {
+    if (node instanceof T.PointLight && !node.castShadow) lamps.push(node)
+  })
+  const dark = lamps.map((lamp) => {
+    const slot = new T.PointLight(0, 0)
+    slot.layers.mask = lamp.layers.mask
+    root.add(slot)
+    return slot
+  })
+  return () => {
+    for (let i = 0; i < lamps.length; i++) {
+      let node: T.Object3D | null = lamps[i]!
+      while (node && node.visible) node = node.parent
+      dark[i]!.visible = !!node
+    }
+  }
+}
+
 function release(root: T.Object3D) {
   root.traverse((node) => {
     if (node instanceof T.InstancedMesh) node.dispose()
@@ -260,6 +283,8 @@ export function makeStage(sound: Soundscape) {
   const breeze = weather(scene)
   let film: { elapsed: number; path: NonNullable<Island['tour']>; done: () => void } | undefined
   let island: Island | undefined
+  let syncLights: (() => void) | undefined
+  let directCut = false
   let current: Builder | undefined
   let blank: T.WebGLCubeRenderTarget | undefined
   let warmed = false
@@ -391,6 +416,11 @@ export function makeStage(sound: Soundscape) {
     const interval = 1000 / (mode === 'atlas' ? 30 : 60)
     deadline = (Math.abs(ms - deadline) > 6 ? ms : deadline) + interval
     if (!still && !software && pace.frame(ms - prevFrame, interval)) resize()
+    // Software rasterizers can spend longer on two views than the whole
+    // half-second fade. Finish the camera move in one frame in that case,
+    // and keep the old view off until this transition has ended.
+    if (!island.cutaway?.weight) directCut = false
+    else if (software && ms - prevFrame >= 250) directCut = true
     const dt = still ? 0 : Math.min(Math.max(0, ms - prevFrame) / 1000, island.maxDelta ?? 0.06)
     prevFrame = ms
     t += dt
@@ -400,7 +430,7 @@ export function makeStage(sound: Soundscape) {
       const pose = film.path(film.elapsed)
       if (pose && !still) view.pose(pose)
       else stopTour()
-    } else view.advance(still ? 1 : dt)
+    } else view.advance(directCut ? 2 : still ? 1 : dt)
     breeze.step(
       t,
       dt,
@@ -413,6 +443,7 @@ export function makeStage(sound: Soundscape) {
     wind *= Math.exp(-dt * 1.02)
     island.animate(t, dt)
     if (!software && island.probe && !probe) {
+      syncLights?.()
       environment(island.probe)
       dirtyShadow = true
     }
@@ -435,12 +466,14 @@ export function makeStage(sound: Soundscape) {
       island.optics,
     )
     const layer = island.cutaway
-    if (layer?.weight) {
+    if (layer?.weight && !directCut) {
       layer.previous()
+      syncLights?.()
       grade.reveal(scene, layer.weight)
       layer.current()
       if (dirtyShadow) renderer.shadowMap.needsUpdate = true
     }
+    syncLights?.()
     water.draw(camera, view.target, t, mirror, miniature, island.submerged)
     grade.end()
     changed = false
@@ -450,6 +483,8 @@ export function makeStage(sound: Soundscape) {
   async function build(builder: Builder) {
     island?.dispose?.()
     island = undefined
+    syncLights = undefined
+    directCut = false
     current = undefined
     warmed = false
     environment()
@@ -469,6 +504,8 @@ export function makeStage(sound: Soundscape) {
       island = step.value
     } else island = plan
     light(island.light)
+    syncLights = island.cutaway ? cutawayLights(root) : undefined
+    syncLights?.()
     current = builder
     t = wind = 0
   }

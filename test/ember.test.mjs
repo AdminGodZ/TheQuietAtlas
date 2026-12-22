@@ -249,6 +249,29 @@ test('Physical image drags and touch controls through portrait and landscape lay
   await a.win()
 })
 
+test('The first workshop cutaway reuses the island shaders', async (t) => {
+  const a = await game(t, id, { motion: true })
+  await a.visit()
+  // The hillside hides two lamps. Count the actual GPU work triggered by
+  // opening the workshop, independent of driver caching and machine speed.
+  await a.page.evaluate(() => {
+    const gl = document.querySelector('#world-canvas').getContext('webgl2')
+    const link = gl.linkProgram.bind(gl)
+    window.newPrograms = 0
+    gl.linkProgram = (...args) => {
+      window.newPrograms++
+      link(...args)
+    }
+  })
+  await a.inspect('workshop')
+  const work = await a.page.evaluate(() => ({
+    programs: window.newPrograms,
+    error: document.querySelector('#world-canvas').getContext('webgl2').getError(),
+  }))
+  assert.equal(work.programs, 0)
+  assert.equal(work.error, 0)
+})
+
 test('An animated keyboard visit and a reload while the ending is in progress', async (t) => {
   const a = await useCamera(t, id, camera.views, 'ember')
   for (const k of [

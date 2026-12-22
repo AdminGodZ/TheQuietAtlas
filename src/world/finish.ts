@@ -371,7 +371,7 @@ export function finish(
   const haze = new T.WebGLRenderTarget(1, 1, { depthBuffer: false, type: target.texture.type })
   // This second view is drawn only for a cutaway transition. Both use
   // the same camera pose and simulation time, so silhouettes stay aligned.
-  const exterior = new T.WebGLRenderTarget(1, 1, { type: target.texture.type })
+  const exterior = new T.WebGLRenderTarget(1, 1, { type: target.texture.type, depthBuffer: false })
   const uniforms = {
     exterior: { value: exterior.texture },
     exteriorWeight: { value: 0 },
@@ -455,8 +455,12 @@ export function finish(
       const { x, y } = uniforms.size.value
       exterior.setSize(x, y)
       uniforms.exteriorWeight.value = weight
-      renderer.setRenderTarget(exterior)
+      // Draw both sides with the same multisampling and depth format. A
+      // different target here can force the driver to build a new pipeline
+      // for every material on the very first frame inside a building.
       renderer.render(scene, camera)
+      renderer.initRenderTarget(exterior)
+      renderer.copyTextureToTexture(target.texture, exterior.texture)
       renderer.setRenderTarget(target)
     },
     begin(range: number, preview: boolean, width?: number, optics?: Island['optics']) {
