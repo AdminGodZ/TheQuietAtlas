@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { lids } from '../../world/lids'
-import { grow, skinOf } from '../../world/pelt'
+import { grow } from '../../world/pelt'
+import { tailor, type Tailor } from '../../world/tailor'
 import { action, PI, sin, cos, v, tau } from '../../world/craft'
 import type { Models } from '../../world/models'
 import { eastWing } from './design'
@@ -31,86 +32,8 @@ function fold(y: number, z: number, bend: number) {
   return [swing + open, swing - open] as const
 }
 
-type Weigh = (x: number, y: number, z: number) => [bone: number, share: number][]
-type Skin = { skin: T.BufferGeometry; coat: T.BufferGeometry }
-
-// Three animals share one head, one tail and one coat for each.
-function furrier() {
-  const cut = new Map<string, Skin>()
-  const hair = new T.MeshStandardMaterial({
-    vertexColors: true,
-    side: T.DoubleSide,
-    roughness: 1,
-  })
-  // The skin only shows between the hairs, where little light arrives.
-  const under = new T.MeshStandardMaterial({
-    vertexColors: true,
-    roughness: 1,
-    color: 0xb8b8b8,
-  })
-  const lining = new T.MeshStandardMaterial({
-    vertexColors: true,
-    side: T.DoubleSide,
-    roughness: 1,
-  })
-  function weigh(shape: T.BufferGeometry, skin: T.BufferGeometry, by: Weigh, roots?: Uint32Array) {
-    const at = skin.getAttribute('position')
-    const count = shape.getAttribute('position').count
-    const ids = new Uint8Array(count * 4),
-      weights = new Float32Array(count * 4)
-    for (let i = 0; i < count; i++) {
-      const j = roots?.[i] ?? i
-      by(at.getX(j), at.getY(j), at.getZ(j)).forEach(([id, share], k) => {
-        ids[i * 4 + k] = id
-        weights[i * 4 + k] = share
-      })
-    }
-    shape.setAttribute('skinIndex', new T.BufferAttribute(ids, 4))
-    shape.setAttribute('skinWeight', new T.BufferAttribute(weights, 4))
-  }
-  return {
-    lining,
-    dress(part: T.Object3D, hairs: number, locks: number, bones?: T.Bone[], by?: Weigh) {
-      const base = part.getObjectByName(part.name + 'Surface')!
-      let source: T.Mesh | undefined
-      base.traverse((n) => {
-        if (n instanceof T.Mesh) source = n
-      })
-      part.updateWorldMatrix(true, true)
-      let model = cut.get(part.name)
-      if (!model) {
-        const skin = skinOf(source!, part)
-        const { coat, roots } = grow(skin, {
-          hairs,
-          seed: hairs + part.name.length,
-          locks,
-        })
-        if (by) {
-          weigh(coat, skin, by, roots)
-          weigh(skin, skin, by)
-        }
-        cut.set(part.name, (model = { skin, coat }))
-      }
-      base.removeFromParent()
-      const skeleton = bones && new T.Skeleton(bones)
-      const [body, fur] = [[model.skin, under] as const, [model.coat, hair] as const].map(
-        ([shape, material]) => {
-          const mesh = skeleton ? new T.SkinnedMesh(shape, material) : new T.Mesh(shape, material)
-          part.add(mesh)
-          mesh.updateWorldMatrix(true, false)
-          if (skeleton && mesh instanceof T.SkinnedMesh) mesh.bind(skeleton, mesh.matrixWorld)
-          mesh.receiveShadow = true
-          return mesh
-        },
-      )
-      body!.castShadow = true
-      Object.assign(body!.userData, source!.userData)
-      fur!.raycast = () => {}
-      return skeleton
-    },
-  }
-}
-type Furrier = ReturnType<typeof furrier>
+const fur = (hairs: number, locks: number) => (skin: T.BufferGeometry) =>
+  grow(skin, { hairs, locks, seed: hairs })
 
 // The tail is sculpted straight along -Z and laid along a curve by its bones.
 // Size of the cub beside a grown panda of 1.176.
@@ -118,14 +41,14 @@ const young = 0.89
 
 const joints = 12,
   tailLength = 1.1
-function brush(part: T.Object3D, dress: Furrier['dress']) {
+function brush(part: T.Object3D, dress: Tailor['dress']) {
   const bones = Array.from({ length: joints }, (_, i) => {
     const b = new T.Bone()
     b.position.z = (-i * tailLength) / (joints - 1)
     part.add(b)
     return b
   })
-  dress(part, 8000, 0.036, bones, (_x, _y, z) => {
+  dress(part, fur(8000, 0.036), bones, (_x, _y, z) => {
     const u = T.MathUtils.clamp((-z / tailLength) * (joints - 1), 0, joints - 1.001),
       i = Math.floor(u),
       f = smoothstep(u - i, 0, 1)
@@ -188,7 +111,7 @@ const trailing = knots(
 function panda(
   parent: T.Group,
   parts: Models,
-  { dress, lining }: Furrier,
+  { dress, lining }: Tailor,
   rest: boolean,
   scale: number,
   key: string,
@@ -240,7 +163,7 @@ function panda(
       })
   if (rest) {
     chest.position.set(0.05, 0.09, -0.09)
-    dress(torso, 15000, 0.032, bones, (x, y, z) => {
+    dress(torso, fur(15000, 0.032), bones, (x, y, z) => {
       const nape = smoothstep(z, -0.16, 0.06) * smoothstep(-x, 0, 0.13) * smoothstep(y, 0.13, 0.27)
       const free = smoothstep(y, 0.08, 0.24) * (1 - nape)
       return [
@@ -250,7 +173,7 @@ function panda(
       ]
     })
   } else
-    dress(torso, 15000, 0.03, bones, (x, y, z) => {
+    dress(torso, fur(15000, 0.03), bones, (x, y, z) => {
       const nape = smoothstep(0.55 * (y - 0.42) + 0.83 * (z - 0.21), -0.05, 0.07)
       const i = stance.findIndex((s) => s.x * x > 0 && s.z * (z + 0.02) > 0)
       if (i < 0) return [[1, 1]]
@@ -275,9 +198,9 @@ function panda(
   const kerchief = root.getObjectByName('Kerchief')
   if (kerchief) chest.attach(kerchief)
 
-  dress(skull, 18000, 0.02)
+  dress(skull, fur(18000, 0.02))
   const ears = ['EarL', 'EarR'].map((n) => skull.getObjectByName(n)!)
-  ears.forEach((ear) => dress(ear, 2400, 0.014))
+  ears.forEach((ear) => dress(ear, fur(2400, 0.014)))
   const perk = ears.map((e) => new T.Euler().setFromQuaternion(e.quaternion, 'YXZ'))
   const eyes = [-1, 1].map((side) =>
     lids(skull.getObjectByName(side < 0 ? 'IrisL' : 'IrisR')!, {
@@ -392,7 +315,7 @@ function panda(
 }
 
 export function family(parent: T.Group, roof: T.Group, parts: Models) {
-  const coats = furrier()
+  const coats = tailor()
   const adult = panda(roof, parts, coats, true, 1.517, 'panda')
   adult.root.position.set(3.05, 3.213, 0.081)
   adult.root.rotation.y = 0.274

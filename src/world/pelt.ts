@@ -24,15 +24,9 @@ export function skinOf(mesh: T.Mesh, part: T.Object3D) {
   return skin.applyMatrix4(new T.Matrix4().copy(part.matrixWorld).invert().multiply(mesh.matrixWorld))
 }
 
-// Grow a coat on a combed skin. The artist paints its length into the alpha
-// channel and the way it lies into the texture coordinates. Every hair is a thin
-// blade that rises from the skin, bends over and closes up with its lock.
-// "roots" names the corner of the skin that each vertex moves with.
-export function grow(skin: T.BufferGeometry, { hairs, seed, locks = 0.03 }: Grooming) {
-  const random = sequence(seed)
-  const index = skin.index!.array
-  const at = skin.getAttribute('position').array,
-    up = skin.getAttribute('normal').array
+// The artist paints the length of a coat into the alpha channel of its skin, and
+// the way it lies into the texture coordinates.
+export function combed(skin: T.BufferGeometry) {
   const paint = skin.getAttribute('color'),
     lie = skin.getAttribute('uv')
   const corners = paint.count
@@ -47,6 +41,21 @@ export function grow(skin: T.BufferGeometry, { hairs, seed, locks = 0.03 }: Groo
     const l = Math.hypot(x, y, z) || 1
     comb.set([x / l, y / l, z / l], i * 3)
   }
+  return {
+    index: skin.index!.array,
+    at: skin.getAttribute('position').array,
+    up: skin.getAttribute('normal').array,
+    tint,
+    comb,
+  }
+}
+
+// Grow a coat on a combed skin. Every hair is a thin blade that rises from the
+// skin, bends over and closes up with its lock. "roots" names the corner of the
+// skin that each vertex moves with.
+export function grow(skin: T.BufferGeometry, { hairs, seed, locks = 0.03 }: Grooming) {
+  const random = sequence(seed)
+  const { index, at, up, tint, comb } = combed(skin)
   // Short fur needs more hairs than long fur to cover the same skin.
   const reach = new Float64Array(index.length / 3)
   let total = 0

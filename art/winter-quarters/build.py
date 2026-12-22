@@ -39,15 +39,24 @@ def main():
     glove.build()
     expedition.build()
     freight.build()
-    owls.build()
+    # Earlier owls drew these random numbers. Skipping them leaves every book and
+    # rug that is made after them exactly where it is.
+    for _ in range(24):
+        studio.rng.random()
     archive.build()
     textiles.build()
     if not options.draft:
         occlusion.bake(
             {"Visor", "Vault"},
-            ("Lid", "Owl", "Sledge", "Thumb", "Digit", "Shutter", "Winder", "Roll", "TrunkLid"),
+            ("Lid", "Sledge", "Thumb", "Digit", "Shutter", "Winder", "Roll", "TrunkLid"),
         )
-    pack.export(studio.ROOT / "src/assets/winter-quarters/north.glb", options.draft)
+    north = studio.ROOT / "src/assets/winter-quarters/north.glb"
+    pack.export(north, options.draft)
+    owls.build()
+    with tempfile.TemporaryDirectory() as folder:
+        birds = Path(folder) / "owls.glb"
+        pack.export(birds, options.draft, only=owls.animals)
+        pack.join(north, birds)
     if options.source:
         import diorama
 
