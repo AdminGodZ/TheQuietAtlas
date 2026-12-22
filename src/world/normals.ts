@@ -1,5 +1,4 @@
-import type { BufferAttribute, BufferGeometry } from 'three'
-import { BufferAttribute as Attribute } from 'three'
+import { BufferAttribute, type BufferGeometry } from 'three'
 
 // The same smooth normals as computeVertexNormals(), to the last bit, several
 // times faster. Cloth needs them many times a second and scenery while it builds.
@@ -14,7 +13,7 @@ export function smooth(g: BufferGeometry) {
   if (normal && (normal.count !== position.count || !(normal.array instanceof Float32Array)))
     normal = undefined
   if (normal) normal.array.fill(0)
-  else g.setAttribute('normal', (normal = new Attribute(new Float32Array(position.count * 3), 3)))
+  else g.setAttribute('normal', (normal = new BufferAttribute(new Float32Array(position.count * 3), 3)))
   const p = position.array,
     n = normal.array,
     corners = index.array

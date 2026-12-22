@@ -59,7 +59,8 @@ export const posesOf = (mesh: T.Mesh) =>
 export function repeated(shape: T.BufferGeometry, material: T.Material, { poses, tints }: Copies) {
   const g = new T.InstancedBufferGeometry()
   const position = shape.getAttribute('position')
-  g.setIndex(shape.index?.clone() ?? null)
+  // Baked meshes always have an index, and the code that reads scenery counts on it.
+  g.setIndex(shape.index?.clone() ?? Array.from({ length: position.count }, (_, i) => i))
   for (const name of ['position', 'normal'])
     g.setAttribute(name, (shape.getAttribute(name) as T.BufferAttribute).clone())
   const color = shape.getAttribute('color') as T.BufferAttribute | undefined

@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { smooth } from '../../world/normals'
+import { smooth } from '../../world/normals.ts'
 import { step, g } from '../../world/motion.ts'
 const { sin } = Math
 const v = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z)
