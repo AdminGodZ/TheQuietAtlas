@@ -14,7 +14,7 @@ export const views: Record<string, Framing> = {
   back: { target: [0, 3.225, -2.588], yaw: Math.PI, pitch: 0.078, width: 11.597, height: 5.927 },
   loft: { target: [0, 6.332, -2.821], yaw: 3.061, pitch: 0.131, width: 8.162, height: 5.278 },
   drawing: { target: [0, 6.257, -3.388], yaw: Math.PI, pitch: 0.061, width: 6.365, height: 3.246 },
-  audience: { target: [0.49, 1.474, 6.243], yaw: -0.283, pitch: 0.226, width: 3.97, height: 2.983 },
+  audience: { target: [0.49, 1.4, 6.415], yaw: -0.215, pitch: 0.177, width: 2.86, height: 2.17 },
   quay: { target: [3.717, 1.803, 6.091], yaw: 0.217, pitch: 0.467, width: 10.456, height: 6.971 },
   wheel: { target: [-5.853, 1.47, 4.794], yaw: -0.391, pitch: 0.482, width: 10.443, height: 7.919 },
   salon: { target: [7.662, 2.767, -1.127], yaw: 1.563, pitch: 0.326, width: 5.689, height: 4.567 },

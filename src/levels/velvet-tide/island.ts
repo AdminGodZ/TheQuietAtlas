@@ -56,7 +56,7 @@ export function makeIsland(create: Awaited<ReturnType<typeof fetchModels>>): Bui
     yield
     const room = musicRoom(parts, (f) => audio.play('keys', f))
     yield
-    const crowd = audience(parts)
+    const crowd = yield* audience(parts)
     yield
     const garden = banks(root)
     yield

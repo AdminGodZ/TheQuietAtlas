@@ -41,6 +41,7 @@ export function tailor() {
     shape.setAttribute('skinWeight', new T.BufferAttribute(weights, 4))
   }
   return {
+    hair,
     lining,
     dress(part: T.Object3D, make: (skin: T.BufferGeometry) => Grown, bones?: T.Bone[], by?: Weigh) {
       const base = part.getObjectByName(part.name + 'Surface')!

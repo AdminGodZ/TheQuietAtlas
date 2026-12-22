@@ -7,10 +7,14 @@ from sculpt import unit
 from studio import Model
 
 
-def eyeball(name, at, turn, head, r, iris, slit=0.32, spark=(0.0085, (0.0042, 0.0046, 0.0014))):
+def eyeball(
+    name, at, turn, head, r, iris, slit=0.32, spark=(0.0085, (0.0042, 0.0046, 0.0014)),
+    pupil=0.355, material="Lacquer",
+):
     """A wet eye. The iris is painted from its inner, outer and rim colours.
 
     The spark is a highlight, given as its offset from the middle and its size.
+    Pupil is the angle from the forward axis to its edge, in radians.
     """
     h = Model(name, at, turn, head)
     rings = [0, 0.16, 0.3, 0.355, 0.39, 0.46, 0.54, 0.62, 0.68, 0.72, 0.78, 0.9, 1.1, 1.5]
@@ -20,11 +24,13 @@ def eyeball(name, at, turn, head, r, iris, slit=0.32, spark=(0.0085, (0.0042, 0.
     streak = [lit.random() for _ in range(k)]
     inner, outer, rim = iris
     for j, a in enumerate(rings):
+        # Dilate the pupil without displacing the outer rim of the iris.
+        shift = (pupil - 0.355) * max(0, min(a / 0.355, (0.72 - a) / 0.365))
         for i in range(k):
             t = tau * i / k
             # The pupil is an upright oval, open for the evening light.
             squeeze = 1 - slit * abs(cos(t)) ** 1.5 * (a < 0.37)
-            b = a * squeeze
+            b = (a + shift) * squeeze
             points.append((r * sin(b) * cos(t), r * sin(b) * sin(t), r * cos(b)))
             if a <= 0.355:
                 tone = (0.004, 0.003, 0.003)
@@ -38,9 +44,9 @@ def eyeball(name, at, turn, head, r, iris, slit=0.32, spark=(0.0085, (0.0042, 0.
             if j:
                 b0, b1 = (j - 1) * k + i, (j - 1) * k + (i + 1) % k
                 faces.append((b0, b0 + k, b1 + k, b1) if j > 1 else (b0, b0 + k, b1 + k))
-    h.part("Lacquer", points, faces, colors=tones, smooth=True)
+    h.part(material, points, faces, colors=tones, smooth=True)
     aside, size = spark
-    h.ball((-aside, aside, r * 0.95), size, 0xFFF8E8, "Lacquer", n=12, k=6)
+    h.ball((-aside, aside, r * 0.95), size, 0xFFF8E8, material, n=12, k=6)
     return h.finish()
 
 

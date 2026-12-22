@@ -83,6 +83,7 @@ export const levels: readonly Level[] = [
     views: [
       { id: 'stage', label: 'Stage' },
       { id: 'quay', label: 'Landing' },
+      { id: 'otter', label: 'River otters' },
       { id: 'wheel', label: 'Paddle wheel' },
       { id: 'loft', label: 'Catwalk' },
       { id: 'back', label: 'Backstage' },

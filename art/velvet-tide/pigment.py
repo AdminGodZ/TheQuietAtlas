@@ -55,6 +55,6 @@ def palette():
     surface("Pearl", 0xFFDFA3, 0.02, 0.316, lit=0xFFA044)
     surface("Ocean", 0x237578, 0.12, 0.298, lit=0x207977)
     surface("Fur", 0xFFFFFF, 0.0, 0.88)
-    surface("Spark", 0xFFFFFF, 0.017, 0.187, lit=0xFFECD2)
+    surface("Cornea", 0xFFFFFF, 0.025, 0.149)
     surface("Jet", 0x161019, 0.234, 0.135)
     return mats

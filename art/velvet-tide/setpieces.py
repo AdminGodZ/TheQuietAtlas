@@ -284,61 +284,86 @@ def stage():
     h.finish()
 
 
+def flight_feather(wing, s, j):
+    """A fluted enamel plate with a raised gold rib, set into the hinge."""
+    u = j / 6
+    start = V((0.019 - u * 0.095, 0.016, 0))
+    end = V((-0.058 - 0.206 * u, 0.21 - 0.109 * u, s * (0.301 - 0.128 * u)))
+    across = V((1, 0, 0.41 * s)).normalized()
+    arch = V((0.0, 0.039, 0.0))
+    normal = (end - start).cross(across).normalized() * s
+    points, faces, shades, ridge = [], [], [], []
+    for i in range(13):
+        t = i / 12
+        centre = start.lerp(end, t) + arch * sin(pi * t)
+        w = 0.002 + (0.031 + 0.01 * u) * sin(pi * t**1.3) ** 0.72
+        ridge.append(centre + normal * (w * 0.32))
+        for k in range(8):
+            a = k * tau / 8
+            points.append(centre + w * (across * cos(a) + 0.32 * normal * sin(a)))
+            shades.append(0xFFDF84 if i >= 10 else (0x258CA0 if k % 4 else 0x103450))
+            if i:
+                p, q = 8 * i + k, 8 * i + (k + 1) % 8
+                face = (p - 8, q - 8, q, p)
+                faces.append(face if s > 0 else face[::-1])
+    base, tip = tuple(range(8)), tuple(range(len(points) - 8, len(points)))
+    faces.extend([base[::-s], tip[::s]])
+    wing.part(C, points, faces, colors=shades, smooth=True)
+    wing.tube(ridge, [0.005 - 0.0037 * i / 12 for i in range(13)], white, G, 5)
+
+
 def automaton():
     spec = dims["stage"]
     start = V(spec["at"]) + V(
         (-5 * spec["spacing"], spec["bottom"] + spec["lift"] * spec["rest"], 0.009)
     )
     h = Model("Swallow", start)
-    # A wooden swallow with brass mask, forked tail and counter-rotating wings.
-    h.ball((0, 0, 0), (0.214, 0.129, 0.134), 0xFFEACE, C, Q(Z, 0.09), n=24, k=14)
-    h.ball((0.147, 0.062, 0.005), (0.119, 0.124, 0.131), ivory, C, n=21, k=14)
-    h.ball((0.121, 0.104, 0.004), (0.128, 0.098, 0.145), 0.91, J, n=18, k=10)
-    h.rod((0.218, 0.038, 0), (0.334, 0.077, 0), 0.058, white, G, 0.003, n=9)
-    for sign in (-1, 1):
-        q = Q(Y, pi if sign < 0 else 0)
-        eye = V((0.188, 0.086, sign * 0.117))
-        h.ring(eye, 0.046, 0.027, 0.019, white, G, q, n=16)
-        h.ball(eye + Z * sign * 0.008, (0.032, 0.033, 0.025), white, "Jet", q, n=14, k=9)
-        h.ball(
-            eye + Z * sign * 0.033 + V((0.006, 0.008, 0)), (0.009, 0.01, 0.005), white, L, n=7, k=5
+    # Turned porcelain belly, blue enamel mantle and a russet throat.
+    h.ball((-0.011, 0, 0), (0.218, 0.127, 0.134), ivory, C, Q(Z, 0.09), n=28, k=16)
+    h.ball((-0.031, 0.048, 0), (0.205, 0.099, 0.14), 0x114462, C, Q(Z, 0.13), n=28, k=14)
+    h.ball((0.131, 0.064, 0), (0.127, 0.12, 0.13), 0xCF4524, C, n=26, k=16)
+    h.ball((0.12, 0.104, 0), (0.14, 0.105, 0.141), 0x123958, C, n=26, k=16)
+    h.rod((0.219, 0.076, 0), (0.324, 0.081, 0), 0.049, white, G, 0.002, n=14)
+    for s in (-1, 1):
+        q = Q(Y, pi if s < 0 else 0)
+        eye = V((0.179, 0.107, s * 0.122))
+        h.ring(eye, 0.047, 0.033, 0.021, white, G, q, n=24)
+        h.ball(eye + Z * s * 0.008, (0.035, 0.035, 0.026), white, "Jet", q, n=18, k=10)
+        h.ball(eye + V((0.009, 0.011, s * 0.033)), (0.009, 0.009, 0.004), white, L, n=9, k=6)
+        scroll(
+            h,
+            [
+                (0.155, 0.074, 0.137 * s),
+                (0.106, 0.036, 0.155 * s),
+                (0.056, 0.1, 0.144 * s),
+                (0.011, 0.083, 0.127 * s),
+            ],
+            0.006,
         )
-        h.rod((-0.045, 0.057, 0.057 * sign), (-0.045, 0.057, 0.151 * sign), 0.059, white, B, n=15)
-        h.ball((-0.042, 0.057, 0.146 * sign), (0.049, 0.049, 0.049), white, G)
-        h.ball((0.091, -0.092, 0.036 * sign), (0.076, 0.063, 0.063), vermilion, C)
-        tail = [
-            (-0.097, 0.07),
-            (-0.37, 0.082 * sign),
-            (-0.283, -0.026),
-            (-0.384, -0.124 * sign),
-            (-0.113, -0.062),
-        ]
-        relief(h, tail, 0.027, 0.046, teal if sign < 0 else claret, at=(0, 0, 0.039 * sign))
-        h.rod((0.012, -0.103, 0.037 * sign), (0.022, -0.212, 0.047 * sign), 0.016, white, B, n=6)
-        h.rod((-0.017, -0.213, 0.044 * sign), (0.077, -0.213, 0.044 * sign), 0.013, white, G, n=6)
-        w = Model(
-            "Feather" + ("Proximal" if sign > 0 else "Far"),
-            (-0.046, 0.068, sign * 0.117),
-            parent=h.root,
+        # Split tail with a fine gilt return along each streamer.
+        tip = (-0.381, -0.014 + 0.104 * s)
+        tail = sweep(
+            (-0.13, 0.063 * s),
+            (-0.236, 0.042 * s),
+            (-0.309, 0.087 * s),
+            tip,
+            (-0.345, 0.03 * s),
+            (-0.266, -0.041),
+            (-0.162, -0.031),
         )
+        relief(h, tail, 0.024, 0.048, 0x12465B, C)
+        gold(h, tail[:10], 0.026, 0.005)
+        h.rod((0.012, -0.103, 0.037 * s), (0.022, -0.212, 0.047 * s), 0.016, white, B, n=6)
+        h.rod((-0.017, -0.213, 0.044 * s), (0.077, -0.213, 0.044 * s), 0.013, white, G, n=6)
+        axle = V((-0.046, 0.068, s * 0.117))
+        h.rod(axle - s * Z * 0.044, axle + s * Z * 0.052, 0.057, white, B, n=20)
+        h.ring(axle + s * Z * 0.052, 0.064, 0.044, 0.023, white, G, q, n=24)
+        h.ball(axle + s * Z * 0.055, (0.045, 0.045, 0.024), claret, C, n=18, k=10)
+        star(h, axle + s * Z * 0.079, 0.035, rot=q, depth=0.004)
+        wing = Model("Feather" + ("Proximal" if s > 0 else "Far"), axle, parent=h.root)
         for j in range(7):
-            t = j / 6
-            p = V((0.066 - t * 0.128, 0.028, 0))
-            tip = V((-0.031 - 0.193 * t, 0.161 - 0.073 * t, sign * (0.353 - 0.162 * t)))
-            center = p.lerp(tip, 0.491) + Y * 0.032
-            delta = tip - p
-            q = Z.rotation_difference(delta.normalized())
-            w.ball(
-                center,
-                (0.036, 0.027, delta.length * 0.574),
-                0xF9DAA7 if j % 2 else white,
-                C if j % 2 else G,
-                q,
-                n=9,
-                k=6,
-            )
-        w.rod((-0.042, 0, 0), (-0.082, 0.113, 0.236 * sign), 0.03, white, G, 0.011, n=7)
-        w.finish()
+            flight_feather(wing, s, j)
+        wing.finish()
     h.rod((0, 0, -0.386), (0, 0, -0.077), 0.034, white, I, n=8)
     h.finish()
 

@@ -31,6 +31,32 @@ test('Normal-mapped materials retain a usable tangent frame after compression', 
   assert.ok(count > 100000)
 })
 
+test('Both otters look up without losing their keepsakes or drifting in reduced motion', async () => {
+  await withIsland((root, island) => {
+    const pair = ['Otter', 'Kit'].map((name, i) => {
+      const otter = root.getObjectByName(name)
+      const head = otter.getObjectByName(name + 'Head')
+      const paws = otter.getObjectByName(name + 'Paws')
+      const held = paws.getObjectByName(i ? 'KitAcorn' : 'OperaTicket')
+      assert.equal(otter.userData.action, 'otter')
+      return { head, held, rest: head.position.clone(), grip: held.matrix.clone() }
+    })
+    island.hit('otter', new Vector3())
+    island.animate(1, 0)
+    const poses = pair.map(({ head }) => head.quaternion.clone())
+    island.animate(9, 0)
+    root.updateMatrixWorld(true)
+    for (const [i, { head, held, rest, grip }] of pair.entries()) {
+      assert.ok(head.position.y > rest.y)
+      assert.ok(head.quaternion.equals(poses[i]))
+      assert.ok(held.matrix.equals(grip))
+    }
+    island.hit('otter', new Vector3())
+    island.animate(10, 0)
+    for (const { head, rest } of pair) assert.ok(head.position.equals(rest))
+  })
+})
+
 test('The assembled machine clears its supports and neighbours across the full travel', async () => {
   await withIsland((root, island) => {
     const one = (name) => root.getObjectByName(name)
@@ -89,6 +115,7 @@ test('The assembled machine clears its supports and neighbours across the full t
       }
     }
     sweep(0, 9)
+    island.hit('otter', new Vector3())
     island.hit('curtain', new Vector3())
     sweep(3, 4)
     island.hit('curtain', new Vector3())

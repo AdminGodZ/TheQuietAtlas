@@ -32,7 +32,6 @@ def main():
     landing.build()
     tackle.build()
     salon.build()
-    patrons.build()
     flyhouse.build()
     pigment.end_grain()
     if not options.draft:
@@ -60,8 +59,6 @@ def main():
                 "Ribbon",
                 "Panel",
                 "Pull",
-                "Otter",
-                "Kit",
                 "Feather",
                 "Tiller",
                 "Shutter",
@@ -80,7 +77,14 @@ def main():
                 "Spin",
             ),
         )
-    pack.export(studio.ROOT / "src/assets/velvet-tide/theatre.glb", options.draft)
+    theatre = studio.ROOT / "src/assets/velvet-tide/theatre.glb"
+    pack.export(theatre, options.draft)
+    # The otters store their grooming directions in the unquantized UV layer.
+    patrons.build()
+    with tempfile.TemporaryDirectory() as folder:
+        otters = Path(folder) / "otters.glb"
+        pack.export(otters, options.draft, only=("Otter", "Kit"))
+        pack.join(theatre, otters)
     if options.source:
         import diorama
 

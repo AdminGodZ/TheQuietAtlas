@@ -104,7 +104,7 @@ test('Fourth atlas page coexists with an unfinished winter visit', async (t) => 
   await page.click('#enter')
   await ready()
   assert.ok(await canvas.evaluate((c) => c === document.getElementById('world-canvas')))
-  for (const view of ['stage', 'quay', 'wheel', 'loft', 'back', 'salon']) {
+  for (const view of ['stage', 'quay', 'otter', 'wheel', 'loft', 'back', 'salon']) {
     await focus(view)
     await page.keyboard.press('Escape')
     await frame()
