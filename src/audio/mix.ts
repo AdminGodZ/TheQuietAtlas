@@ -1,6 +1,6 @@
 import { effect, menu, type Cue, type MenuCue } from './effects'
-import { gain, Library, Players, type Clip } from './players'
-import { measure } from './performance'
+import { gain, Library, Players, type Clip, type Instrument } from './players'
+import { callers, ensemble, measure } from './performance'
 import { scores, type Place, type Score } from './scores'
 
 // Both the reflections and their decay scale with the space, from a dry
@@ -84,6 +84,7 @@ export class SceneAudio {
   // About -3 dB for background waves only. Keep interactive splashes at full level.
   readonly waveGain = 0.71
   readonly score: Score
+  private waiting: [number, Score['field'][number]][]
   readonly fx: Players
   readonly orchestra: Players
   readonly field: Players
@@ -95,7 +96,6 @@ export class SceneAudio {
   private next = 0
   private bar = 0
   private event = 0
-  private fieldStarted = false
   private lastMix = -1
   private panning: AudioParam[] = []
   private last = new Map<string, number>()
@@ -114,6 +114,7 @@ export class SceneAudio {
     master: AudioNode,
   ) {
     this.score = scores[place]
+    this.waiting = [...this.score.field.entries()]
     this.group = gain(ctx, 0, master)
     const input = ctx.createBiquadFilter()
     input.type = 'lowpass'
@@ -139,11 +140,19 @@ export class SceneAudio {
     this.field = new Players(ctx, samples, this.weather)
     this.group.gain.setTargetAtTime(1, ctx.currentTime, 0.167)
     this.next = ctx.currentTime + this.score.entry
-    this.musicDeadline = this.next + 1.6
+    this.musicDeadline = this.next + 15
     this.event = ctx.currentTime + 1.41
   }
 
   start() {
+    const seats = (names: Instrument[]) => names.map((name) => `instruments/${name}` as const)
+    void this.samples.load(['effects', ...this.score.field.map(([key]) => `field/${key}` as const)])
+    // The music waits for its own players. Only a failed or very slow download
+    // leaves their notes to the synthesizer.
+    void this.samples.load(seats(ensemble(this.score))).then(() => {
+      this.musicDeadline = 0
+      return this.samples.load(seats(callers))
+    })
     const tick = () => {
       if (this.ctx.state !== 'running') return
       this.schedule(this.ctx.currentTime + 1.12)
@@ -154,9 +163,10 @@ export class SceneAudio {
 
   schedule(until: number) {
     const now = this.ctx.currentTime
-    if (!this.fieldStarted && this.samples.effects) {
-      this.fieldStarted = true
-      for (const [i, [key, speed, level, start = 0]] of this.score.field.entries()) {
+    if (this.waiting.length) {
+      const arrived = this.waiting.filter(([, [key]]) => this.samples.get(`field/${key}`))
+      this.waiting = this.waiting.filter((bed) => !arrived.includes(bed))
+      for (const [i, [key, speed, level, start = 0]] of arrived) {
         // Different sections of a recording on either bank, without cloning
         // the same waveform into both ears or relying on phase inversion.
         for (const side of [-1, 1]) {
@@ -176,7 +186,7 @@ export class SceneAudio {
         }
       }
     }
-    if (this.samples.instruments || now > this.musicDeadline) {
+    if (now > this.musicDeadline) {
       this.next = Math.max(this.next, now + 0.018)
       while (this.next < until) {
         measure(this.orchestra, this.score, this.bar++, this.next)

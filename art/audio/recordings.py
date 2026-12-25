@@ -1,4 +1,8 @@
-"""Build the game's two mono sample banks. Python 3, numpy, scipy, soundfile, ffmpeg."""
+"""Build the game's mono recordings. Python 3, numpy, scipy, soundfile, ffmpeg.
+
+Every instrument and every field recording is a file of its own, so an island
+downloads only the ones its score calls for. The short effects share one file.
+"""
 
 import argparse
 import json
@@ -167,8 +171,9 @@ def edit(item):
     return y
 
 
-def write_bank(name, items):
-    cursor, lookup, samples = 0, {}, []
+def write(name, items):
+    """Encode some recordings as one file. Return where each of them starts."""
+    cursor, regions, samples = 0, [], []
     pad = np.zeros(round(0.09 * rate))
     for item, y in zip(items, map(edit, items)):
         key, n, *_ = item
@@ -183,9 +188,11 @@ def write_bank(name, items):
             pitch += [0, 2, 4, 5, 7, 9, 11]["CDEFGAB".index(n[0])] + ("#" in n)
             if key == "xylo":
                 pitch += 0.13  # Measured about 13 cents sharp.
-        lookup.setdefault(key, []).append([pitch, cursor, len(y)])
+        regions.append([pitch, cursor, len(y)])
         cursor += len(y)
     samples.append(pad)
+    path = dest / (name + ".mp3")
+    path.parent.mkdir(exist_ok=True, parents=True)
     subprocess.run(
         [
             "ffmpeg",
@@ -204,11 +211,18 @@ def write_bank(name, items):
             "-q:a",
             "2",
             "-y",
-            str(dest / (name + ".mp3")),
+            str(path),
         ],
         input=np.concatenate(samples).astype("<f4").tobytes(),
         check=True,
     )
+    return regions
+
+
+def named(items, regions):
+    lookup = {}
+    for (key, *_), region in zip(items, regions):
+        lookup.setdefault(key, []).append(region)
     return lookup
 
 
@@ -217,12 +231,18 @@ if __name__ == "__main__":
     parser.add_argument("cache", type=Path, help="Directory for downloaded source recordings")
     cache = parser.parse_args().cache
     cache.mkdir(parents=True, exist_ok=True)
-    dest.mkdir(exist_ok=True, parents=True)
     with ThreadPoolExecutor(5) as pool:
         list(pool.map(download, parts + sounds))
-    banks = {
+    short = [item for item in sounds if item[0] not in beds]
+    recordings = {
         "rate": rate,
-        "instruments": write_bank("chamber", parts),
-        "effects": write_bank("foley", sounds),
+        "instruments": {
+            name: write("instruments/" + name, [item for item in parts if item[0] == name])
+            for name in instruments
+        },
+        "effects": named(short, write("effects", short)),
+        "field": {
+            item[0]: write("field/" + item[0], [item])[0] for item in sounds if item[0] in beds
+        },
     }
-    (dest / "samples.json").write_text(json.dumps(banks, separators=(",", ":")) + "\n")
+    (dest / "samples.json").write_text(json.dumps(recordings, separators=(",", ":")) + "\n")

@@ -69,7 +69,6 @@ export class Soundscape {
     if (!this.enabled || this.context !== ctx) return
     this.mixer = mix
     this.volume(this.level)
-    void mix.library.load()
     mix.place(this.name)
     if (!this.disconnect) this.environment(this.background)
     this.visibility()

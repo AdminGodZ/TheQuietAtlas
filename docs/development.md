@@ -45,6 +45,8 @@ Publish the **contents of `dist/`** together over HTTP or HTTPS. Use `npm run bu
 
 Cache `index.html` briefly and fingerprinted files in `assets/` for longer. Enable compression for JavaScript, CSS and SVG.
 
+[quietatlas.admingod.ch](https://quietatlas.admingod.ch) runs on Vercel, which publishes every change to `main`. `vercel.json` holds its cache rules.
+
 | File | Content type |
 | --- | --- |
 | `.wasm` | `application/wasm` |
