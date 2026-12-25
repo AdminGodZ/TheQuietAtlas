@@ -19,47 +19,50 @@ import {
   bell,
   eclipse,
   echo,
+  upgrade,
 } from '../src/levels/last-meridian/rules.ts'
 import * as camera from '../src/levels/last-meridian/tour.ts'
 import city from '../src/levels/last-meridian/layout.json' with { type: 'json' }
 
 const id = 'last-meridian'
-// Enumerate Euler trails of the one-beat part. There are exactly as many
-// edges as transitions. Only then check the other part independently.
-function search() {
-  const [fast, slow] = aspects
+// Ring every order of hours that wastes no more than the sky has to spare. Count
+// how far one gets with both skies in mind before an hour proves wrong.
+const spare = aspects.map(({ links, lag }) => turns - lag - links.length)
+function search(skies) {
   const records = []
   let seen = 0
-  function extend(score, remaining) {
-    if (!remaining.length) {
-      seen++
-      const matched = slow.links.every(([a, b]) =>
-        score.some(
-          (x, i) => (x === a && score[i + slow.lag] === b) || (x === b && score[i + slow.lag] === a),
-        ),
-      )
-      if (matched) records.push(score)
-      return
-    }
-    const prev = score.at(-1)
-    for (const [i, [a, b]] of remaining.entries()) {
-      if (prev === a || prev === b)
-        extend(
-          score.concat(a + b - prev),
-          remaining.filter((_, j) => i !== j),
-        )
+  function extend(score, open, left) {
+    seen++
+    if (score.length === turns) return void records.push(score)
+    for (let i = 0; i < stations.length; i++) {
+      const rest = open.slice(),
+        waste = left.slice()
+      for (const k of skies) {
+        const from = score.at(-aspects[k].lag)
+        if (score.length < aspects[k].lag) continue
+        const j = rest[k].findIndex(([a, b]) => (a === from && b === i) || (b === from && a === i))
+        if (j < 0) waste[k]--
+        else rest[k] = rest[k].toSpliced(j, 1)
+      }
+      if (waste.every((n) => n >= 0)) extend(score.concat(i), rest, waste)
     }
   }
-  for (let i = 0; i < stations.length; i++) extend([i], fast.links)
+  extend(
+    [],
+    aspects.map(({ links }) => links),
+    spare,
+  )
   return { records, seen }
 }
-const { records, seen } = search(),
+const { records, seen } = search([0, 1]),
   path = records[0]
 const side = ([x, , z], [u, , v], [p, , q]) => Math.sign((u - x) * (q - z) - (p - x) * (v - z))
 test('Two readings of a single solution, and every full sequence can be unwound unless it has earned a seal', () => {
   assert.equal(records.length, 2)
   assert.deepEqual(records[1], records[0].toReversed())
-  assert.ok(seen >= 100)
+  assert.ok(seen > 6000)
+  // Lighting the sun sky alone leaves hundreds of candidates for the night.
+  assert.ok(search([0]).records.length > 800)
   for (const sequence of records) {
     let s = initial()
     for (const [i, k] of sequence.entries()) {
@@ -76,13 +79,17 @@ test('Two readings of a single solution, and every full sequence can be unwound 
     assert.equal(wind(s), s)
   }
   for (const k of [
-    'lm0',
-    'lm1018',
-    'lm0-1',
-    'lm100!',
+    'ls0',
+    'ls1018',
+    'ls0-1',
+    'ls100!',
+    'lm012',
     pack({ night: true, score: path }).slice(0, -1),
   ])
     assert.ok(!valid(k))
+  assert.equal(upgrade('lm1012345'), '')
+  assert.equal(upgrade('lm0123456701234!'), '')
+  assert.equal(upgrade('ls1012345'), 'ls1012345')
   const failure = { night: true, score: new Array(turns).fill(0) }
   assert.equal(toll(failure, 1), failure)
   assert.equal(complete(failure), false)
@@ -90,8 +97,10 @@ test('Two readings of a single solution, and every full sequence can be unwound 
   assert.deepEqual(wind(failure, 7), { night: true, score: new Array(7).fill(0) })
 })
 test('No crossed paths in either sky. Changing time of day preserves all discoveries', () => {
-  for (const [k, { links, lag }] of aspects.entries()) {
-    assert.equal(links.length, turns - lag)
+  for (const [k, { links }] of aspects.entries()) {
+    assert.equal(spare[k], k ? 0 : 1)
+    assert.equal(new Set(links.map(String)).size, links.length)
+    assert.equal(new Set(links.flat()).size, stations.length)
     const numbered = links.map(([a, b]) => [stations[a], stations[b]])
     for (const [a, b] of numbered)
       for (const [p, q] of numbered) {

@@ -1,9 +1,20 @@
 import { objects, records } from '../../world/isles/state.ts'
 import city from './layout.json' with { type: 'json' }
 export const { roads, points, labels, shrines } = city
-export type Pilgrimage = { terrace: number; bridges: number; offerings: number }
+export type Pilgrimage = {
+  terrace: number
+  bridges: number
+  offerings: number
+  // Roads crossed so far, in order. The sand has taken all but the last.
+  trail: readonly number[]
+}
 export type Road = (typeof roads)[number]
-export const initial = (): Pilgrimage => ({ terrace: 0, bridges: city.initial, offerings: 0 })
+export const initial = (): Pilgrimage => ({
+  terrace: 0,
+  bridges: city.initial,
+  offerings: 0,
+  trail: [],
+})
 export const all = (1 << shrines.length) - 1
 export const complete = (s: Pilgrimage) => s.terrace === 0 && s.offerings === all
 export const raised = (road: Road, s: Pilgrimage) =>
@@ -11,35 +22,57 @@ export const raised = (road: Road, s: Pilgrimage) =>
 export const other = (road: Road, i: number) => (road.a === i ? road.b : road.b === i ? road.a : -1)
 export const exits = points.map((_, i) => roads.filter((r) => other(r, i) !== -1))
 export const station = (i: number) => (1 << shrines.indexOf(i)) & all
-// A stride across a trigger changes only *other* walkways. By construction
-// the same road always remains available for retracing that stride.
+export const between = (a: number, b: number) => roads.findIndex((r) => other(r, a) === b)
+export const buried = (road: number, s: Pilgrimage) => s.trail.slice(0, -1).includes(road)
+// A stride across an inlay changes only *other* walkways, so the road underfoot
+// never moves.
+function stride(s: Pilgrimage, k: number): Pilgrimage {
+  const road = roads[k]!,
+    terrace = other(road, s.terrace)
+  return {
+    terrace,
+    bridges: s.bridges ^ road.switch,
+    offerings: s.offerings | station(terrace),
+    trail: [...s.trail, k],
+  }
+}
+// The road just crossed stands until the next one is taken. Turning back on it
+// takes the last stride back, with everything that stride has moved or found.
+export const retreat = (s: Pilgrimage) => s.trail.slice(0, -1).reduce(stride, initial())
 export function walk(s: Pilgrimage, i: number) {
   if (i < 0 || !points[i] || complete(s)) return s
-  const r = exits[s.terrace]!.find((r) => other(r, s.terrace) === i)
-  if (!r || !raised(r, s)) return s
-  return { terrace: i, bridges: s.bridges ^ r.switch, offerings: s.offerings | station(i) }
+  const k = between(s.terrace, i)
+  if (k < 0) return s
+  if (k === s.trail.at(-1)) return retreat(s)
+  return s.trail.includes(k) || !raised(roads[k]!, s) ? s : stride(s, k)
 }
-const encode = (s: Pilgrimage) => ((s.offerings << 10) | (s.bridges << 5) | s.terrace).toString(36)
-let reachable: Set<string> | undefined
+// One digit for each stride: which of the roads at this terrace was taken.
+function encode({ trail }: Pilgrimage) {
+  let at = 0
+  return trail
+    .map((k) => {
+      const turn = exits[at]!.indexOf(roads[k]!)
+      at = other(roads[k]!, at)
+      return turn
+    })
+    .join('')
+}
 function decode(code: string) {
-  if (!/^[0-9a-z]{1,3}$/.test(code)) return null
-  if (!reachable) {
-    const queue = [initial()]
-    reachable = new Set([encode(queue[0]!)])
-    for (const step of queue)
-      for (const road of exits[step.terrace]!) {
-        const next = walk(step, other(road, step.terrace)),
-          id = encode(next)
-        if (reachable.has(id)) continue
-        queue.push(next)
-        reachable.add(id)
-      }
+  if (!/^\d+$/.test(code)) return null
+  let s = initial()
+  for (const turn of code) {
+    const road = exits[s.terrace]![Number(turn)]
+    if (!road) return null
+    const next = walk(s, other(road, s.terrace))
+    if (next.trail.length <= s.trail.length) return null
+    s = next
   }
-  if (!reachable.has(code)) return null
-  const value = parseInt(code, 36)
-  return { terrace: value & 31, bridges: (value >> 5) & 31, offerings: value >> 10 }
+  return s
 }
-export const { pack, unpack, solved, valid } = records('sx', initial, encode, decode, complete)
+export const { pack, unpack, solved, valid } = records('sr', initial, encode, decode, complete)
+// The old city let its walkways be crossed again and again. Its shrines and signs
+// have moved since, so an unfinished journey starts afresh.
+export const upgrade = (state: string) => (/^sx[0-9a-z]{1,3}[~!]?$/.test(state) ? '' : state)
 const scenic = objects({
   city: 'Citadel',
   port: 'Oasis',
@@ -80,6 +113,9 @@ export function controls(text: string) {
     ...labels.map((name, i) => {
       const e = exits[i]!.map((road) => {
         const target = labels[other(road, i)]
+        const k = roads.indexOf(road)
+        if (buried(k, state)) return target + ' under the sand'
+        if (k === state.trail.at(-1)) return target + ' just crossed'
         return (
           target +
           (road.switch

@@ -4,7 +4,7 @@ import { lamp, tint, touch } from '../../world/isles/shapes'
 import { journey, glide } from '../../world/isles/travel'
 import type { Visit } from '../../world/isles/stage'
 import type { Song } from '../../world/isles/sound'
-import { leaves, heading, rotations, pearl, trace, position, type Arc } from './flight.ts'
+import { leaves, vines, heading, rotations, pearl, trace, position, type Arc } from './flight.ts'
 import { splash } from './contact'
 import * as rules from './rules.ts'
 import site from './layout.json' with { type: 'json' }
@@ -32,23 +32,29 @@ export function dewdrops(visit: Visit, audio: Song) {
     return { m, light: tint(m, 'Nectar'), gold: tint(m, 'Pollen') }
   })
   // Trace the twist through the same sag and eased rise as the fitted
-  // stem. In still mode leave the last cord outlined instead of pulsing.
-  const links = leaves.map((leaf, i) => {
-    const from = new T.Vector3(...leaf.at)
-    const to = new T.Vector3(...leaves[rules.linked(i)]!.at)
+  // stem. In still mode leave the last cords outlined instead of pulsing.
+  const links = vines.map(({ from: a, to: b, sense, sag, bow }) => {
+    const from = new T.Vector3(...leaves[a]!.at)
+    const to = new T.Vector3(...leaves[b]!.at)
+    const run = Math.hypot(to.x - from.x, to.z - from.z)
+    // A steep vine hangs free of the lower leaf before it starts to climb.
+    const long = Math.abs(from.y - to.y) > 2
     const curve = new T.CatmullRomCurve3(
       Array.from({ length: 43 }, (_, j) => {
         const u = j / 42,
           p = from.clone().lerp(to, u)
-        if (i === 0) p.y = from.y + (to.y - from.y) * u * u * (3 - 2 * u)
-        p.y -= 0.913 + (i === 0 ? 1.341 : 0.967) * Math.sin(Math.PI * u)
+        if (long) p.y = from.y + (to.y - from.y) * u * u * (3 - 2 * u)
+        const s = Math.sin(Math.PI * u)
+        p.y -= 0.913 + sag * s
+        p.x += (bow * s * (to.z - from.z)) / run
+        p.z -= (bow * s * (to.x - from.x)) / run
         return p
       }),
     )
     const mesh = new T.Mesh(
       new T.TubeGeometry(curve, 48, 0.086, 6, false),
       new T.MeshBasicMaterial({
-        color: i ? 0x7affde : 0xffb526,
+        color: sense < 0 ? 0x7affde : 0xffb526,
         transparent: true,
         depthWrite: false,
       }),
@@ -57,7 +63,7 @@ export function dewdrops(visit: Visit, audio: Song) {
     mesh.raycast = () => {}
     mesh.visible = false
     root.add(mesh)
-    return mesh
+    return { mesh, from: a }
   })
   const light = lamp(root, site.source, 0xffcd62, 8.7, 6.711)
   const drop = action(
@@ -152,12 +158,13 @@ export function dewdrops(visit: Visit, audio: Song) {
         0,
         'YXZ',
       )
-      const lit = (selected === i || rules.linked(selected) === i) && selected >= 0 ? emphasis : 0
+      const lit =
+        selected === i || rules.linked(selected).some(({ to }) => to === i) ? emphasis : 0
       light.forEach((mat) => (mat.emissiveIntensity = 0.337 + lit * 2.37))
       gold.forEach((mat) => (mat.emissiveIntensity = 0.973 + lit * 1.726))
     })
-    links.forEach((m, i) => {
-      m.visible = (i === selected && emphasis > 0.025) || visit.celebration > 0
+    links.forEach(({ mesh: m, from }) => {
+      m.visible = (from === selected && emphasis > 0.025) || visit.celebration > 0
       if (!m.visible) return
       const u = world.still || visit.celebration > 0 ? 1 : Math.min(1, 2.3 * (1 - emphasis))
       m.geometry.setDrawRange(0, Math.floor(48 * u) * 36)

@@ -64,7 +64,12 @@ def export(dest, draft=False, texture_bits=14, only=None):
             ],
             check=True,
         )
-    subprocess.run(["node", str(Path(__file__).with_name("sides.mjs")), str(dest)], check=True)
+    sides(dest)
+
+
+def sides(path):
+    """Hide the back faces of the materials that solids.json lists."""
+    subprocess.run(["node", str(Path(__file__).with_name("sides.mjs")), str(path)], check=True)
 
 
 def read(path):
@@ -114,3 +119,5 @@ def join(dest, extra):
         + struct.pack("<I4s", len(blob), b"BIN\0")
         + blob
     )
+    # The animals bring their own copy of a material.
+    sides(dest)

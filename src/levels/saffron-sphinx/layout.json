@@ -109,18 +109,18 @@
   "radius": 1.263,
   "deck": 0.517,
   "stroke": 1.641,
-  "initial": 28,
+  "initial": 21,
   "shrines": [
-    2,
-    15,
-    8,
-    11
+    10,
+    5,
+    7,
+    3
   ],
   "roads": [
     {
       "a": 0,
       "b": 1,
-      "switch": 0,
+      "switch": 16,
       "gate": 0,
       "raised": true
     },
@@ -128,41 +128,41 @@
       "a": 2,
       "b": 3,
       "switch": 0,
-      "gate": 4,
-      "raised": false
+      "gate": 16,
+      "raised": true
     },
     {
       "a": 3,
       "b": 4,
-      "switch": 0,
-      "gate": 16,
+      "switch": 4,
+      "gate": 0,
       "raised": true
     },
     {
       "a": 4,
       "b": 5,
-      "switch": 0,
-      "gate": 2,
-      "raised": false
+      "switch": 1,
+      "gate": 0,
+      "raised": true
     },
     {
       "a": 5,
       "b": 6,
-      "switch": 8,
+      "switch": 1,
       "gate": 0,
       "raised": true
     },
     {
       "a": 6,
       "b": 7,
-      "switch": 16,
-      "gate": 0,
+      "switch": 0,
+      "gate": 1,
       "raised": true
     },
     {
       "a": 8,
       "b": 9,
-      "switch": 0,
+      "switch": 2,
       "gate": 0,
       "raised": true
     },
@@ -170,57 +170,57 @@
       "a": 9,
       "b": 10,
       "switch": 0,
-      "gate": 1,
+      "gate": 2,
       "raised": false
     },
     {
       "a": 10,
       "b": 11,
-      "switch": 2,
-      "gate": 0,
+      "switch": 0,
+      "gate": 1,
       "raised": true
     },
     {
       "a": 11,
       "b": 12,
       "switch": 0,
-      "gate": 2,
+      "gate": 4,
       "raised": true
     },
     {
       "a": 12,
       "b": 0,
-      "switch": 1,
-      "gate": 0,
+      "switch": 0,
+      "gate": 1,
       "raised": true
     },
     {
       "a": 13,
       "b": 14,
       "switch": 0,
-      "gate": 8,
+      "gate": 0,
       "raised": true
     },
     {
       "a": 14,
       "b": 15,
-      "switch": 2,
+      "switch": 8,
       "gate": 0,
       "raised": true
     },
     {
       "a": 15,
       "b": 16,
-      "switch": 4,
-      "gate": 0,
-      "raised": true
+      "switch": 0,
+      "gate": 8,
+      "raised": false
     },
     {
       "a": 16,
       "b": 17,
       "switch": 0,
-      "gate": 2,
-      "raised": false
+      "gate": 16,
+      "raised": true
     },
     {
       "a": 17,
@@ -232,36 +232,36 @@
     {
       "a": 19,
       "b": 20,
-      "switch": 4,
-      "gate": 0,
-      "raised": true
+      "switch": 0,
+      "gate": 2,
+      "raised": false
     },
     {
       "a": 20,
       "b": 13,
       "switch": 0,
       "gate": 4,
-      "raised": true
+      "raised": false
     },
     {
       "a": 0,
       "b": 19,
-      "switch": 0,
-      "gate": 4,
+      "switch": 16,
+      "gate": 0,
       "raised": true
     },
     {
       "a": 1,
       "b": 20,
       "switch": 0,
-      "gate": 8,
-      "raised": false
+      "gate": 4,
+      "raised": true
     },
     {
       "a": 2,
       "b": 13,
       "switch": 0,
-      "gate": 1,
+      "gate": 0,
       "raised": true
     },
     {
@@ -274,28 +274,28 @@
     {
       "a": 5,
       "b": 15,
-      "switch": 0,
-      "gate": 8,
+      "switch": 1,
+      "gate": 0,
       "raised": true
     },
     {
       "a": 6,
       "b": 15,
-      "switch": 0,
-      "gate": 16,
+      "switch": 8,
+      "gate": 0,
       "raised": true
     },
     {
       "a": 7,
       "b": 16,
-      "switch": 0,
-      "gate": 1,
-      "raised": false
+      "switch": 4,
+      "gate": 0,
+      "raised": true
     },
     {
       "a": 8,
       "b": 17,
-      "switch": 16,
+      "switch": 0,
       "gate": 0,
       "raised": true
     },
@@ -303,23 +303,46 @@
       "a": 10,
       "b": 18,
       "switch": 0,
-      "gate": 16,
+      "gate": 8,
       "raised": false
     },
     {
       "a": 11,
       "b": 18,
-      "switch": 1,
-      "gate": 0,
+      "switch": 0,
+      "gate": 1,
       "raised": true
     },
     {
       "a": 12,
       "b": 19,
-      "switch": 8,
+      "switch": 16,
       "gate": 0,
       "raised": true
     }
+  ],
+  "sinks": [
+    1,
+    2,
+    3,
+    5,
+    7,
+    8,
+    9,
+    10,
+    11,
+    13,
+    14,
+    16,
+    17,
+    18,
+    19,
+    20,
+    22,
+    23,
+    24,
+    26,
+    27
   ],
   "labels": [
     "Sun gate",

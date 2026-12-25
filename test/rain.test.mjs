@@ -12,6 +12,7 @@ import {
   complete,
   valid,
   solved,
+  linked,
 } from '../src/levels/rain-bell/rules.ts'
 import {
   position,
@@ -60,6 +61,30 @@ test('Every setting is reachable, single direction inputs suffice, and only one 
   assert.equal(valid(pack(release(s)).slice(0, -1)), false)
   for (const t of ['rb0', 'rb0000000', 'rb1000000!', 'rb2100000', 'rb1555555', 'rb1_01245'])
     assert.equal(valid(t), false)
+})
+test('No short run of turns moves a single leaf, and every leaf is held by others', () => {
+  const held = new Set(leaves.flatMap((_, i) => linked(i).map(({ to }) => to)))
+  assert.equal(held.size, leaves.length)
+  // Turns commute, so a run is a number of turns for each leaf, -2 to 2.
+  const span = 5 ** leaves.length
+  const least = leaves.map(() => Infinity)
+  let shortest = Infinity
+  for (let n = 1; n < span; n++) {
+    const run = leaves.map((_, i) => (Math.floor(n / 5 ** i) % 5) - 2)
+    const cost = run.reduce((sum, d) => sum + Math.abs(d), 0)
+    if (cost > 11) continue
+    const turned = leaves.map(() => 0)
+    for (const [i, d] of run.entries()) {
+      turned[i] += d
+      for (const { to, sense } of linked(i)) turned[to] += d * sense
+    }
+    const pose = turned.map((d) => ((d % rotations) + rotations) % rotations)
+    if (pose.every((d, i) => d === s.steps[i])) shortest = Math.min(shortest, cost)
+    const moved = pose.flatMap((d, i) => (d ? [i] : []))
+    if (moved.length === 1) least[moved[0]] = Math.min(least[moved[0]], cost)
+  }
+  assert.ok(Math.min(...least) >= 8, least.join(' '))
+  assert.ok(shortest >= 11)
 })
 test('Flight conserves tangential velocity with normal restitution and gravity between continuous contacts', () => {
   const { arcs } = trace(s.steps),

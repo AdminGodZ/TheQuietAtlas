@@ -80,6 +80,71 @@
       "ink": 11192898
     }
   ],
+  "vines": [
+    {
+      "from": 0,
+      "to": 1,
+      "sense": 1,
+      "sag": 0.7,
+      "bow": 0.9
+    },
+    {
+      "from": 0,
+      "to": 5,
+      "sense": -1,
+      "sag": 1.5,
+      "bow": 3
+    },
+    {
+      "from": 5,
+      "to": 0,
+      "sense": 1,
+      "sag": 0.9,
+      "bow": 0
+    },
+    {
+      "from": 1,
+      "to": 2,
+      "sense": -1,
+      "sag": 0.7,
+      "bow": -0.9
+    },
+    {
+      "from": 2,
+      "to": 1,
+      "sense": 1,
+      "sag": 1,
+      "bow": -0.4
+    },
+    {
+      "from": 2,
+      "to": 3,
+      "sense": -1,
+      "sag": 0.7,
+      "bow": -0.9
+    },
+    {
+      "from": 3,
+      "to": 2,
+      "sense": 1,
+      "sag": 0.7,
+      "bow": -0.9
+    },
+    {
+      "from": 3,
+      "to": 4,
+      "sense": -1,
+      "sag": 0.7,
+      "bow": 0
+    },
+    {
+      "from": 4,
+      "to": 5,
+      "sense": 1,
+      "sag": 1,
+      "bow": 0
+    }
+  ],
   "altar": [
     1.794,
     0,

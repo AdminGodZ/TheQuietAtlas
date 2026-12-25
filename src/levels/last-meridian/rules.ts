@@ -30,7 +30,7 @@ export function wind(s: Almanac, to = s.score.length - 1) {
 }
 export const eclipse = (s: Almanac) => (complete(s) ? s : { ...s, night: !s.night })
 export const { pack, unpack, valid, solved } = records(
-  'lm',
+  'ls',
   initial,
   (s) => Number(s.night) + s.score.join(''),
   (k) => {
@@ -39,6 +39,9 @@ export const { pack, unpack, valid, solved } = records(
   },
   complete,
 )
+// Both skies were redrawn. Hours rung under the old constellations mean nothing
+// under the new ones, so an unfinished evening starts afresh.
+export const upgrade = (state: string) => (/^lm[01][0-7]*[~!]?$/.test(state) ? '' : state)
 const objectsAt = objects({
   sun: 'High city',
   dawn: 'Dawn owl',
