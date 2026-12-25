@@ -55,6 +55,22 @@ def extras(surface):
         textures=maps("Scoria", albedo, pits, 0.663 + 0.184 * grain, 0.143 + 0.148 * grain),
         strength=0.894,
     )
+    # Young crust. Glassy skin, fine bubbles and dull metal where it folded.
+    x, y, f, dot = field(512, 512)
+    skin = 0.46 * f(9, 13) + 0.27 * f(37) + 0.17 * f(88)
+    bubble = threshold(0.41, 0.63, f(61, 67) + 0.2 * dot)
+    seam = np.exp(-150 * (f(11, 17, x=x + 0.05 * skin) + 0.08 * skin) ** 2)
+    surface(
+        "Cinder",
+        textures=maps(
+            "Cinder",
+            rgb(0xD9CAD0) * (0.72 + 0.24 * skin - 0.3 * bubble - 0.26 * seam + 0.05 * dot)[..., None],
+            0.42 * skin - 0.36 * bubble - 0.31 * seam,
+            0.47 + 0.2 * skin + 0.27 * bubble,
+            0.12 + 0.1 * skin,
+        ),
+        strength=0.83,
+    )
     surface("Gilt", 0xFFC269, 0.753, 0.233)
     surface("Ivory", 0xFFF6D3, 0.091, 0.471)
     surface("BrassPlate", 0xD0803E, 0.737, 0.216)

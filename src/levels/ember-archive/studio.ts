@@ -5,7 +5,7 @@ import { lamp, tint } from '../../world/isles/shapes'
 import type { Visit } from '../../world/isles/stage'
 import type { Song } from '../../world/isles/sound'
 import type { Hit } from '../../world/view'
-import { body, painted } from './stained'
+import { painted } from './stained'
 import { vapour } from './air'
 import site from './layout.json' with { type: 'json' }
 
@@ -44,8 +44,7 @@ export function artisan(v: Visit, sound: Song) {
   picture.scale.setScalar(0.364)
   picture.position.z += 0.051
   home.add(picture)
-  for (let i = 0; i < 4; i++) picture.add(painted(i, true).mesh)
-  body(picture)
+  picture.add(painted())
   const reading = lamp(home, [-0.811, 2.293, 1.571], 0xffab52, 3.534, 4.276)
   const bulbs = lamp(home, [0.151, 1.482, 0.314], 0xff6633, 0.771, 2.64)
   const steam = s.at

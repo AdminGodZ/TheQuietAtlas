@@ -27,7 +27,7 @@ export function grove(visit: Visit, sound: Song, rock: T.Object3D) {
     color: flowers,
     bounds: [-13.89, -8.6, 13.833, 8.053],
     free: (p) => {
-      if (p.z < -4.179 && Math.abs(p.x) < 7.191) return false
+      if (p.x > -5.017 && p.x < 4.673 && p.z > -8.941 && p.z < -6.337) return false
       if (p.x > -11.163 && p.x < -5.99 && p.z > 1.427 && p.z < 5.83 && p.y < 3.237) return false
       if (p.x > 4.774 && p.x < 9.981 && p.z > -0.012 && p.z < 4.686) return false
       if (p.x > -1.33 && p.x < 8.494 && p.z > 5.341) return false
@@ -196,7 +196,7 @@ export function grove(visit: Visit, sound: Song, rock: T.Object3D) {
       left.intensity = 4.613 + 0.676 * sin(3.366 * t) + k * 3.717
       right.intensity = 6.761 + 0.713 * cos(3.712 * t) + k * 2.437
       glints(k)
-      air.visible = visit.view !== 'archive' && visit.view !== 'workshop'
+      air.visible = visit.view !== 'workshop'
       smoke(t, visit.wind, k)
       fall.forEach((f) => f(t, visit.wind))
     },
@@ -206,11 +206,12 @@ export function grove(visit: Visit, sound: Song, rock: T.Object3D) {
 export function clearance() {
   const barrier = [
     volume(0.613, 0.821, -0.063, 19.486, 2.53, 11.13),
-    volume(0.111, 4.506, -5.88, 12.548, 8.823, 2.303),
     volume(0.143, 0.536, -8.177, 12.693, 1.574, 5.823),
+    volume(-0.241, 2.013, -7.616, 9.367, 2.617, 2.387),
     volume(0.832, 6.211, -1.277, 5.766, 9.178, 5.624),
     volume(0.832, 12.138, -1.277, 3.429, 5.219, 3.476),
-    volume(3.517, 1.112, 6.718, 8.493, 2.661, 2.187),
+    volume(2.613, 1.143, 7.947, 9.317, 2.913, 4.871),
+    volume(1.713, 3.517, 5.417, 8.713, 1.617, 1.317),
     volume(-8.791, 2.694, 2.348, 5.632, 5.416, 2.871),
     volume(-3.946, 2.414, 5.904, 3.757, 4.671, 3.618),
     dome(-5.771, 9.237, 3.929, 2.413),

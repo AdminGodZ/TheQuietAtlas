@@ -4,8 +4,7 @@ import { music } from '../../world/isles/sound'
 import { sky } from '../../world/isles/sky'
 import { opening, views, light, orbit, tour } from './tour'
 import { hatchery } from './cave'
-import { gallery } from './gallery'
-import { zAxis } from '../../physics/world'
+import { causeway } from './steps'
 import { artisan } from './studio'
 import { haul } from './haul'
 import { waterline } from './air'
@@ -51,15 +50,15 @@ export function makeIsland(create: Library) {
     yield
     const low = hatchery(v, audio)
     yield
-    const vault = gallery(v, audio)
+    const steps = causeway(v, audio, dragon)
     yield
     const atelier = artisan(v, audio)
     yield
     const steam = waterline(v)
     yield
     const heat = worksGlass(v, dragon)
-    const stone = action(v.parts.piece('Mountain'), 'ledge', 'Cliff path')
-    action(v.parts.piece('Revetment'), 'archive', 'Vault')
+    const stone = action(v.parts.piece('Mountain'), 'steps', 'Basalt steps')
+    action(v.parts.piece('Revetment'), 'ledge', 'Old quarry')
     yield
     const banks = grove(v, audio, stone)
     return [
@@ -96,10 +95,9 @@ export function makeIsland(create: Library) {
           low.hello()
           dragon.throat.p.target = 0.41
         },
-
-        after: vault.after,
+        after: steps.after,
         reset(text) {
-          vault.reset(text)
+          steps.reset(text)
           atelier.reset()
           works.reset()
           trams.reset()
@@ -110,7 +108,7 @@ export function makeIsland(create: Library) {
         settle() {
           dragon.settle()
           low.settle()
-          vault.settle()
+          steps.settle()
           atelier.settle()
         },
         tick(dt) {
@@ -119,7 +117,7 @@ export function makeIsland(create: Library) {
           dragon.tick(dt)
           steam.tick()
           low.tick(dt)
-          vault.tick(dt)
+          steps.tick(dt)
           atelier.tick(dt)
         },
         draw(t) {
@@ -129,12 +127,12 @@ export function makeIsland(create: Library) {
           heat(t)
           steam.draw(t)
           low.draw(t)
-          vault.draw()
+          steps.draw(t)
           atelier.draw(t)
           banks.draw(t)
         },
         hit(key) {
-          if (vault.hit(key)) return
+          if (steps.hit(key)) return
           banks.hit(key)
           atelier.hit(key)
           works.hit(key)
@@ -142,17 +140,15 @@ export function makeIsland(create: Library) {
           dragon.hit(key)
           low.hit(key)
         },
-        normal: (k) => (/^(image|spin|switch)-/.test(k) ? zAxis : works.hand.normal(k)),
+        normal: works.hand.normal,
         drag(h, dx, dy) {
           return (
-            vault.drag(h) ||
             atelier.drag(h, dx, dy) ||
             low.drag(h, dx) ||
             (!v.world.still && works.hand.drag(h))
           )
         },
         release() {
-          vault.release()
           works.hand.release()
         },
         dispose: works.dispose,

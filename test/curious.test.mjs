@@ -24,7 +24,7 @@ const partial = {
   ),
   sunloom: progress(sun.pack(sun.toggle(sun.initial(), 0))),
   'sounding-deep': progress(deep.pack(deep.shift(deep.initial(), 0, 1))),
-  'ember-archive': progress(ember.pack(ember.change(ember.initial(), 0, 1))),
+  'ember-archive': progress(ember.pack(ember.open(ember.initial(), 0))),
 }
 const file = {
   game: 'the-quiet-atlas',

@@ -12,6 +12,7 @@ r = Random(775)
 def track():
     s = dims["lift"]
     q = Q(Z, s["angle"])
+    face = s["face"]
     h = Model("Tracks")
     d = s["span"]
     p = V(s["at"])
@@ -64,8 +65,8 @@ def track():
                     TIM,
                 )
         if i in (0, 3, 5, 7):
-            h.rod(at(x, -0.446, -0.951), at(x, 0.321, -0.951), 0.053, white, B, n=11)
-            lantern(h, at(x, 0.616, -0.951), 0.217, "Fire")
+            h.rod(at(x, -0.446, -0.951 * face), at(x, 0.321, -0.951 * face), 0.053, white, B, n=11)
+            lantern(h, at(x, 0.616, -0.951 * face), 0.217, "Fire")
     for sign in [-1, 1]:
         x = -1.363 if sign < 0 else d + 1.379
         for z in [-0.547, 0.547]:
@@ -84,13 +85,13 @@ def track():
         h.pipe((0, 0, -0.401 + 0.047 * j), 0.297, 0.024, 0xB46933, D, n=21, k=5)
     for sign in [-1, 1]:
         h.rod((0, 0, 0.448 * sign), (0, 0, 0.524 * sign), 0.374, white, B, n=22)
-    h.pipe((0, 0, 0.926), 0.439, 0.046, red, E, n=31)
+    h.pipe((0, 0, 0.926 * face), 0.439, 0.046, red, E, n=31)
     for j in range(6):
         a = tau * j / 6
-        h.rod((0, 0, 0.926), polar(0.413, a, 0.926), 0.037, white, B, n=7)
-    h.rod((0, 0, 0.843), (0, 0, 1.087), 0.114, white, G, n=12)
-    h.rod((0.366, 0, 0.927), (0.366, 0, 1.19), 0.034, white, B, n=9)
-    h.ball((0.366, 0, 1.121), (0.076, 0.073, 0.139), deep, C)
+        h.rod((0, 0, 0.926 * face), polar(0.413, a, 0.926 * face), 0.037, white, B, n=7)
+    h.rod((0, 0, 0.843 * face), (0, 0, 1.087 * face), 0.114, white, G, n=12)
+    h.rod((0.366, 0, 0.927 * face), (0.366, 0, 1.19 * face), 0.034, white, B, n=9)
+    h.ball((0.366, 0, 1.121 * face), (0.076, 0.073, 0.139), deep, C)
     h.finish()
 
 
