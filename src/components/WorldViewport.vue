@@ -14,6 +14,18 @@ const loaded = ref(false)
 const asleep = ref(false)
 const error = ref('')
 const retry = ref(0)
+// Once the site has been updated, the code this page would load next is gone from
+// the host. Some browsers also remember a failed import. A fresh page solves both.
+let outdated = false
+const missing = () => {
+  outdated = true
+}
+window.addEventListener('vite:preloadError', missing)
+onBeforeUnmount(() => window.removeEventListener('vite:preloadError', missing))
+function again() {
+  if (outdated && navigator.onLine) location.reload()
+  else retry.value++
+}
 let mounted = false
 
 function sync() {
@@ -115,7 +127,7 @@ watch(
     </div>
     <div v-if="error" class="unavailable" role="alert">
       <p>{{ error }}</p>
-      <button type="button" @click="retry++">Try again</button>
+      <button type="button" @click="again">Try again</button>
     </div>
   </div>
 </template>

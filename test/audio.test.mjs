@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict'
+import { readFile, readdir } from 'node:fs/promises'
 import test from 'node:test'
 import { game } from './isles.mjs'
 import atlas from '../src/game/honours.json' with { type: 'json' }
 import samples from '../src/assets/audio/samples.json' with { type: 'json' }
 import { scores, harmony } from '../src/audio/scores.ts'
-import { measure, resolution } from '../src/audio/performance.ts'
+import { callers, ensemble, measure, resolution } from '../src/audio/performance.ts'
 
 test('Every location has a distinct score with playable parts and field recordings', () => {
   const places = ['observatory', 'atlas', ...Object.keys(atlas.badges)]
@@ -17,7 +18,7 @@ test('Every location has a distinct score with playable parts and field recordin
     assert.ok(score.seconds > 0 && score.beats > 0 && score.bars.length >= 8)
     assert.ok(score.entry > 0.3, id + ' starts before the previous room is silent')
     for (const [name, speed, amp, start = 0] of score.field) {
-      assert.ok(samples.effects[name][0][2] > samples.rate * 5)
+      assert.ok(samples.field[name][2] > samples.rate * 5)
       assert.ok(speed > 0 && amp > 0 && start >= 0 && start < 1)
     }
 
@@ -49,8 +50,9 @@ test('Every location has a distinct score with playable parts and field recordin
         openings.add([...group].sort().join())
       }
     }
-    ensembles[id] = group
+    ensembles[id] = new Set(group)
     resolution(players, score, 0)
+    assert.deepEqual(ensemble(score).sort(), [...group].sort(), id + ' downloads another ensemble')
     endings.add(JSON.stringify(score.coda))
   }
   assert.equal(themes.size, places.length)
@@ -69,6 +71,23 @@ test('Every location has a distinct score with playable parts and field recordin
     [...ensembles[islands[0]]].filter((name) => islands.every((id) => ensembles[id].has(name))),
     [],
   )
+})
+
+test('Every instrument outside the scores is one that its place has downloaded', async () => {
+  const folder = new URL('../src/', import.meta.url)
+  let found = 0
+  for (const name of await readdir(folder, { recursive: true })) {
+    if (!name.endsWith('.ts') || name.endsWith('scores.ts')) continue
+    const place = name.match(/^levels\/([^/]+)/)?.[1]
+    const known = new Set([...callers, ...(place ? ensemble(scores[place]) : [])])
+    for (const [, played] of (await readFile(new URL(name, folder), 'utf8')).matchAll(/\.play\(\s*'(\w+)'/g)) {
+      // A cue can share its name with an instrument, as the horn does.
+      if (!samples.instruments[played]) continue
+      found++
+      assert.ok(known.has(played), name + ' plays the ' + played)
+    }
+  }
+  assert.ok(found > 5)
 })
 
 test('High notes get progressively softer without shifting pitch or lowering the bass', () => {
@@ -92,13 +111,28 @@ test('The live mix plays samples only after opt-in, and resumes without a second
   page.on('request', (r) => {
     if (r.url().endsWith('.mp3')) requests.push(r.url())
   })
+  const heard = () => requests.map((url) => url.split('/').pop().split('-')[0]).sort()
+  const needed = (...places) => {
+    const files = places.flatMap((id) => [...ensemble(scores[id]), ...scores[id].field.map(([name]) => name)])
+    return [...new Set(['effects', ...callers, ...files])].map((name) => name.split('-')[0]).sort()
+  }
   await page.addInitScript(() => {
     window.contexts = []
+    // Follow each file into its decoded buffer, to know what a source plays.
+    const read = Response.prototype.arrayBuffer
+    Response.prototype.arrayBuffer = async function () {
+      return Object.assign(await read.call(this), { from: this.url })
+    }
+    const decode = BaseAudioContext.prototype.decodeAudioData
+    BaseAudioContext.prototype.decodeAudioData = async function (data) {
+      const { from } = data
+      return Object.assign(await decode.call(this, data), { from })
+    }
     window.starts = { loops: 0, notes: 0, hits: 0 }
     const start = AudioBufferSourceNode.prototype.start
     AudioBufferSourceNode.prototype.start = function (...args) {
-      const length = this.buffer?.duration
-      if (length > 60) window.starts[this.loop ? 'loops' : length > 200 ? 'notes' : 'hits']++
+      const file = this.buffer?.from
+      if (file) window.starts[this.loop ? 'loops' : file.includes('/effects-') ? 'hits' : 'notes']++
       return start.apply(this, args)
     }
     window.AudioContext = class extends AudioContext {
@@ -127,7 +161,9 @@ test('The live mix plays samples only after opt-in, and resumes without a second
     })
   await page.click('#sound')
   await playing()
-  assert.equal(requests.length, 2)
+  await page.waitForFunction((count) => performance.getEntriesByType('resource')
+    .filter((entry) => entry.name.endsWith('.mp3')).length === count, needed('observatory').length)
+  assert.deepEqual(heard(), needed('observatory'))
   await page.click('#sound')
   await page.waitForFunction(() => contexts[0].state === 'suspended')
   const before = await page.evaluate(() => ({ ...starts }))
@@ -145,6 +181,6 @@ test('The live mix plays samples only after opt-in, and resumes without a second
   await page.waitForSelector('#atlas .loaded')
   assert.equal(await page.evaluate(() => starts.loops), pageStart.loops)
   assert.equal(await page.evaluate(() => contexts.length), 1)
-  assert.equal(requests.length, 2)
+  assert.deepEqual(heard(), needed('observatory', 'atlas'))
   await page.click('#sound')
 })

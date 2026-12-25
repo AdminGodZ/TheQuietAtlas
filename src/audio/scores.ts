@@ -1,5 +1,5 @@
 import type { Part } from './performance'
-import type { Clip, Instrument } from './players'
+import type { Field, Instrument } from './players'
 
 // Four pitches per harmony, low to high. A part can use just a single pitch,
 // invert a voicing, or leave it silent for an unaccompanied passage.
@@ -64,7 +64,7 @@ export interface Score {
   beats: number
   entry: number // seconds of local ambience before the first downbeat
   space: number
-  field: [clip: Clip, rate: number, level: number, start?: number][]
+  field: [recording: Field, rate: number, level: number, start?: number][]
   bars: [keyof typeof chords, ...number[]][]
   form: string[]
   arrange: (part: Part) => void

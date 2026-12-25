@@ -1,18 +1,24 @@
 import samples from '../assets/audio/samples.json'
-import ensemble from '../assets/audio/chamber.mp3?url'
-import effects from '../assets/audio/foley.mp3?url'
 
 export type Instrument = keyof typeof samples.instruments
 export type Clip = keyof typeof samples.effects
+export type Field = keyof typeof samples.field
+export type Recording = 'effects' | `instruments/${Instrument}` | `field/${Field}`
 export const hz = (note: number) => 440 * 2 ** ((note - 69) / 12)
 export const midi = (f: number) => 69 + 12 * Math.log2(f / 440)
 
-// Keep one decoded copy per context. A failed bank can be retried on the
-// next sound gesture. The two banks are independent, as is the shore loop.
+const files = import.meta.glob<string>('../assets/audio/**/*.mp3', {
+  eager: true,
+  query: '?url',
+  import: 'default',
+})
+
+// Every recording is its own download, so a place fetches only what its score
+// calls for. Keep one decoded copy of each per context. A failed one can be
+// retried on the next sound gesture.
 export class Library {
-  instruments?: AudioBuffer
-  effects?: AudioBuffer
-  private pending = new Map<string, Promise<void>>()
+  private ready = new Map<Recording, AudioBuffer>()
+  private pending = new Map<Recording, Promise<void>>()
   readonly noise: AudioBuffer
   constructor(private ctx: BaseAudioContext) {
     this.noise = ctx.createBuffer(1, ctx.sampleRate * 5, ctx.sampleRate)
@@ -20,28 +26,32 @@ export class Library {
     for (let i = 0; i < data.length; i++) data[i] = 2 * Math.random() - 1
   }
 
-  load() {
-    const read = (key: 'instruments' | 'effects', url: string) => {
-      if (this[key]) return
-      if (!this.pending.has(key)) {
-        const request = fetch(url)
+  get(name: Recording) {
+    return this.ready.get(name)
+  }
+
+  load(names: Recording[]) {
+    const read = (name: Recording) => {
+      if (this.ready.has(name)) return
+      if (!this.pending.has(name)) {
+        const request = fetch(files[`../assets/audio/${name}.mp3`]!)
           .then((r) => {
             if (!r.ok) throw Error('Audio unavailable')
             return r.arrayBuffer()
           })
           .then((data) => this.ctx.decodeAudioData(data))
           .then((buffer) => {
-            this[key] = buffer
+            this.ready.set(name, buffer)
           })
           .catch(() => {
             /* Keep the live instruments and noise layers available offline. */
           })
-          .finally(() => this.pending.delete(key))
-        this.pending.set(key, request)
+          .finally(() => this.pending.delete(name))
+        this.pending.set(name, request)
       }
-      return this.pending.get(key)
+      return this.pending.get(name)
     }
-    return Promise.all([read('effects', effects), read('instruments', ensemble)])
+    return Promise.all(names.map(read))
   }
 }
 
@@ -125,7 +135,7 @@ export class Players {
     pan: number,
     soft = false,
   ) {
-    const buffer = this.library.instruments
+    const buffer = this.library.get(`instruments/${name}`)
     if (!buffer) {
       this.tone(t, hz(note), strength * 0.25, Math.min(length, 2.5), pan, soft ? 0.24 : 0.012)
       return
@@ -149,7 +159,7 @@ export class Players {
   }
 
   clip(name: Clip, t: number, volume: number, pan = 0, rate = 1, limit = Infinity) {
-    const buffer = this.library.effects
+    const buffer = this.library.get('effects')
     if (!buffer) return false
     const group = samples.effects[name]
     const region = group[Math.floor(Math.random() * group.length)]!
@@ -157,10 +167,10 @@ export class Players {
     return true
   }
 
-  loop(name: Clip, t: number, pan: number, rate: number, offset: number) {
+  loop(name: Field, t: number, pan: number, rate: number, offset: number) {
     const source = this.ctx.createBufferSource()
-    const [, start, frames] = samples.effects[name][0]!
-    source.buffer = this.library.effects!
+    const [, start, frames] = samples.field[name]
+    source.buffer = this.library.get(`field/${name}`)!
     source.loop = true
     source.loopStart = start! / samples.rate
     source.loopEnd = (start! + frames!) / samples.rate

@@ -148,3 +148,16 @@ test('A missing shared texture can be retried without downloading the island twi
   await page.waitForSelector('#gameplay .loaded canvas')
   assert.equal(models.length, 1)
 })
+
+test('A page from before an update of the site starts over instead of asking for code that is gone', async (t) => {
+  const base = await serve(t)
+  const page = await pageFor(t)
+  await page.goto(base)
+  await page.waitForSelector('#home .loaded')
+  await page.route('**/island-*.js', (route) => route.fulfill({ status: 404 }))
+  await page.goto(base + '#/level/still-water')
+  await page.waitForSelector('.viewport .unavailable')
+  await page.unroute('**/island-*.js')
+  await Promise.all([page.waitForEvent('load'), page.getByRole('button', { name: 'Try again' }).click()])
+  await page.waitForSelector('#gameplay .loaded canvas')
+})

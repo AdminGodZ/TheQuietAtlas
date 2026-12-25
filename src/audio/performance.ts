@@ -109,3 +109,16 @@ export function resolution(players: Players, score: Score, t: number) {
   for (const [name, note, delay, duration, level] of score.coda)
     voice(players, name, note, t + delay, duration, level)
 }
+
+// The bells and calls of the puzzles and menus. They can sound in any place.
+export const callers: Instrument[] = ['harp', 'glock', 'horn']
+
+// Read a score through in silence, to find out who has to play in it.
+export function ensemble(score: Score) {
+  const cast = new Set<Instrument>()
+  const reader = { play: (name: Instrument) => cast.add(name), clip() {} } as unknown as Players
+  const length = score.bars.length * score.form.length
+  for (let i = 0; i < length; i++) measure(reader, score, i, 0)
+  resolution(reader, score, 0)
+  return [...cast]
+}
