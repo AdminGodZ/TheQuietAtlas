@@ -3,10 +3,10 @@ import { computed } from 'vue'
 import { lastLevel, resumeState } from '../game/progress'
 import { panel, showBadges } from '../game/session'
 import { observatory } from '../game/atlas'
-import AtlasCrest from '../components/AtlasCrest.vue'
 import CompassFrame from '../components/CompassFrame.vue'
 import Icon from '../components/Icon.vue'
 import Plate from '../components/Plate.vue'
+import TitleLogo from '../components/TitleLogo.vue'
 import WorldViewport from '../components/WorldViewport.vue'
 
 const resume = computed(() => !!resumeState(lastLevel.value))
@@ -20,11 +20,7 @@ const select = { name: 'atlas' }
     <CompassFrame />
     <div class="mast">
       <div>
-        <AtlasCrest class="crest" />
-        <h1 aria-label="The Quiet Atlas">
-          <span class="pre">The</span><span class="word">Quiet</span
-          ><span class="word atlas">Atlas</span>
-        </h1>
+        <h1 aria-label="The Quiet Atlas"><TitleLogo /></h1>
         <nav aria-label="Main">
           <Plate
             gilt
@@ -82,46 +78,12 @@ const select = { name: 'atlas' }
   font-size: var(--unit);
   animation: enter 0.8s ease-out;
 }
-.crest {
-  width: 14.7em;
-  margin: 0 auto 1.42em;
-  color: #edc17b;
-  filter: drop-shadow(0 1px 8px #ffbd3c4a);
-}
 h1 {
+  width: 37em;
+  max-width: 94%;
+  margin: 0 auto;
   font-size: 1em;
-  line-height: 1.045;
   filter: drop-shadow(0 4px 12px #020919be);
-}
-.pre {
-  font-size: max(13px, 1.48em);
-  margin-bottom: 0.76em;
-  color: #ffcf82;
-  letter-spacing: 0.39em;
-  padding-left: 0.39em;
-}
-.pre::before,
-.pre::after {
-  width: min(5.1em, 9vw);
-}
-.word {
-  /* Leave room below the baseline for Cinzel’s Q. */
-  padding-bottom: 0.07em;
-  margin-bottom: -0.07em;
-  font-size: 7.75em;
-  display: block;
-  text-transform: uppercase;
-  color: var(--pale);
-  letter-spacing: 0.102em;
-  padding-left: 0.102em;
-  background: linear-gradient(172deg, #ffe6ad 14%, #fff6d6 43%, #f2ca87 78%, #aa7747);
-  background-clip: text;
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-}
-.word.atlas {
-  letter-spacing: 0.075em;
-  padding-left: 0.075em;
 }
 nav {
   margin-top: 2em;
@@ -201,20 +163,8 @@ nav button {
     top: 46%;
     bottom: max(68px, 8dvh);
   }
-  .crest {
-    width: 13em;
-  }
-  .word {
-    display: inline;
-    font-size: 6.66em;
-  }
-  .word,
-  .word.atlas {
-    letter-spacing: 0.042em;
-    padding-left: 0;
-  }
-  .word.atlas {
-    margin-left: 0.38em;
+  h1 {
+    width: 46em;
   }
   nav {
     font-size: clamp(15px, 2.22em, 24px);
@@ -227,20 +177,6 @@ nav button {
   .resume nav {
     margin-top: 1em;
     gap: 0;
-  }
-}
-@media (max-aspect-ratio: 1/2) and (min-height: 780px) {
-  .word {
-    display: block;
-    font-size: 7.55em;
-  }
-  .word.atlas {
-    margin: 0;
-  }
-}
-@media (orientation: portrait) and (max-height: 750px) {
-  .resume .crest {
-    display: none;
   }
 }
 @media (max-height: 560px) and (orientation: landscape) {
@@ -256,17 +192,13 @@ nav button {
     margin-top: 1em;
     gap: 0;
   }
-  .resume .crest {
-    display: none;
-  }
   .navitem {
     min-height: 37px;
   }
 }
 @media (orientation: landscape) and (max-width: 540px) {
   .options .icon,
-  .spark,
-  .crest {
+  .spark {
     display: none;
   }
   .plate {
@@ -277,12 +209,15 @@ nav button {
   }
 }
 @media (orientation: portrait) and (max-height: 610px) {
+  .mast {
+    top: 40%;
+  }
+  h1 {
+    width: 37em;
+  }
   nav {
     margin-top: 1em;
     gap: 0.17em;
-  }
-  .crest {
-    display: none;
   }
 }
 @media (orientation: portrait) and (max-height: 520px) {
@@ -298,11 +233,6 @@ nav button {
   }
   .options .navitem {
     font-size: 14px;
-  }
-}
-@media (forced-colors: active) {
-  .word {
-    -webkit-text-fill-color: currentColor;
   }
 }
 </style>
