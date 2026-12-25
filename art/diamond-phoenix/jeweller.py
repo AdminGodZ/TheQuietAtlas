@@ -213,11 +213,11 @@ def studio_lights():
     from studio import AXES, materials, dims, tint
 
     bpy.context.view_layer.update()
-    positions = [(AXES @ V(p), age) for p, age in zip(dims["nests"], dims["birth"]) if age]
+    positions = [(AXES @ V(p), coat) for p, coat in zip(dims["nests"], dims["birth"])]
     paints = {}
-    for k, color in enumerate([0xFF792B, 0x12BEFA, 0xEF3EB1], start=1):
+    for k, color in enumerate([0xFF792B, 0x12BEFA, 0xEF3EB1]):
         dye = materials["Bird"].copy()
-        dye.name = ["Dawn", "Noon", "Dusk"][k - 1]
+        dye.name = ["Dawn", "Noon", "Dusk"][k]
         # Evaluate the same three feather weights as the game on linked copies.
         graph = dye.node_tree
         bs = graph.nodes.get("Principled BSDF")
@@ -241,9 +241,9 @@ def studio_lights():
             if slot.material != materials["Bird"] and not obj.name.startswith("Pose · ChickDown"):
                 continue
             center = obj.matrix_world.translation
-            _, age = min(positions, key=lambda pair: (pair[0] - center).length)
+            _, coat = min(positions, key=lambda pair: (pair[0] - center).length)
             slot.link = "OBJECT"
-            slot.material = paints[age]
+            slot.material = paints[coat]
     for mat in ["Brilliant", "Rosecut"]:
         bs = materials[mat].node_tree.nodes.get("Principled BSDF")
         bs.inputs["Metallic"].default_value = 0.446

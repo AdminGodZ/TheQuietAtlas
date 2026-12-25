@@ -3,7 +3,6 @@
 from math import pi, sin, cos, tau
 from random import Random
 from studio import Model, V, Q, X, Y, Z, white, bez, dims, UP
-from ornament import leaf
 from jeweller import (
     gold,
     edge,
@@ -11,9 +10,6 @@ from jeweller import (
     opal,
     blue,
     ice,
-    pale,
-    azure,
-    lilac,
     indigo,
     cut,
     plume,
@@ -22,6 +18,7 @@ from jeweller import (
 )
 
 r = Random(3537)
+birds = [0xFF792B, 0x12BEFA, 0xEF3EB1]
 
 
 def boughs():
@@ -30,41 +27,19 @@ def boughs():
     for j, pt in enumerate(dims["nests"]):
         p = V(pt)
         end = p - Y * 0.467
-        # Each of five crown trusses forks out toward its own level.
-        start = origin + V((p.x * 0.279, -1.027, (p.z - origin.z) * 0.717))
+        # Every bough of the crown reaches out toward its own nest.
+        start = origin + V((p.x * 0.279, -1.027, (p.z - origin.z) * 0.417))
         a = start.lerp(end, 0.437) - Y * 0.27 + X * (0.467 * sin(2.37 * j))
         b = V((p.x - 0.313 * sin(j * 1.631), end.y - 1.657, p.z - 0.731))
         path = [bez(start, a, b, end, i / 12) for i in range(13)]
+        # Slender and dark, so that the garlands above them read at a glance.
         h.tube(
             path,
-            [0.421 - 0.198 * sin(i * pi / 12) - i * 0.007 for i in range(13)],
-            r.choice([0x4979A1, 0x7F75AB, 0xB396A5, 0xB3C3ED]),
+            [0.243 - 0.114 * sin(i * pi / 12) - i * 0.006 for i in range(13)],
+            r.choice([0x26335C, 0x322F60, 0x2A3B62, 0x3A3767]),
             opal,
-            n=9,
+            n=7,
         )
-        for i in range(2):
-            h.tube(
-                [
-                    q + 0.317 * V((cos(t * 0.481 + pi * i), 0, sin(t * 0.481 + pi * i)))
-                    for t, q in enumerate(path)
-                ],
-                0.04,
-                white,
-                gold if i else edge,
-                6,
-            )
-        for k in range(4):
-            a = path[6 + k]
-            f = V((sin(j * 1.571 + k * 2.827), 0.073, cos(j * 1.571 + k * 2.827)))
-            leaf(
-                h,
-                a,
-                f,
-                r.uniform(0.417, 1.072),
-                r.uniform(0.163, 0.267),
-                r.choice([lilac, azure, indigo, pale]),
-                opal,
-            )
         h.turn(
             blue,
             p,
@@ -88,13 +63,15 @@ def boughs():
             (0.344, -0.714, 0.083, gold),
         ]:
             h.pipe(p + Y * y, radius, w, white, m, UP, n=20, k=5)
+        # The stones round the lip have the colour of the bird that belongs here.
+        jewel = 0xEAF8FF if j == dims["cradle"] else birds[dims["homes"][j]]
         for i in range(8):
             q = Q(Y, tau * i / 8)
             a = p + q @ V((0, -0.193, 1.012))
             h.ball(
                 a,
                 (0.207, 0.139, 0.183),
-                0xE4C1FA if i % 3 else ice,
+                jewel,
                 crystal,
                 q @ Q(X, 0.516),
                 n=6,

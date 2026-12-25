@@ -210,7 +210,7 @@ def roots():
     for j, a in enumerate(dims["nests"]):
         p = V(a)
         o = V(dims["branch"])
-        b = o + V((p.x * 0.279, -1.027, (p.z - o.z) * 0.717))
+        b = o + V((p.x * 0.279, -1.027, (p.z - o.z) * 0.417))
         angle = j * 2.398
         path = [b + Y * 0.014, b - Y * 0.497 - X * 0.137, b - X * 0.411 + Y * 0.376, o - Y * 0.947]
         h.tube(

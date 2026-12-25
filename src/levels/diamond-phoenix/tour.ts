@@ -2,7 +2,7 @@ import type { Framing, Lighting, Opening } from '../../game/types'
 import { cameras } from '../../world/isles/camera.ts'
 
 export const opening: Opening = {
-  playView: { target: [0, 6.05, 8.6], width: 27.8, height: 22.8, yaw: 0, pitch: 0.671 },
+  playView: { target: [0, 5.5, 9.4], width: 23.4, height: 20, yaw: 0, pitch: 0.76 },
   target: [0, 24.544, -0.991],
   width: 55.783,
   height: 70.33,
@@ -25,7 +25,7 @@ export const views: Record<string, Framing> = {
     yaw: -0.163,
     pitch: 0.061,
   },
-  aerie: { target: [-0.117, 5.931, 8.616], width: 27.517, height: 19.536, yaw: 0.028, pitch: 0.792 },
+  aerie: { target: [0, 5.53, 9.317], width: 23.1, height: 19.23, yaw: 0, pitch: 0.873 },
   falls: {
     target: [-13.971, 5.837, -1.244],
     width: 16.137,
@@ -40,7 +40,7 @@ export const views: Record<string, Framing> = {
     yaw: 3.107,
     pitch: 0.18,
   },
-  cradle: { target: [-0.083, 6.518, 8.746], width: 12.467, height: 9.486, yaw: 0.167, pitch: 0.159 },
+  cradle: { target: [-0.311, 7.411, 7.371], width: 9.867, height: 8.386, yaw: 0.167, pitch: 0.347 },
 }
 export const light: Lighting = {
   extent: 53.8,
