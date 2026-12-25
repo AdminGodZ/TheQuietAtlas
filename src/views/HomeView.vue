@@ -8,12 +8,16 @@ import Icon from '../components/Icon.vue'
 import Plate from '../components/Plate.vue'
 import TitleLogo from '../components/TitleLogo.vue'
 import WorldViewport from '../components/WorldViewport.vue'
+import { startIsland } from '../components/islandFiles'
+import { settled } from '../components/settled'
 
 const resume = computed(() => !!resumeState(lastLevel.value))
 const tally = computed(() =>
   completed.value ? `${completed.value} of ${levels.length} islands solved.` : '',
 )
 const select = { name: 'atlas' }
+// Both ways into the game lead to the same island. Give it a head start.
+const reaching = settled(() => startIsland(lastLevel.value.id))
 </script>
 
 <template>
@@ -31,11 +35,15 @@ const select = { name: 'atlas' }
           things and work out what each island wants.
         </p>
         <nav aria-label="Main">
-          <Plate v-if="resume" id="continue" :to="{ name: 'play', params: { id: lastLevel.id } }"
+          <Plate
+            v-if="resume"
+            id="continue"
+            :to="{ name: 'play', params: { id: lastLevel.id } }"
+            v-on="reaching"
             >Continue</Plate
           >
-          <Plate v-else id="begin" :to="select">Open atlas</Plate>
-          <RouterLink v-if="resume" id="begin" :to="select" class="quiet"
+          <Plate v-else id="begin" :to="select" v-on="reaching">Open atlas</Plate>
+          <RouterLink v-if="resume" id="begin" :to="select" class="quiet" v-on="reaching"
             ><Icon name="book" />Open atlas</RouterLink
           >
           <div class="options">

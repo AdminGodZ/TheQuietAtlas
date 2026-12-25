@@ -8,6 +8,7 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import { chromium } from 'playwright'
 import { createServer } from 'vite'
 import { serve } from '../../test/site.mjs'
+import { shrink } from './shrink.mjs'
 
 // The book has two pages side by side, or one above the other on a tall screen.
 const layouts = {
@@ -85,6 +86,7 @@ try {
     }
     await page.close()
   }
+  await shrink(browser)
 } finally {
   await browser.close()
   await source.close()

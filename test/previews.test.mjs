@@ -19,6 +19,12 @@ test('Every island has a detailed photograph for both shapes of the book', async
         height = file.readUIntLE(27, 3) + 1
       assert.ok(width >= 1000 && height >= 650, `${id} ${layout} ${width} × ${height}`)
       seen.add(file.toString('base64'))
+      const small = await readFile(
+        new URL(`../src/assets/previews/${id}-small-${layout}.webp`, import.meta.url),
+      )
+      assert.equal(small.readUIntLE(24, 3) + 1, 480)
+      assert.ok(Math.abs((480 * height) / width - small.readUIntLE(27, 3) - 1) <= 1, id + ' keeps its shape')
+      assert.ok(small[20] & 16 && small.length < 60_000, id + ' ' + small.length)
     }
   assert.equal(seen.size, ids.length * 2)
 })
@@ -65,7 +71,7 @@ test('Browsing the atlas fetches only nearby previews and shares model data acro
     const path = new URL(req.url()).pathname
     if (path.endsWith('.glb')) models.push(path)
     if (path.endsWith('.bin')) textures.push(path)
-    if (path.endsWith('.webp')) photos.add(ids.find((id) => path.includes(id)))
+    if (path.endsWith('.webp') && !path.includes('-small-')) photos.add(ids.find((id) => path.includes(id)))
   })
   const photo = (id) => page.waitForRequest('**/' + id + '-wide-*.webp')
   const neighbours = Promise.all([photo(ids[1]), photo(ids.at(-1))])
@@ -85,6 +91,40 @@ test('Browsing the atlas fetches only nearby previews and shares model data acro
   assert.equal(models.length, 2)
   assert.equal(photos.size, 4)
   assert.equal(new Set(textures).size, textures.length, 'downloaded the same texture buffer twice')
+})
+
+test('Badges, ranks and every island have a picture at hand before anybody asks', async (t) => {
+  const { page, base } = await game(t, ids[0])
+  const arrived = new Set()
+  page.on('requestfinished', (req) => arrived.add(req.url().split('/').pop()))
+  await page.goto(base)
+  await page.waitForSelector('#home .loaded')
+  const small = () => [...arrived].filter((name) => name.includes('-small-wide-')).length
+  for (let i = 0; i < 100 && small() < ids.length; i++) await page.waitForTimeout(50)
+  assert.equal(small(), ids.length)
+  // From here on, no other picture gets through.
+  await page.route(/\.(svg|webp)$/, () => {})
+  const complete = (selector) =>
+    page.evaluate((selector) => {
+      const images = [...document.querySelectorAll(selector)]
+      return images.length && images.every((image) => image.complete && image.naturalWidth > 0)
+    }, selector)
+  await page.click('#badges')
+  assert.ok(await complete('#badge-case .token img'))
+  assert.ok(await complete('#badge-case .presentation img'))
+  await page.getByRole('button', { name: 'Difficulty ranks' }).click()
+  assert.ok(await complete('#badge-case .ladder img'))
+  await page.keyboard.press('Escape')
+  await page.click('#about')
+  assert.ok(await complete('#about-game li img'))
+  await page.keyboard.press('Escape')
+
+  // The photograph of a far island cannot arrive, so its small copy stands in.
+  await page.click('#begin')
+  await page.getByRole('button', { name: 'Next page' }).click()
+  await page.waitForSelector(`.row.current[data-level="${ids[4]}"]`)
+  const picture = page.locator('.photograph.coming img')
+  assert.match(await picture.evaluate((img) => getComputedStyle(img).backgroundImage), new RegExp(ids[4] + '-small-'))
 })
 
 test('Data saver leaves even adjacent and hovered photographs on demand', async (t) => {

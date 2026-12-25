@@ -156,7 +156,7 @@ Open `#/atlas/sunken-crown` for the fourth page. Each of the three islands has s
 
 Each optional art command accepts `-- --source "/path/to/island.blend"` to export an editable studio pose with packed assets. The browser adds animation, light effects and sound. The badge definitions live in `src/game/honours.json`. Run `npm run art:badges` to redraw the SVG medals from the scripts in `art/badges/`.
 
-The atlas shows a photograph of an island as soon as you pick it. Nothing else loads while you leaf through the book. The live miniature takes the place of the photograph once a pointer comes to rest on it or on **Play**, or after a short stay on the page. The photographs in `src/assets/previews` are taken from the live atlas, so they match it exactly. Take them again after changing an island, its opening camera or the finish:
+The atlas shows a photograph of an island as soon as you pick it. Until it has arrived, a small copy of it stands in. Nothing else loads while you leaf through the book. The live miniature takes the place of the photograph once a pointer comes to rest on it or on **Play**, or after a short stay on the page. The photographs in `src/assets/previews` are taken from the live atlas, so they match it exactly. Take them again after changing an island, its opening camera or the finish:
 
 ```sh
 npm run art:previews
