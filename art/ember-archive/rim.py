@@ -63,6 +63,9 @@ def cliff():
         (7.733, 4.044, 3.018, 2.476, 1.491),
         (-0.161, 4.362, 2.893, 1.889, 1.18),
         (8.561, -3.813, 1.939, 1.947, 2.374),
+        (-3.117, -7.314, 3.771, 1.573, 0.553),
+        (3.176, -7.347, 3.883, 1.517, 0.524),
+        (-0.231, -4.893, 3.442, 1.316, 2.063),
     ]:
         land.mound(x, z, w, d, y, moss=0.417, rough=0.167)
     for x, z, y, w, n in [
@@ -77,6 +80,10 @@ def cliff():
         (-10.793, 3.293, 2.771, 0.969, 6),
         (-5.739, 5.628, 2.07, 0.84, 7),
         (-1.724, 4.376, 2.376, 0.671, 8),
+        (-3.374, -5.036, 3.216, 0.733, 9),
+        (3.021, -4.913, 2.836, 0.707, 9),
+        (5.617, -5.794, 2.391, 0.744, 7),
+        (-0.217, -4.612, 2.127, 0.623, 7),
     ]:
         for j in range(n):
             a = j * 2.39
@@ -122,15 +129,15 @@ def cliff():
         9,
     )
 
-    # Keep the rail span, the vault gallery and the falls clear. Rounded
+    # Keep the basalt steps, the railway and the falls clear. Rounded
     # compression preserves ledges and avoids overlapping planar caps.
     def limit(y, a):
         q = a - y
         return y if q > 0.261 else a - 0.261**2 / (0.522 - q)
 
     def trim(x, y, z):
-        if abs(x - 0.126) < 7.109 and z < -4.423:
-            y = limit(y, 0.961)
+        if -5.117 < x < 4.773 and -9.217 < z < -6.047:
+            y = limit(y, 0.917)
         if 1.014 < z < 5.881 and -10.994 < x < -6.721:
             y = limit(y, 1.097)
         if x > -1.267 and x < 7.343 and z > 5.66:
@@ -152,7 +159,6 @@ def cliff():
     h.verts = [trim(x, y, -z) for x, z, y in h.verts]
     h.finish()
     h = Model("Revetment")
-    h.box((-0.184, 0.486, -7.51), (12.962, 1.194, 5.924), 0x534244, "Scoria", 0.117)
     for i in range(37):
         x = (i - 18) * 0.351
         escarpment(h, x, -10.384, -0.56, 0.991 + 0.117 * sin(2.456 * i), 0.481, n=7)
@@ -226,19 +232,22 @@ def bowl():
         (-0.049, 1.643, 0.311, 0.231, A),
         (0.081, 1.672, 0.342, 0.091, F),
     ]:
-        h.ring(
-            (0, y, 0),
-            w,
-            w - d,
-            hgt,
-            white,
-            m,
-            UP,
-            n=47,
-            start=-pi / 2 + 0.421,
-            sweep=tau - 0.842,
-            lip=0.023,
-        )
+        # The second gap, on the landward side, feeds the channel to the steps.
+        side = 0.381
+        for a, b in [(-pi / 2 + 0.421, side - 0.196), (side + 0.196, 3 * pi / 2 - 0.421)]:
+            h.ring(
+                (0, y, 0),
+                w,
+                w - d,
+                hgt,
+                white,
+                m,
+                UP,
+                n=max(9, int(47 * (b - a) / tau)),
+                start=a,
+                sweep=b - a,
+                lip=0.023,
+            )
     for j in range(18):
         a = -pi + 0.461 + (pi - 0.461) * j / 9
         t = Q(Y, a)

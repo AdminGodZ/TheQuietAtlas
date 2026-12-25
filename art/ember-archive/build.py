@@ -7,13 +7,13 @@ here = Path(__file__).resolve().parent
 sys.dont_write_bytecode = True
 sys.path[:0] = [str(here), str(here.parent / "common")]
 from chapter import build
-import dragon, kiln, rim, cart, hatchery, blowing, archive
+import dragon, kiln, rim, cart, hatchery, blowing, steps
 
 if __name__ == "__main__":
     build(
         here,
         "ember",
-        [dragon, kiln, rim, cart, hatchery, blowing, archive],
+        [dragon, kiln, rim, cart, hatchery, blowing, steps],
         fixed=[
             "Revetment",
             "Mountain",
@@ -29,7 +29,9 @@ if __name__ == "__main__":
             "Hearth",
             "Flue",
             "Pinnacle",
-            "Vault",
+            "Causeway",
+            "Channel",
+            "Warhorn",
         ],
         moving=[
             "Head",
@@ -58,6 +60,10 @@ if __name__ == "__main__":
             "Fang",
             "Blink",
             "Wing",
+            "Sluice",
+            "Valve",
+            "Brazier",
+            "Crust",
         ],
         groups={
             "The guardian": tuple(
@@ -97,20 +103,8 @@ if __name__ == "__main__":
                     "Cave",
                 ]
             ),
-            "Light vault": tuple(
-                [
-                    "Vault",
-                    "Lens",
-                    "Lamp",
-                    "Gimbal",
-                    "Plate",
-                    "Mask",
-                    "Slide",
-                    "Gallery",
-                    "Optic",
-                    "Lantern",
-                    "Shutter",
-                ]
+            "The basalt steps": tuple(
+                ["Causeway", "Channel", "Sluice", "Valve", "Brazier", "Warhorn", "Crust"]
             ),
             "The glass shop": tuple(
                 [

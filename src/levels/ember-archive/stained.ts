@@ -1,18 +1,22 @@
 import * as T from 'three'
-import { v, cos, sin, tau, PI, Craft } from '../../world/craft'
-import { cutting, expose, onWall, s, signs, type Frame } from './optics'
+import { cos, sin, tau, PI, Craft } from '../../world/craft'
 import { noiseMap } from '../../world/materials'
 type P = [number, number]
 const gold = 0xffb536,
   cream = 0xffef99
-// Hand-cut panes, eyespots and raised lines of solder. Their coordinates
-// are shared by the design in the studio and the four working glass slides.
-function drawing(i: number, filter: number) {
+// The glazier's favourite study: a butterfly whose four wings each carry a
+// different eyespot. Hand-cut panes and raised lines of solder.
+const wings = [
+  { u: -1, v: 1, hue: 0x48e1ff, points: 60 },
+  { u: 1, v: 1, hue: 0xff7d34, points: 3 },
+  { u: -1, v: -1, hue: 0xc67cff, points: 4 },
+  { u: 1, v: -1, hue: 0xffcf41, points: 10 },
+]
+function drawing(i: number) {
   const xy: number[] = [],
     rgb: number[] = [],
     index: number[] = []
-  const { u, v: d } = signs[i]!,
-    hue = s.colors[filter]!
+  const { u, v: d, hue, points: n } = wings[i]!
   function point(p: P, c: number, intensity: number) {
     xy.push(p[0] * u, p[1] * d)
     rgb.push(...new T.Color(c).multiplyScalar(intensity).toArray())
@@ -153,11 +157,9 @@ function drawing(i: number, filter: number) {
   ])
   ribbon(eye, 0.069, hue, 1.314, true)
   ribbon(eye, 0.024, cream, 0.864, true)
-  // Fans have fixed topology so changing a filter can reuse GPU buffers.
-  const n = [60, 3, 4, 10][filter]!
   const tip = (k: number): P => {
     const a = PI / 2 + (k * tau) / n
-    const radius = r * (filter === 3 && k % 2 ? 0.329 : filter === 0 ? 0.478 : 0.737)
+    const radius = r * (n === 10 && k % 2 ? 0.329 : n === 60 ? 0.478 : 0.737)
     return [x + cos(a) * radius, y + sin(a) * radius]
   }
   const first = xy.length / 2
@@ -172,26 +174,10 @@ function drawing(i: number, filter: number) {
   }
   return { xy, rgb, index }
 }
-const sheets = signs.map((_, i) => s.colors.map((_, j) => drawing(i, j)))
-export function painted(i: number, fixed = false) {
-  const options = sheets[i]!
-  const { xy, rgb, index } = options[i]!
-  const g = new T.BufferGeometry()
-  const pos = new T.BufferAttribute(new Float32Array(xy.length * 1.5), 3)
-  g.setAttribute('position', pos)
-  g.setAttribute('color', new T.Float32BufferAttribute(rgb, 3))
-  g.setIndex(index)
-  const film = options.map(({ xy }) =>
-    Array.from({ length: xy.length / 2 }, (_, j) =>
-      expose(cutting[i]!, v(xy[2 * j], xy[2 * j + 1], 0)),
-    ),
-  )
+export function painted() {
+  const group = new T.Group()
   const m = new T.ShaderMaterial({
-    uniforms: {
-      grain: { value: noiseMap },
-      size: { value: new T.Vector2(s.half, s.rise) },
-      brightness: { value: fixed ? 0.67 : 1 },
-    },
+    uniforms: { grain: { value: noiseMap } },
     vertexColors: true,
     side: T.DoubleSide,
     transparent: true,
@@ -201,52 +187,34 @@ export function painted(i: number, fixed = false) {
     void main(){p=position.xy;glow=color;
        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
     }`,
-    fragmentShader: `uniform sampler2D grain;uniform vec2 size;uniform float brightness;
+    fragmentShader: `uniform sampler2D grain;
       varying vec2 p;varying vec3 glow;
       void main(){
-         if(any(greaterThan(abs(p),size)))discard;
          vec3 a=texture2D(grain,p*.934).rgb;
          vec3 b=texture2D(grain,.62*a.rg+3.76*p).rgb;
-         gl_FragColor=vec4(glow*(.611+.431*a.r+.31*b.g)*brightness,1.);
+         gl_FragColor=vec4(glow*(.611+.431*a.r+.31*b.g)*.67,1.);
          #include <colorspace_fragment>
       }`,
   })
   m.forceSinglePass = true
-  const mesh = new T.Mesh(g, m)
-  mesh.name = 'Coloured glass'
-  mesh.userData.studioWater = 0xfffffe
-  mesh.userData.studioGlow = true
-  mesh.renderOrder = 4
-  // Moving, reframed films use live bounds, never a static picking index.
-  mesh.raycast = (ray, hits) => {
-    const first = hits.length
-    T.Mesh.prototype.raycast.call(mesh, ray, hits)
-    for (let k = hits.length - 1; k >= first; k--) {
-      const p = mesh.worldToLocal(hits[k]!.point.clone())
-      if (Math.abs(p.x) > s.half || Math.abs(p.y) > s.rise) hits.splice(k, 1)
-    }
+  for (const i of wings.keys()) {
+    const { xy, rgb, index } = drawing(i)
+    const g = new T.BufferGeometry()
+    const at = Array.from({ length: xy.length / 2 }, (_, j) => [xy[2 * j]!, xy[2 * j + 1]!, 0.042])
+    g.setAttribute('position', new T.Float32BufferAttribute(at.flat(), 3))
+    g.setAttribute('color', new T.Float32BufferAttribute(rgb, 3))
+    g.setIndex(index)
+    const mesh = new T.Mesh(g, m)
+    mesh.name = 'Coloured glass'
+    mesh.userData.studioWater = 0xfffffe
+    mesh.userData.studioGlow = true
+    mesh.renderOrder = 4
+    group.add(mesh)
   }
-  const temp = v()
-  let dye = i
-  function light(f: Frame, filter = i) {
-    if (filter >= 0 && filter !== dye) {
-      dye = filter
-      const a = g.getAttribute('color') as T.BufferAttribute
-      a.set(options[dye]!.rgb)
-      a.needsUpdate = true
-    }
-    film[dye]!.forEach(([x, y], j) => {
-      onWall(f, x, y, temp)
-      pos.setXYZ(j, temp.x, temp.y, 0.042)
-    })
-    pos.needsUpdate = true
-    g.computeBoundingBox()
-    g.computeBoundingSphere()
-  }
-  light(cutting[i]!)
-  return { mesh, light, m }
+  body(group)
+  return group
 }
-export function body(parent: T.Group) {
+function body(parent: T.Group) {
   const art = new Craft(parent, 'Glasswing')
   const brass = new T.MeshStandardMaterial({ vertexColors: true, metalness: 0.61, roughness: 0.316 })
   const fire = new T.MeshBasicMaterial({ vertexColors: true })

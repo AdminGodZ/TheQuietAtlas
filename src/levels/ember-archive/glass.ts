@@ -7,7 +7,8 @@ import type { guardian } from './guardian'
 import { flight, pouring } from './flow'
 import layout from './layout.json' with { type: 'json' }
 const { forge, magma } = layout
-const heatMap = `
+// Bright melt between darker plates that drift, crack and close again.
+export const heatMap = `
  uniform float fire,time;uniform sampler2D grain;
  float clouds(vec2 uv){
     vec3 p=texture2D(grain,uv).rgb;

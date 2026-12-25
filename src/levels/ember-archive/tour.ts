@@ -15,13 +15,13 @@ export const opening: Framing = {
 }
 export const views: Record<string, Framing> = {
   crater: { target: [-5.319, 9.481, 3.953], width: 10.541, height: 8.051, yaw: 0.687, pitch: 0.118 },
-  ledge: { target: [3.476, 1.926, 6.27], width: 11.716, height: 6.991, yaw: 0.42, pitch: 0.336 },
-  archive: {
-    target: [0.126, 4.883, -8.47],
-    width: 16.956,
-    height: 10.577,
-    yaw: Math.PI,
-    pitch: 0.042,
+  steps: { target: [2.183, 1.471, 7.316], width: 11.347, height: 7.623, yaw: 0.074, pitch: 0.607 },
+  ledge: {
+    target: [-0.291, 2.571, -6.917],
+    width: 12.916,
+    height: 8.137,
+    yaw: Math.PI - 0.274,
+    pitch: 0.263,
   },
   crystal: { target: [-8.584, 2.686, 4.02], width: 7.339, height: 4.967, yaw: -0.194, pitch: 0.237 },
   workshop: { target: [7.253, 3.879, 2.628], width: 5.913, height: 4.446, yaw: 0.049, pitch: 0.168 },
