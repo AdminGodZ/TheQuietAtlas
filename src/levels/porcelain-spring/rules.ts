@@ -1,114 +1,113 @@
+import { records, objects } from '../../world/isles/state.ts'
 import site from './layout.json' with { type: 'json' }
 
-const { capacity, empty, head, slope, section, spacing } = site.mill
-export const vessels = capacity.length
-export const start = capacity.map((n, i) => (i === 0 ? n : 0))
-export const center = (i: number) => (i - (vessels - 1) / 2) * spacing
-export const rail = (x: number) => head - slope * x
-export const level = (i: number, amount: number) => empty[i]! + section * amount
-// A bore is stopped by its top or bottom seat. Water is conserved even
-// at the endpoints, where an empty source or full receiver does nothing.
-export const levers = Array.from({ length: 2 * (vessels - 1) }, (_, i) => {
-  const b = Math.floor(i / 2)
-  return { from: b + (i % 2 ? 0 : 1), to: b + (i % 2 ? 1 : 0) }
+// Three pictures were painted across the whole island, one over the other. Each
+// comes together from a single spot. Some of its strokes lie on paper screens
+// and lanterns, and those have to stand the way they stood when it was painted.
+export const paintings = ['crane', 'carp', 'dragon'] as const
+export type Painting = (typeof paintings)[number]
+export interface State {
+  found: number
+  screens: readonly number[]
+  lanterns: readonly number[]
+}
+export const { slots } = site.screens
+export const { steps } = site.lanterns
+type Homes = readonly (number | null)[]
+const nowhere = {
+  screens: site.screens.start.map(() => null),
+  lanterns: site.lanterns.start.map(() => null),
+}
+// Where a painting needs its movable pieces. Null for a piece it leaves out.
+export const homes = (painting: number): { screens: Homes; lanterns: Homes } => ({
+  screens: site.screens.homes[painting] ?? nowhere.screens,
+  lanterns: site.lanterns.homes[painting] ?? nowhere.lanterns,
 })
-export function turn(volumes: readonly number[], index: number) {
-  const v = volumes.slice()
-  const pair = levers[index]
-  if (pair) {
-    const { from, to } = pair
-    const amount = Math.min(v[from]!, capacity[to]! - v[to]!)
-    v[from] = v[from]! - amount
-    v[to] = v[to]! + amount
-  }
-  return v
-}
-// The sleeve lengths and the two fixed ends determine alignment. The
-// simulation uses these exact dimensions when it lays out the running surface.
-export function aligned(volumes: readonly number[]) {
-  return (
-    volumes.length === vessels &&
-    volumes.every((v, i) => Math.abs(level(i, v) - rail(center(i))) < 0.0001)
-  )
-}
-export const code = (v: readonly number[]) => v.map((n) => n.toString(16)).join('')
-export const unpack = (s: string) =>
-  s ? Array.from(s.slice(1, 1 + vessels), (c) => parseInt(c, 16)) : start.slice()
 
-// Only positions reachable from the filled apparatus may appear in a save.
-// Each has a legal way back. The return handle operates the same valves.
-const states = new Map<string, number[]>()
-const inward = new Map<string, { from: string; key: number }[]>()
-states.set(code(start), start)
-for (const [key, v] of states) {
-  for (let i = 0; i < levers.length; i++) {
-    const next = turn(v, i),
-      id = code(next)
-    if (id === key) continue
-    if (!states.has(id)) states.set(id, next)
-    const edges = inward.get(id) ?? []
-    edges.push({ from: key, key: i })
-    inward.set(id, edges)
-  }
+export const initial = (): State => ({
+  found: 0,
+  screens: site.screens.start,
+  lanterns: site.lanterns.start,
+})
+const agree = (have: readonly number[], want: Homes) =>
+  want.every((home, i) => home === null || home === have[i])
+export const fits = (s: State) => {
+  const { screens, lanterns } = homes(s.found)
+  return s.found < paintings.length && agree(s.screens, screens) && agree(s.lanterns, lanterns)
 }
-const home = new Map([[code(start), [] as number[]]])
-for (const [id, steps] of home)
-  for (const edge of inward.get(id) ?? []) {
-    if (!home.has(edge.from) && !aligned(states.get(edge.from)!))
-      home.set(edge.from, [edge.key, ...steps])
-  }
-export const backToStart = (v: readonly number[]) => home.get(code(v))?.slice() ?? []
+export const complete = (s: State) => s.found === paintings.length
 
-export function pack(v: readonly number[], ended = false) {
-  const key = code(v)
-  if (key === code(start)) return ''
-  return 'p' + key + (aligned(v) ? (ended ? '!' : '~') : '')
+const put = (list: readonly number[], i: number, value: number) =>
+  list.map((old, j) => (j === i ? value : old))
+export function slide(s: State, i: number, slot: number): State {
+  const to = Math.max(0, Math.min(slots - 1, Math.round(slot)))
+  return complete(s) || s.screens[i] === undefined || s.screens[i] === to
+    ? s
+    : { ...s, screens: put(s.screens, i, to) }
 }
-export function valid(state: string) {
-  const key = state.slice(1, 1 + vessels),
-    v = states.get(key)
-  if (!v || key === code(start)) return false
-  return state === pack(v) || state === pack(v, true)
+export function turn(s: State, i: number, by = 1): State {
+  const old = s.lanterns[i]
+  if (complete(s) || old === undefined || by % steps === 0) return s
+  return { ...s, lanterns: put(s.lanterns, i, (((old + by) % steps) + steps) % steps) }
 }
-export const solved = (state: string) => state.endsWith('!') && valid(state)
-const furniture = [
-  ['veranda', 'Bathhouse veranda'],
-  ['grove', 'Citrus garden'],
-  ['springs', 'Hot pools'],
-  ['rooms', 'Inside the teahouse'],
-  ['works', 'Maintenance shed'],
-  ['cascade', 'Terraces'],
-  ['roof', 'Upper gallery'],
-  ['shoji', 'Paper screens'],
-  ['capybara', 'Capybaras'],
-  ['yuzu', 'Floating yuzu'],
-  ['pour', 'Painted spout'],
-  ['blossoms', 'Flowering shrubs'],
-  ['tree', 'Tangerine tree'],
-  ['bucket', 'Cedar bucket'],
-  ['rocker', 'Bamboo fountain'],
-  ['bell', 'Porch bell'],
-  ['lamp', 'Paper lanterns'],
-  ['drawer', 'Cabinet drawer'],
-  ['pot', 'Stoneware kettle'],
-  ['fan', 'Hanging scroll'],
-  ['lid', 'Porcelain finial'],
-  ['flute', 'Chimes'],
-  ['reset', 'Brass return handle'],
-] as const
+export const find = (s: State): State => (fits(s) ? { ...s, found: s.found + 1 } : s)
 
-export function controls(state: string) {
-  const v = unpack(state)
+const encode = ({ found, screens, lanterns }: State) => [found, ...screens, ...lanterns].join('')
+function decode(key: string): State | null {
+  if (!/^\d{6}$/.test(key)) return null
+  const [found, ...rest] = Array.from(key, Number) as [number, ...number[]]
+  const screens = rest.slice(0, 2),
+    lanterns = rest.slice(2)
+  const real =
+    found <= paintings.length && screens.every((n) => n < slots) && lanterns.every((n) => n < steps)
+  return real ? { found, screens, lanterns } : null
+}
+export const { pack, valid, solved, unpack } = records('bp', initial, encode, decode, complete)
+// The old workshop with its glass vessels is gone. Its unfinished games start over.
+export const upgrade = (state: string) => (/^p[0-9a-f]{4}[~!]?$/.test(state) ? '' : state)
+
+const details = objects({
+  veranda: 'Bathhouse veranda',
+  grove: 'Citrus garden',
+  springs: 'Hot pools',
+  rooms: 'Inside the teahouse',
+  cascade: 'Terraces',
+  roof: 'Upper gallery',
+  shoji: 'Sliding doors',
+  capybara: 'Capybaras',
+  yuzu: 'Floating yuzu',
+  pour: 'Painted spout',
+  blossoms: 'Flowering shrubs',
+  tree: 'Tangerine tree',
+  bucket: 'Cedar bucket',
+  rocker: 'Bamboo fountain',
+  bell: 'Porch bell',
+  lamp: 'Eave lanterns',
+  drawer: 'Cabinet drawer',
+  pot: 'Stoneware kettle',
+  fan: 'Hanging scroll',
+  lid: 'Porcelain finial',
+  flute: 'Chimes',
+})
+export const screenNames = ['Rear paper screen', 'Front paper screen']
+export const lanternNames = [
+  'Lantern by the hot pools',
+  'Lantern by the grove',
+  'Lantern by the terraces',
+]
+export function controls(text: string) {
+  const s = unpack(text)
   return [
-    ...furniture.map(([id, label]) => ({ id, label })),
-    ...capacity.map((c, i) => ({
-      id: 'tube-' + i,
-      label: 'Vessel ' + (i + 1),
-      description: v[i] + ' of ' + c + ' divisions',
+    ...screenNames.map((label, i) => ({
+      id: 'screen-' + i,
+      label,
+      description: `Stands at ${s.screens[i]! + 1} of ${slots}`,
     })),
-    ...levers.map((_, i) => ({
-      id: 'valve-' + i,
-      label: 'Rocker ' + (Math.floor(i / 2) + 1) + ', ' + (i % 2 ? 'right' : 'left'),
+    ...lanternNames.map((label, i) => ({
+      id: 'globe-' + i,
+      label,
+      description: `Turned to ${s.lanterns[i]! + 1} of ${steps}`,
     })),
+    ...details,
   ]
 }

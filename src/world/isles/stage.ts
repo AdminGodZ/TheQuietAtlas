@@ -1,5 +1,5 @@
 import { Vector3, Mesh } from 'three'
-import type { Framing, Island, Lighting, Opening, Steps, WorldContext, Builder } from '../../game/types'
+import type { Framing, Island, Opening, Steps, WorldContext, Builder } from '../../game/types'
 import type { Models } from '../models'
 import { indexPicking } from '../picking'
 import { focusGuide } from '../focus'
@@ -11,7 +11,7 @@ import type { Song } from './sound'
 interface Settings {
   opening: Opening
   views: Record<string, Framing>
-  light: Lighting
+  light: NonNullable<Island['light']>
   probe: [number, number, number]
   tour: NonNullable<Island['tour']>
   orbit: NonNullable<Island['orbit']>

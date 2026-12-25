@@ -26,6 +26,7 @@
     "art:coral": "blender -b --factory-startup --disable-autoexec --python-exit-code 1 -P art/sunken-crown/build.py --",
     "art:rift": "blender -b --factory-startup --disable-autoexec --python-exit-code 1 -P art/verdant-rift/build.py --",
     "art:phoenix": "blender -b --factory-startup --disable-autoexec --python-exit-code 1 -P art/diamond-phoenix/build.py --",
+    "art:paintings": "python3 art/porcelain-spring/paintings.py",
     "art:spring": "blender -b --factory-startup --disable-autoexec --python-exit-code 1 -P art/porcelain-spring/build.py --",
     "art:tide": "blender -b --factory-startup --disable-autoexec --python-exit-code 1 -P art/velvet-tide/build.py --",
     "art:winter": "blender -b --factory-startup --disable-autoexec --python-exit-code 1 -P art/winter-quarters/build.py --",

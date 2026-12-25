@@ -73,8 +73,10 @@ function noren(
 
 export function textiles(parts: Models, root: T.Group) {
   const { piece } = parts
-  action(piece('Shrines'), 'flute', 'Garden lanterns')
-  action(piece('ChimeBeam'), 'flute', 'Chimes')
+  const posts = [
+    action(piece('Shrines'), 'flute', 'Garden lanterns'),
+    action(piece('ChimeBeam'), 'flute', 'Chimes'),
+  ]
   const chimes = Array.from({ length: 5 }, (_, i) => ({
     part: action(piece('Chime' + i), 'flute', 'Brass chimes'),
     pivot: new Pivot(0.417 + 0.037 * i, 0.741, 0, 0.086),
@@ -155,6 +157,7 @@ export function textiles(parts: Models, root: T.Group) {
   }
   action(stems.finish(root, 'Trailing flowers', 0.033), 'blossoms', 'Trailing flowers')
   return {
+    posts,
     reset() {
       chimes.forEach(({ pivot }) => pivot.stop())
     },

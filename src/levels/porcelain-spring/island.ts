@@ -1,3 +1,5 @@
+import { chapter } from '../../world/isles/stage'
+import type { Library } from '../../world/isles/finishes'
 import { lilies, visitors } from './lakeGarden'
 import { bathSound } from './sound'
 import { cameraClearance } from './camera'
@@ -5,240 +7,192 @@ import { textiles } from './textiles'
 import { air } from './air'
 import { orchard } from './orchard'
 import { garden } from './garden'
-import { ready, yAxis, zAxis } from '../../physics/world'
-import { Apparatus } from './mechanism'
-import { workshop } from './workshop'
+import { ready, zAxis } from '../../physics/world'
 import { valley } from './valley'
 import { springs } from './water'
 import { WaveField } from '../../physics/waves'
 import { bathers } from './bathers'
 import { house } from './house'
-import { fixedClock } from '../../world/motion'
 import { fetchModels } from './finishes'
+import { loadEasel, type Easel } from './painting'
+import { mural } from './mural'
 import { action } from '../../world/craft'
-import { indexPicking } from '../../world/picking'
-import { focusGuide } from '../../world/focus'
 import { keep } from '../../world/models'
 import { opening, views, tour, orbit } from './tour'
-import type { Builder } from '../../game/types'
 
 export const load = keep(async () => {
-  const [create] = await Promise.all([fetchModels(), ready()])
-  return makeIsland(create)
+  const [easel] = await Promise.all([loadEasel(), ready()])
+  return makeIsland(await fetchModels(easel), easel)
 })
-export function makeIsland(create: Awaited<ReturnType<typeof fetchModels>>): Builder {
-  return function* (world) {
-    const { root } = world
+// Rooms, screens and gardens each belong to a view. Touching one goes there.
+const nearby: Record<string, string> = {
+  pour: 'cascade',
+  bucket: 'grove',
+  rocker: 'grove',
+  lid: 'roof',
+  flute: 'roof',
+  capybara: 'springs',
+  yuzu: 'springs',
+  pot: 'rooms',
+  drawer: 'rooms',
+  fan: 'rooms',
+}
+
+export function makeIsland(create: Library, easel?: Easel) {
+  return chapter(create, function* (v) {
+    const { root } = v.world
     valley(root)
-    const parts = create(root)
-    action(parts.piece('Kettle'), 'veranda', 'Tea house')
-    action(parts.piece('Handle'), 'roof', 'Gallery')
-    action(parts.piece('Spout'), 'pour', 'Painted spout')
-    parts.piece('Mended')
-    parts.piece('Foundations')
-    parts.piece('Shore')
-    action(parts.piece('Stonework'), 'cascade', 'Limestone terraces')
-    action(parts.piece('Boardwalk'), 'veranda', 'Steps')
-    action(parts.piece('Bridge'), 'grove', 'Cedar bridge')
-    action(parts.piece('Torii'), 'veranda', 'Shrine gate')
+    const { piece } = v.parts
+    const still = [
+      action(piece('Kettle'), 'veranda', 'Tea house'),
+      action(piece('Handle'), 'roof', 'Gallery'),
+      action(piece('Spout'), 'pour', 'Painted spout'),
+      piece('Mended'),
+      piece('Foundations'),
+      piece('Shore'),
+      action(piece('Stonework'), 'cascade', 'Limestone terraces'),
+      action(piece('Boardwalk'), 'veranda', 'Steps'),
+      action(piece('Bridge'), 'grove', 'Cedar bridge'),
+      action(piece('Torii'), 'veranda', 'Shrine gate'),
+    ]
     const audio = bathSound()
-    const machine = new Apparatus(world.checkpoint, audio.play)
-    yield
-    const shop = workshop(parts, root, machine)
     yield
     const flora = orchard(root)
     yield
-    const pads = lilies(root, world.lake)
+    const pads = lilies(root, v.world.lake)
     yield
     const insects = visitors(root)
     const ponds = Array.from({ length: 4 }, () => new WaveField())
     yield
-    const grove = garden(parts, root, ponds, () => audio.play('bamboo'))
+    const grove = garden(v.parts, root, ponds, () => audio.play('bamboo'))
     yield
     const water = springs(root, ponds)
     yield
-    const guests = bathers(parts)
+    const guests = bathers(v.parts)
     yield
-    const silk = textiles(parts, root)
+    const silk = textiles(v.parts, root)
     yield
-    const inn = house(parts, root)
-    const ticks = fixedClock((dt) => {
-      silk.step(dt)
-      grove.advance(dt)
-      machine.tick()
-      guests.step(dt)
-      inn.step(dt)
-      world.lake.time += dt
-      for (const pond of ponds) pond.time += dt
-    })
+    const inn = house(v.parts, root)
+    yield
+    const picture = mural(v, easel, [...still, ...inn.walls, ...silk.posts], audio)
     yield
     const mist = air(root)
-    let gust = 0,
-      filmed = -1,
-      fanfare = false,
-      resuming = false
-    yield
-    const guide = focusGuide(root, views)
-    indexPicking(root)
-    let location = ''
-    let prior = ''
-    const cutaway = {
-      weight: 0,
-      previous: () => inn.place(prior),
-      current: () => inn.place(location),
-    }
-    function place(id: string) {
-      prior = location
-      location = id
-      inn.place(id)
-      cutaway.weight = (prior === 'rooms') !== (location === 'rooms') && !world.still ? 1 : 0
-    }
-    function visit(id: string, toggle = true) {
-      place(toggle && location === id ? '' : id)
-      world.inspect(views[location])
-      world.invalidate(true)
-    }
-    function approach(id: string) {
-      if (location !== id) visit(id, false)
-    }
-    return {
-      light: 'morning',
-      framing: opening,
-      probe: [0.11, 4.27, 4.516],
-      ownWeather: true,
-      maxDelta: 0.25,
-      cutaway,
-      orbit,
-      constrainCamera: cameraClearance(),
-      ambience: audio.ambience,
-      waterSound() {
-        audio.play('splash')
+    const guard = cameraClearance()
+    return [
+      {
+        opening,
+        views,
+        light: 'morning',
+        orbit,
+        tour,
+        audio,
+        optics: picture.optics,
+        probe: [0.11, 4.27, 4.516],
+        indoor: ['rooms'],
+        reveal: 0.6,
+        duration: 7.6,
       },
-      tour(t) {
-        if (t < filmed) filmed = -1
-        const cue = (time: number) => filmed < time && t >= time
-        if (cue(3.392) || cue(26.176)) gust = 0.873
-        if (cue(16.262)) {
-          guests.notice(false)
-          audio.play('paw')
-        }
-        if (cue(22.044)) {
-          inn.hit('bell', false)
-          audio.play('porch')
-        }
-        if (cue(30.619)) {
-          silk.sound()
-          audio.play('windbells')
-        }
-        filmed = t
-        return tour(t)
-      },
-      focus: guide.focus,
-      overview() {
-        place('')
-      },
-      open(state) {
-        gust = 0
-        filmed = -1
-        fanfare = false
-        machine.open(state)
-        resuming = machine.latched
-        place('')
-        guests.reset()
-        silk.reset()
-        grove.reset()
-        inn.reset()
-        ticks.reset()
-        cutaway.weight = 0
-        guide.focus('', false)
-      },
-      hit(key, point) {
-        if (key.startsWith('pool-') || key === 'pour') audio.play('splash')
-        if (key.startsWith('fruit-') || key === 'yuzu' || key === 'bucket') audio.play('yuzu')
-        if (key === 'petal') {
-          world.ripple(point.x, point.z)
-          audio.play('splash')
-        }
-        if (key === 'dragonfly') {
-          gust = 1.181
-          audio.play('gust')
-        }
-        if (key === 'capybara') audio.play('paw')
-        if (key === 'rocker') audio.play('bamboo')
-        if (key === 'flute' || key === 'lid') audio.play('windbells')
-        if (key === 'bell') audio.play('porch')
-        if (key === 'tree' || key === 'blossoms') audio.play('gust')
-        if (key === 'pot' || key === 'lamp') audio.play('ceramic')
-        if (key === 'drawer' || key === 'shoji' || key === 'fan') audio.play('slip')
-        if (key.startsWith('pool-')) ponds[Number(key.slice(5))]!.strike(point.x, point.z, 2.793)
-        if (key.startsWith('tube-') || key.startsWith('valve-') || key === 'reset') {
-          approach('works')
-          if (key.startsWith('valve-')) machine.push(Number(key.slice(6)))
-          if (key === 'reset') machine.rewind()
-        }
-        if (grove.hit(key, world.still) && (key === 'bucket' || key === 'rocker')) approach('grove')
-        if (['tree', 'blossoms', 'lid'].includes(key)) gust = 1.161
-        if (key === 'lid' || key === 'flute') {
-          silk.sound()
-          approach('roof')
-        }
-        inn.hit(key, world.still)
-        if (key === 'capybara' || key === 'yuzu') {
-          guests.notice(world.still)
-          approach('springs')
-        }
-        if (['pot', 'drawer', 'fan'].includes(key)) approach('rooms')
-        if (Object.hasOwn(views, key)) visit(key)
-        if (key === 'pour') approach('cascade')
-        world.invalidate(true)
-      },
-      dragNormal(k) {
-        return k === 'rocker' ? zAxis : yAxis
-      },
-      release() {
-        grove.release()
-      },
-      drag(h, dx, dy) {
-        return grove.drag(h, world.still) || inn.drag(h.key, h.point.x, dx, dy, world.still)
-      },
-      animate(t, dt) {
-        if (resuming) {
-          resuming = false
-          visit('works', false)
-        }
-        cutaway.weight = Math.max(0, cutaway.weight - dt * 2.17)
-        if (!world.still) ticks.step(dt)
-        else machine.settle()
-        if (machine.impact > 0.456 && !fanfare) {
-          fanfare = true
-          if (world.still) audio.play('chime')
-          if (!world.still) {
-            gust = 1.352
-            visit('', false)
+      {
+        guard,
+        after: picture.ready,
+        place(id) {
+          inn.place(id)
+          picture.place(id)
+        },
+        reset(state) {
+          guests.reset()
+          silk.reset()
+          grove.reset()
+          inn.reset()
+          picture.reset(state)
+        },
+        settle: picture.settle,
+        tick(dt) {
+          silk.step(dt)
+          grove.advance(dt)
+          guests.step(dt)
+          inn.step(dt)
+          picture.tick(dt)
+          for (const pond of ponds) pond.time += dt
+        },
+        draw(t, dt) {
+          const { still } = v.world
+          pads()
+          insects(t, v.wind)
+          silk.draw(t, v.wind)
+          flora.draw(v.wind)
+          mist.draw(t, v.wind, Math.min(1, v.celebration), inn.dim)
+          grove.draw(t)
+          inn.draw(t, still)
+          guests.draw(t, still)
+          picture.draw(dt)
+          water(t)
+        },
+        cue(pass) {
+          if (pass(3.392) || pass(26.176)) v.gust(0.873)
+          if (pass(16.262)) {
             guests.notice(false)
-            silk.sound()
+            audio.play('paw')
           }
-        }
-        gust *= Math.exp(-dt * 0.715)
-        pads()
-        insects(t, gust)
-        silk.draw(t, gust)
-        flora.draw(gust)
-        mist.draw(t, gust, Math.min(1, machine.impact), inn.dim)
-        grove.draw(t)
-        shop.draw()
-        inn.draw(t, world.still)
-        guests.draw(t, world.still)
-        water(t)
-        audio.mix(world.camera, world.target, gust, location === 'rooms')
-        guide.draw(world.camera)
-        if (!world.still && Math.floor(12 * (t - dt)) !== Math.floor(t * 12)) world.invalidate(true)
+          if (pass(22.044)) {
+            inn.hit('bell', false)
+            audio.play('porch')
+          }
+          if (pass(30.619)) {
+            silk.sound()
+            audio.play('windbells')
+          }
+        },
+        finale() {
+          guests.notice(v.world.still)
+          silk.sound()
+        },
+        hit(key, point) {
+          const { still } = v.world
+          if (picture.hit(key)) return
+          if (key.startsWith('pool-') || key === 'pour') audio.play('splash')
+          if (key.startsWith('fruit-') || key === 'yuzu' || key === 'bucket') audio.play('yuzu')
+          if (key === 'petal') {
+            v.world.ripple(point.x, point.z)
+            audio.play('splash')
+          }
+          if (key === 'dragonfly') {
+            v.gust(1.181)
+            audio.play('gust')
+          }
+          if (key === 'rocker') audio.play('bamboo')
+          if (key === 'flute' || key === 'lid') {
+            silk.sound()
+            audio.play('windbells')
+          }
+          if (key === 'bell') audio.play('porch')
+          if (key === 'tree' || key === 'blossoms') audio.play('gust')
+          if (key === 'pot' || key === 'lamp') audio.play('ceramic')
+          if (key === 'drawer' || key === 'shoji' || key === 'fan') audio.play('slip')
+          if (key.startsWith('pool-')) ponds[Number(key.slice(5))]!.strike(point.x, point.z, 2.793)
+          if (['tree', 'blossoms', 'lid'].includes(key)) v.gust(1.161)
+          if (key === 'capybara' || key === 'yuzu') guests.notice(still)
+          if (key === 'capybara') audio.play('paw')
+          grove.hit(key, still)
+          inn.hit(key, still)
+          if (nearby[key]) v.move(nearby[key])
+        },
+        normal: (key) => (key === 'rocker' ? zAxis : picture.normal(key)),
+        drag(h, dx, dy) {
+          const { still } = v.world
+          return (
+            picture.drag(h, dx) || grove.drag(h, still) || inn.drag(h.key, h.point.x, dx, dy, still)
+          )
+        },
+        release() {
+          grove.release()
+          picture.release()
+        },
+        dispose() {
+          grove.dispose()
+          easel?.release()
+        },
       },
-      dispose() {
-        grove.dispose()
-        machine.dispose()
-        parts.release()
-      },
-    }
-  }
+    ]
+  })
 }
