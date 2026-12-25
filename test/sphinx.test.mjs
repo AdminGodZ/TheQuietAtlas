@@ -17,67 +17,84 @@ import {
   solved,
   complete,
   walk,
+  all,
+  buried,
+  upgrade,
 } from '../src/levels/saffron-sphinx/rules.ts'
 import { stride, rest, duration, route } from '../src/levels/saffron-sphinx/gait.ts'
 import * as camera from '../src/levels/saffron-sphinx/tour.ts'
+import city from '../src/levels/saffron-sphinx/layout.json' with { type: 'json' }
 const id = 'saffron-sphinx'
+const forward = (s) =>
+  exits[s.terrace].map((r) => walk(s, other(r, s.terrace))).filter((n) => n.trail.length > s.trail.length)
+// Follow every journey that never turns back, to its end.
 function explore() {
-  const queue = [{ s: initial(), path: [] }],
-    prev = new Map([['', []]]),
-    done = new Set(),
-    each = new Map()
-  let shortest
-  for (const { s, path } of queue) {
+  const queue = [initial()],
+    done = [],
+    each = new Map(),
+    stuck = { early: 0, late: 0 }
+  for (const s of queue) {
     if (complete(s)) {
-      shortest ??= path
-      done.add(pack(s))
+      done.push(s)
       continue
     }
-    for (const r of exits[s.terrace]) {
-      const i = other(r, s.terrace),
-        next = walk(s, i)
-      if (next === s) {
-        assert.ok(!raised(r, s))
-        continue
-      }
-      const k = pack(next)
-      if (!prev.has(k)) {
-        queue.push({ s: next, path: path.concat(i) })
-        prev.set(k, [])
-      }
-      prev.get(k).push(pack(s))
-      each.set(s.terrace + '-' + i, { s, next, r })
+    const ways = forward(s)
+    if (!ways.length) stuck[s.offerings === all ? 'late' : 'early']++
+    for (const next of ways) {
+      queue.push(next)
+      each.set(s.terrace + '-' + next.terrace, { s, next })
+      each.set(next.terrace + '-' + s.terrace, { s: next, next: s })
     }
   }
-  return { prev, done, each, shortest }
+  return { queue, done, each, stuck }
 }
-const { prev, done, each, shortest } = explore()
-test('No state strands the traveller. A shrine visit and each return trip survive serialization', () => {
-  assert.equal(each.size, 2 * roads.length)
-  assert.ok(prev.size > 3000)
-  assert.ok(shortest.length >= 30)
-  const finishable = new Set(done)
-  for (const key of finishable) {
-    assert.equal(pack(unpack(key)), key)
-    assert.equal(complete(unpack(key)), done.has(key))
-    for (const k of prev.get(key)) finishable.add(k)
+const { queue, done, each, stuck } = explore()
+let at = 0
+const journey = done[0].trail.map((k) => (at = other(roads[k], at)))
+test('One journey in thousands finds every scarab and still has a road home', () => {
+  assert.ok(queue.length > 3500)
+  assert.equal(done.length, 1)
+  assert.ok(journey.length > 15)
+  // Most wrong turns only show later, many with all four scarabs in hand.
+  assert.ok(stuck.early > 800 && stuck.late > 300)
+  let seed = 5,
+    lucky = 0
+  for (let i = 0; i < 40000; i++) {
+    let s = initial()
+    for (let ways = forward(s); ways.length && !complete(s); ways = forward(s))
+      s = ways[(seed = (seed * 48271) % 2147483647) % ways.length]
+    lucky += Number(complete(s))
   }
-  assert.equal(finishable.size, prev.size)
-  for (const { s, next, r } of each.values()) {
-    assert.ok(raised(r, next) && raised(r, s))
-    if (!complete(next)) {
-      const back = walk(next, s.terrace)
-      assert.equal(back.terrace, s.terrace)
-      assert.equal(back.bridges, s.bridges)
-      assert.equal(back.offerings, next.offerings)
+  assert.ok(lucky < 10)
+})
+test('The sand takes every road but the last, and turning back undoes a whole stride', () => {
+  assert.equal(each.size, 2 * roads.length)
+  for (const [i, r] of roads.entries()) assert.ok(!r.gate || city.sinks.includes(i))
+  for (const s of queue) {
+    const key = pack(s)
+    assert.deepEqual(unpack(key), s)
+    assert.ok(key.length <= 80 && !solved(key))
+    assert.equal(valid(key), key !== '')
+    const last = s.trail.at(-1)
+    assert.deepEqual(
+      roads.keys().filter((k) => buried(k, s)).toArray(),
+      s.trail.slice(0, -1).toSorted((a, b) => a - b),
+    )
+    for (const [k, r] of roads.entries()) {
+      const i = other(r, s.terrace)
+      if (i < 0 || k === last || complete(s)) continue
+      const next = walk(s, i)
+      assert.equal(next !== s, raised(r, s) && !s.trail.includes(k))
+      if (next !== s && !complete(next)) assert.deepEqual(walk(next, s.terrace), s)
     }
   }
-  for (const s of ['sx0', 'sx000', 'sxzzz!', 'sx-1', 'sx5678', pack(initial())])
+  assert.ok(solved(pack(done[0], true)))
+  assert.equal(walk(done[0], journey.at(-2)), done[0])
+  for (const s of ['sr', 'sr9', 'sr0!', 'sr00', 'sr-1', 'sx1', pack(done[0]).slice(0, -1)])
     assert.equal(valid(s), false)
-  for (const key of done) {
-    assert.ok(!solved(key) && solved(pack(unpack(key), true)))
-    assert.ok(!valid(key.slice(0, -1)))
-  }
+  assert.equal(upgrade('sxk5'), '')
+  assert.equal(upgrade('sx1k5!'), '')
+  assert.equal(upgrade(pack(queue[9])), pack(queue[9]))
 })
 test('Stance feet hold their ground. All four paw soles clear both breaks in grade on every ramp', () => {
   for (const { s, next } of each.values()) {
@@ -108,10 +125,10 @@ test('Direct touch reaches all four neighbourhoods across rotations and a reload
   let current = '',
     state = initial()
   await a.resize(390, 844)
-  for (const [j, i] of shortest.entries()) {
-    if (j === 4 || j === 22) await a.resize(850, 390)
-    if (j === 9 || j === 25) await a.resize(1220, 753)
-    if (j === 16) {
+  for (const [j, i] of journey.entries()) {
+    if (j === 4) await a.resize(850, 390)
+    if (j === 8 || j === 15) await a.resize(1220, 753)
+    if (j === 11) {
       await a.resume()
       assert.equal(await a.state(), pack(state))
       current = ''
@@ -144,7 +161,7 @@ test('Full keyboard crossing, interruption, weather, doors, anchored boat and sc
     await a.press(k)
   assert.equal(await a.state(), '')
   let state = initial()
-  for (const [j, i] of shortest.entries()) {
+  for (const [j, i] of journey.entries()) {
     if (j % 8 === 7) await a.reload()
     await a.press(labels[i] + ' terrace')
     state = walk(state, i)

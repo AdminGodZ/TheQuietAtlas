@@ -191,17 +191,25 @@ def build():
                 0x559637,
             )
         h.pipe(p - Y * 0.937, 0.303, 0.043, white, G, UP)
-        q = V(dims["leaves"][i - 1]["at"]) - Y * 0.913
-        z = p - Y * 0.913
+    # Each stem hands its twist to two others. The colour tells whether the vine
+    # is crossed on the way.
+    ends = [V(d["at"]) - Y * 0.913 for d in dims["leaves"]]
+    for d in dims["vines"]:
+        z, q, sense = ends[d["from"]], ends[d["to"]], d["sense"]
+        across = (q - z).cross(Y)
+        across = across.normalized() * -d["bow"]
+        sag = d["sag"]
+        # A steep vine hangs free of the lower leaf before it starts to climb.
+        long = abs(z.y - q.y) > 2
 
         def slack(t):
             u = between(z, q, t)
-            if not i:
+            if long:
                 u.y = z.y + (q.y - z.y) * t * t * (3 - 2 * t)
-            return u - Y * (1.341 if not i else 0.967) * sin(pi * t)
+            return u + (across - Y * sag) * sin(pi * t)
 
         vine = [slack(j / 42) for j in range(43)]
-        h.tube(vine, 0.064, 0x507029 if i else 0xC04731, "Cuticle", 8)
+        h.tube(vine, 0.064, 0x507029 if sense < 0 else 0xC04731, "Cuticle", 8)
         for j in range(4, 41, 2):
             leaf(
                 h,
@@ -209,7 +217,7 @@ def build():
                 V((0.527 * sin(j * 3.4), -0.712, cos(j * 1.77))),
                 r.uniform(0.167, 0.516),
                 0.114,
-                r.choice([0x58A735, 0xA8B31A]),
+                r.choice([0x58A735, 0xA8B31A] if sense < 0 else [0xD9652B, 0xE8A02E]),
             )
             if j % 4 == 0:
                 h.ball(vine[j], (0.105, 0.092, 0.102), white, B, n=8, k=5)

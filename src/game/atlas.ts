@@ -217,6 +217,7 @@ export const levels: readonly Level[] = [
     valid: sphinx.valid,
     solved: sphinx.solved,
     controls: sphinx.controls,
+    upgrade: sphinx.upgrade,
     views: [
       { id: 'city', label: 'Citadel' },
       { id: 'port', label: 'Oasis' },
@@ -251,6 +252,7 @@ export const levels: readonly Level[] = [
     valid: meridian.valid,
     solved: meridian.solved,
     controls: meridian.controls,
+    upgrade: meridian.upgrade,
     views: [
       { id: 'sun', label: 'High city' },
       { id: 'dawn', label: 'Dawn owl' },

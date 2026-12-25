@@ -1,18 +1,21 @@
 import { records, objects } from '../../world/isles/state.ts'
-import { heading, leaves, rotations, trace } from './flight.ts'
+import { heading, leaves, rotations, trace, vines } from './flight.ts'
 export interface Garden {
   steps: number[]
   running: boolean
 }
 export const initial = (): Garden => ({ steps: leaves.map(() => 0), running: false })
 export const complete = (s: Garden) => s.running && trace(s.steps).caught
-export const linked = (i: number) => (i + leaves.length - 1) % leaves.length
+// A green vine is crossed on its way and turns the far leaf backwards. A red
+// one runs straight, so both ends turn the same way.
+export const linked = (i: number) =>
+  vines.flatMap(({ from, to, sense }) => (from === i ? [{ to, sense }] : []))
 export function adjust(s: Garden, i: number, d = 1) {
   if (!Number.isInteger(i) || !leaves[i] || Math.abs(d) !== 1 || complete(s)) return s
   const steps = s.steps.slice()
   const shift = (j: number, n: number) => (steps[j] = (steps[j]! + n + rotations) % rotations)
   shift(i, d)
-  shift(linked(i), i === 0 ? d : -d)
+  for (const { to, sense } of linked(i)) shift(to, d * sense)
   return { ...s, steps }
 }
 export const release = (s: Garden) => (s.running ? s : { ...s, running: true })
@@ -65,7 +68,10 @@ export function controls(text: string) {
       const a = heading(i, n),
         d = compass[(((12 - Math.round((a * 4) / Math.PI)) % 8) + 8) % 8]
       const label = 'Leaf ' + (i + 1)
-      const description = 'Low edge faces ' + d + '. Stem winds into ' + (linked(i) + 1) + '.'
+      const vine = linked(i).map(
+        ({ to, sense }) => ' Leaf ' + (to + 1) + (sense > 0 ? ' follows.' : ' turns against it.'),
+      )
+      const description = 'Low edge faces ' + d + '.' + vine.join('')
       return [
         { id: 'pad-' + i, label, description },
         { id: 'back-' + i, label: label + ' reverse', description },

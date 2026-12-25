@@ -1,12 +1,14 @@
 import * as T from 'three'
 import { action, sin, cos } from '../../world/craft'
-import { lamp, touch, tint } from '../../world/isles/shapes'
+import { lamp, touch } from '../../world/isles/shapes'
 import { journey, phase } from '../../world/isles/travel'
+import { clamp } from '../../world/motion'
 import type { Visit } from '../../world/isles/stage'
 import type { Song } from '../../world/isles/sound'
 import { fennec } from './fox'
 import { duration } from './gait'
 import * as rules from './rules'
+import { crumbling, pour } from './sand'
 import city from './layout.json' with { type: 'json' }
 
 export function pilgrimage(v: Visit, song: Song) {
@@ -15,7 +17,7 @@ export function pilgrimage(v: Visit, song: Song) {
   const fox = fennec(v)
   const walk = journey(v, rules, duration, (a, b) => {
     fox.land(a, b)
-    if (a.offerings !== b.offerings) {
+    if (b.offerings > a.offerings) {
       v.gust()
       song.play('chime', 783.991)
     }
@@ -42,8 +44,10 @@ export function pilgrimage(v: Visit, song: Song) {
   const decks = city.roads.map((road, i) => {
     const deck = action(piece('Bridge' + i), 'road-' + i, 'Causeway')
     const y = deck.position.y
-    return { deck, y, road, enamel: tint(deck, 'Enamel') }
+    const sand = crumbling(deck)
+    return { deck, y, road, i, enamel: sand.named('Enamel'), sand }
   })
+  const grains = pour(root)
   const relics = city.shrines.map((s, i) => {
     const p = city.points[s]!,
       name = city.labels[s]!
@@ -72,7 +76,8 @@ export function pilgrimage(v: Visit, song: Song) {
       const d = city.roads[Number(k.slice(5))]
       if (d) i = rules.other(d, a.terrace)
     } else return
-    if (!walk.change(rules.walk(a, i))) {
+    const next = rules.walk(a, i)
+    if (!walk.change(next)) {
       fox.listen()
       pulse = 1
       song.play('foot')
@@ -102,15 +107,35 @@ export function pilgrimage(v: Visit, song: Song) {
         elapsed = d * walk.progress
       const posture = fox.draw(a, b, elapsed, t)
       const shift = a.bridges === b.bridges ? 1 : phase(elapsed, d - 0.417, d)
+      // The road behind gives way while the fox is out on the next one.
+      const sand = clamp((elapsed - 0.13) / (d - 0.13), 0, 1)
+      const [less, more] = a.trail.length < b.trail.length ? [a, b] : [b, a]
+      const falling = less === more ? -1 : (more.trail.at(-2) ?? -1)
+      grains.mesh.visible = false
       const sound = posture.wobble > 0.417 ? Math.floor(posture.cycle * 2) : -1
       if (sound !== beat && sound >= 0) song.play('foot')
       beat = sound
       footlight.position.copy(posture.anchor).add(new T.Vector3(0.237, 1.927, 0.376))
-      decks.forEach(({ deck, y, road, enamel }) => {
+      decks.forEach(({ deck, y, road, i, enamel, sand: grit }) => {
         const lo = Number(rules.raised(road, a)),
           hi = Number(rules.raised(road, b))
         const rise = lo + (hi - lo) * shift
+        const was = Number(rules.buried(i, a)),
+          is = Number(rules.buried(i, b))
+        const gone = was + (is - was) * sand
         deck.position.y = y - city.stroke * (1 - rise)
+        // Its far end is where the stride after it began.
+        const forwards = i !== falling || road.b === less.terrace
+        grit.set(gone, forwards)
+        if (i === falling && gone > 0 && gone < 1) {
+          const { mesh, uniforms } = grains
+          mesh.visible = true
+          mesh.position.copy(deck.position)
+          mesh.quaternion.copy(deck.quaternion)
+          uniforms.crumble.value.set(gone, forwards ? 1 : -1, grit.length)
+          uniforms.width.value = city.deck
+          uniforms.fall.value = (city.points[road.b]![1]! - city.points[road.a]![1]!) / grit.length
+        }
         for (const m of enamel) {
           m.color.setScalar(0.33 + 0.8 * rise)
           m.emissive.set(0xffffff)
@@ -118,16 +143,18 @@ export function pilgrimage(v: Visit, song: Song) {
         }
       })
       floor.forEach(({ ring }, i) => {
-        const near = rules.walk(b, i) !== b
+        const near = rules.walk(b, i) !== b,
+          back = near && rules.between(b.terrace, i) === b.trail.at(-1)
         ring.visible = near || i === b.terrace
         ring.material.color
-          .set(near ? 0xffc653 : 0x84ecff)
+          .set(back ? 0xb77cff : near ? 0xffc653 : 0x84ecff)
           .multiplyScalar(near ? 1.744 + 0.3 * sin(3.63 * t) + pulse * 2 : 2.39)
       })
       relics.forEach(({ s, p, scarab, seal }) => {
         const taken = !!(a.offerings & rules.station(s)),
           got = !!(b.offerings & rules.station(s))
-        const f = taken ? 1 : got ? phase(posture.fraction, 0.427, 0.68) : 0
+        const lift = phase(posture.fraction, 0.427, 0.68)
+        const f = Number(taken) + (Number(got) - Number(taken)) * lift
         scarab.visible = f < 1
         scarab.rotation.y = 0.473 * sin(1.371 * t) + Math.atan2(p[0]!, p[2]!) + f * 3.7
         scarab.position.set(p[0]!, p[1]! + 1.26 + 0.076 * cos(t * 2.447) + f * 1.18, p[2]!)

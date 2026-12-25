@@ -1,7 +1,7 @@
 import { g } from '../../world/motion.ts'
 import site from './layout.json' with { type: 'json' }
 export type Point = [number, number, number]
-export const { leaves, pearl, bounce, rotations } = site
+export const { leaves, vines, pearl, bounce, rotations } = site
 export const step = (Math.PI * 2) / rotations
 export const heading = (i: number, detent: number) => leaves[i]!.bearing + detent * step
 export function normal(i: number, detent: number): Point {

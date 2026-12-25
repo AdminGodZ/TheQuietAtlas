@@ -13,9 +13,10 @@ theme = Rock([0xA96632, 0xCE7F49, 0xAC7032, 0xB26737], peat, [0xEFB359, 0xC1882C
 
 
 def clearance(x, z):
-    # Bound the terrain at both limits of each lift.
+    # Bound the terrain at both limits of each lift. Palms and houses stand on
+    # this ground, so it keeps its shape when a road loses its gate.
     y = 18
-    for road in dims["roads"]:
+    for i, road in enumerate(dims["roads"]):
         x0, y0, z0 = dims["points"][road["a"]]
         x1, y1, z1 = dims["points"][road["b"]]
         a = x1 - x0
@@ -26,7 +27,7 @@ def clearance(x, z):
         if w > 2.431:
             continue
         f = max(0, min(1, (t - 1.309) / (d - 2.618)))
-        cap = y0 + (y1 - y0) * f - (dims["stroke"] if road["gate"] else 0)
+        cap = y0 + (y1 - y0) * f - (dims["stroke"] if i in dims["sinks"] else 0)
         y = min(y, cap - 0.719 + max(0, w - 0.891) * 1.58)
     return y
 
