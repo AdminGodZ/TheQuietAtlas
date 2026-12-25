@@ -1,89 +1,78 @@
-import config from './layout.json' with { type: 'json' }
 import { records, objects } from '../../world/isles/state.ts'
+import site from './layout.json' with { type: 'json' }
 
-export const { nodes, spacing } = config.field
-export const axial = [
-  [1, 0],
-  [0, 1],
-  [-1, 1],
-  [-1, 0],
-  [0, -1],
-  [1, -1],
-] as const
-export const neighbours = nodes.map(({ x, y }) =>
-  axial.map(([dx, dy]) => nodes.findIndex((n) => n.x === x + dx && n.y === y + dy)),
+export const { houses, strings } = site
+export const lodgers = ['cricket', 'owl', 'moth', 'frog', 'mole', 'dormouse', 'hedgehog'] as const
+export type Lodger = (typeof lodgers)[number]
+// For each lodger in turn, the house it sleeps in.
+export type Rooms = readonly number[]
+const [cricket, owl, moth, frog, mole, dormouse, hedgehog] = [0, 1, 2, 3, 4, 5, 6]
+
+// Two houses are neighbours when a string of lanterns joins them.
+export const neighbours = houses.map((_, i) =>
+  strings.flatMap(({ houses: ends }) =>
+    ends.includes(i) ? [ends[0] === i ? ends[1]! : ends[0]!] : [],
+  ),
 )
-export const center = (i: number): [number, number, number] => {
-  const { x, y } = nodes[i]!
-  return [(x + y * 0.5) * spacing, y * spacing * Math.sqrt(0.75), 0]
+export const low = houses.map((h) => 'mast' in h)
+export const wet = houses.map((h) => 'spout' in h)
+const near = (at: Rooms, a: number, b: number) => neighbours[at[a]!]!.includes(at[b]!)
+
+// What keeps a lodger awake. It either longs for something or minds something.
+export type Trouble =
+  'height' | 'lamp' | 'glare' | 'water' | 'song' | 'noise' | 'earth' | 'mole' | 'moth' | 'crowd'
+export const audience = 3
+const habits: [number, Trouble, (at: Rooms) => boolean][] = [
+  [cricket, 'crowd', (at) => neighbours[at[cricket]!]!.length >= audience],
+  [owl, 'height', (at) => !low[at[owl]!]],
+  [moth, 'lamp', (at) => near(at, moth, owl)],
+  [frog, 'water', (at) => wet[at[frog]!]!],
+  [frog, 'song', (at) => near(at, frog, cricket)],
+  [mole, 'earth', (at) => low[at[mole]!]!],
+  [mole, 'glare', (at) => !near(at, mole, owl)],
+  [dormouse, 'mole', (at) => near(at, dormouse, mole)],
+  [hedgehog, 'noise', (at) => !near(at, hedgehog, cricket)],
+  [hedgehog, 'moth', (at) => near(at, hedgehog, moth)],
+]
+export const minds = (trouble: Trouble) => trouble === 'glare' || trouble === 'noise'
+export function troubles(at: Rooms) {
+  const all = lodgers.map((): Trouble[] => [])
+  for (const [who, trouble, content] of habits) if (!content(at)) all[who]!.push(trouble)
+  return all
 }
-export const initial = () => nodes.map((node) => node.ports)
-export const rotatable = (i: number) => !!nodes[i] && !nodes[i]!.source
-export function rotate(mask: number, steps: number) {
-  const d = ((steps % 6) + 6) % 6
-  return ((mask << d) | (mask >> (6 - d))) & 63
-}
-export function adjust(cells: readonly number[], i: number, steps: number) {
-  const next = cells.slice()
-  if (rotatable(i)) next[i] = rotate(next[i]!, steps)
+export const complete = (at: Rooms) => habits.every(([, , content]) => content(at))
+
+export const initial = (): Rooms => [5, 1, 6, 2, 0, 3, 4]
+export function swap(at: Rooms, who: number, house: number): Rooms {
+  const other = at.indexOf(house)
+  if (other < 0 || !(who in at) || other === who || complete(at)) return at
+  const next = at.slice()
+  next[other] = at[who]!
+  next[who] = house
   return next
 }
-export function trace(cells: readonly number[]) {
-  const power = nodes.map(() => 0 as number)
-  const distance = nodes.map(() => Infinity as number)
-  let leaks = 0
-  const queue: number[] = []
-  nodes.forEach((n, i) => {
-    if (n.source) {
-      queue.push(i)
-      power[i] = n.source
-      distance[i] = 0
-    }
-    neighbours[i]!.forEach((o, d) => {
-      if (cells[i]! & (1 << d) && (o < 0 || !(cells[o]! & (1 << ((d + 3) % 6))))) leaks++
-    })
-  })
-  for (const k of queue) {
-    const row = neighbours[k]!
-    for (let d = 0; d < 6; d++) {
-      const j = row[d]!
-      if (j < 0 || !(cells[k]! & (1 << d)) || !(cells[j]! & (1 << ((d + 3) % 6)))) continue
-      const color = power[k]! | power[j]!
-      if (color === power[j]) continue
-      distance[j] = Math.min(distance[j]!, 1 + distance[k]!)
-      power[j] = color
-      queue.push(j)
-    }
-  }
-  const fed = nodes.map(({ goal }, i) => !!goal && power[i] === goal)
-  const complete =
-    !leaks && nodes.every((n, i) => power[i] !== 0 && power[i] !== 3 && (!n.goal || fed[i]))
-  return { power, distance, leaks, fed, complete }
-}
-const alphabet = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ-_'
-const possible = nodes.map((n, i) => [
-  ...new Set(Array.from({ length: rotatable(i) ? 6 : 1 }, (_, k) => rotate(n.ports, k))),
-])
-export const { pack, valid, solved, unpack } = records(
-  'mh',
+export const { pack, unpack, valid, solved } = records<Rooms>(
+  'ml',
   initial,
-  (v) => v.map((n) => alphabet[n]).join(''),
-  (s) => {
-    if (s.length !== nodes.length) return null
-    const v = Array.from(s, (c) => alphabet.indexOf(c))
-    return v.every((n, i) => possible[i]!.includes(n)) ? v : null
+  (at) => at.join(''),
+  (key) => {
+    const at = Array.from(key, Number)
+    return at.length === houses.length && houses.every((_, i) => at.includes(i)) ? at : null
   },
-  (v) => trace(v).complete,
+  complete,
 )
+// The moss nursery made way for the lodgers. Its channels say nothing about
+// who sleeps where, so an unfinished visit starts afresh.
+export const upgrade = (state: string) => (/^mh[\w-]{19}[~!]?$/.test(state) ? '' : state)
+
 const details = objects({
+  front: 'Seven windows',
   village: 'Lantern village',
   shop: 'Apothecary interior',
   brook: 'Cascade',
-  hollow: 'Under the cap',
-  nursery: 'Moss nursery',
+  garden: 'Fern garden',
   perch: 'Upper walk',
   ferry: 'Acorn quay',
-  mouse: 'Field mice',
   basket: 'Acorn boat',
   bell: 'Mushroom bell',
   bottle: 'Apothecary bottles',
@@ -95,30 +84,52 @@ const details = objects({
   globe: 'Glass cloche',
   leaf: 'Raft leaves',
   can: 'Watering can',
-  roots: 'Old roots',
-  moth: 'Luna moth',
   spores: 'Scarlet canopy',
 })
-const dir = ['east', 'northeast', 'northwest', 'west', 'southwest', 'southeast']
-export function controls(s: string) {
-  const v = unpack(s),
-    { power } = trace(v)
+export const title = (name: string) => name[0]!.toUpperCase() + name.slice(1)
+const looks: Record<Trouble, string> = {
+  height: 'It gazes up at the tallest caps',
+  lamp: 'It dreams of a bright lamp',
+  glare: 'It shields its eyes from a glaring lamp',
+  water: 'Its skin is dry and it dreams of water',
+  song: 'It hums and dreams of music',
+  noise: 'It holds its ears against the music',
+  earth: 'It peers down at the ground and dreams of a molehill',
+  mole: 'It dreams of a mole',
+  moth: 'It dreams of a moth',
+  crowd: '',
+}
+export function describe(at: Rooms, who: number) {
+  const list = troubles(at)[who]!
+  const listeners = neighbours[at[who]!]!.length
+  return [
+    'In the ' + houses[at[who]!]!.name + ' house',
+    ...(list.length
+      ? list.map((k) => looks[k] || `It plays, but only ${listeners} of ${audience} windows listen`)
+      : ['Sound asleep']),
+  ].join('. ')
+}
+export function controls(text: string) {
+  const at = unpack(text)
   return [
     ...details,
-    ...nodes.map((n, i) => ({
-      id: 'bed-' + i,
-      label: 'Rosette ' + (i + 1),
-      description: [
-        n.source
-          ? 'Fixed ' + (n.source === 1 ? 'sun' : 'star')
-          : n.goal
-            ? n.goal === 1
-              ? 'Sun bud'
-              : 'Star bud'
-            : 'Vine',
-        dir.filter((_, d) => v[i]! & (1 << d)).join(', '),
-        ['dark', 'amber', 'turquoise', 'both'][power[i]!],
-      ].join('. '),
+    ...lodgers.map((name, i) => ({
+      id: 'lodger-' + i,
+      label: title(name),
+      description: describe(at, i) + '.',
+    })),
+    ...houses.map((house, i) => ({
+      id: 'house-' + i,
+      label: house.name + ' house',
+      description:
+        [
+          low[i] ? 'Low' : 'High',
+          ...(wet[i] ? ['beside running water'] : []),
+          'lanterns lead to ' +
+            neighbours[i]!.map((j) => houses[j]!.name)
+              .join(', ')
+              .replace(/, ([^,]*)$/, ' and $1'),
+        ].join(', ') + '.',
     })),
   ]
 }
