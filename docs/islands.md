@@ -99,11 +99,14 @@ The second command also creates an editable still scene with packed textures. Th
 
 ## The Porcelain Spring
 
-Chapter II opens with a working bathhouse in blue-and-white china. Turn the atlas page or open `#/atlas/porcelain-spring` to visit it. Try sliding the screens, nudging a yuzu or listening to the chimes. Each level is playable independently.
+Chapter II opens with a working bathhouse in blue-and-white china. Turn the atlas page or open `#/atlas/porcelain-spring` to visit it. Try the sliding doors, nudge a yuzu or listen to the chimes. Each level is playable independently.
 
-The browser loads `src/assets/porcelain-spring/spring.glb` on demand. The optional studio file includes the resting scenery, carved porcelain, pools and waterfalls. Three.js animates the cloth, flowers, wildlife, steam and water. The game uses Rapier, the dimensions in `src/levels/porcelain-spring/layout.json` and a shared wave function for the floating objects and pool surfaces. The flute, marimba and harp accompany the valves, porcelain and running water.
+The browser loads `src/assets/porcelain-spring/spring.glb` on demand. The optional studio file includes the resting scenery, carved porcelain, pools and waterfalls. Three.js animates the cloth, flowers, wildlife, steam and water. The game uses Rapier, the dimensions in `src/levels/porcelain-spring/layout.json` and a shared wave function for the floating objects and pool surfaces. The flute, marimba and harp accompany the porcelain, the bells and the running water.
+
+The paintings on the island are pictures of their own, drawn by `art/porcelain-spring/paintings.py`. The browser lays them over the finished materials. When the island first appears, it measures from each painter's position what lies in front, so that paint never lands on something the painter could not see.
 
 ```sh
+npm run art:paintings
 npm run art:spring
 npm run art:spring -- --source "/path/to/The Porcelain Spring Studio.blend"
 ```

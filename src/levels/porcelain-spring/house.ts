@@ -6,13 +6,16 @@ import site from './layout.json' with { type: 'json' }
 
 export function house(parts: Models, root: Group) {
   const { piece } = parts
-  action(piece('Bathhouse'), 'veranda', 'Front porch')
-  action(piece('Pavilion'), 'roof', 'Upper tea gallery')
-  action(piece('Eaves'), 'roof', 'Curved roof')
-  action(piece('Porch'), 'rooms', 'Teahouse')
-  action(piece('Tower'), 'lid', 'Gilt finial')
-  action(piece('Stack'), 'lid', 'Chimney')
-  const lights = action(piece('Lights'), 'lamp', 'Paper lanterns')
+  // Everything here that stands still, for whoever paints on it.
+  const walls = [
+    action(piece('Bathhouse'), 'veranda', 'Front porch'),
+    action(piece('Pavilion'), 'roof', 'Upper tea gallery'),
+    action(piece('Eaves'), 'roof', 'Curved roof'),
+    action(piece('Porch'), 'rooms', 'Teahouse'),
+    action(piece('Tower'), 'lid', 'Gilt finial'),
+    action(piece('Stack'), 'lid', 'Chimney'),
+  ]
+  const lights = action(piece('Lights'), 'lamp', 'Eave lanterns')
   const shades = new Set<MeshStandardMaterial>()
   const warm = new PointLight(0xff9b41, 5.1, 5.71, 1.68)
   warm.position.set(0.264, 5.697, 0.49)
@@ -28,13 +31,13 @@ export function house(parts: Models, root: Group) {
   })
   const doors = [-1, 1].map((d) => {
     const side = d > 0 ? 'R' : 'L'
-    const inner = action(piece('Shutter' + side + 'Inner'), 'shoji', 'Sliding screen')
-    const outer = action(piece('Shutter' + side + 'Outer'), 'shoji', 'Sliding screen')
+    const inner = action(piece('Shutter' + side + 'Inner'), 'shoji', 'Sliding door')
+    const outer = action(piece('Shutter' + side + 'Outer'), 'shoji', 'Sliding door')
     return { inner, outer, start: inner.position.x, d }
   })
   action(piece('TeaRoom'), 'rooms', 'Tea room')
   const lid = action(piece('Cover'), 'pot', 'Teapot')
-  action(piece('BellCrane'), 'bell', 'Porch bell')
+  walls.push(action(piece('BellCrane'), 'bell', 'Porch bell'))
   const bell = action(piece('Bell'), 'bell', 'Porch bell')
   const drawer = action(piece('Drawer'), 'drawer', 'Drawer')
   const silk = action(piece('Scroll'), 'fan', 'Painted hanging')
@@ -58,6 +61,7 @@ export function house(parts: Models, root: Group) {
       still ? clapper.stop(clapper.angle ? 0 : 0.28) : clapper.push(2.437)
   }
   return {
+    walls,
     get dim() {
       return dim
     },
@@ -77,7 +81,8 @@ export function house(parts: Models, root: Group) {
     },
     drag(key: string, x: number, dx: number, dy: number, still: boolean) {
       if (key === 'drawer') tray.target = clamp(tray.target + 0.011 * (dy + dx), 0, 1)
-      else if (key === 'shoji') door.target = clamp(door.target + 0.012 * dx * (x > 0 ? 1 : -1), 0, 1)
+      else if (key === 'shoji')
+        door.target = clamp(door.target + 0.012 * dx * (x > 0 ? 1 : -1), 0, 1)
       else if (key === 'fan') scroll.target = clamp(scroll.target - 0.012 * dy, 0, 1)
       else if (key === 'bell') {
         if (still) clapper.stop(clamp(clapper.angle + 0.009 * dx, -0.384, 0.384))

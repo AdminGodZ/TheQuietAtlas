@@ -17,15 +17,14 @@ export const views: Record<string, Framing> = {
   veranda: { target: [0.1, 4.686, 3.132], yaw: 0.265, pitch: 0.094, width: 9.389, height: 5.996 },
   rooms: { target: [0, 4.704, 1.133], yaw: 0, pitch: 0.085, width: 5.51, height: 3.342 },
   springs: { target: [-1.756, 1.98, 5.663], yaw: 0.086, pitch: 0.223, width: 6.008, height: 4.148 },
-  cascade: { target: [-6.797, 3.621, 1.981], yaw: -0.606, pitch: 0.403, width: 10.43, height: 7.876 },
-  grove: { target: [6.662, 2.808, 2.085], yaw: 0.474, pitch: 0.331, width: 8.84, height: 6.59 },
-  works: {
-    target: [-0.275, 2.932, -7.191],
-    yaw: Math.PI,
-    pitch: 0.088,
-    width: 10.321,
-    height: 6.586,
+  cascade: {
+    target: [-6.797, 3.621, 1.981],
+    yaw: -0.606,
+    pitch: 0.403,
+    width: 10.43,
+    height: 7.876,
   },
+  grove: { target: [6.662, 2.808, 2.085], yaw: 0.474, pitch: 0.331, width: 8.84, height: 6.59 },
   roof: { target: [0, 10.736, -1], yaw: -0.399, pitch: 0.26, width: 12.084, height: 8.881 },
 }
 export const orbitDuration = 12

@@ -45,7 +45,7 @@ The mask beside each name is its rank. There are ten, from Easy to Impossible, a
   </picture>
 </p>
 
-<img src="../src/assets/ranks/rank-3.svg" width="24" height="24" align="absmiddle" alt="Hard" title="Hard">&ensp;**The Porcelain Spring.** A bathhouse built into a china teapot, capybaras included.
+<img src="../src/assets/ranks/rank-3.svg" width="24" height="24" align="absmiddle" alt="Hard" title="Hard">&ensp;**The Porcelain Spring.** A bathhouse in a china teapot, painted all over by somebody who has left.
 
 <img src="../src/assets/ranks/rank-3.svg" width="24" height="24" align="absmiddle" alt="Hard" title="Hard">&ensp;**Mooncap Hollow.** Seven lamplit windows under toadstool caps, and nobody can sleep.
 

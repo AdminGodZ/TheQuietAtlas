@@ -3,60 +3,30 @@ import assert from 'node:assert/strict'
 import { Vector3 } from 'three'
 import { withIsland } from '../art/porcelain-spring/assembly.mjs'
 import { clearance } from './solids.mjs'
-import { ready } from '../src/physics/world.ts'
-import { Apparatus } from '../src/levels/porcelain-spring/mechanism.ts'
-import { pack, level } from '../src/levels/porcelain-spring/rules.ts'
-import { finish } from './spring-search.mjs'
+import { slots, steps } from '../src/levels/porcelain-spring/rules.ts'
 import site from '../src/levels/porcelain-spring/layout.json' with { type: 'json' }
 
 const include = (o) => o.userData.authored
-test('Compressed tea room, drive and chimes clear their neighbours throughout their throws', async () => {
+test('Paper screens, lanterns, tea room and chimes clear their neighbours throughout their throws', async () => {
   await withIsland((root) => {
     const one = (n) => root.getObjectByName(n)
-    const joints = [
-      'Float0',
-      'Float1',
-      'Float2',
-      'Float3',
-      'Gong',
-      'Stop',
-      'Ball',
-      'Lever0',
-      'Lever1',
-      'Lever2',
-      'Lever3',
-      'Lever4',
-      'Lever5',
-      'MillReturn',
-      'MillFan0',
-      'MillFan1',
-      'MillFan2',
-      'ShutterLInner',
-      'ShutterRInner',
-      'Drawer',
-      'Cover',
-      'Scroll',
-      'Bell',
-      'Capybara',
-      'Chime0',
-      'Chime1',
-      'Chime2',
-      'Chime3',
-      'Chime4',
-    ]
+    const all = (n) => root.getObjectsByProperty('name', n)
+    const joints = ['Byobu', 'Globe', 'ShutterLInner', 'ShutterRInner', 'Drawer', 'Cover', 'Scroll']
+    joints.push('Bell', 'Capybara', 'Chime0', 'Chime1', 'Chime2', 'Chime3', 'Chime4')
+    const screens = all('Byobu'),
+      globes = all('Globe')
+    assert.equal(screens.length, site.screens.rails.length)
+    assert.equal(globes.length, site.lanterns.places.length)
     const clear = clearance(root, joints, { include })
-    for (let k = 0; k <= 24; k++) {
-      const t = k / 24
-      for (let i = 0; i < 4; i++) {
-        one('Float' + i).position.y = level(i, site.mill.capacity[i] * (i % 2 ? t : 1 - t))
-      }
-      for (let i = 0; i < 6; i++) one('Lever' + i).position.z = site.mill.faceZ - 0.029 * t
-      for (let i = 0; i < 3; i++) one('MillFan' + i).rotation.z = t * Math.PI
+    for (let k = 0; k <= 32; k++) {
+      const t = k / 32
       for (let i = 0; i < 5; i++)
         one('Chime' + i).rotation.set(0.22 * (t * 2 - 1), 0, 0.034 * (i % 2 ? -1 : 1))
-      one('MillReturn').rotation.z = t * Math.PI * 2
-      one('Gong').rotation.z = 0.174 * t
-      one('Stop').position.z = site.mill.trackZ - 0.582 * t
+      // The two panels run past each other over the whole length of the rails.
+      screens.forEach((panel, i) => {
+        panel.position.x = ((i ? 1 - t : t) - 0.5) * (slots - 1) * site.screens.pitch
+      })
+      globes.forEach((globe, i) => (globe.rotation.y = (t + i / steps) * Math.PI * 2))
       for (const d of [-1, 1])
         one('Shutter' + (d > 0 ? 'R' : 'L') + 'Inner').position.x =
           d * (0.582 + site.suites.doors * t)
@@ -65,30 +35,6 @@ test('Compressed tea room, drive and chimes clear their neighbours throughout th
       one('Cover').position.y = 4.092 + 1.433 * 0.298 + t * 0.179
       one('Bell').rotation.z = -0.384 + 0.768 * t
       clear()
-    }
-  })
-})
-test('The rendered ball clears every joint and mount during its actual run', async () => {
-  await ready()
-  await withIsland((root) => {
-    const one = (n) => root.getObjectByName(n)
-    const rig = new Apparatus()
-    try {
-      const { v } = finish()
-      rig.open(pack(v))
-      for (let i = 0; i < 4; i++) one('Float' + i).position.y = level(i, v[i])
-      const check = clearance(root, ['Ball', 'Gong', 'Stop'], { include })
-      for (let j = 0; j < 1120; j++) {
-        rig.tick()
-        one('Ball').position.copy(rig.position)
-        one('Ball').quaternion.copy(rig.chime.ball.rotation())
-        one('Gong').rotation.z = rig.chime.angle
-        one('Stop').position.z = site.mill.trackZ - rig.gate
-        if (j % 3 === 0 || (rig.impact > 0 && rig.impact < 0.12)) check()
-      }
-      assert.ok(rig.completed)
-    } finally {
-      rig.dispose()
     }
   })
 })

@@ -1,13 +1,30 @@
 import type { Vector3 } from 'three'
 import type { SoundEnvironment } from '../../sound'
-import type { Cue } from './mechanism'
+import type { Cue } from '../../audio/effects'
 import { clamp } from '../../world/motion'
 
 type Effect =
-  Cue | 'slip' | 'yuzu' | 'paw' | 'bamboo' | 'ceramic' | 'gust' | 'porch' | 'windbells' | 'splash'
+  | Cue
+  | 'slip'
+  | 'yuzu'
+  | 'paw'
+  | 'bamboo'
+  | 'ceramic'
+  | 'gust'
+  | 'porch'
+  | 'windbells'
+  | 'paper'
+  | 'reveal'
+// What each painting sings as it comes together: one more bell every time.
+const songs = [
+  [62, 69, 74, 76, 81],
+  [59, 66, 71, 74, 78, 83],
+  [50, 62, 69, 74, 78, 81, 86],
+]
 const pitch = (n: number) => 440 * 2 ** ((n - 69) / 12)
 type Play = (name: Effect, amount?: number) => void
 
+export type BathSound = ReturnType<typeof bathSound>
 export function bathSound() {
   let send: Play | undefined
   let update: (() => void) | undefined
@@ -17,7 +34,7 @@ export function bathSound() {
     pan = -0.52,
     breeze = 0,
     side = 0.4
-  const ambience: SoundEnvironment = (audio, out, noise, scene) => {
+  const environment: SoundEnvironment = (audio, out, noise, scene) => {
     const bus = audio.createGain()
     bus.gain.setValueAtTime(0.00001, audio.currentTime)
     bus.gain.setTargetAtTime(0.869, audio.currentTime, 0.286)
@@ -121,27 +138,32 @@ export function bathSound() {
       tone(829, 0.019, 0.176, t + 0.212, x, 0.038, [1, 0.862, 1.167, 0.797])
     }
     send = (kind, n = 0) => {
-      if (kind === 'lever' || kind === 'bamboo')
-        scene.detail('block', 0.264, kind === 'bamboo' ? 1.32 : 0.76 + n * 0.053)
-      if (kind === 'lock' || kind === 'blocked')
-        scene.detail('bolt', 0.251, kind === 'lock' ? 1.17 : 0.71)
-      if (kind === 'return' || kind === 'slip') scene.detail('swish', 0.244, 0.75)
+      if (kind === 'finale') return scene.play('finale')
+      if (kind === 'water') kind = 'splash'
+      if (kind === 'bamboo') scene.detail('block', 0.264, 1.32)
+      if (kind === 'slip') scene.detail('swish', 0.244, 0.75)
+      if (kind === 'paper') {
+        scene.detail('paper', 0.27, 0.86 + 0.07 * n)
+        tone(196 + 31 * n, 0.041, 0.31, 0, [-0.31, 0.38, -0.52][n], 0.012, [1.03, 1, 0.98])
+      }
       if (kind === 'ceramic' || kind === 'porch') scene.detail('cup', 0.27, 1.17)
       if (kind === 'yuzu' || kind === 'paw' || kind === 'splash')
         scene.detail('splash', 0.227, 1.33, pan, 0, 0.42)
-      if (kind === 'chime') scene.play('finale')
-      if (kind === 'lever' || kind === 'blocked' || kind === 'bamboo' || kind === 'lock') {
-        const f = kind === 'bamboo' ? 247 : kind === 'blocked' ? 167 : kind === 'lock' ? 523 : 341
-        const x = kind === 'bamboo' ? side : (n - 2.5) * 0.173
-        tone(f, 0.137, 0.342, 0, x, 0.003, [1.044, 1, 0.989])
-        tone(f * 2.92, 0.051, 0.172, 0.005, x, 0.002)
-        wash(991, 0.626, 0.129, x, 0.143)
-        if (kind === 'bamboo') tone(f * 1.469, 0.061, 0.236, 0.052, x)
+      if (kind === 'bamboo') {
+        tone(247, 0.137, 0.342, 0, side, 0.003, [1.044, 1, 0.989])
+        tone(247 * 2.92, 0.051, 0.172, 0.005, side, 0.002)
+        tone(247 * 1.469, 0.061, 0.236, 0.052, side)
+        wash(991, 0.626, 0.129, side, 0.143)
       }
-      if (kind === 'chime') {
-        ring(146.83, 0, 0.124, 0)
+      if (kind === 'reveal') {
+        const song = songs[n] ?? songs[0]!
+        song.forEach((note, i) =>
+          ring(pitch(note), 0.11 + i * 0.17, 0.082 - i * 0.006, 0.3 - i * 0.11),
+        )
+        wash(1467, 0.571, 0.058, 0, 2.31, 0.94)
+        scene.detail('swish', 0.231, 0.59)
       }
-      if (kind === 'return' || kind === 'slip') wash(694, 0.936, 0.109, -0.14, 0.612)
+      if (kind === 'slip') wash(694, 0.936, 0.109, -0.14, 0.612)
       if (kind === 'paw') squeak(0.031, -0.148)
       if (kind === 'ceramic') ring(886.31, 0.023, 0.059, -0.061)
       if (kind === 'windbells' || kind === 'porch') {
@@ -151,8 +173,8 @@ export function bathSound() {
         )
       }
       if (kind === 'gust') wash(1127, 0.811, 0.061, 0.273, 1.413)
-      if (['splash', 'yuzu', 'paw', 'water'].includes(kind)) {
-        const life = kind === 'water' ? n + 0.28 : 0.448
+      if (['splash', 'yuzu', 'paw'].includes(kind)) {
+        const life = 0.448
         wash(977, 0.774, 0.119, 0, life)
         for (let j = 0; j < 5; j++)
           tone(353 + j * 114, 0.034, 0.118, (j * life) / 7, 0.051 * j, 0.004, [0.91, 1.073, 1.268])
@@ -168,7 +190,7 @@ export function bathSound() {
     }
   }
   return {
-    ambience,
+    environment,
     play: ((name, n) => send?.(name, n)) as Play,
     mix(camera: Vector3, target: Vector3, wind: number, room: boolean) {
       const yaw = Math.atan2(camera.x - target.x, camera.z - target.z)

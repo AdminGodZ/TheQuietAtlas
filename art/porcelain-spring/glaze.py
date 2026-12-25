@@ -272,6 +272,7 @@ def palette():
     surface("Fur", 0xFFFFFF, 0, 0.972)
     surface("Onyx", 0x1B1011, 0.066, 0.193)
     surface("Silk", 0xFFBD62, 0.019, 0.712, lit=0xFF8B31)
+    surface("Vellum", 0xF8F4E8, 0, 0.78, lit=0xFFE7C2)
     surface("Wick", 0xFFF2C6, 0.02, 0.323, lit=0xFFC767)
     surface("Washi", 0xFFFECA, 0, 0.705, lit=0xF29243)
     surface("Stone", 0xFFFFFF, 0.015, 0.822)

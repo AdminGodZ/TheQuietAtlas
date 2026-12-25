@@ -1,8 +1,20 @@
 import * as T from 'three'
 import { loadModels } from '../../world/models'
 import { noiseMap, skyTime } from '../../world/materials'
+import type { Easel } from './painting'
 import asset from '../../assets/porcelain-spring/spring.glb?url'
-export const fetchModels = () => loadModels(asset, finish)
+export function fetchModels(easel: Easel) {
+  // Meshes share their materials, and a second coat would cover the first.
+  const ready = new Set<T.Material>()
+  return loadModels(asset, (m) => {
+    if (ready.has(m)) return
+    ready.add(m)
+    finish(m)
+    if (!bare.has(m.name)) easel.paint(m)
+  })
+}
+// Nobody paints on glass, animals or blankets.
+const bare = new Set(['Crystal', 'Fur', 'Wool'])
 
 function finish(m: T.MeshStandardMaterial) {
   if (m.name === 'Crystal') {
@@ -17,6 +29,7 @@ function finish(m: T.MeshStandardMaterial) {
   const fired = ['Underglaze', 'Porcelain'].includes(m.name)
   const metal = ['Bronze', 'Inlay'].includes(m.name)
   if (m.name === 'Washi') m.emissiveIntensity = 0.991
+  if (m.name === 'Vellum') m.emissiveIntensity = 0.2
   if (
     !stone &&
     !fur &&
