@@ -8,7 +8,8 @@ import { birds } from './rookery'
 import { coast, safeLens } from './reef'
 import { shower } from './shower'
 import { survey } from './study'
-import { rehearsal } from './wire'
+import { tides } from './tide'
+import { bellows } from './bellows'
 import { zAxis } from '../../physics/world'
 import { pipes } from './organ'
 import { action } from '../../world/craft'
@@ -18,6 +19,10 @@ import asset from '../../assets/sounding-deep/shell.glb?url'
 export const load = prepare(asset, makeIsland, (m) => {
   if (m.name === 'Nacre') m.envMapIntensity = 1.39
 })
+// What the organ plays once the sea has brought everybody home.
+const tune = [4, 7, 9, 11, 9, 7, 8, 4, 7, 11, 14]
+const beat = 0.4
+
 export function makeIsland(create: Library) {
   return chapter(create, function* (v) {
     const { root } = v.world
@@ -40,29 +45,45 @@ export function makeIsland(create: Library) {
     const port = harbourfront(v, audio)
     yield
     const colony = birds(v, audio)
-    const path = action(piece('Causeway'), 'tide', 'Cliff path')
+    const path = action(piece('Causeway'), 'reef', 'Cliff path')
     yield
     const room = survey(v, audio)
     yield
-    const lyre = rehearsal(v, audio)
+    const sea = tides(v, audio)
+    yield
+    const lungs = bellows(v, audio)
     yield
     const organ = pipes(v, audio)
     yield
     const weather = shower(root)
     yield
     const shore = coast(v, audio)
+    let played = 0
     lamp(root, [-3.327, 8.769, 3.117], 0xffb96b, 8.936, 7.713)
     return [
-      { opening, views, light, orbit, tour, audio, probe: [1.019, 5.438, 3.046], indoor: ['studio'] },
+      {
+        opening,
+        views,
+        light,
+        orbit,
+        tour,
+        audio,
+        probe: [1.019, 5.438, 3.046],
+        indoor: ['studio'],
+        duration: 5.9,
+        optics: { bloom: 1, defocus: 0.45, haze: 1 },
+      },
       {
         guard: safeLens(),
         place(id) {
           room.place(id === 'studio')
           path.visible = shore.bank.visible = id !== 'studio'
         },
-        after: lyre.after,
+        after: sea.ready,
         reset(state) {
-          lyre.reset(state)
+          played = 0
+          sea.reset(state)
+          lungs.reset()
           shore.reset()
           organ.reset()
           port.reset()
@@ -73,31 +94,33 @@ export function makeIsland(create: Library) {
           organ.settle()
           colony.settle()
           room.settle()
-          lyre.settle()
+          sea.settle()
+          port.settle()
         },
         tick(dt) {
+          while (played < tune.length && v.celebration > 0.7 + beat * played) {
+            organ.play('ivory-' + tune[played++]!)
+            lungs.puff()
+          }
+          sea.tick(dt)
+          lungs.tick(dt)
           port.tick()
           organ.tick(dt)
           colony.tick(dt)
           room.tick(dt)
-          lyre.tick(dt)
           shore.birds.tick(dt)
         },
         draw(t) {
           const glow = Math.min(1, v.celebration)
           shore.draw(t, glow)
-          weather(
-            v.world.lake.time,
-            v.wind,
-            glow,
-            v.view === 'studio' || v.view === 'instruments' || v.world.still,
-          )
+          weather(v.world.lake.time, v.wind, glow, v.view === 'studio' || v.world.still)
           polar(1.073 + glow)
           organ.draw(t)
           port.draw(t)
           colony.draw(t)
           room.draw(t)
-          lyre.draw(t)
+          sea.draw(t, glow)
+          lungs.draw(t, sea.share)
         },
         cue(pass) {
           if (pass(2.763) || pass(21.727)) v.gust()
@@ -118,25 +141,25 @@ export function makeIsland(create: Library) {
           shore.birds.rise()
           v.gust(1.476)
         },
-        hit(key) {
-          if (lyre.hit(key)) return
+        hit(key, point) {
+          if (sea.hit(key, point) || lungs.hit(key)) return
           shore.hit(key)
           organ.hit(key)
           port.hit(key)
           colony.hit(key)
           room.hit(key)
         },
-        normal: (k) => (/^(stop|left|right)-/.test(k) ? zAxis : port.hand.normal(k)),
+        normal: (k) => (k === 'moon' || k === 'luna' ? zAxis : port.hand.normal(k)),
         drag(h, dx, dy) {
           return (
-            lyre.drag(h) ||
+            sea.drag(h) ||
             room.drag(h, dx, dy) ||
             organ.drag(h, dx, dy) ||
             (!v.world.still && port.hand.drag(h))
           )
         },
         release() {
-          lyre.release()
+          sea.release()
           organ.release()
           port.hand.release()
         },

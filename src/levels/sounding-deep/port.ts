@@ -1,20 +1,20 @@
-import * as T from 'three'
 import { action } from '../../world/craft'
 import { zAxis, yAxis, turn } from '../../physics/world'
 import { grips } from '../../world/isles/motion'
 import { lamp, tint } from '../../world/isles/shapes'
 import type { Visit } from '../../world/isles/stage'
 import type { Song } from '../../world/isles/sound'
-import { poolSurface } from './reef'
 import { harbour } from './rig'
-import layout from './layout.json' with { type: 'json' }
+import site from './layout.json' with { type: 'json' }
+
+const { at: buoyAt } = site.buoy
 
 export function harbourfront(v: Visit, sound: Song) {
   const { piece } = v.parts
   const { root } = v.world
   const cliff = piece('Cliff')
   for (const k of ['Arch', 'Bellhouse']) action(piece(k), 'arch', 'Sea arch')
-  for (const k of ['Breakwater', 'Tidebath']) action(piece(k), 'tide', 'Tidal reef')
+  action(piece('Breakwater'), 'reef', 'Tidal reef')
   const pier = action(piece('Jetty'), 'lanterns', 'Walkway lanterns')
   const m = tint(pier, 'Light')
   const buoy = action(piece('Buoy'), 'buoy', 'Bell buoy')
@@ -28,30 +28,17 @@ export function harbourfront(v: Visit, sound: Song) {
     lamp(root, [5.791, 2.419, 5.78], 0xff9229, 5.473, 5.17),
     lamp(root, [-11.746, 5.374, 1.91], 0xff962a, 6.141, 6.456),
   ]
-  const pool = action(
-    new T.Mesh(
-      new T.CylinderGeometry(layout.pool.radius, layout.pool.radius, 0.062, 51),
-      new T.MeshStandardMaterial({
-        color: 0x12898e,
-        roughness: 0.102,
-        metalness: 0.187,
-        transparent: true,
-        opacity: 0.49,
-      }),
-    ),
-    'tide',
-    'Tide pool',
-  )
-  poolSurface(pool.material)
-  pool.position.fromArray(layout.pool.at)
-  pool.name = 'Rock pool'
-  root.add(pool)
   let lit = true
   function ring() {
     if (v.world.still)
       works.chime.setRotation(turn(zAxis, works.chime.rotation().z > 0.03 ? 0 : 0.29), true)
     else works.ring()
     sound.play('chime', 392)
+  }
+  // Lay the buoy on the sea wherever the tide has left it.
+  function afloat() {
+    const [x, y, z] = buoyAt as [number, number, number]
+    works.hull.setTranslation({ x, y: y + v.world.lake.level, z }, true)
   }
   function rock() {
     const q = works.hull.translation()
@@ -67,8 +54,10 @@ export function harbourfront(v: Visit, sound: Song) {
     rock,
     reset() {
       hand.reset()
+      afloat()
       lit = true
     },
+    settle: afloat,
     tick() {
       works.tick()
     },

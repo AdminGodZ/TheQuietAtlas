@@ -58,7 +58,7 @@ export function harbour(lake: WaveField) {
     [0, -0.111, 0],
   )
   p.shape('beacon', hull, cylinder(0.233, 1.217).setMass(0), [0, 0.972, 0])
-  p.solid('jetty', box(3.38, 1.836, 4.36), layout.pier.at as Position)
+  p.solid('jetty', box(3.38, 3.6, 4.36), [layout.pier.at[0]!, 0.1, layout.pier.at[2]!])
   const cable = new Tether(p, hull, vec(b.at[0], b.bottom, b.at[2]), vec(0, -0.54, 0), b.length)
   const chime = p.body('bell', bell.at as Position, undefined, 0, 0.44, false)
   p.shape('bell', chime, cylinder(0.476, 0.731).setMass(23), [0, -0.611, 0])

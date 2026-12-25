@@ -5,6 +5,7 @@ import {
   morning,
   afternoon,
   animatedWater,
+  seaLevel,
   grading,
   polarLight,
 } from './materials'
@@ -398,7 +399,7 @@ export function lake(scene: T.Scene, renderer: T.WebGLRenderer, software = false
     const d = ray.ray.direction
     if (d.y >= -0.0001) return
     const point = v()
-    let depth = -ray.ray.origin.y / d.y
+    let depth = (surface.position.y - ray.ray.origin.y) / d.y
     ray.ray.at(depth, point)
     if (animated()) {
       depth = (field.height(point.x, point.z) - ray.ray.origin.y) / d.y
@@ -448,6 +449,8 @@ export function lake(scene: T.Scene, renderer: T.WebGLRenderer, software = false
       // Keep its water flat so crests cannot show through the paper.
       // Reflections and surface shading still move inside the shoreline.
       const displace = animated() && !miniature
+      const level = animated() ? field.level : 0
+      surface.position.y = seaLevel.value = level
       surface.geometry = displace ? grid : base
       surface.material.uniforms.time!.value = animated() ? field.time : time
       const hull = field.hull
@@ -466,14 +469,14 @@ export function lake(scene: T.Scene, renderer: T.WebGLRenderer, software = false
         )
         buffer.setSize(w, Math.ceil(w / camera.aspect))
         mirror.copy(camera)
-        mirror.position.y *= -1
-        mirror.lookAt(target.x, -target.y, target.z)
+        mirror.position.y = 2 * level - mirror.position.y
+        mirror.lookAt(target.x, 2 * level - target.y, target.z)
         mirror.updateMatrixWorld()
         // Move the reflection camera's near plane onto the waterline. Pilings
         // and the underside of the hull must never appear in the reflection.
         if (animated()) {
           waterline.normal.set(0, 1, 0)
-          waterline.constant = 0.029
+          waterline.constant = 0.029 - level
           waterline.applyMatrix4(mirror.matrixWorldInverse)
           clip.set(...waterline.normal.toArray(), waterline.constant)
           const proj = mirror.projectionMatrix

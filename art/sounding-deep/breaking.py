@@ -13,7 +13,7 @@ wet = [0x344554, 0x395164, 0x373A49, 0x2E3D51]
 lichen = [0x34665C, 0x61804D, 0x2D7560]
 
 
-def basalt(h, x, z, d, y, low=-0.462, n=6):
+def basalt(h, x, z, d, y, low=-1.5, n=6):
     angle = r.uniform(-0.224, 0.318)
     radii = [r.uniform(0.861, 1.134) for i in range(n)]
     c = r.choice(dry if y > 0.691 else wet)
@@ -69,15 +69,12 @@ def coast():
         (7.698, -0.919, 1.972, 2.931, 1.919),
         (-1.89, 4.979, 3.18, 2.181, 0.617),
     ]:
-        q.mound(x, z, w, d, y, rough=0.079, moss=0.812)
+        q.mound(x, z, w, d, y, rough=0.079, moss=0.812, base=-1.5)
     q.gravel(
         [
             (-13.76, 1.672, 0.718),
             (-8.39, 3.512, 0.892),
             (-7.061, 5.046, 0.588),
-            (-4.297, 6.173, 0.894),
-            (-2.784, 7.969, 0.411),
-            (0.982, 6.277, 0.603),
             (2.59, 5.341, 0.494),
             (5.861, -5.718, 0.863),
             (9.842, 2.314, 1.068),
@@ -116,6 +113,9 @@ def coast():
             y = cap(y, 0.332)
         if z > 2.221 and -6.611 < x < -1.083:
             y = cap(y, 1.876)
+        # The reef needs the ground in front of the birds for its shells.
+        if z > 5.9 and -5.1 < x < 4.2:
+            y = min(y, -1.02)
         if z < -4.383 and -6.447 < x < 6.527:
             y = cap(y, 1.181)
         if x > 2.868 and z > 2.753:
@@ -253,34 +253,9 @@ def arch():
     h.finish()
 
 
-def basin():
-    h = Model("Tidebath", dims["pool"]["at"])
-    radius = dims["pool"]["radius"]
-    h.rod((0, -0.914, 0), (0, -0.171, 0), radius + 0.201, 0x3A5960, "Basalt", n=31)
-    for j in range(19):
-        a = j * tau / 19
-        h.ring(
-            (0, -0.014, 0),
-            radius + 0.218,
-            radius - 0.023,
-            0.384 + r.random() * 0.096,
-            r.choice(dry),
-            "Basalt",
-            UP,
-            n=4,
-            lip=0.024,
-            sweep=0.324,
-            start=a,
-        )
-    h.ring((0, -0.101, 0), radius + 0.222, radius + 0.211, 0.024, white, G, UP, n=48)
-    for i in range(127):
-        a = 2.39 * i
-        d = 0.12 + 1.204 * r.random()
-        p = (d * sin(a), -0.153 + 0.041 * r.random(), d * cos(a))
-        h.ball(p, (0.113, 0.056, 0.094), r.choice(wet + [0xE5B06A]), E, Q(Y, a), n=8, k=4)
-    h.finish()
+def perch():
     h = Model("Breakwater")
-    for i in range(11):
+    for i in range(17):
         h.box(
             (0.701, 1.021 - i * 0.147, 5.519),
             (2.769 + 0.061 * i, 0.191, 1.41 + 0.092 * i),
@@ -304,7 +279,7 @@ def landing():
             zz = z - 1.833 + 1.196 * j
             for k in range(2):
                 h.rod(
-                    (xx + k * 0.137, -0.664, zz),
+                    (xx + k * 0.137, -1.7, zz),
                     (xx + k * 0.137, y + 0.297, zz),
                     0.123,
                     0.559,
@@ -346,12 +321,12 @@ def landing():
             )
         if i == 0:
             h.ring((u, y + 0.291, w + 0.284), 0.093, 0.049, 0.016, white, B, n=13)
-    steps(h, (x, 2.303, 1.487), (x, 0.926, 3.186), 1.618, 9)
+    steps(h, (x, 2.303, 1.487), (x, 1.085, 3.186), 1.618, 8)
     boardwalk(
         h,
         [
-            (x - 1.582, 0.841, 4.607),
-            (2.77, 0.754, 4.647),
+            (x - 1.582, y, 4.607),
+            (2.77, 0.93, 4.647),
             (2.798, 1.421, 5.117),
             (2.066, 1.32, 5.201),
         ],
@@ -416,6 +391,6 @@ def buoy():
 def build():
     coast()
     arch()
-    basin()
+    perch()
     landing()
     buoy()

@@ -30,7 +30,10 @@ export function coast(voyage: Visit, sound: Song) {
       if (p.x > -0.986 && p.x < 2.4 && p.z > 4.291 && p.z < 6.326) return false
       if (p.x > 3 && p.x < 7.682 && p.z > 1.126) return false
       if (p.x < -8.255 && p.y > 5.154) return false
-      if (Math.hypot(p.x + 2.132, p.z - 6.512) < 1.73) return false
+      // The buoy swings as far as its chain lets it.
+      if (p.x > 8.6 && p.z > 3.9) return false
+      // Room for the shells and for the mast of the moon.
+      if (p.x > -5.1 && p.x < 4.1 && p.z > 5.7 && p.y < 1.4) return false
       return true
     },
   })
@@ -53,9 +56,6 @@ export function coast(voyage: Visit, sound: Song) {
     [-8.128, 1.873, 2.458, 0.814],
     [-6.491, 1.59, 4.329, 0.477],
     [-4.133, 0.726, 5.549, 0.347],
-    [-4.077, 0.566, 6.941, 0.527],
-    [-2.613, 0.136, 7.992, 0.239],
-    [1.211, 0.573, 6.69, 0.384],
     [0.818, 1.186, 4.198, 0.269],
     [2.091, 1.207, 5.137, 0.247],
     [2.981, 0.756, 4.21, 0.372],
@@ -96,7 +96,7 @@ export function coast(voyage: Visit, sound: Song) {
     if (
       y < 0.037 ||
       y > 0.721 ||
-      Math.hypot(x + 2.132, z - 6.512) < 1.661 ||
+      (x > -5.2 && x < 4.1 && z > 5.9) ||
       (x > 4 && x < 7.339 && z > 1.84)
     )
       continue
@@ -207,30 +207,39 @@ export function safeLens() {
     volume(-10.944, 6.911, 0.638, 2.679, 3.207, 2.558),
     volume(5.412, 0.547, 5.396, 3.341, 1.08, 4.062),
     volume(-0.166, 0.677, 5.583, 5.464, 1.49, 2.511),
+    volume(3.1, 3.2, 6.6, 1.6, 6.4, 2),
+    volume(0.9, 0.6, 9.9, 17, 2.9, 7.6),
     volume(-3.587, 3.574, 3.711, 4.992, 3.966, 2.616),
   ]
-  const outside = keepOutside(common),
-    study = keepOutside(common.slice(0, -1))
+  // Stay above the water, even when the moon is at its highest.
+  const outside = keepOutside(common, 1.09),
+    study = keepOutside(common.slice(0, -1), 1.09)
   return (eye: T.Vector3, target: T.Vector3, id: string) =>
     (id === 'studio' ? study : outside)(eye, target)
 }
+// Clear water over pale sand, with the light of the moon playing on the bottom.
 export function poolSurface(m: T.MeshStandardMaterial) {
-  m.opacity = 0.647
   m.onBeforeCompile = (s) => {
     s.uniforms.grain = { value: noiseMap }
     s.uniforms.clock = skyTime
     s.vertexShader =
       'varying vec3 site;\n' +
-      s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n site=position;')
+      s.vertexShader.replace(
+        '#include <begin_vertex>',
+        '#include <begin_vertex>\n site=(modelMatrix*vec4(position,1.)).xyz;',
+      )
     s.fragmentShader =
       'varying vec3 site;uniform sampler2D grain;uniform float clock;\n' +
       s.fragmentShader.replace(
         '#include <opaque_fragment>',
         `
       vec2 p=site.xz;
-      vec3 a=texture2D(grain,.716*p+.064*clock).rgb;
-      float ring=1.-smoothstep(.063,.216,abs(sin(41.*length(p)-5.*clock+3.*a.r)));
-      outgoingLight=outgoingLight*(.269+.327*a.g)+vec3(.027,.222,.156)*ring;
+      vec2 sway=.05*vec2(sin(.7*clock+p.y),cos(.6*clock+p.x));
+      float a=texture2D(grain,.061*(p+sway)+.0031*clock).r;
+      float b=texture2D(grain,.083*(p-sway)-.0027*clock+.37).g;
+      float net=pow(1.-min(1.,abs(a-b)*4.6),7.);
+      float deep=texture2D(grain,.021*p+.13).r;
+      outgoingLight=outgoingLight*(.7+.5*deep)+vec3(.03,.2,.18)*net*(.25+.6*deep);
       #include <opaque_fragment>
    `,
       )

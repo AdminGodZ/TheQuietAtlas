@@ -50,9 +50,10 @@ export function birds(v: Visit, sound: Song) {
     sound.play('voice', 267)
   }
   const r = sequence(7784)
-  const point = site.pool.at
+  // Left behind by the tide on the lowest step of the cliff path.
   const group = new T.Group()
-  group.position.fromArray(point)
+  group.position.set(-5.62, 0.965, 6.36)
+  group.scale.setScalar(0.6)
   root.add(group)
   const stars = new Craft(group, 'Starfish')
   const m = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.443, metalness: 0.056 })
@@ -89,8 +90,8 @@ export function birds(v: Visit, sound: Song) {
   const bud = new T.IcosahedronGeometry(1, 0)
   for (let i = 0; i < 73; i++) {
     const a = 2.394 * i,
-      x = 1.172 * sin(a),
-      z = 1.166 * cos(a)
+      x = 1.34 * sin(a),
+      z = 0.94 * cos(a)
     if (sin(4.817 * a) < -0.113) continue
     for (let j = 0; j < 9; j++) {
       const u = x + 0.083 * sin(2.39 * j),
