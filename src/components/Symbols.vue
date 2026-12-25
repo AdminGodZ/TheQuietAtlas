@@ -85,6 +85,10 @@
       </symbol>
       <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18" /></symbol>
       <symbol id="back" viewBox="0 0 24 24"><path d="M21 12H3m8 8-8-8 8-8" /></symbol>
+      <symbol id="info" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="9.5" />
+        <path d="M12 11v6M12 7.2v.1" />
+      </symbol>
       <symbol id="restart" viewBox="0 0 24 24"><path d="M4 4v6h6m-6 0a8.5 8.5 0 1 1 1.5 7" /></symbol>
       <symbol id="crosshair" viewBox="0 0 24 24">
         <circle cx="12" cy="12" r="7" />

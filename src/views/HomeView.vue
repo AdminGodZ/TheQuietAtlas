@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { lastLevel, resumeState } from '../game/progress'
+import { completed, lastLevel, resumeState } from '../game/progress'
 import { panel, showBadges } from '../game/session'
-import { observatory } from '../game/atlas'
+import { levels, observatory } from '../game/atlas'
 import CompassFrame from '../components/CompassFrame.vue'
 import Icon from '../components/Icon.vue'
 import Plate from '../components/Plate.vue'
@@ -10,6 +10,9 @@ import TitleLogo from '../components/TitleLogo.vue'
 import WorldViewport from '../components/WorldViewport.vue'
 
 const resume = computed(() => !!resumeState(lastLevel.value))
+const tally = computed(() =>
+  completed.value ? `${completed.value} of ${levels.length} islands solved.` : '',
+)
 const select = { name: 'atlas' }
 </script>
 
@@ -21,6 +24,12 @@ const select = { name: 'atlas' }
     <div class="mast">
       <div>
         <h1 aria-label="The Quiet Atlas"><TitleLogo /></h1>
+        <p class="blurb" v-if="resume">You left off on {{ lastLevel.name }}. {{ tally }}</p>
+        <p class="blurb" v-else-if="tally">{{ tally }}</p>
+        <p class="blurb" v-else>
+          {{ levels.length }} miniature islands, and every one is a puzzle. Look closely, touch
+          things and work out what each island wants.
+        </p>
         <nav aria-label="Main">
           <Plate
             gilt
@@ -35,6 +44,10 @@ const select = { name: 'atlas' }
             ><Icon name="book" />Open atlas</RouterLink
           >
           <div class="options">
+            <button class="navitem" id="about" @click="panel = 'about'">
+              <Icon name="info" />About
+            </button>
+            <svg viewBox="0 0 20 20" class="spark" aria-hidden="true"><use href="#star" /></svg>
             <button class="navitem" id="badges" @click="showBadges(lastLevel.id)">
               <Icon name="badge" />Badges
             </button>
@@ -85,8 +98,18 @@ h1 {
   font-size: 1em;
   filter: drop-shadow(0 4px 12px #020919be);
 }
+.blurb {
+  max-width: 27em;
+  margin: 1.1em auto 0;
+  padding-inline: 0.5em;
+  font-size: clamp(15px, 1.4em, 26px);
+  line-height: 1.45;
+  color: #f3e8d0;
+  text-wrap: balance;
+  text-shadow: 0 1px 8px #050f22;
+}
 nav {
-  margin-top: 2em;
+  margin-top: 1.5em;
   font-size: clamp(14px, 1.48em, 29px);
   display: flex;
   flex-direction: column;
@@ -161,10 +184,13 @@ nav button {
   }
   .mast {
     top: 46%;
-    bottom: max(68px, 8dvh);
+    bottom: max(68px, 11.5dvh);
   }
   h1 {
     width: 46em;
+  }
+  .blurb {
+    font-size: clamp(15px, 1.9em, 24px);
   }
   nav {
     font-size: clamp(15px, 2.22em, 24px);
@@ -177,6 +203,14 @@ nav button {
   .resume nav {
     margin-top: 1em;
     gap: 0;
+  }
+}
+@media (max-width: 700px), (orientation: portrait) and (max-width: 900px) {
+  .options {
+    gap: 0.7em;
+  }
+  .options .icon {
+    display: none;
   }
 }
 @media (max-height: 560px) and (orientation: landscape) {
@@ -210,7 +244,15 @@ nav button {
 }
 @media (orientation: portrait) and (max-height: 610px) {
   .mast {
-    top: 40%;
+    top: 38%;
+  }
+  .blurb {
+    margin-top: 0.6em;
+    font-size: 14px;
+    line-height: 1.35;
+  }
+  .resume .blurb {
+    display: none;
   }
   h1 {
     width: 37em;

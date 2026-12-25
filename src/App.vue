@@ -3,6 +3,7 @@ import { onBeforeUnmount, onMounted, ref, computed } from 'vue'
 import { useRoute } from 'vue-router'
 import { panel, audible, setSound, stage, sound, touring } from './game/session'
 import { profile } from './game/progress'
+import AboutGame from './components/AboutGame.vue'
 import BadgeCase from './components/BadgeCase.vue'
 import MenuPanel from './components/MenuPanel.vue'
 import Symbols from './components/Symbols.vue'
@@ -110,6 +111,7 @@ onBeforeUnmount(() => {
       </button>
     </div>
     <BadgeCase v-if="panel === 'badges'" />
+    <AboutGame v-else-if="panel === 'about'" />
     <MenuPanel v-else />
   </main>
 </template>
