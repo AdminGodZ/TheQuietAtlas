@@ -1,54 +1,151 @@
-import { objects, records } from '../../world/isles/state.ts'
-import layout from './layout.json' with { type: 'json' }
-const { mill } = layout
-const parse = (s: string) => parseInt(s, 2)
-// Mechanical lugs on a treadle lift a pair of heddles. A warp held up
-// by either of its two lifters stays raised when the other drops.
-export const tieUp = ['0001001', '0010100', '0100010', '1000001', '0001100', '0001010'].map(parse)
-export const brocade = ['0011100', '0100010', '1010101', '1001001', '0101010', '0011100'].map(parse)
-export const thread = (mask: number, i: number) => !!(mask & (1 << (mill.columns - 1 - i)))
-export const cloth = (pressed: number) =>
-  tieUp.reduce((row, mask, i) => (pressed & (1 << i) ? row | mask : row), 0)
-export const legX = (i: number) => (i - (tieUp.length - 1) / 2) * mill.space
-export type Weave = { treadles: number; rows: number[] }
-export const initial = (): Weave => ({ treadles: 0, rows: [] })
-export function matches(s: Weave) {
-  return s.rows.length === mill.rows && s.rows.every((n, i) => cloth(n) === brocade[i])
+import { objects, records, type Control } from '../../world/isles/state.ts'
+
+// A square of silk is folded, laid under the needle and sewn through every
+// layer at once. A crease is a line of the square, 1 to 5 across or along.
+export const cells = 6
+export const creases = 3
+export const threads = ['Golden', 'Ivory', 'Mint'] as const
+// The old sail in the harbour shows what the new one has to look like.
+export const sail = ['##..##', '##..##', '#....#', '#....#', '######', '######']
+
+// 0 to 4 are lines across the silk, 5 to 9 lines along it. The smaller side
+// folds over. A fold in the middle can go either way: 10 more means backwards.
+export type Seam = { folds: number[]; at: number }
+export type Silk = Seam & { seams: (Seam | null)[] }
+export type Region = [number, number, number, number]
+
+export const crease = (fold: number) => ({
+  axis: Math.floor((fold % 10) / 5) as 0 | 1,
+  line: (fold % 5) + 1,
+  back: fold >= 10,
+})
+// What is left of the square, as [left, back, right, front].
+export function region(folds: readonly number[]): Region {
+  const r: Region = [0, 0, cells, cells]
+  for (const f of folds) {
+    const { axis, line } = crease(f)
+    if (over(r, f)) r[axis] = line
+    else r[axis + 2] = line
+  }
+  return r
 }
-export function toggle(s: Weave, index: number): Weave {
-  if (index < 0 || !Number.isInteger(index) || index >= tieUp.length || s.rows.length === mill.rows)
-    return s
-  return { treadles: s.treadles ^ (1 << index), rows: s.rows }
+// Whether the side before the line is the one that folds.
+export function over(r: Region, fold: number) {
+  const { axis, line, back } = crease(fold)
+  const before = line - r[axis]!,
+    after = r[axis + 2]! - line
+  return before === after ? !back : before < after
 }
-export function throwShuttle(s: Weave): Weave {
-  if (s.rows.length === mill.rows) return s
-  return { treadles: s.treadles, rows: [...s.rows, s.treadles] }
+export function foldable(folds: readonly number[], fold: number) {
+  if (folds.length >= creases || !Number.isInteger(fold) || fold < 0 || fold > 19) return false
+  const r = region(folds)
+  const { axis, line, back } = crease(fold)
+  if (line <= r[axis]! || line >= r[axis + 2]!) return false
+  return !back || line - r[axis]! === r[axis + 2]! - line
 }
-export function unpick(s: Weave): Weave {
-  if (!s.rows.length) return s
-  return { treadles: s.rows.at(-1)!, rows: s.rows.slice(0, -1) }
+// Every layer that lies on one square of the folded silk.
+export function layers({ folds, at }: Seam) {
+  const found: number[] = []
+  for (let i = 0; i < cells * cells; i++) {
+    const p = [i % cells, Math.floor(i / cells)]
+    const r: Region = [0, 0, cells, cells]
+    for (const f of folds) {
+      const { axis, line } = crease(f)
+      const first = over(r, f)
+      if (p[axis]! < line === first) p[axis] = 2 * line - 1 - p[axis]!
+      r[first ? axis : axis + 2] = line
+    }
+    if (p[0]! + p[1]! * cells === at) found.push(i)
+  }
+  return found
 }
-const keys = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ-_'
-export const { pack, unpack, valid, solved } = records(
-  'sl',
-  initial,
-  (s) => [s.treadles, ...s.rows].map((n) => keys[n]).join(''),
-  (key) => {
-    if (!key.length || key.length > mill.rows + 1) return null
-    const v = Array.from(key, (c) => keys.indexOf(c))
-    if (v.includes(-1)) return null
-    const [treadles, ...rows] = v
-    if (rows.length === mill.rows && rows.at(-1) !== treadles) return null
-    return { treadles: treadles!, rows }
-  },
-  matches,
+// The thread in each square, or -1. A later seam covers an earlier one.
+export function sewn(s: Silk) {
+  const out = Array<number>(cells * cells).fill(-1)
+  s.seams.forEach((seam, i) => {
+    if (seam) for (const k of layers(seam)) out[k] = i
+  })
+  return out
+}
+export const goal = Array.from(
+  { length: cells * cells },
+  (_, i) => sail[Math.floor(i / cells)]![i % cells] === '#',
 )
+export const complete = (s: Silk) => sewn(s).every((n, i) => n >= 0 === goal[i])
+
+export const initial = (): Silk => ({ folds: [], at: -1, seams: threads.map(() => null) })
+
+export function fold(s: Silk, f: number): Silk {
+  if (complete(s)) return s
+  // A crease that is already there opens again, and so does everything after it.
+  const i = s.folds.findIndex((n) => n % 10 === f % 10)
+  if (i >= 0) return { ...s, folds: s.folds.slice(0, i), at: -1 }
+  return foldable(s.folds, f) ? { ...s, folds: [...s.folds, f], at: -1 } : s
+}
+export function place(s: Silk, at: number): Silk {
+  if (complete(s)) return s
+  const [x0, y0, x1, y1] = region(s.folds)
+  const x = at % cells,
+    y = Math.floor(at / cells)
+  if (!Number.isInteger(at) || at < 0 || x < x0 || x >= x1 || y < y0 || y >= y1) return s
+  return { ...s, at: s.at === at ? -1 : at }
+}
+export function sew(s: Silk): Silk {
+  const free = s.seams.indexOf(null)
+  if (s.at < 0 || free < 0 || complete(s)) return s
+  return { ...s, seams: s.seams.map((n, i) => (i === free ? { folds: s.folds, at: s.at } : n)) }
+}
+export function unpick(s: Silk, i: number): Silk {
+  if (!s.seams[i] || complete(s)) return s
+  return { ...s, seams: s.seams.map((n, k) => (k === i ? null : n)) }
+}
+
+const code = ({ folds, at }: Seam) =>
+  folds
+    .map((f) => f.toString(36))
+    .join('')
+    .padEnd(creases, '-') + (at < 0 ? '-' : at.toString(36))
+function read(text: string): Seam | null {
+  if (!/^[0-9a-j]{0,3}-{0,3}[0-9a-z-]$/.test(text) || text.length !== creases + 1) return null
+  const folds: number[] = []
+  for (const c of text.slice(0, creases).replace(/-+$/, '')) {
+    const f = parseInt(c, 36)
+    if (!foldable(folds, f)) return null
+    folds.push(f)
+  }
+  const at = text.at(-1) === '-' ? -1 : parseInt(text.at(-1)!, 36)
+  const blank = { folds, at: -1, seams: threads.map(() => null) }
+  return at < 0 || place(blank, at).at === at ? { folds, at } : null
+}
+export const { pack, unpack, valid, solved } = records(
+  'su',
+  initial,
+  (s) => code(s) + s.seams.map((n) => (n ? code(n) : '_')).join(''),
+  (key) => {
+    const now = read(key.slice(0, creases + 1))
+    if (!now) return null
+    const seams: (Seam | null)[] = []
+    let rest = key.slice(creases + 1)
+    while (rest) {
+      const blank = rest[0] === '_'
+      const seam = blank ? null : read(rest.slice(0, creases + 1))
+      if (!blank && (!seam || seam.at < 0)) return null
+      seams.push(seam)
+      rest = rest.slice(blank ? 1 : creases + 1)
+    }
+    return seams.length === threads.length ? { ...now, seams } : null
+  },
+  complete,
+)
+// The textile mill closed. Its rows of thread say nothing about folded silk.
+export const upgrade = (state: string) => (/^sl[\w-]+[~!]?$/.test(state) ? '' : state)
+
 const details = objects({
   quay: 'Old quay',
   studio: 'Fitting room',
   needle: 'Sewing bed',
   terrace: 'Tailors’ terrace',
-  weave: 'Visit the textile mill',
+  loft: 'Sail loft',
   roof: 'Spool garden',
   fountain: 'Courtyard fountain',
   cat: 'Harbour cats',
@@ -58,7 +155,6 @@ const details = objects({
   blind: 'Awnings',
   lantern: 'Lanterns',
   lemon: 'Lemon tree',
-  flag: 'Drying cloth',
   drawer: 'Sewing drawer',
   dress: 'Dress form',
   scissors: 'Tailor scissors',
@@ -67,28 +163,55 @@ const details = objects({
   pedal: 'Sewing treadle',
   faucet: 'Brass tap',
 })
-const describe = (n: number) =>
-  Array.from({ length: mill.columns }, (_, i) => (thread(n, i) ? 'gold' : 'indigo')).join(' ')
-export function controls(saved: string) {
+export const post = (f: number) => (f < 5 ? 'Front peg ' : 'Side peg ') + ((f % 5) + 1)
+export const square = (i: number) =>
+  'Silk, column ' + ((i % cells) + 1) + ', row ' + (Math.floor(i / cells) + 1)
+const rows = (on: (i: number) => boolean) =>
+  sail
+    .map((_, y) => {
+      const list = sail.flatMap((_, x) => (on(y * cells + x) ? [x + 1] : []))
+      return 'row ' + (y + 1) + ': ' + (list.join(', ') || 'no suns')
+    })
+    .join('; ')
+export function controls(saved: string): Control[] {
   const s = unpack(saved)
+  const [x0, y0, x1, y1] = region(s.folds)
+  const marks = sewn(s)
   return [
     ...details,
-    ...tieUp.map((mask, i) => ({
-      id: 'finger-' + i,
-      label: 'Wooden treadle ' + (i + 1),
-      pressed: !!(s.treadles & (1 << i)),
-      description: 'Pins ' + describe(mask),
+    ...Array.from({ length: 10 }, (_, f) => {
+      const bent = s.folds.some((n) => n % 10 === f)
+      return {
+        id: 'peg-' + f,
+        label: post(f),
+        pressed: bent,
+        description: bent
+          ? 'The silk is folded here'
+          : foldable(s.folds, f)
+            ? 'The silk lies flat here'
+            : 'No silk here',
+      }
+    }),
+    ...goal.flatMap((_, i) => {
+      const x = i % cells,
+        y = Math.floor(i / cells)
+      if (x < x0 || x >= x1 || y < y0 || y >= y1) return []
+      const n = layers({ folds: s.folds, at: i }).length
+      return [
+        {
+          id: 'cell-' + i,
+          label: square(i),
+          pressed: s.at === i,
+          description: (n === 1 ? 'One layer' : n + ' layers') + (s.at === i ? ', under the needle' : ''),
+        },
+      ]
+    }),
+    { id: 'sew', label: 'Needle', description: 'Silk, ' + rows((i) => marks[i]! >= 0) },
+    ...threads.map((name, i) => ({
+      id: 'spool-' + i,
+      label: name + ' thread',
+      description: s.seams[i] ? 'Sewn. Pulls the seam out again' : 'A full spool',
     })),
-    {
-      id: 'shuttle',
-      label: 'Shuttle',
-      description:
-        'Threads ' +
-        describe(cloth(s.treadles)) +
-        '. Cloth ' +
-        s.rows.map((p) => describe(cloth(p))).join(', '),
-    },
-    { id: 'unpick', label: 'Return crank' },
-    { id: 'sample', label: 'Pattern', description: brocade.map(describe).join(', ') },
+    { id: 'sail', label: 'Old sail', description: 'Faded suns, ' + rows((i) => goal[i]!) },
   ]
 }

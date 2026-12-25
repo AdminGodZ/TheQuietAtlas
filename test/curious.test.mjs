@@ -13,7 +13,7 @@ const progress = (state) => ({ state, completed: false })
 const done = { state: '', completed: true }
 const partial = {
   'mooncap-hollow': progress(hollow.pack(hollow.swap(hollow.initial(), 0, 1))),
-  sunloom: progress(sun.pack(sun.toggle(sun.initial(), 0))),
+  sunloom: progress(sun.pack(sun.fold(sun.initial(), 0))),
   'sounding-deep': progress(deep.pack(deep.shift(deep.initial(), 0, 1))),
   'ember-archive': progress(ember.pack(ember.open(ember.initial(), 0))),
 }

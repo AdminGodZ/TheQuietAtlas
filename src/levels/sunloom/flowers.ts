@@ -136,9 +136,9 @@ export function village(root: T.Group) {
   }
   const grow = herbs.finish('lemon', 'Lemon trees')
   const strings = flags(root, [0xc92c19, 0x207a9c, 0xf2ae20, 0xdd6644, 0x1f8472, 0xf8d480], 'blind')
-  strings.staff([0.484, 3.788, 2.037], 6.339)
+  strings.staff([4.02, 3.788, 2.037], 6.339)
   strings.staff([-6.108, 2.67, 2.212], 5.949)
-  strings.line([0.484, 6.334, 2.037], [6.123, 5.744, 3.542], 0.671, 11, 0.671)
+  strings.line([4.02, 6.334, 2.037], [6.123, 5.744, 3.542], 0.311, 5, 0.671)
   strings.line([-9.854, 5.696, 3.881], [-6.108, 5.949, 2.212], 0.397, 8, 0.491)
   strings.line([-4.878, 6.716, -5.473], [5.421, 6.617, -5.194], 0.39, 17, 0.471)
   const sail = strings.finish()

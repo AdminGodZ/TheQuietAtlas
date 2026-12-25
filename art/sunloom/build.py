@@ -8,13 +8,13 @@ sys.dont_write_bytecode = True
 sys.path[:0] = [str(here), str(here.parent / "common")]
 from chapter import build
 from fauna import skins
-import machine, borgo, parlor, loom, cats, market
+import machine, borgo, parlor, loft, skiff, cats, market
 
 if __name__ == "__main__":
     build(
         here,
         "sunloom",
-        [machine, borgo, parlor, loom, cats, market],
+        [machine, borgo, parlor, loft, skiff, cats, market],
         combed=skins,
         fixed=[
             "Cabinet",
@@ -27,15 +27,16 @@ if __name__ == "__main__":
             "Lamps",
             "Stairs",
             "Arcade",
-            "Heddles",
-            "FrameMill",
+            "Loft",
             "Roof",
             "Bench",
         ],
         moving=[
-            "Weft",
             "Flywheel",
-            "Lever",
+            "Peg",
+            "Reel",
+            "Skein",
+            "Skiff",
             "Shutter",
             "Drawer",
             "Cat",
@@ -44,7 +45,6 @@ if __name__ == "__main__":
             "Bird",
             "Needle",
             "Ribbon",
-            "Loom",
             "Bobbin",
             "Spool",
             "Eye",
@@ -73,12 +73,12 @@ if __name__ == "__main__":
                     "Market",
                 ]
             ),
-            "Jacquard works": tuple(["Mill", "Shutter", "Heddles", "Weft", "Loom", "Lever"]),
+            "Sail loft": tuple(["Loft", "LoftAwning"]),
+            "Sewing": tuple(["Peg", "Reel", "Skein", "Skiff"]),
             "Cats": tuple(["Cat", "Kit", "Paw", "Spool", "Ear"]),
             "Landscape": ("Studio water", "Pose ·"),
         },
         setup=dict(
-            decorate=machine.studio_silk,
             name="The Sunloom",
             water="Lake",
             sky="Distant shore",
