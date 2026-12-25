@@ -3,6 +3,7 @@ import type { Island } from '../game/types'
 import {
   noiseMap,
   animatedWater,
+  seaLevel,
   grading,
   skyPattern,
   skyTime,
@@ -35,7 +36,7 @@ uniform highp sampler2DShadow occluders;
 uniform mat4 lightMatrix, inverseCamera;
 uniform vec3 eye,forward;
 uniform vec3 towardsSun;
-uniform float twilight,sunset,morning,animatedWater,terrain,vibrance;
+uniform float twilight,sunset,morning,animatedWater,terrain,vibrance,seaLevel;
 uniform vec3 shafts,shade;
 uniform vec4 hearths[4];
 void main(){
@@ -124,11 +125,11 @@ void main(){
  // Restrict lake mist to a shallow layer above the waves. Rays terminate
  // at scene depth, so a wisp behind the boat never softens its silhouette.
  if(animatedWater>.5&&ray.y<-.003){
-   float enter=max(0.,(eye.y-1.49)/-ray.y);
-   float leave=min(opaque,(eye.y-.016)/-ray.y);
+   float enter=max(0.,(eye.y-seaLevel-1.49)/-ray.y);
+   float leave=min(opaque,(eye.y-seaLevel-.016)/-ray.y);
    float stride=clamp(leave-enter,0.,19.)/6.;
    if(stride>0.){
-     vec3 samplePoint=eye+ray*(enter+stride*.5);
+     vec3 samplePoint=eye+ray*(enter+stride*.5)-vec3(0.,seaLevel,0.);
      for(int i=0;i<6;i++){
         vec2 uv=samplePoint.xz*vec2(.058,.112)-skyTime*vec2(.012,.006);
         float n=textureLod(weatherNoise,uv+samplePoint.y*.127,1.).r;
@@ -184,7 +185,7 @@ uniform float exteriorWeight;
 uniform bool miniature;
 uniform float footprint;
 uniform vec3 optics;
-uniform float afternoon,twilight,polarLight,autumn,sunset,morning,animatedWater,terrain,vibrance;
+uniform float afternoon,twilight,polarLight,autumn,sunset,morning,animatedWater,terrain,vibrance,seaLevel;
 uniform vec3 shafts,shade;
 uniform mat4 inverseCamera;
 uniform vec2 size;
@@ -341,7 +342,7 @@ void main(){
    // A resolved depth can come from any subpixel sample. Reconstructing it
    // at the pixel centre can lift the lake by up to half a pixel in world space.
    float halfPixel=abs(inverseCamera[1].y)*pixel.y/p.w;
-   float solid=smoothstep(.007,.06,world.y-halfPixel)*(1.-smoothstep(1.2,1.55,dist));
+   float solid=smoothstep(.007,.06,world.y-seaLevel-halfPixel)*(1.-smoothstep(1.2,1.55,dist));
    float coverage=max(solid,ink);
    vec2 edge=min(coord,1.-coord);
    coverage*=smoothstep(0.,.065,min(edge.x,edge.y));
@@ -393,6 +394,7 @@ export function finish(
     sunset,
     morning,
     animatedWater,
+    seaLevel,
     ...grading,
     polarLight,
     hearths,

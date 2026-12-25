@@ -171,10 +171,11 @@ def bay():
         True,
         green,
     )
-    # A stone apron at the end of the steps, just above high tide.
-    for i in range(4):
+    # A stone apron at the end of the steps, just above high tide. It only
+    # widens away from the amber shell.
+    for i in range(8):
         h.box(
-            (-5.631, 0.767 - 0.286 * i, 6.308),
+            (-5.631 - 0.106 * i, 0.767 - 0.286 * i, 6.308),
             (1.811 + i * 0.213, 0.312, 1.287 + 0.171 * i),
             0x566779,
             "Basalt",
