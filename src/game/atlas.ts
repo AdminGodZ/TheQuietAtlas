@@ -305,6 +305,8 @@ export const levels: readonly Level[] = [
     name: 'The Diamond Phoenix',
     valid: phoenix.valid,
     solved: phoenix.solved,
+    upgrade: phoenix.upgrade,
+    restart: phoenix.restart,
     controls: phoenix.controls,
     views: [
       { id: 'peak', label: 'Phoenix in flight' },

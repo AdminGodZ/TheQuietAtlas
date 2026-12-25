@@ -89,9 +89,10 @@ def body():
     for j in range(-2, 3):
         feather(
             h,
-            (j * 0.074, 0.573, -0.46),
-            (j * 0.164, 0.591, -0.942),
-            (j * 0.224, 1.013 - 0.129 * abs(j), -1.38 + 0.122 * abs(j)),
+            # Low enough to stay behind the head. Only the crest is there to be counted.
+            (j * 0.074, 0.519, -0.46),
+            (j * 0.164, 0.461, -0.787),
+            (j * 0.247, 0.531 - 0.061 * abs(j), -1.043 + 0.071 * abs(j)),
             Y,
             0.143,
             0.71,

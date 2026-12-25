@@ -36,6 +36,7 @@ export function makeIsland(create: Library) {
       volume(7.916, 41.932, -5.52, 12.44, 9.047, 4.46),
       dome(0, 5.37, -13.173, 3.316),
       ...data.nests.map(([x, y, z]) => dome(x!, y! + 0.361, z!, 1.003)),
+      dome(data.gate[0]!, data.gate[1]!, data.gate[2]!, 2.1),
       ...[-1, 1].map((s) => volume(s * 14.461, 6.31, 6.775, 3.817, 7.123, 3.367)),
     ])
     const valley = new Group()
@@ -76,12 +77,12 @@ export function makeIsland(create: Library) {
           night.dark.value = open ? 0 : 1
         },
         after: flock.ready,
-        normal: court.normal,
+        normal: (key) => flock.normal(key) ?? court.normal(key),
         drag(h) {
           return flock.drag(h) || (!v.world.still && court.drag(h))
         },
-        release(over) {
-          flock.release(over)
+        release() {
+          flock.release()
           court.release()
         },
         hit(k) {
@@ -116,8 +117,8 @@ export function makeIsland(create: Library) {
           court.reset()
           flock.reset(text)
         },
-        draw(t) {
-          const pulse = flock.draw(t)
+        draw(t, dt) {
+          const pulse = flock.draw(t, dt)
           fire.draw(t, pulse)
           court.draw(t, pulse)
           lightshow(t, pulse * 0.416 + Math.min(1, v.celebration * 0.474))

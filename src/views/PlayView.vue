@@ -47,8 +47,9 @@ function save(next: string, done: boolean) {
 }
 function restart() {
   collected.value = !!profile.entries[level.id]?.completed
-  stage.value?.reset()
-  save('', false)
+  const next = level.restart?.(state.value) ?? ''
+  stage.value?.reset(next)
+  save(next, false)
   sound.menu('reset')
   homeButton.value?.focus({ preventScroll: true })
 }

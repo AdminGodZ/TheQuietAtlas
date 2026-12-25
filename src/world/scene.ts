@@ -690,8 +690,8 @@ export function makeStage(sound: Soundscape) {
       return view.zoomed
     },
     recenter: center,
-    reset() {
-      island?.open('')
+    reset(state = '') {
+      island?.open(state)
       view.reset()
       water.setReflections(island?.reflections)
       request(true)

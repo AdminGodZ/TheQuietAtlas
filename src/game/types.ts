@@ -95,6 +95,8 @@ export interface World {
 export interface Level extends World {
   views?: { id: string; label: string }[]
   upgrade?: (state: string) => string
+  // A long island can start over without giving up what it has already granted.
+  restart?: (state: string) => string
   valid: (state: string) => boolean
   solved: (state: string) => boolean
   controls: (

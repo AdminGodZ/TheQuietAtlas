@@ -1,10 +1,8 @@
 import * as T from 'three'
 import { sequence } from '../../world/craft'
-import type { Flight } from './rules'
-import site from './layout.json' with { type: 'json' }
 
-// The two flocks of sparks share a material. The short arc follows a
-// single flight, while the long arc travels from the eyrie up the train.
+// The two flocks of sparks share a material. The short arc carries fire
+// through the hoop, while the long arc spreads the news of a full eyrie.
 export function rebirth(root: T.Object3D) {
   const r = sequence(1777)
   const dust = new T.BufferGeometry()
@@ -34,7 +32,7 @@ export function rebirth(root: T.Object3D) {
           vec3 axis=mix(a,b,u);
           float f=sin(u*3.14159);
           p=axis+vec3(cos(ang+u*7.87),.17+.36*position.x,sin(ang+u*7.87))*(.137+position.y*f);
-          p.y+=.527+f*3.149;
+          p.y+=.527+f*1.31;
           glow*=f*.983;
         }else{
           u=clamp((finish-.849*position.x)/3.14,0.,1.);
@@ -66,13 +64,24 @@ export function rebirth(root: T.Object3D) {
   flock.frustumCulled = false
   flock.renderOrder = 3
   root.add(flock)
-  return (f: Flight | undefined, u: number, celebration: number) => {
-    flock.visible = !!f || (celebration > 0 && celebration < 4.06)
-    if (!flock.visible) return
-    finish.value = celebration
-    progress.value = u
-    a.value.fromArray(site.nests[f?.over ?? site.cradle]!)
-    b.value.fromArray(f ? site.nests[f.to]! : site.heart)
-    dust.setDrawRange(0, f ? 171 : 1524)
+  return {
+    rest() {
+      flock.visible = false
+    },
+    short(from: T.Vector3, to: T.Vector3, u: number) {
+      show(from, to, 171)
+      progress.value = u
+      finish.value = 0
+    },
+    long(from: T.Vector3, to: T.Vector3, seconds: number) {
+      show(from, to, seconds < 4.06 ? 1524 : 0)
+      finish.value = seconds
+    },
+  }
+  function show(from: T.Vector3, to: T.Vector3, count: number) {
+    flock.visible = count > 0
+    a.value.copy(from)
+    b.value.copy(to)
+    dust.setDrawRange(0, count)
   }
 }
