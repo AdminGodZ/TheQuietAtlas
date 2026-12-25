@@ -8,13 +8,13 @@ sys.dont_write_bytecode = True
 sys.path[:0] = [str(here), str(here.parent / "common")]
 from chapter import build
 from fauna import skins
-import hamlet, apothecary, glade, nursery, dormice, acorn
+import hamlet, apothecary, glade, lodge, dormice, lodgers, acorn
 
 if __name__ == "__main__":
     build(
         here,
         "mooncap",
-        [hamlet, apothecary, glade, nursery, dormice, acorn],
+        [hamlet, apothecary, glade, lodge, dormice, lodgers, acorn],
         combed=skins,
         fixed=[
             "Stalk",
@@ -29,20 +29,33 @@ if __name__ == "__main__":
             "Bells",
             "Willow",
             "Arch",
-            "Nursery",
+            "Casements",
         ],
         moving=[
-            "Root",
-            "Plant",
             "Drawer",
             "Wing",
             "Ear",
-            "Snout",
-            "Eye",
-            "Rod",
+            "Pupil",
             "Shutter",
             "Ferry",
             "Mouse",
+            "Face",
+            "Brush",
+            "Paws",
+            "Bonnet",
+            "Owl",
+            "Luna",
+            "Frog",
+            "Mole",
+            "Hog",
+            "Cricket",
+            "Sign",
+            "Thought",
+            "Fret",
+            "Zed",
+            "Tune",
+            "Lamp",
+            "Halo",
         ],
         groups={
             "The scarlet cap": tuple(["Stalk", "Cap", "Porch", "Stairs", "Hamlet", "Shutter"]),
@@ -50,8 +63,10 @@ if __name__ == "__main__":
             "Woodland": tuple(
                 ["Island", "Willow", "Brook", "Grove", "Landing", "Bells", "Hollow", "Arch"]
             ),
-            "Nursery": tuple(["Nursery", "Root", "Plant"]),
-            "Acorn boats": tuple(["Ferry", "Acorn", "Pier", "Mouse", "Dormouse", "Moth", "Wing"]),
+            "Seven lodgers": tuple(
+                ["Mouse", "Owl", "Luna", "Frog", "Mole", "Hog", "Cricket", "Casements", "Lamp"]
+            ),
+            "Acorn boats": tuple(["Ferry", "Acorn", "Pier"]),
             "Landscape": ("Studio water", "Pose ·"),
         },
         setup=dict(

@@ -14,18 +14,24 @@ export const opening: Framing = {
   ],
 }
 export const views: Record<string, Framing> = {
-  village: { target: [-1.084, 4.561, 1.583], yaw: 0.273, pitch: 0.157, width: 9.711, height: 6.117 },
+  front: { target: [0.8, 4.9, 0.6], yaw: 0.21, pitch: 0.16, width: 22.2, height: 10.4 },
+  village: {
+    target: [-1.084, 4.561, 1.583],
+    yaw: 0.273,
+    pitch: 0.157,
+    width: 9.711,
+    height: 6.117,
+  },
   shop: { target: [-1.132, 4.314, 0.487], yaw: 0, pitch: 0.152, width: 5.649, height: 3.674 },
   brook: { target: [-5.56, 1.91, 4.94], yaw: 0.171, pitch: 0.326, width: 7.74, height: 5.02 },
-  hollow: { target: [5.826, 2.733, 2.648], yaw: 0.089, pitch: 0.151, width: 5.344, height: 3.267 },
-  nursery: {
-    target: [-0.043, 4.119, -7.746],
-    yaw: Math.PI,
-    pitch: 0.057,
-    width: 7.91,
-    height: 7.196,
+  garden: { target: [2.2, 3.6, -5.6], yaw: 2.62, pitch: 0.17, width: 8.4, height: 6.3 },
+  perch: {
+    target: [-1.07, 8.238, -0.222],
+    yaw: -0.736,
+    pitch: 0.089,
+    width: 12.047,
+    height: 7.556,
   },
-  perch: { target: [-1.07, 8.238, -0.222], yaw: -0.736, pitch: 0.089, width: 12.047, height: 7.556 },
   ferry: { target: [5.056, 1.007, 6.51], yaw: 0.148, pitch: 0.429, width: 7.477, height: 4.976 },
 }
 export const light: Lighting = {
