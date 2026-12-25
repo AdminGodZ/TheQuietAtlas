@@ -114,6 +114,7 @@ export function makeStage(sound: Soundscape) {
   renderer.shadowMap.autoUpdate = false
   renderer.shadowMap.needsUpdate = true
   const camera = new T.PerspectiveCamera(32, 1, 0.08, 155)
+  picture.eye = camera
   const scene = new T.Scene()
   scene.fog = new T.FogExp2(0x557fa0, 0.006)
   const sun = new T.DirectionalLight(0xffeaca, 7.95)

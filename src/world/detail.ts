@@ -1,14 +1,18 @@
 import * as T from 'three'
 
-// Height of the picture in pixels. The stage keeps it up to date.
-export const picture = { height: 900 }
+// The player's own camera, and the height of the picture in pixels. The stage
+// keeps them up to date.
+export const picture: { height: number; eye?: T.Camera } = { height: 900 }
 
 const middle = new T.Vector3()
 // Shows the full version of something from close by and a plainer one from afar,
 // where the difference would be smaller than a pixel. Each camera decides for
-// itself, so a reflection can be plainer than what it mirrors.
+// itself, so a reflection can be plainer than what it mirrors. Only the player's
+// camera decides for something that casts a shadow, or the shadow would flicker
+// between the two versions.
 export class Detail extends T.LOD {
   private readonly close = new WeakMap<T.Camera, boolean>()
+  private readonly casts: boolean
   constructor(
     private readonly fine: T.Object3D[],
     private readonly plain: T.Object3D[],
@@ -19,6 +23,7 @@ export class Detail extends T.LOD {
     private readonly reach: () => T.Sphere | null = () => null,
   ) {
     super()
+    this.casts = fine.some((o) => o.castShadow)
     this.add(...fine, ...plain)
     this.show(true)
   }
@@ -27,6 +32,7 @@ export class Detail extends T.LOD {
     for (const o of this.plain) o.visible = !close
   }
   override update(camera: T.Camera) {
+    if (this.casts && picture.eye && camera !== picture.eye) return
     const sphere = this.reach()
     const scale = this.matrixWorld.getMaxScaleOnAxis()
     if (sphere) middle.copy(sphere.center).applyMatrix4(this.matrixWorld)

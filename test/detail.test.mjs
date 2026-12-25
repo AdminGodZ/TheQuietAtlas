@@ -38,6 +38,21 @@ test('Each camera picks the full or the plain version by its size in the picture
   assert.ok(!seen(player, 10.5))
   const reflection = camera()
   assert.ok(!seen(reflection, 10.5), 'and has no say in another camera')
+  // A shadow belongs to the version that the player sees.
+  const solid = new T.Mesh(),
+    simple = new T.Mesh()
+  solid.castShadow = simple.castShadow = true
+  const shady = new Detail([solid], [simple], () => 1, 100)
+  picture.eye = player
+  player.position.z = 5
+  player.updateMatrixWorld()
+  shady.update(player)
+  reflection.position.z = 50
+  reflection.updateMatrixWorld()
+  shady.update(reflection)
+  assert.ok(solid.visible && !simple.visible)
+  picture.eye = undefined
+
   detail.scale.setScalar(2)
   detail.updateMatrixWorld()
   assert.ok(seen(player, 19))

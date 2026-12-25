@@ -1,6 +1,5 @@
 import * as T from 'three'
 import { action, Craft, mat, panel, v, sequence, sin, cos, tau, type Point } from '../../world/craft'
-import { thrifty } from '../../world/detail'
 import { branch } from '../../world/garden'
 import { skyTime } from '../../world/materials'
 import type { Models } from './assets'
@@ -57,29 +56,6 @@ function blade() {
   return g
 }
 export const mapleLeaf = blade()
-// The same outline without the pleats, for a leaf the size of a few pixels.
-function silhouette() {
-  const p = [0, 0.012, 0],
-    colors = [1.18, 1.36, 0.93],
-    tri: number[] = []
-  const corner = (a: number, d: number, h: number, l: number) => {
-    p.push(sin(a) * d, h, cos(a) * d)
-    colors.push(l, l * l, l * 0.81)
-  }
-  for (let i = -3; i <= 3; i++) {
-    const theta = 0.621 * i,
-      r = 1 - 0.062 * i * i
-    corner(theta - 0.31, 0.4 * r, 0.05 * r, 0.83)
-    corner(theta, 0.972 * r, 0.1266 * cos(theta * 3) - 0.081 * r, 0.98)
-    const k = p.length / 3
-    tri.push(0, k - 2, k - 1, 0, k - 1, k)
-  }
-  corner(3.5 * 0.621, 0.18, 0.03, 0.83)
-  const g = panel(p, tri)
-  g.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
-  return g
-}
-const distantLeaf = silhouette()
 export const fallTints = [
   0xcb3707, 0xeb6516, 0x982109, 0xd9370e, 0xff921a, 0xc6200c, 0xffb830, 0xbf4204, 0x9e2e0d,
 ]
@@ -234,8 +210,7 @@ export function crown(parts: Models, software = false) {
   }
   leaves.count = count
   proxy.count = clusters
-  const foliage = thrifty(leaves, distantLeaf, 0.2, 18)
-  trunk.add(foliage, proxy)
+  trunk.add(leaves, proxy)
   h.build().traverse((n) => (n.raycast = () => {}))
   return {
     root: trunk,
@@ -245,7 +220,7 @@ export function crown(parts: Models, software = false) {
     animate(time: number, wind: number) {
       gust.value = wind
       const sway = 0.00291 * wind * sin(2.105 * time)
-      h.root.rotation.z = foliage.rotation.z = proxy.rotation.z = sway
+      h.root.rotation.z = leaves.rotation.z = proxy.rotation.z = sway
     },
   }
 }

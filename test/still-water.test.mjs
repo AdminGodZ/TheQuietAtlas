@@ -103,10 +103,9 @@ test('The ruff of the fox stays on its shoulders and meets the head as it wakes'
 
 test('The slow orbit repeats smoothly and frames the maple, vane, boat and buoy', async () => {
   await withIsland((root) => {
-    let canopy
-    root.getObjectByName('MountainMaple').traverseVisible((o) => {
-      if (o.isInstancedMesh && o.material.colorWrite) canopy ??= o
-    })
+    const canopy = root
+      .getObjectByName('MountainMaple')
+      .children.find((o) => o.isInstancedMesh && o.material.colorWrite)
     const landmarks = []
     const m = new Matrix4()
     for (let i = 0; i < canopy.count; i += 8) {
