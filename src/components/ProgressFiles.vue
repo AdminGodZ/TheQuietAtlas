@@ -43,13 +43,13 @@ function confirm() {
     <div v-if="pending">
       <p>Replace progress and settings in this browser with the selected save?</p>
       <div class="choices">
-        <button @click="pending = undefined">Cancel</button>
-        <button @click="confirm">Load save</button>
+        <button class="quiet" @click="pending = undefined">Cancel</button>
+        <button class="quiet" @click="confirm">Load save</button>
       </div>
     </div>
     <div v-else class="choices">
-      <button @click="download">Download save</button>
-      <button @click="input?.click()">Import save</button>
+      <button class="quiet" @click="download">Download save</button>
+      <button class="quiet" @click="input?.click()">Import save</button>
       <input
         type="file"
         ref="input"
@@ -64,7 +64,7 @@ function confirm() {
 </template>
 <style scoped>
 .progress {
-  border-top: 1px solid #e6c08226;
+  border-top: 1px solid #8a5a2840;
   margin: 0;
   padding: 1.25em 0 0;
 }
@@ -78,14 +78,9 @@ summary {
   justify-content: space-evenly;
   margin-top: 12px;
 }
-button {
+.quiet {
   font-size: 15px;
-  padding: 9px 12px;
-  border: 1px solid #e6c08270;
-  border-radius: 4px;
-}
-button:is(:hover, :focus-visible) {
-  background: #1a4047;
+  padding: 0 12px;
 }
 p {
   font-size: 15px;

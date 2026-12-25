@@ -247,10 +247,12 @@ function step(e: KeyboardEvent) {
             <h2>{{ selected.name }}</h2>
             <Plate
               id="enter"
+              class="ribbon"
               :to="{ name: 'play', params: { id: selected.id } }"
-              :icon="playLabel(selected) === 'Replay' ? 'restart' : 'right'"
               v-on="reaching"
-              >{{ playLabel(selected) }}</Plate
+              ><Icon :name="playLabel(selected) === 'Replay' ? 'restart' : 'right'" />{{
+                playLabel(selected)
+              }}</Plate
             >
           </div>
         </div>
@@ -262,13 +264,11 @@ function step(e: KeyboardEvent) {
 <style scoped>
 #atlas {
   --focus: #a35827;
-  --ink: #302b22;
   --rule: #886237;
   --vellum: #f1dcad;
   --gutter: 2.4cqw;
   background:
-    radial-gradient(ellipse at 33% 22%, #45645444, transparent 59%),
-    radial-gradient(ellipse at 50% 42%, #26505a, #092632 60%, #05121c 100%);
+    radial-gradient(ellipse at 50% 42%, #1c3a63, #0a1c3b 60%, #050f22);
   display: grid;
   place-items: center;
 }
@@ -340,10 +340,6 @@ function step(e: KeyboardEvent) {
   width: 5.5cqw;
   margin: -0.5cqw -0.4cqw;
   flex: none;
-}
-.index-pin.medallion:not(.earned) {
-  opacity: 0.62;
-  filter: grayscale(1) sepia(0.6) brightness(0.8);
 }
 .row.current .index-pin.medallion:not(.earned) {
   opacity: 0.82;
@@ -545,7 +541,6 @@ header {
 h1 {
   font-size: 3.62cqw;
   line-height: 1.18;
-  letter-spacing: 0.025em;
 }
 .tally {
   font-size: max(14px, 1.39cqw);
@@ -599,11 +594,11 @@ h1 {
   inset: -6px;
 }
 .pagination .turn:last-child {
-  background: #835523;
-  color: #ffe7b3;
+  background: var(--ribbon);
+  color: #ffeccb;
 }
 .pagination .turn:last-child:hover {
-  background: #523013;
+  background: #7c2a22;
 }
 .index .row {
   display: flex;
@@ -639,7 +634,7 @@ h1 {
     inset 0 0 0 3px #d1b274;
   flex: none;
   border-radius: 50%;
-  font: 500 1.8cqw var(--title);
+  font-size: 1.8cqw;
 }
 .entry {
   font-size: max(18px, 2.14cqw);
@@ -667,9 +662,8 @@ h1 {
 }
 .folio {
   white-space: nowrap;
-  font-size: 1.16cqw;
+  font-size: max(12px, 1.3cqw);
   margin: auto 0 0.25cqw;
-  letter-spacing: 0.17em;
 }
 .pre {
   color: #865b29;
@@ -691,13 +685,12 @@ h1 {
   margin: auto 0 auto;
 }
 .caption .pre {
-  font-size: max(13px, 1.22cqw);
+  font-size: max(13px, 1.35cqw);
   margin-bottom: 0.5cqw;
 }
 h2 {
   font-size: 3.63cqw;
   line-height: 1.1;
-  letter-spacing: 0.015em;
   text-wrap: balance;
 }
 #enter {
@@ -1023,7 +1016,6 @@ h2 {
 }
 .caption .grade {
   max-width: 100%;
-  letter-spacing: 0.093em;
   white-space: nowrap;
   column-gap: 0.71em;
   cursor: pointer;
@@ -1037,11 +1029,6 @@ h2 {
   height: 0.33em;
   position: relative;
   top: calc((0.33em - var(--band)) / 2);
-}
-.grade :deep(.rank-scale) {
-  /* Deeper colors than on the dark panels, to stand out on paper */
-  --bar-top: var(--enamel);
-  --bar-foot: color-mix(in srgb, var(--enamel) 74%, #1a0f12);
 }
 .grade :deep(.rank) {
   gap: 0.68em;
@@ -1115,7 +1102,8 @@ h2 {
     border-color: #ba8e52;
   }
   .expedition .pagination .turn:last-child {
-    background: #9d5a27;
+    border-color: transparent;
+    color: #ffeccb;
   }
   .expedition .preview :deep(.charted) {
     color: #744227;
@@ -1172,8 +1160,7 @@ h2 {
     display: none;
   }
   .caption .grade {
-    font-size: clamp(10px, 1.57cqw, 13px);
-    letter-spacing: 0.062em;
+    font-size: clamp(11px, 1.8cqw, 15px);
     gap: 0.5em;
   }
 }
@@ -1190,8 +1177,7 @@ h2 {
     display: none;
   }
   .caption .grade {
-    font-size: 10px;
-    letter-spacing: 0.053em;
+    font-size: 11px;
     gap: 0.5em;
   }
 }
@@ -1205,15 +1191,15 @@ h2 {
     text-wrap: balance;
   }
   .caption .grade {
-    font-size: clamp(10px, 3.32cqw, 18px);
-    letter-spacing: 0.087em;
+    font-size: clamp(12px, 3.7cqw, 19px);
     margin-bottom: 0.61em;
   }
   .case-link span {
     display: none;
   }
   .case-link {
-    border: 1px solid #e8c6867a;
+    border: 1px solid #f0dcb066;
+    background: var(--night);
     justify-content: center;
     width: 40px;
     padding: 0;
@@ -1234,8 +1220,10 @@ h2 {
     font-size: 14px;
   }
   .caption .grade {
-    font-size: 9.7px;
-    letter-spacing: 0.033em;
+    font-size: 11px;
+  }
+  .grade :deep(.rank-mask) {
+    --size: 2.1em;
   }
   .uncharted .sigil {
     display: none;
@@ -1249,8 +1237,7 @@ h2 {
     display: none;
   }
   .caption .grade {
-    font-size: 9.5px;
-    letter-spacing: 0.053em;
+    font-size: 11px;
   }
 }
 </style>

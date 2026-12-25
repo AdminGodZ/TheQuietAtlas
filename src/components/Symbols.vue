@@ -6,10 +6,6 @@
         <stop offset=".52" stop-color="#dfb777" />
         <stop offset="1" stop-color="#b3814e" />
       </linearGradient>
-      <linearGradient id="sea" x2="0" y2="1">
-        <stop stop-color="#255661" />
-        <stop offset="1" stop-color="#0a2e3b" />
-      </linearGradient>
       <symbol id="star" viewBox="0 0 20 20">
         <path
           fill="currentColor"
@@ -41,27 +37,6 @@
         </g>
         <use href="#star" width="8" height="8" x="6" y="49" />
         <use href="#star" width="8" height="8" x="166" y="49" />
-      </symbol>
-      <symbol id="frame" viewBox="0 0 300 66">
-        <path
-          d="M17 4H283Q283 14 293 14V52Q283 52 283 62H17Q17 52 7 52V14Q17 14 17 4Z"
-          fill="url(#sea)"
-          stroke="url(#gold)"
-          stroke-width="1.3"
-        />
-        <path
-          d="M21 8H279Q280 16 289 18V48Q280 50 279 58H21Q20 50 11 48V18Q20 16 21 8Z"
-          fill="none"
-          stroke="currentColor"
-          stroke-width=".6"
-          opacity=".72"
-        />
-        <path
-          fill="currentColor"
-          d="m7 24 4 9-4 9-5-9Zm286 0 5 9-5 9-4-9ZM140 4l10-3 10 3-10 3zm0 58 10-3 10 3-10 3z"
-        />
-        <use href="#star" x="21" y="28" width="10" height="10" />
-        <use href="#star" x="269" y="28" width="10" height="10" />
       </symbol>
       <symbol id="badge" viewBox="0 0 24 24">
         <path

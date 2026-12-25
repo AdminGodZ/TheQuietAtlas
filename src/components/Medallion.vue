@@ -31,14 +31,15 @@ const earned = computed(() => !!profile.entries[props.level.id]?.completed)
   height: auto;
   object-fit: contain;
   user-select: none;
-  filter: grayscale(1) sepia(0.24) brightness(0.62) contrast(1.06);
-  opacity: 0.72;
+  /* An engraving on the page until it is earned. */
+  filter: grayscale(1) sepia(0.6) brightness(0.8);
+  opacity: 0.62;
   transition:
     filter 0.28s,
     opacity 0.28s;
 }
 .medallion.earned {
   opacity: 1;
-  filter: drop-shadow(0 0.2em 0.18em #050713a6);
+  filter: drop-shadow(0 0.12em 0.12em #5a2a1255);
 }
 </style>

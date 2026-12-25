@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { award, difficulty, grade, ranks } from '../game/honours'
+import { award, difficulty, ranks } from '../game/honours'
 import { levels, chapters, numberOf, findLevel } from '../game/atlas'
 import { completed, profile } from '../game/progress'
 import { panel, featured, sound } from '../game/session'
@@ -20,7 +20,6 @@ const earned = computed(() => !!profile.entries[selected.value.id]?.completed)
 const detail = ref(false)
 const current = computed(() => numberOf(selected.value))
 const picked = computed(() => award(selected.value))
-const gem = computed(() => grade(selected.value))
 // The medal leans towards the pointer and its polish follows.
 const lean = ref<Record<string, string>>({})
 function handle(e: PointerEvent) {
@@ -118,7 +117,6 @@ function outside(e: MouseEvent) {
             class="presentation"
             :class="{ earned }"
             :style="{
-              '--gem': gem.gem,
               '--art': 'url(' + JSON.stringify(medal(selected)) + ')',
               ...lean,
             }"
@@ -139,7 +137,7 @@ function outside(e: MouseEvent) {
           <div class="earned-state" :class="{ earned }">
             <template v-if="earned"><Icon name="check" />Badge earned</template>
           </div>
-          <button class="find" @click="atlas"><Icon name="book" />View in atlas</button>
+          <button class="quiet find" @click="atlas"><Icon name="book" />View in atlas</button>
         </div>
       </section>
       <section class="trays">
@@ -179,7 +177,7 @@ function outside(e: MouseEvent) {
             v-for="(rank, i) of ranks"
             :key="rank.name"
             :class="{ chosen: picked.rank === i + 1 }"
-            :style="{ '--gem': rank.gem, '--facet': rank.light }"
+            :style="{ '--gem': rank.gem }"
           >
             <RankMask :rank="i + 1" />
             <span class="title"
@@ -195,26 +193,13 @@ function outside(e: MouseEvent) {
 </template>
 <style scoped>
 #badge-case {
-  --frost: #decaa7;
   width: min(1012px, 94vw);
   max-width: 100vw;
   height: min(732px, 92dvh);
   max-height: 96dvh;
   overflow: auto;
   padding: 0;
-  color: #ffedc6;
-  border: 1px solid #cf9c51;
-  border-radius: 15px;
-  background: linear-gradient(130deg, #242746, #081b27 50%, #102b3a);
-  box-shadow:
-    0 25px 64px #030a1299,
-    0 0 0 3px #442719,
-    0 0 0 5px #9d7342;
-  scrollbar-color: #a68054 #0d2531;
-}
-#badge-case::backdrop {
-  background: #011019cd;
-  backdrop-filter: blur(7px);
+  outline: none;
 }
 header {
   position: sticky;
@@ -226,8 +211,8 @@ header {
   gap: 1em;
   height: clamp(58px, 8.9vh, 81px);
   padding: 0 clamp(12px, 2.43vw, 30px);
-  border-bottom: 1px solid #bc884791;
-  background: linear-gradient(95deg, #192840, #0b202d 71%);
+  border-bottom: 1px solid #a97b3e66;
+  background: #fbeecb;
 }
 header .round {
   width: 39px;
@@ -241,11 +226,11 @@ header .round {
 #case-title .icon {
   width: 0.96em;
   height: 0.96em;
-  color: var(--brass);
+  color: var(--ribbon);
 }
 .total {
   margin-right: auto;
-  color: var(--frost);
+  color: var(--sepia);
   font-size: clamp(13px, 1.5vw, 16px);
 }
 .cabinet {
@@ -253,7 +238,7 @@ header .round {
   grid-template-columns: 45fr 55fr;
   min-height: calc(100% - clamp(58px, 8.9vh, 81px));
   position: relative;
-  background: linear-gradient(126deg, #10313d, #101d30 66%, #081a27);
+  background: radial-gradient(ellipse at 25% 20%, #fff6db, #f4e1b8 65%, #e3c897);
 }
 .cabinet::before {
   content: '';
@@ -271,14 +256,13 @@ header .round {
   flex-direction: column;
   gap: 12px;
   min-width: 0;
-  border-left: 1px solid #cba46574;
-  box-shadow: inset 13px 1px 33px #0109154d;
+  border-left: 1px solid #a97b3e55;
 }
 .trays nav {
   display: flex;
   align-items: center;
   gap: 1.76em;
-  border-bottom: 1px solid #deb57a38;
+  border-bottom: 1px solid #a97b3e55;
 }
 .trays nav button {
   padding: 0.31em 0;
@@ -286,11 +270,11 @@ header .round {
   font-size: clamp(14px, 1.57vw, 17px);
   margin-bottom: -1px;
   border-bottom: 2px solid transparent;
-  color: #c2c6ce;
+  color: var(--sepia);
 }
 .trays nav button[aria-pressed='true'] {
-  color: #ffde92;
-  border-bottom-color: var(--brass);
+  color: var(--ink);
+  border-bottom-color: var(--ribbon);
 }
 .showpiece {
   position: relative;
@@ -302,7 +286,6 @@ header .round {
   min-width: 0;
   gap: clamp(12px, 3vh, 26px);
   padding: 25px 16px 24px;
-  background: radial-gradient(ellipse at 48% 33%, #3b6b757a, #151d3394 55%, #051522bd);
 }
 .display {
   display: flex;
@@ -315,35 +298,23 @@ header .round {
 .step {
   display: grid;
   place-items: center;
-  color: var(--brass);
+  color: var(--ribbon);
   min-width: 38px;
   min-height: 44px;
   font-size: 25px;
   border-radius: 50%;
 }
-.step:hover,
-.find:hover,
+.step:hover {
+  background: #8a5a2826;
+}
 .trays nav button:hover {
-  color: #fff9d6;
+  color: var(--ribbon);
 }
 .presentation {
   width: min(80%, 45vh);
   position: relative;
-  isolation: isolate;
   flex-shrink: 1;
   perspective: 900px;
-}
-.presentation::before {
-  content: '';
-  position: absolute;
-  inset: -22%;
-  z-index: -1;
-  pointer-events: none;
-  background: radial-gradient(closest-side, var(--gem), transparent);
-  opacity: 0.16;
-}
-.presentation.earned::before {
-  opacity: 0.5;
 }
 .medal {
   position: relative;
@@ -361,23 +332,23 @@ header .round {
   opacity: var(--shine, 0);
   transition: opacity 0.28s;
 }
-.presentation .medallion {
-  opacity: 0.86;
-  filter: grayscale(1) sepia(0.26) brightness(0.62) contrast(1.06) drop-shadow(0 11px 13px #010b19cc);
+.presentation .medallion:not(.earned) {
+  opacity: 0.74;
 }
-.presentation.earned .medallion {
-  opacity: 1;
-  filter: drop-shadow(0 13px 13px #020814bf);
+.presentation .medallion.earned {
+  filter: drop-shadow(0 9px 9px #5a2a1255);
 }
 .record h3 {
-  font: 500 clamp(20px, 2.23vw, 31px)/1.14 var(--title);
+  font-size: clamp(20px, 2.23vw, 31px);
+  font-weight: 400;
+  line-height: 1.14;
   margin: 0;
   text-wrap: balance;
 }
 .record .world {
   font-size: clamp(14px, 1.74vw, 19px);
   margin-top: 0.63em;
-  color: var(--frost);
+  color: var(--sepia);
 }
 .banner {
   margin: 1.155em 0 0;
@@ -393,21 +364,13 @@ header .round {
   align-items: center;
   gap: 6px;
   justify-content: center;
-  color: #cdc6b4;
+  color: var(--sepia);
 }
 .earned-state.earned {
-  color: #a2edd8;
+  color: #1f6a55;
 }
 .find {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.61em;
-  color: #f7d797;
-  background: #081b29ad;
-  border-radius: 4px;
-  border: 1px solid #d3a86094;
-  padding: 0.54em 1.2em;
-  min-height: 41px;
+  margin-inline: auto;
 }
 .counters {
   flex: 1;
@@ -421,22 +384,21 @@ header .round {
   align-items: center;
   gap: 0.67em;
   margin: 0;
-  color: #ffde9f;
   font-weight: 400;
   font-size: clamp(14px, 1.649vw, 18px);
 }
 .roman {
-  font: 500 0.84em var(--title);
-  color: #d29962;
+  font-size: 0.9em;
+  color: var(--ribbon);
 }
 .divider {
   flex: 1;
   height: 1px;
-  background: linear-gradient(90deg, #e6b36e75, #ffdaa411);
+  background: linear-gradient(90deg, #a97b3e88, #a97b3e11);
 }
 .number {
-  font: 500 0.77em var(--title);
-  color: #c1bba8;
+  font-size: 0.84em;
+  color: var(--sepia);
 }
 .pins {
   display: grid;
@@ -463,10 +425,8 @@ header .round {
   z-index: -1;
 }
 .token[aria-pressed='true']::before {
-  background: #e1b06120;
-  box-shadow:
-    0 0 0 1.6px #f3c778,
-    0 0 22px #d79e4252;
+  background: #fff8e2;
+  box-shadow: 0 0 0 2px var(--ribbon);
 }
 .token .medallion {
   width: 100%;
@@ -496,7 +456,6 @@ header .round {
   min-width: 0;
   font-size: clamp(15px, 1.65vw, 19px);
   line-height: 1.16;
-  color: var(--pale);
   border-radius: 9px;
   background: radial-gradient(circle at 21% 50%, color-mix(in srgb, var(--gem) 34%, transparent), transparent 46%);
 }
@@ -515,12 +474,11 @@ header .round {
   font-size: 0.78em;
 }
 .ladder .chosen {
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--facet) 62%, transparent);
-  color: #fff3d2;
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--gem) 74%, #1a0f12);
 }
 .ordinal {
-  color: var(--facet);
-  font: 500 0.86em var(--title);
+  color: color-mix(in srgb, var(--gem) 58%, #1a0f12);
+  font-size: 0.9em;
 }
 @media (max-width: 720px), (orientation: portrait) {
   #badge-case {
@@ -576,7 +534,7 @@ header .round {
     padding: 0.36em 1em;
   }
   .trays {
-    border-top: 1px solid #b6945a72;
+    border-top: 1px solid #a97b3e66;
     border-left: 0;
     box-shadow: none;
     padding: 0 14px 14px;
@@ -668,11 +626,6 @@ header .round {
   }
   .presentation {
     width: min(46vw, 23vh);
-  }
-}
-@media (max-height: 510px) and (orientation: landscape) {
-  .showpiece {
-    background-color: #102635;
   }
 }
 </style>

@@ -1,10 +1,4 @@
 @font-face {
-  font-family: Cinzel;
-  font-weight: 500;
-  font-display: swap;
-  src: url('@fontsource/cinzel/files/cinzel-latin-500-normal.woff2') format('woff2');
-}
-@font-face {
   font-family: Marcellus;
   font-display: swap;
   src: url('@fontsource/marcellus/files/marcellus-latin-400-normal.woff2') format('woff2');
@@ -12,12 +6,19 @@
 :root {
   font-family: 'Marcellus', Georgia, serif;
   font-synthesis: none;
-  color: #fbf1da;
-  background: #061923;
-  --brass: #e6c082;
-  --pale: #fff0c8;
-  --ink: #071d27;
-  --title: 'Cinzel', Georgia, serif;
+  color: var(--pale);
+  background: #071425;
+  /* On the night: text, then icons and fine lines. */
+  --pale: #fff0d0;
+  --brass: #dfbd86;
+  --night: #0c1d3db3;
+  --night-lit: #214273;
+  /* On paper: text, quieter text, and the ribbon that marks what to press. */
+  --ink: #33291d;
+  --sepia: #6a4b29;
+  --ribbon: #a13a2b;
+  --cloth: linear-gradient(90deg, #7c2a22, #a9402f 20%, #a13a2b 80%, #75261f);
+  --paper: radial-gradient(ellipse at 45% 20%, #fff6db, #f4e1b8 65%, #dfc290);
   --inset: clamp(12px, 2.5vmin, 28px);
   --edge: max(18px, 2.65vmin);
   color-scheme: dark;
@@ -85,7 +86,7 @@ svg {
   height: 100dvh;
   overflow: hidden;
   isolation: isolate;
-  background: radial-gradient(ellipse at 64% 48%, #14313a, #04141d);
+  background: radial-gradient(ellipse at 64% 48%, #1c3a63, #071425);
 }
 .screen {
   position: absolute;
@@ -94,20 +95,17 @@ svg {
 }
 h1,
 h2 {
-  font-family: var(--title);
-  font-weight: 500;
+  font-weight: 400;
 }
 .pre {
   display: flex;
   align-items: center;
   justify-content: center;
   column-gap: 1em;
-  font-family: var(--title);
-  letter-spacing: 0.27em;
+  letter-spacing: 0.03em;
   color: var(--brass);
   font-size: 1em;
   margin: 0 auto 0.55em;
-  padding-left: 0.27em;
 }
 .pre::before,
 .pre::after {
@@ -148,19 +146,119 @@ h2 {
   aspect-ratio: 1;
   border-radius: 50%;
   color: var(--pale);
-  border: 1px solid #e8c6867a;
-  background: #051a25bb;
-  transition:
-    border-color 0.2s,
-    background 0.2s;
+  border: 1px solid #f0dcb066;
+  background: var(--night);
+  transition: background 0.2s;
 }
 .round svg {
-  width: 51%;
-  height: 51%;
+  width: 47%;
+  height: 47%;
 }
 .round:hover {
-  border-color: var(--brass);
-  background: #193d48;
+  background: var(--night-lit);
+}
+/* The main action: a page of the atlas, with its ribbon. */
+.plate {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 14em;
+  max-width: 100%;
+  height: 3em;
+  min-height: 44px;
+  border-radius: 0.3em;
+  color: var(--ink);
+  background: radial-gradient(ellipse at 45% 25%, #fff6db, #f5e3bb 60%, #e0c38d);
+  box-shadow:
+    0 1px 0 #b99560,
+    0 2px 0 #f1dcae,
+    0 3px 0 #a37d49,
+    0 4px 0 #e5cd9b,
+    0 5px 0 #8d6a3c,
+    0 14px 26px #020a19aa;
+  transition:
+    transform 0.15s,
+    box-shadow 0.15s;
+}
+.plate > span {
+  display: flex;
+  align-items: center;
+  gap: 0.55em;
+  font-size: 1.16em;
+  white-space: nowrap;
+}
+.plate::before {
+  content: '';
+  position: absolute;
+  left: 1.15em;
+  top: -0.28em;
+  width: 1.1em;
+  height: 2.35em;
+  background: var(--cloth);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 82%, 0 100%);
+  transition: height 0.25s;
+}
+.plate:hover {
+  transform: translateY(-2px);
+}
+.plate:hover::before {
+  height: 2.75em;
+}
+.plate:active {
+  transform: translateY(4px);
+  box-shadow:
+    0 1px 0 #8d6a3c,
+    0 4px 10px #020a19aa;
+}
+/* A page would not show on a page, so there the ribbon is the button. */
+.plate.ribbon {
+  color: #ffeccb;
+  background: linear-gradient(#a8402f, #8b2f24);
+  box-shadow:
+    0 2px 0 #5f1d17,
+    0 8px 16px #5a2a1244;
+}
+.plate.ribbon::before {
+  display: none;
+}
+.plate.ribbon:hover {
+  background: linear-gradient(#b94a37, #9a372a);
+}
+.plate.ribbon:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 #5f1d17;
+}
+/* Every other button with a label. */
+.quiet {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55em;
+  min-height: 44px;
+  padding: 0 1.2em;
+  color: var(--pale);
+  border: 1px solid #f0dcb099;
+  border-radius: 0.3em;
+  background: var(--night);
+  transition: background 0.2s;
+}
+.quiet .icon {
+  color: var(--brass);
+}
+.quiet:hover {
+  background: var(--night-lit);
+}
+dialog .quiet {
+  color: var(--ink);
+  border-color: #8a5a28aa;
+  background: none;
+}
+dialog .quiet .icon {
+  color: var(--ribbon);
+}
+dialog :is(.round, .quiet):hover {
+  background: #8a5a2826;
 }
 .crest {
   color: var(--brass);
@@ -173,44 +271,55 @@ h2 {
   gap: 0.55em;
   letter-spacing: 0.045em;
   min-height: 44px;
-  color: #f6e6c7;
+  color: var(--pale);
 }
 .secondary:hover {
   color: #fff9e7;
 }
+/* Everything that opens is a page of the atlas. */
 dialog {
+  --focus: #7c2a22;
   width: min(425px, 90vw);
   max-height: 90dvh;
   padding: 34px min(48px, 7vw) 42px;
   text-align: center;
-  background: radial-gradient(at 50% 0%, #20404a 0%, #0a212b 68%);
-  color: var(--pale);
-  border: 1px solid #c6a66a;
-  outline: 1px solid #c6a66a6b;
+  background: var(--paper);
+  color: var(--ink);
+  border: none;
+  outline: 1px solid #a97b3e66;
   outline-offset: -7px;
-  border-radius: 5px;
-  box-shadow: 0 18px 80px #0009;
+  border-radius: 6px;
+  box-shadow:
+    0 2px 0 #b99560,
+    0 4px 0 #f1dcae,
+    0 6px 0 #a37d49,
+    0 30px 80px #000b;
+  color-scheme: light;
+  scrollbar-color: #a37d49 #f4e1b8;
 }
 dialog::backdrop {
-  background: #021018a6;
+  background: #020b1cb8;
   backdrop-filter: blur(7px);
+}
+dialog .round {
+  color: var(--ink);
+  border-color: transparent;
+  background: none;
 }
 dialog[open] {
   animation: enter 0.3s ease;
 }
 dialog .crest {
   width: 88px;
+  color: var(--ribbon);
 }
 #dismiss {
   position: absolute;
   right: 12px;
   top: 12px;
-  border-color: transparent;
-  background: transparent;
 }
 h2 {
   font-size: clamp(26px, 4vw, 32px);
-  letter-spacing: 0.06em;
 }
 #preferences,
 #acknowledgments {
@@ -222,12 +331,12 @@ h2 {
   justify-content: space-between;
   min-height: 58px;
   font-size: 18px;
-  border-top: 1px solid #e6c08226;
+  border-top: 1px solid #8a5a2840;
 }
 input[type='checkbox'] {
   appearance: none;
-  background: #061620;
-  border: 1px solid #ad9e83;
+  background: #e2cb9c;
+  border: 1px solid #9a7a4d;
   border-radius: 24px;
   width: 44px;
   height: 24px;
@@ -239,36 +348,57 @@ input[type='checkbox']::after {
   height: 16px;
   border-radius: 50%;
   display: block;
-  background: #b1b1a1;
+  background: #846a45;
   transition: transform 0.2s;
 }
 input:checked {
-  border-color: var(--brass);
-  background: #23515a;
+  border-color: #7c2a22;
+  background: var(--ribbon);
 }
 input:checked::after {
   transform: translateX(20px);
   background: var(--pale);
 }
 input[type='range'] {
-  accent-color: var(--brass);
+  appearance: none;
   width: 55%;
+  height: 24px;
+  margin: 0;
+  background:
+    linear-gradient(var(--ribbon) 0 0) 0 50% / calc(9px + (100% - 18px) * var(--level)) 4px no-repeat,
+    linear-gradient(#8a5a2855 0 0) 0 50% / 100% 4px no-repeat;
+}
+input[type='range']::-webkit-slider-thumb {
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--ribbon);
+  box-shadow: 0 1px 4px #33291d80;
+}
+input[type='range']::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border: none;
+  border-radius: 50%;
+  background: var(--ribbon);
+  box-shadow: 0 1px 4px #33291d80;
 }
 #acknowledgments a {
   color: inherit;
-  text-decoration-color: var(--brass);
+  text-decoration-color: var(--ribbon);
   text-decoration-thickness: 1px;
   text-underline-offset: 0.18em;
 }
 #acknowledgments p {
   font-size: 15px;
-  color: var(--brass);
+  color: var(--sepia);
   margin-top: 20px;
 }
 strong {
   display: block;
   font-size: 20px;
-  color: #fff3db;
+  color: var(--ink);
   margin-top: 4px;
   font-weight: 400;
 }
@@ -285,7 +415,7 @@ details {
 }
 summary {
   cursor: pointer;
-  color: var(--brass);
+  color: #8a3225;
   font-size: 14px;
 }
 #licenses {
@@ -308,23 +438,20 @@ summary {
   .round {
     width: 40px;
   }
-  .title .tools.right {
-    right: 50%;
-    transform: translateX(50%);
-    bottom: max(20px, env(safe-area-inset-bottom));
-  }
 }
-@media (max-height: 650px) and (orientation: landscape), (max-height: 520px) {
+@media (max-height: 650px) and (orientation: landscape) {
   .title .tools.right {
     top: max(7%, env(safe-area-inset-top));
     right: max(6%, env(safe-area-inset-right));
     bottom: auto;
-    transform: none;
   }
 }
-@media (max-height: 520px) and (orientation: portrait) {
+/* The menu needs the whole foot of an upright screen. */
+@media (orientation: portrait) {
   .title .tools.right {
-    flex-direction: column;
+    top: max(var(--edge), env(safe-area-inset-top));
+    right: max(var(--edge), env(safe-area-inset-right));
+    bottom: auto;
   }
 }
 .still *,

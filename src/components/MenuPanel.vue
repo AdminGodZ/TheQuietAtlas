@@ -16,7 +16,6 @@ async function readLicenses() {
     import('../../node_modules/meshoptimizer/LICENSE.md?raw'),
     import('../../node_modules/vue/LICENSE?raw'),
     import('../../node_modules/vue-router/LICENSE?raw'),
-    import('@fontsource/cinzel/LICENSE?raw'),
     import('@fontsource/marcellus/LICENSE?raw'),
   ])
   licenses.value = files.map((f) => f.default).join('\n')
@@ -76,6 +75,7 @@ watch(
           id="volume"
           min="0"
           max="100"
+          :style="{ '--level': profile.volume / 100 }"
           v-model.number="profile.volume"
           @change="previewVolume"
       /></label>
@@ -139,7 +139,7 @@ watch(
           ></strong
         >
       </p>
-      <p>Typefaces<strong>Cinzel &amp; Marcellus</strong></p>
+      <p>Typeface<strong>Marcellus</strong></p>
       <details @toggle="readLicenses">
         <summary>Licenses</summary>
         <pre id="licenses">{{ licenses }}</pre>
@@ -147,3 +147,25 @@ watch(
     </div>
   </dialog>
 </template>
+<style scoped>
+#panel:has(#preferences) {
+  outline-offset: -12px;
+}
+#panel::before {
+  content: '';
+  position: absolute;
+  left: 34px;
+  top: 0;
+  width: 34px;
+  height: 88px;
+  background: var(--cloth);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 82%, 0 100%);
+}
+@media (max-width: 400px) {
+  #panel::before {
+    left: 26px;
+    width: 26px;
+    height: 68px;
+  }
+}
+</style>

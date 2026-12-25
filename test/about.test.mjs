@@ -65,6 +65,28 @@ test('The title screen says what the game is and the overview leads to every cha
   await page.goto('about:blank')
   await page.goto(url)
   assert.equal(await blurb.innerText(), 'You left off on Still Water. 1 of 17 islands solved.')
+  // With both buttons there, the menu is at its tallest.
+  for (const [width, height] of [
+    [1440, 810],
+    [768, 1024],
+    [390, 664],
+    [320, 568],
+    [568, 320],
+  ]) {
+    await page.setViewportSize({ width, height })
+    const clashes = await page.evaluate(() => {
+      const parts = [...document.querySelectorAll('#home h1, #home nav :is(a, button), .tools button')]
+      const boxes = parts.map((part) => part.getBoundingClientRect())
+      const outside = boxes.some((b) => b.x < 0 || b.y < 0 || b.right > innerWidth || b.bottom > innerHeight)
+      const touching = boxes.some((a, i) =>
+        boxes.some(
+          (b, j) => j > i && a.right > b.x && b.right > a.x && a.bottom > b.y && b.bottom > a.y,
+        ),
+      )
+      return { outside, touching }
+    })
+    assert.deepEqual(clashes, { outside: false, touching: false }, width + ' × ' + height)
+  }
   await page.click('#about')
   assert.match(await chapters.first().innerText(), /1 solved/)
 })
