@@ -2,13 +2,12 @@ import * as T from 'three'
 import { action, sin, cos, type Point } from '../../world/craft'
 import { smooth } from '../../world/normals'
 import type { Models } from '../../world/models'
-import { grow } from '../../world/pelt'
-import { fledge, plumage, type Plumage } from '../../world/plumage'
+import { plumage } from '../../world/plumage'
+import type { Plumage } from '../../world/strands'
 import { tailor, type Tailor } from '../../world/tailor'
 
 const { lerp } = T.MathUtils
-const down = (hairs: number, locks: number) => (skin: T.BufferGeometry) =>
-  grow(skin, { hairs, locks, seed: hairs })
+const down = (hairs: number, locks: number) => ({ fur: { hairs, locks, seed: hairs } })
 
 // The disc is nearly flat. Draw each lid from the dark waterline out to the
 // socket, flattening it against the disc as the eye closes.
@@ -115,10 +114,7 @@ function owl(
   seat: Seat,
   adult = false,
 ) {
-  const feathers = (look: Plumage) => (skin: T.BufferGeometry) => ({
-    ...fledge(skin, look),
-    material,
-  })
+  const feathers = (look: Plumage) => ({ feathers: look, material })
   const name = adult ? 'Owl' : 'Owlet'
   const bird = action(models.piece(name, root), adult ? 'owl' : 'owlet', name)
   const node = (suffix: string) => bird.getObjectByName(name + suffix)!

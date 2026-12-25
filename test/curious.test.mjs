@@ -31,6 +31,7 @@ const file = {
   version: 2,
   still: true,
   volume: 38,
+  rest: false,
   last: second.at(-1),
   entries: { 'still-water': done, 'porcelain-spring': done, ...partial },
 }

@@ -1,23 +1,25 @@
 <script setup lang="ts">
 import { onBeforeUnmount, ref, watch } from 'vue'
 import type { View, World } from '../game/types'
-import { stage, sound, panel } from '../game/session'
+import { stage, standing, sound, panel } from '../game/session'
 import { profile } from '../game/progress'
 import { startIsland } from './islandFiles'
-import { tallBook, type Preview } from './previews'
+import { frugal, tallBook, type Preview } from './previews'
+import { settled } from './settled'
 
 const props = defineProps<{ world: World; view: View; initial?: string; preview?: Preview }>()
-const emit = defineEmits<{ checkpoint: [value: string, solved: boolean]; ready: [] }>()
+const emit = defineEmits<{ checkpoint: [value: string, solved: boolean]; ready: []; pictured: [] }>()
 const host = ref<HTMLDivElement>()
 const loaded = ref(false)
+const asleep = ref(false)
 const error = ref('')
 const retry = ref(0)
 let mounted = false
 
 function sync() {
-  if (mounted) stage.value?.animate(!document.hidden && !panel.value, profile.still)
+  if (mounted) stage.value?.animate(!document.hidden && !panel.value, profile.still, profile.rest)
 }
-watch([panel, () => profile.still], sync)
+watch([panel, () => profile.still, () => profile.rest], sync)
 document.addEventListener('visibilitychange', sync)
 
 function detach() {
@@ -29,33 +31,49 @@ onBeforeUnmount(() => {
   detach()
 })
 
-// The photograph is already on screen. Leave time for it to be drawn, and
-// for someone paging through the book to reach the level they are after.
-const rest = 140
+// The photograph looks just like the island, which takes megabytes to fetch and
+// a graphics card to draw. Leave it be until somebody turns to it or stays on
+// the page, so that leafing through the book costs next to nothing.
+const pause = 2500
+let wake = () => {}
+const near = settled(() => wake())
+defineExpose({ wake: () => wake() })
 
 watch(
   [host, () => props.world.id, retry],
-  async ([element], _, onCleanup) => {
+  async ([element, , attempt], [, , before], onCleanup) => {
     if (!element) return
     sound.place(props.view === 'atlas' ? 'atlas' : props.world.id)
-    let disposed = false
+    let disposed = false,
+      timer = 0
     onCleanup(() => {
       disposed = true
+      window.clearTimeout(timer)
+      wake = () => {}
       detach()
     })
+    // Somebody who asks for another try is waiting for it.
+    const again = attempt !== before
     loaded.value = false
     error.value = ''
+    asleep.value = !!props.preview && !again && !(stage.value && standing.id === props.world.id)
     try {
-      if (props.preview) {
-        await new Promise((resume) => setTimeout(resume, rest))
+      if (asleep.value) {
+        await new Promise<void>((resume) => {
+          wake = resume
+          if (!frugal()) timer = window.setTimeout(resume, pause)
+        })
+        asleep.value = false
         if (disposed) return
       }
       if (props.view !== 'title') startIsland(props.world.id)
       const [{ makeStage }, build] = await Promise.all([import('../world/scene'), props.world.load()])
       if (disposed) return
       const live = (stage.value ??= makeStage(sound))
+      if (standing.id !== props.world.id) standing.id = ''
       await live.prepare(build)
       if (disposed) return
+      standing.id = props.world.id
       live.attach(element, build, props.view, props.initial ?? '', (value, done) =>
         emit('checkpoint', value, done),
       )
@@ -80,10 +98,16 @@ watch(
 </script>
 
 <template>
-  <div class="viewport" :class="[view, { loaded }]" :aria-busy="!loaded && !error">
+  <div
+    class="viewport"
+    :class="[view, { loaded }]"
+    :aria-busy="!loaded && !error && !asleep"
+    @pointerdown="wake()"
+    v-on="near"
+  >
     <picture v-if="preview && !error" :key="world.id" class="photograph">
       <source :media="tallBook" :srcset="preview.tall" />
-      <img :src="preview.wide" alt="" decoding="sync" :draggable="false" />
+      <img :src="preview.wide" alt="" decoding="sync" :draggable="false" @load="emit('pictured')" />
     </picture>
     <div ref="host" class="mount"></div>
     <div class="waiting" v-if="!preview && !loaded && !error" role="status" aria-label="Loading island">
@@ -118,6 +142,7 @@ watch(
   height: 100%;
   object-fit: contain;
   user-select: none;
+  cursor: grab;
 }
 /* Fade the live island in over its photograph, then take the photograph away. */
 .photograph ~ .mount {

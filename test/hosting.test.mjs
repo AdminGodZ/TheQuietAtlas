@@ -50,6 +50,7 @@ test('Previous saves on this origin, file transfer and invalid imports', async (
   await page.click('.back')
   await page.click('#settings')
   assert.equal(await page.locator('#volume').inputValue(), '71')
+  assert.ok(await page.locator('#rest').isChecked(), 'an older save keeps the default')
   await page.click('.progress summary')
   const saved = page.waitForEvent('download')
   await page.getByText('Download save').click()

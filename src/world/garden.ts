@@ -35,28 +35,39 @@ export const mapleLeaf = () => {
   return panel(points, tri)
 }
 
-export function flower() {
+const petal = [
+  [-0.56, 0.43, 0.155],
+  [-0.32, 0.93, 0.34],
+  [0, 1, 0.32],
+  [0.33, 0.94, 0.42],
+  [0.57, 0.49, 0.12],
+] as const
+// A petal of two triangles covers the same area for a flower that is only a few
+// pixels wide.
+const speck = [
+  [-0.42, 0.81, 0.27],
+  [0, 1.06, 0.34],
+  [0.43, 0.83, 0.3],
+] as const
+export function flower(outline: typeof petal | typeof speck = petal) {
   const positions = [0, 0.04, 0],
     colors = [0.92, 0.19, 0.071],
     indices: number[] = []
+  const n = outline.length
   for (let j = 0; j < 5; j++) {
     const t = (tau * j) / 5
-    for (const [k, r, y] of [
-      [-0.56, 0.43, 0.155],
-      [-0.32, 0.93, 0.34],
-      [0, 1, 0.32],
-      [0.33, 0.94, 0.42],
-      [0.57, 0.49, 0.12],
-    ] as const) {
+    for (const [k, r, y] of outline) {
       positions.push(cos(t + k) * r, y, sin(t + k) * r)
       colors.push(1.19, 0.72 + 0.35 * r, 0.66 + 0.42 * r)
     }
-    for (let i = 1; i < 5; i++) indices.push(0, 5 * j + i + 1, 5 * j + i)
+    for (let i = 1; i < n; i++) indices.push(0, n * j + i + 1, n * j + i)
   }
   const petals = panel(positions, indices)
   petals.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
   return petals
 }
+
+export const distantFlower = () => flower(speck)
 
 export function maple(parent: T.Group, cherry = false) {
   const random = sequence(614)

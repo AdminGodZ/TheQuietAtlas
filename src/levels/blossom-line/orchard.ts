@@ -1,10 +1,12 @@
 import * as T from 'three'
 import { action, Craft, mat, v, tau, cos, sin, sequence, type Point } from '../../world/craft'
 import { groundHeight } from '../../world/botany'
-import { branch, flower } from '../../world/garden'
+import { thrifty } from '../../world/detail'
+import { branch, distantFlower, flower } from '../../world/garden'
 import { blade, tuft } from '../../world/understory'
 import { track } from './design'
-const bloom = flower()
+const bloom = flower(),
+  distantBloom = distantFlower()
 const thorn = new T.IcosahedronGeometry(1)
 const petals = [0xffd1d7, 0xe891a4, 0xffbac7, 0xffe4d9, 0xffb6be, 0xffd0cb]
 const green = [0x8fa540, 0x73923f, 0x668322, 0x466528, 0x5a762c, 0x9ca72c, 0x69812a]
@@ -190,7 +192,7 @@ function cherry(parent: T.Group, base: Point, scale: number, yaw: number, seed: 
   petalsMesh.castShadow = petalsMesh.receiveShadow = true
   // Pick the smooth envelope of a bough instead of testing every petal individually.
   petalsMesh.raycast = () => {}
-  shoot.root.add(petalsMesh)
+  shoot.root.add(thrifty(petalsMesh, distantBloom, 0.157, 13))
   shoot.build()
   const root = action(wood.root, 'tree', 'Cherry tree')
   return { root, branches: shoot.root, base, yaw }

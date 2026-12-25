@@ -11,6 +11,7 @@ import {
 import { WaveField, waveSource, rippleSpeed, disturbances, maxSections } from '../physics/waves'
 import * as T from 'three'
 import { cos, sin, sequence, v, tau } from './craft'
+import { picture } from './detail'
 
 const noise = `
 float hash(vec2 p) {
@@ -492,9 +493,12 @@ export function lake(scene: T.Scene, renderer: T.WebGLRenderer, software = false
         }
         matrix.multiplyMatrices(mirror.projectionMatrix, mirror.matrixWorldInverse)
         surface.visible = false
-        const destination = renderer.getRenderTarget()
+        const destination = renderer.getRenderTarget(),
+          { height } = picture
         renderer.setRenderTarget(buffer)
+        picture.height = buffer.height
         renderer.render(scene, mirror)
+        picture.height = height
         renderer.setRenderTarget(destination)
         surface.visible = true
       }

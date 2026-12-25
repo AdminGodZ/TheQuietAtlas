@@ -2,15 +2,14 @@ import { weathered } from './materials'
 import { copying, repeated, type Copies } from './repeated'
 import * as T from 'three'
 import { smooth } from './normals'
+import { sequence } from './random'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 
+export { sequence }
 export const { sin, cos, PI, sqrt, pow } = Math
 export const tau = PI * 2
 export type Point = [number, number, number]
 export const v = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z)
-export function sequence(seed: number) {
-  return () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296
-}
 
 // Tileable value noise, reused for the pigments and fine relief of the materials.
 function grains() {

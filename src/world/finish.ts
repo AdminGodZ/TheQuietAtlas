@@ -45,12 +45,15 @@ void main(){
  float lengthAlong=dot(ray,forward);
  float opaque=distanceAt(coord)/max(.12,lengthAlong);
  float start=max(0.,center-8.5);
- float stepSize=clamp(min(opaque,center+7.)-start,0.,16.)/float(AIR_SAMPLES);
+ // A ray that soon meets a surface needs fewer samples for the same spacing.
+ float span=clamp(min(opaque,center+7.)-start,0.,16.);
+ int count=int(clamp(ceil(span*AIR_DENSITY),6.,float(AIR_SAMPLES)));
+ float stepSize=span/float(count);
  float sum=0.;
  vec3 p=eye+ray*(start+stepSize*texture2D(weatherNoise,gl_FragCoord.xy/512.).b);
  // Most samples lie outside the lit volume or in shadow and add nothing.
  // Settle that first. The patterns of light are by far the larger expense.
- if(stepSize>0.)for(int i=0;i<AIR_SAMPLES;i++){
+ if(stepSize>0.)for(int i=0;i<count;i++){
    float density;
    if(afternoon>.5)density=(1.-smoothstep(6.,13.5,length(p-vec3(-.8,4.17,.45))))*(.796+.55*smoothstep(2.,7.,p.y));
    else if(morning>.5)density=(1.-smoothstep(8.,14.,distance(p,vec3(-1.13,4.4,1.5))))*(.616+.88*smoothstep(2.,8.,p.y));
@@ -405,6 +408,8 @@ export function finish(
     optics: { value: new T.Vector3(1, 1, 1) },
   }
   const flat = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1)
+  // What the light in the air was last drawn for.
+  const hung = { view: new T.Matrix4(), time: -1 }
   function pass(fragmentShader: string) {
     const screen = new T.Scene()
     screen.add(
@@ -412,7 +417,11 @@ export function finish(
         new T.PlaneGeometry(2, 2),
         new T.ShaderMaterial({
           uniforms,
-          defines: { AIR_SAMPLES: software ? 12 : 32, LENS_SAMPLES: software ? 6 : 14 },
+          defines: {
+            AIR_SAMPLES: software ? 12 : 32,
+            AIR_DENSITY: software ? '1.5' : '2.8',
+            LENS_SAMPLES: software ? 6 : 14,
+          },
           depthTest: false,
           depthWrite: false,
           vertexShader,
@@ -473,7 +482,10 @@ export function finish(
       target.setSize(x, y)
       if (animatedWater.value) glow.setSize(Math.ceil(x / 2), Math.ceil(y / 2))
       const scale = software ? 5 : 3
-      haze.setSize(Math.ceil(x / scale), Math.ceil(y / scale))
+      if (haze.width !== Math.ceil(x / scale) || haze.height !== Math.ceil(y / scale)) {
+        haze.setSize(Math.ceil(x / scale), Math.ceil(y / scale))
+        hung.time = -1
+      }
       uniforms.focus.value = range
       uniforms.towardsSun.value.copy(sun.position).normalize()
       renderer.setRenderTarget(target)
@@ -489,8 +501,15 @@ export function finish(
         renderer.setRenderTarget(glow)
         renderer.render(diffusion, flat)
       }
-      renderer.setRenderTarget(haze)
-      renderer.render(air, flat)
+      // Shafts and mist drift slowly. While the camera rests, one drawing of them
+      // lasts for two frames.
+      const age = skyTime.value - hung.time
+      if (!(age > 0 && age < 0.029 && hung.view.equals(uniforms.inverseCamera.value))) {
+        hung.time = skyTime.value
+        hung.view.copy(uniforms.inverseCamera.value)
+        renderer.setRenderTarget(haze)
+        renderer.render(air, flat)
+      }
       renderer.setRenderTarget(null)
       renderer.render(lens, flat)
     },

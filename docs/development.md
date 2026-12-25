@@ -43,7 +43,7 @@ npm run preview
 
 Publish the **contents of `dist/`** together over HTTP or HTTPS. Use `npm run build` as the build command and `dist` as the output directory. Relative URLs and hash routes allow deployment under a subdirectory without rewrite rules.
 
-Cache `index.html` briefly and fingerprinted files in `assets/` for longer. Enable compression for WebAssembly, JavaScript, CSS and SVG.
+Cache `index.html` briefly and fingerprinted files in `assets/` for longer. Enable compression for JavaScript, CSS and SVG.
 
 | File | Content type |
 | --- | --- |
@@ -52,7 +52,7 @@ Cache `index.html` briefly and fingerprinted files in `assets/` for longer. Enab
 | `.bin` | `application/octet-stream` |
 | `.mp3` | `audio/mpeg` |
 
-The build already compresses the models with gzip and the game unpacks them. Keep the shared texture files in `assets/` with the models.
+The build already compresses the models and the physics engine with gzip and the game unpacks them. Keep the shared texture files in `assets/` with the models.
 
 ## Direct links
 

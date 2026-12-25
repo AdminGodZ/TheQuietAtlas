@@ -17,10 +17,13 @@ export function preview(id: string): Preview | undefined {
 }
 export const tallBook = '(max-aspect-ratio: 1/1)'
 
+export const frugal = () =>
+  !!(navigator as Navigator & { connection?: { saveData: boolean } }).connection?.saveData
+
 // Keep the previous and next page ready without downloading the whole book.
 const fetched = new Set<string>()
 export function cachePreview(id: string) {
-  if ((navigator as Navigator & { connection?: { saveData: boolean } }).connection?.saveData) return
+  if (frugal()) return
   const url = preview(id)?.[matchMedia(tallBook).matches ? 'tall' : 'wide']
   if (!url || fetched.has(url)) return
   fetched.add(url)

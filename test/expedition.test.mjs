@@ -22,6 +22,7 @@ test('The third chapter shows a named rank and distinct medal for each island, k
     game: 'the-quiet-atlas',
     version: 2,
     volume: 46,
+    rest: true,
     still: true,
     last: stops[0][0],
     entries: {

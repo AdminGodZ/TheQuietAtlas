@@ -16,6 +16,8 @@ import { finish } from './finish'
 import { mat, v } from './craft'
 import { weather } from './weather'
 import { copying } from './repeated'
+import { picture } from './detail'
+import { groomed } from './groom'
 import { pacing } from './pace'
 import { lake } from './lake'
 import { controls, type Hit } from './view'
@@ -25,6 +27,13 @@ import type { Builder, CameraMove, Island, View, WorldContext } from '../game/ty
 const pause = (ms = 0) => new Promise<void>((resume) => setTimeout(resume, ms))
 
 const shared = new Set<T.Material>(Object.values(mat))
+
+// Frames per second. An island nobody has touched for a while settles down to
+// the pace of the miniatures in the atlas, and any input wakes it at once.
+const lively = 60,
+  calm = 30
+const patience = 20000
+const inputs = ['pointermove', 'pointerdown', 'keydown', 'wheel'] as const
 
 // Three specialises every lit shader for the number of visible lights.
 // A cutaway can hide lamps along with an entire wall or hillside. Keep
@@ -265,6 +274,8 @@ export function makeStage(sound: Soundscape) {
       minFilter: T.LinearMipmapLinearFilter,
     })
   let probe: T.WebGLCubeRenderTarget | undefined
+  let blank: T.WebGLCubeRenderTarget | undefined
+  const blackout = () => (blank ??= reflectionMap()).texture
   function environment(at?: [number, number, number]) {
     scene.environment = null
     probe?.dispose()
@@ -273,6 +284,9 @@ export function makeStage(sound: Soundscape) {
     const target = reflectionMap()
     const lens = new T.CubeCamera(0.12, 120, target)
     lens.position.set(...at)
+    // Nothing reflects anything yet. A black probe says so to the very programs
+    // that every later frame uses, where none at all would need a second set.
+    scene.environment = blackout()
     lens.update(renderer, scene)
     scene.environment = target.texture
     scene.environmentIntensity = 0.403
@@ -286,7 +300,6 @@ export function makeStage(sound: Soundscape) {
   let syncLights: (() => void) | undefined
   let directCut = false
   let current: Builder | undefined
-  let blank: T.WebGLCubeRenderTarget | undefined
   let warmed = false
   let wanted: Builder | undefined
   let queue: Promise<void> = Promise.resolve()
@@ -299,9 +312,20 @@ export function makeStage(sound: Soundscape) {
     dirtyShadow = true
   let frame = 0,
     prevMirror = -1,
+    overdue = false,
     deadline = 0,
     prevFrame = 0,
     wind = 0
+  // When somebody last used the page, and when the camera last moved.
+  let touched = 0,
+    turned = 0,
+    thrifty = false,
+    resting = false
+  const mirrored = v()
+  function stir() {
+    touched = performance.now()
+    if (resting) deadline = 0
+  }
 
   function request(shadows = false) {
     changed = true
@@ -368,7 +392,10 @@ export function makeStage(sound: Soundscape) {
   const view = controls(canvas, camera, scene, {
     touched: hit,
     move: drag,
-    invalidate: request,
+    invalidate() {
+      turned = performance.now()
+      request()
+    },
     center,
     release: (over) => island?.release?.(over),
     constrainCamera: (eye, pivot) => island?.constrainCamera?.(eye, pivot),
@@ -390,6 +417,7 @@ export function makeStage(sound: Soundscape) {
     if (ratio !== renderer.getPixelRatio()) renderer.setPixelRatio(ratio)
     if (canvas.width !== Math.floor(w * ratio) || canvas.height !== Math.floor(h * ratio))
       renderer.setSize(w, h, false)
+    picture.height = canvas.height
     // An observer always reports once on attachment. Re-fitting an unchanged
     // view schedules another full draw, even with reduced motion enabled.
     if (w !== width || h !== height) {
@@ -410,12 +438,15 @@ export function makeStage(sound: Soundscape) {
   function render(ms: number) {
     frame = 0
     if (!active || !island) return
-    if (!still) frame = requestAnimationFrame(render)
-    // Allow a little jitter in the browser's timestamps at 60 Hz.
-    if (!changed && ms < deadline - 3.8) return
-    const interval = 1000 / (mode === 'atlas' ? 30 : 60)
+    // Allow a little jitter in the browser's timestamps at 60 Hz. A faster
+    // screen would ask for more frames than a full island can deliver evenly.
+    const early = ms < deadline - 3.8
+    if (!still || early) frame = requestAnimationFrame(render)
+    if (early) return
+    resting = thrifty && !film && mode !== 'atlas' && ms - touched > patience
+    const interval = 1000 / (resting || (mode === 'atlas' && ms - turned > 250) ? calm : lively)
     deadline = (Math.abs(ms - deadline) > 6 ? ms : deadline) + interval
-    if (!still && !software && pace.frame(ms - prevFrame, interval)) resize()
+    if (!still && !software && !resting && pace.frame(ms - prevFrame, interval)) resize()
     // Software rasterizers can spend longer on two views than the whole
     // half-second fade. Finish the camera move in one frame in that case,
     // and keep the old view off until this transition has ended.
@@ -453,11 +484,22 @@ export function makeStage(sound: Soundscape) {
     // current when entering the orbit or after a long frame.
     const cruising =
       film && film.path === island.orbit && film.elapsed > dt && dt < 0.027 && !software
+    // The same goes for a camera that is dragged around the island, unless it
+    // moved so far that an old reflection would no longer fit the new view.
+    const swift = dt > 0 && dt < 0.027 && !software
+    const fresh = t - prevMirror < 1 / 30 - 0.004
+    const near = 0.15 * camera.position.distanceTo(view.target)
+    const wanting =
+      changed || dirtyShadow || overdue || t - prevMirror > (software ? 0.821 : 0.077)
     const mirror = cruising
-      ? t - prevMirror >= 1 / 30 - 0.004
-      : changed || t - prevMirror > (software ? 0.821 : 0.077) || dirtyShadow
+      ? !fresh
+      : wanting && !(swift && fresh && camera.position.distanceTo(mirrored) < near)
     if (cruising ? !mirror : dirtyShadow) renderer.shadowMap.needsUpdate = true
-    if (mirror) prevMirror = t
+    overdue = !cruising && wanting && !mirror
+    if (mirror) {
+      prevMirror = t
+      mirrored.copy(camera.position)
+    }
     const miniature = mode === 'atlas'
     grade.begin(
       camera.position.distanceTo(view.target),
@@ -503,11 +545,13 @@ export function makeStage(sound: Soundscape) {
       }
       island = step.value
     } else island = plan
+    await groomed()
     light(island.light)
     syncLights = island.cutaway ? cutawayLights(root) : undefined
     syncLights?.()
     current = builder
     t = wind = 0
+    prevMirror = -1
   }
   // Shaders compile on the driver's own threads and textures upload in short
   // slices. Drawing without this makes the page wait for all of it at once.
@@ -518,18 +562,12 @@ export function makeStage(sound: Soundscape) {
       grade.compile(scene)
       renderer.setRenderTarget(destination)
     }
+    // The first frame replaces this stand-in by a probe of the same kind.
+    if (island!.probe && !software) scene.environment = blackout()
     compile()
+    scene.environment = null
     await pause()
     if (superseded()) return
-    if (island!.probe && !software) {
-      // The first pass draws the reflection probe and every later one reads it.
-      // Both kinds of program are needed, so let a blank probe stand in.
-      blank ??= reflectionMap()
-      scene.environment = blank.texture
-      compile()
-      scene.environment = null
-      await pause()
-    }
     const surfaces = new Set<T.Material>()
     root.traverse((node) => {
       if (!(node instanceof T.Mesh)) return
@@ -552,8 +590,11 @@ export function makeStage(sound: Soundscape) {
     while (!superseded() && performance.now() < patience && !grade.compiled()) await pause(8)
     if (!superseded()) warmed = true
   }
-  function animate(on: boolean, reduced: boolean) {
+  function animate(on: boolean, reduced: boolean, saver = false) {
     active = on
+    thrifty = saver
+    resting = false
+    touched = performance.now()
     if (!active) island?.release?.()
     still = reduced
     cancelAnimationFrame(frame)
@@ -566,6 +607,7 @@ export function makeStage(sound: Soundscape) {
   function detach() {
     stopTour()
     observer.disconnect()
+    for (const type of inputs) removeEventListener(type, stir, true)
     animate(false, still)
     sound.environment()
     canvas.remove()
@@ -610,6 +652,7 @@ export function makeStage(sound: Soundscape) {
       )
       host.append(canvas)
       observer.observe(host)
+      for (const type of inputs) addEventListener(type, stir, { capture: true, passive: true })
       view.reset(mode, island!.framing ?? null)
       pace.restart()
       resize()

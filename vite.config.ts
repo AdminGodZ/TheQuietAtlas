@@ -1,5 +1,6 @@
 import { defineConfig, type Plugin } from 'vite'
 import { compactModels } from './build/models.ts'
+import { compactWasm } from './build/wasm.ts'
 import wasm from 'vite-plugin-wasm'
 import vue from '@vitejs/plugin-vue'
 
@@ -42,7 +43,7 @@ const earlyRenderer = (): Plugin => ({
 export default defineConfig({
   // Relative URLs let the same build run at / or under a host's project path.
   base: './',
-  plugins: [vue(), wasm(), compactModels(), earlyRenderer()],
+  plugins: [vue(), compactWasm(), wasm(), compactModels(), earlyRenderer()],
   optimizeDeps: { exclude: ['@dimforge/rapier3d'] },
   build: {
     assetsInlineLimit: 0,

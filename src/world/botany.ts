@@ -13,8 +13,10 @@ export function groundHeight(surfaces: T.Object3D[], radius = 15, density = 20) 
     root.traverse((o) => {
       if (!(o instanceof T.Mesh)) return
       const g = o.geometry as T.BufferGeometry,
-        p = g.attributes.position!,
+        p = g.attributes.position,
         idx = g.index?.array
+      // A coat may still be growing. The skin under it carries the shape.
+      if (!p) return
       const at = corners(p, o.matrixWorld)
       for (let k = 0; k < p.count; k++) {
         at[k * 3] = (at[k * 3]! + radius) * density
