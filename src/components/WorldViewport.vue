@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { onBeforeUnmount, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import type { View, World } from '../game/types'
 import { stage, standing, sound, panel } from '../game/session'
 import { profile } from '../game/progress'
 import { startIsland } from './islandFiles'
-import { frugal, tallBook, type Preview } from './previews'
+import { fetchPictures, frugal, tallBook, type Preview } from './previews'
 import { settled } from './settled'
 
 const props = defineProps<{ world: World; view: View; initial?: string; preview?: Preview }>()
@@ -46,10 +46,23 @@ onBeforeUnmount(() => {
 // The photograph looks just like the island, which takes megabytes to fetch and
 // a graphics card to draw. Leave it be until somebody turns to it or stays on
 // the page, so that leafing through the book costs next to nothing.
-const pause = 2500
+const pause = 1000
 let wake = () => {}
 const near = settled(() => wake())
 defineExpose({ wake: () => wake() })
+
+// The island whose photograph is on the page.
+const pictured = ref('')
+const small = computed(() => {
+  if (!props.preview || frugal()) return
+  const { wide, tall } = props.preview.small
+  return { '--wide': `url("${wide}")`, '--tall': `url("${tall}")` }
+})
+function show() {
+  pictured.value = props.world.id
+  emit('pictured')
+  void fetchPictures()
+}
 
 watch(
   [host, () => props.world.id, retry],
@@ -95,9 +108,11 @@ watch(
         if (disposed) return
         loaded.value = true
         emit('ready')
+        void fetchPictures()
       })
     } catch (e) {
       if (disposed) return
+      void fetchPictures()
       console.error(e)
       error.value =
         e instanceof Error && e.message.includes('WebGL')
@@ -117,9 +132,15 @@ watch(
     @pointerdown="wake()"
     v-on="near"
   >
-    <picture v-if="preview && !error" :key="world.id" class="photograph">
+    <picture
+      v-if="preview && !error"
+      :key="world.id"
+      class="photograph"
+      :class="{ coming: pictured !== world.id }"
+      :style="small"
+    >
       <source :media="tallBook" :srcset="preview.tall" />
-      <img :src="preview.wide" alt="" decoding="sync" :draggable="false" @load="emit('pictured')" />
+      <img :src="preview.wide" alt="" decoding="sync" :draggable="false" @load="show" />
     </picture>
     <div ref="host" class="mount"></div>
     <div class="waiting" v-if="!preview && !loaded && !error" role="status" aria-label="Loading island">
@@ -155,6 +176,15 @@ watch(
   object-fit: contain;
   user-select: none;
   cursor: grab;
+}
+/* A small copy stands in for a photograph that is still on its way. */
+.coming img {
+  background: var(--wide) center / contain no-repeat;
+}
+@media (max-aspect-ratio: 1/1) {
+  .coming img {
+    background-image: var(--tall);
+  }
 }
 /* Fade the live island in over its photograph, then take the photograph away. */
 .photograph ~ .mount {

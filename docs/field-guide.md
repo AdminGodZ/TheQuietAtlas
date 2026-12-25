@@ -22,7 +22,7 @@ Drag the observatory globe sideways to spin it or the telescope up and down to t
 
 ### I · The Blossom Line
 
-<img align="right" src="../src/assets/previews/blossom-line-wide.webp" width="25%" alt="The Blossom Line">
+<img align="right" src="../src/assets/previews/blossom-line-small-wide.webp" width="25%" alt="The Blossom Line">
 
 On the roof of the tram, a red panda sleeps among the blossoms. Choose **Explore → Roof garden** for a closer look.
 
@@ -30,7 +30,7 @@ On the roof of the tram, a red panda sleeps among the blossoms. Choose **Explore
 
 ### II · The Porcelain Spring
 
-<img align="right" src="../src/assets/previews/porcelain-spring-wide.webp" width="25%" alt="The Porcelain Spring">
+<img align="right" src="../src/assets/previews/porcelain-spring-small-wide.webp" width="25%" alt="The Porcelain Spring">
 
 Open the sliding screens at the bathhouse, nudge a yuzu across the pool or listen for the chimes.
 
@@ -38,7 +38,7 @@ Open the sliding screens at the bathhouse, nudge a yuzu across the pool or liste
 
 ### III · Cloudbreak Quay
 
-<img align="right" src="../src/assets/previews/cloudbreak-quay-wide.webp" width="25%" alt="Cloudbreak Quay">
+<img align="right" src="../src/assets/previews/cloudbreak-quay-small-wide.webp" width="25%" alt="Cloudbreak Quay">
 
 Look for the airship above the quay. Use **Slow orbit** to watch the two sides of the harbour come into view.
 
@@ -46,7 +46,7 @@ Look for the airship above the quay. Use **Slow orbit** to watch the two sides o
 
 ### IV · The Diamond Phoenix
 
-<img align="right" src="../src/assets/previews/diamond-phoenix-wide.webp" width="25%" alt="The Diamond Phoenix">
+<img align="right" src="../src/assets/previews/diamond-phoenix-small-wide.webp" width="25%" alt="The Diamond Phoenix">
 
 Choose **Explore → Phoenix in flight** to see the bird against the night sky. The crosshair returns you to the valley.
 

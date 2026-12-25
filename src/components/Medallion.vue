@@ -18,6 +18,7 @@ const earned = computed(() => !!profile.entries[props.level.id]?.completed)
         ? ''
         : award(level).title + ', ' + difficulty(level) + (earned ? ', earned' : ', not earned')
     "
+    decoding="sync"
     :draggable="false"
     width="256"
     height="256"

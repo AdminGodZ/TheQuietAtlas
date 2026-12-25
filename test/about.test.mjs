@@ -14,20 +14,23 @@ test('The title screen says what the game is and the overview leads to every cha
   page.on('response', (r) => r.status() >= 400 && errors.push(r.url()))
   t.after(() => assert.deepEqual(errors, []))
   const photographs = () =>
-    page.evaluate(
-      () => performance.getEntriesByType('resource').filter((r) => r.name.includes('-wide')).length,
+    page.evaluate(() =>
+      performance
+        .getEntriesByType('resource')
+        .map((entry) => entry.name.split('/').pop())
+        .filter((name) => name.includes('-wide') && !name.includes('-small-')),
     )
   const about = page.locator('#about-game')
   const blurb = page.locator('#home .blurb')
 
   await page.goto(url)
   assert.match(await blurb.innerText(), /17 miniature islands/)
-  assert.equal(await photographs(), 0, 'the pictures wait until the overview is opened')
-
   await page.click('#about')
   await about.waitFor()
   const chapters = about.locator('ul a')
   assert.equal(await chapters.count(), 4)
+  await page.waitForLoadState('networkidle')
+  assert.ok((await photographs()).every((name) => name.startsWith('still-water-')), 'only the large one is full size')
   // Nothing may stick out sideways, and the text must clear the close button.
   for (const [width, height] of [
     [1440, 810],

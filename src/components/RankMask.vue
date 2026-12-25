@@ -7,6 +7,7 @@ defineProps<{ rank: number }>()
     class="rank-mask"
     :src="mask(rank)"
     alt=""
+    decoding="sync"
     :draggable="false"
     width="96"
     height="96"

@@ -11,6 +11,8 @@ import { medal } from './regalia'
 
 const dialog = ref<HTMLDialogElement>()
 const example = findLevel('still-water')!
+const photograph = preview(example.id)!
+const sharp = ref(false)
 // The island that stands for each chapter, in chapter order.
 const covers = ['blossom-line', 'mooncap-hollow', 'cloudbreak-quay', 'sunken-crown']
 const solved = (group: readonly Level[]) =>
@@ -64,7 +66,8 @@ onBeforeUnmount(() => dialog.value?.close())
         </ol>
       </div>
       <svg class="chart" viewBox="70 50 1040 836" aria-hidden="true">
-        <image :href="preview(example.id)!.wide" width="1107" height="902" />
+        <image v-if="!sharp" :href="photograph.small.wide" width="1107" height="902" />
+        <image :href="photograph.wide" width="1107" height="902" @load="sharp = true" />
         <g fill="none" stroke="#8f3022" stroke-linecap="round" stroke-linejoin="round">
           <path d="M226 748Q520 902 868 792" stroke-width="5" stroke-dasharray=".1 15" />
           <path d="m243 776-19-29 34-5M842 777l28 14-17 27" stroke-width="5" />
@@ -87,7 +90,7 @@ onBeforeUnmount(() => dialog.value?.close())
       <ul>
         <li v-for="(chapter, index) in chapters" :key="chapter.numeral">
           <RouterLink :to="{ name: 'atlas', params: { id: chapter.levels[0]!.id } }" @click="open">
-            <img :src="preview(covers[index]!)!.wide" alt="" width="1107" height="902" />
+            <img :src="preview(covers[index]!)!.small.wide" alt="" decoding="sync" width="480" height="391" />
             <strong>{{ chapter.title }}</strong>
             <span
               >{{ chapter.levels.length }} islands, {{ difficulty(chapter.levels[0]!) }} to
@@ -218,7 +221,8 @@ ul {
   margin: 6px -12px 0;
 }
 ul a {
-  display: block;
+  /* Keep the picture's negative margin inside, or it pulls the whole link up. */
+  display: flow-root;
   height: 100%;
   padding: 0 12px 12px;
   border-radius: 10px;

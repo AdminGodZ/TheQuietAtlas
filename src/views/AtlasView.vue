@@ -28,7 +28,11 @@ const selectedIndex = computed(() => numberOf(selected.value) - 1)
 const shown = computed(() => chapter.value.levels)
 const uncharted = computed(() => chapter.value.numeral === 'IV')
 const expedition = computed(() => chapter.value.numeral === 'III' || uncharted.value)
-const first = computed(() => levels.indexOf(shown.value[0]!))
+// The level a turn of the page leads to: the end of the last chapter, or the start of the next.
+const beyond = (way: number) => {
+  const edge = shown.value.at(way < 0 ? 0 : -1)!
+  return levels[(levels.indexOf(edge) + way + levels.length) % levels.length]!
+}
 // Pointing at the open page brings its picture to life, and pointing at another
 // one fetches the photograph. A mouse on its way past does neither.
 const viewport = ref<InstanceType<typeof WorldViewport>>()
@@ -37,6 +41,8 @@ const pointing = new Map(
   levels.map(({ id }) => [id, settled(() => (id === selected.value.id ? wake() : cachePreview(id)))]),
 )
 const reaching = settled(wake)
+// The same goes for the buttons that lead to another chapter.
+const leaving = [-1, 1].map((way) => settled(() => cachePreview(beyond(way).id)))
 function status(id: string) {
   const entry = profile.entries[id]
   if (entry?.state) return 'In progress'
@@ -201,14 +207,14 @@ function step(e: KeyboardEvent) {
             </button>
           </div>
           <div class="pagination" v-if="chapters.length > 1">
-            <button class="turn" aria-label="Previous page" @click="move(first - 1)">
+            <button class="turn" aria-label="Previous page" @click="choose(beyond(-1).id)" v-on="leaving[0]!">
               <Icon name="back" />
             </button>
             <span
               >Chapter {{ chapter.numeral
               }}<span class="chapter-name"> · {{ chapter.title }}</span></span
             >
-            <button class="turn" aria-label="Next page" @click="move(first + shown.length)">
+            <button class="turn" aria-label="Next page" @click="choose(beyond(1).id)" v-on="leaving[1]!">
               <Icon name="right" />
             </button>
           </div>
