@@ -23,3 +23,12 @@ function cached<T>(read: (response: Response) => Promise<T>) {
 // are small and need the same random access as the GLB's own binary chunk.
 export const packed = cached((response) => response.blob())
 export const textureBuffer = cached((response) => response.arrayBuffer())
+
+// The build gzips the models, because few static hosts do. Some of them say so
+// in a header, and then the browser has already unpacked the file.
+export async function unpacked(url: string) {
+  const file = await packed(url)
+  const [first, second] = new Uint8Array(await file.slice(0, 2).arrayBuffer())
+  if (first !== 0x1f || second !== 0x8b) return file.arrayBuffer()
+  return new Response(file.stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
+}

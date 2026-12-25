@@ -56,7 +56,7 @@ Choose **Explore → Phoenix in flight** to see the bird against the night sky. 
 
 **Explore** includes five to seven viewpoints per island. **Slow orbit** follows a 12-second arc. **Scenic tour** hides the controls until you tap, click or press Escape. To skip flights and see each new view immediately, turn on reduced motion. This also disables the two automatic camera moves.
 
-Use the speaker button to start the music. Volume and reduced motion are in **Settings**. Sound is optional.
+Use the speaker button to start the music. Volume and reduced motion are in **Settings**. Sound is optional. An island that nobody has touched for a while draws half as many frames to save power, and picks up again as soon as you move. Turn off **Save power when idle** to keep it at full speed.
 
 ## Save or transfer progress
 

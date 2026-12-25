@@ -1,7 +1,6 @@
 import type * as T from 'three'
 import { lids } from './lids'
-import { grow } from './pelt'
-import { fledge, plumage } from './plumage'
+import { plumage } from './plumage'
 import { tailor } from './tailor'
 import type { Models } from './models'
 
@@ -27,13 +26,13 @@ export function coats(parts: Models) {
       })
     },
     fur(host: T.Object3D, hairs: number, locks = 0.024) {
-      dress(mount(host), (skin) => grow(skin, { hairs, locks, seed: hairs }))
+      dress(mount(host), { fur: { hairs, locks, seed: hairs } })
     },
     feathers(host: T.Object3D, seed: number, spots: number = 0) {
-      dress(mount(host), (skin) => ({
-        ...fledge(skin, { seed, gap: 0.47, relief: 0.78, spots }),
+      dress(mount(host), {
+        feathers: { seed, gap: 0.47, relief: 0.78, spots },
         material: (feathers ??= plumage()),
-      }))
+      })
     },
   }
 }

@@ -1,6 +1,5 @@
 import * as T from 'three'
 import { lids } from '../../world/lids'
-import { grow } from '../../world/pelt'
 import { tailor, type Tailor } from '../../world/tailor'
 import { action, PI, sin, cos, v, tau } from '../../world/craft'
 import type { Models } from '../../world/models'
@@ -32,8 +31,7 @@ function fold(y: number, z: number, bend: number) {
   return [swing + open, swing - open] as const
 }
 
-const fur = (hairs: number, locks: number) => (skin: T.BufferGeometry) =>
-  grow(skin, { hairs, locks, seed: hairs })
+const fur = (hairs: number, locks: number) => ({ fur: { hairs, locks, seed: hairs } })
 
 // The tail is sculpted straight along -Z and laid along a curve by its bones.
 // Size of the cub beside a grown panda of 1.176.

@@ -1,15 +1,13 @@
 import * as T from 'three'
 import { action, cos, sin } from '../../world/craft'
 import { lids } from '../../world/lids'
-import { fledge, plumage } from '../../world/plumage'
-import { grow } from '../../world/pelt'
+import { plumage } from '../../world/plumage'
 import { tailor } from '../../world/tailor'
 import { lamp, tint } from '../../world/isles/shapes'
 import type { Visit } from '../../world/isles/stage'
 import map from './layout.json' with { type: 'json' }
 
-const fur = (hairs: number, locks: number) => (skin: T.BufferGeometry) =>
-  grow(skin, { hairs, locks, seed: hairs })
+const fur = (hairs: number, locks: number) => ({ fur: { hairs, locks, seed: hairs } })
 
 export function* guardian(v: Visit) {
   const hart = action(v.parts.piece('Wraith'), 'beast', 'Spirit of the hart')
@@ -140,10 +138,10 @@ function sentinel(v: Visit) {
   })
   const { dress, lining, hair } = tailor()
   const feather = plumage()
-  dress(bird.getObjectByName('RavenBreast')!, (skin) => ({
-    ...fledge(skin, { seed: 288, gap: 0.51, relief: 0.69 }),
+  dress(bird.getObjectByName('RavenBreast')!, {
+    feathers: { seed: 288, gap: 0.51, relief: 0.69 },
     material: feather,
-  }))
+  })
   dress(bird.getObjectByName('RavenSkull')!, fur(21100, 0.012))
   const bill = head.getObjectByName('LowerBill')!
   const eyes = [-1, 1].map((side) =>

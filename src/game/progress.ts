@@ -9,6 +9,8 @@ interface Entry {
 export interface Profile {
   volume: number
   still: boolean
+  // Fewer frames for an island that nobody has touched for a while.
+  rest: boolean
   last: string
   entries: Record<string, Entry>
 }
@@ -23,6 +25,7 @@ function defaults(): Profile {
   return {
     volume: 50,
     still: matchMedia('(prefers-reduced-motion: reduce)').matches,
+    rest: true,
     last: levels[0]!.id,
     entries: {},
   }
@@ -38,6 +41,7 @@ export function readSave(text: string, importing = false): Profile {
   if (!item || typeof item !== 'object') throw new Error('Invalid save')
   const result = defaults()
   if (typeof item.still === 'boolean') result.still = item.still
+  if (typeof item.rest === 'boolean') result.rest = item.rest
   if (typeof item.volume === 'number' && Number.isFinite(item.volume))
     result.volume = Math.min(100, Math.max(0, item.volume))
   if (typeof item.last === 'string' && findLevel(item.last)) result.last = item.last

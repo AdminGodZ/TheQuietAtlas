@@ -59,7 +59,13 @@ test('The ruff of the fox stays on its shoulders and meets the head as it wakes'
   await withIsland((root, stage) => {
     const head = root.getObjectByName('Mask'),
       flank = root.getObjectByName('Flank')
-    const [skin, coat] = flank.children.filter((o) => o.isSkinnedMesh)
+    // The skin comes first, then the full coat and the plain one for a distance.
+    const supple = []
+    flank.traverse((o) => {
+      if (o.isSkinnedMesh) supple.push(o)
+    })
+    const [skin, ...coats] = supple
+    assert.equal(coats.length, 2)
     const rest = head.matrix.clone()
     // The ends of the neck and the belly, by how firmly they follow the skull.
     const { skinWeight, position } = skin.geometry.attributes
@@ -85,10 +91,13 @@ test('The ruff of the fox stays on its shoulders and meets the head as it wakes'
     check(ends, move)
     check(belly, new Matrix4())
     // Every hair moves as one with the skin it grows from.
-    const { skinWeight: hair } = coat.geometry.attributes,
-      { array } = coat.geometry.index
-    for (let i = 0; i < array.length; i += 3)
-      assert.equal(hair.getZ(array[i]), hair.getZ(array[i + 2]))
+    for (const { geometry } of coats) {
+      const { skinWeight: hair } = geometry.attributes,
+        { array } = geometry.index
+      assert.ok(array.length > 9000)
+      for (let i = 0; i < array.length; i += 3)
+        assert.equal(hair.getZ(array[i]), hair.getZ(array[i + 2]))
+    }
   }, false)
 })
 

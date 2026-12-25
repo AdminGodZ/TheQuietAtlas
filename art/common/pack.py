@@ -64,6 +64,7 @@ def export(dest, draft=False, texture_bits=14, only=None):
             ],
             check=True,
         )
+    subprocess.run(["node", str(Path(__file__).with_name("sides.mjs")), str(dest)], check=True)
 
 
 def read(path):

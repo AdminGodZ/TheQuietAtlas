@@ -1,6 +1,8 @@
 import * as T from 'three'
 import { lids } from '../../world/lids'
-import { grow, skinOf } from '../../world/pelt'
+import { groom } from '../../world/groom'
+import { skinOf } from '../../world/pelt'
+import { distant, follow, sparse } from '../../world/tailor'
 import { action, cos, sin } from '../../world/craft'
 import { moss } from './garden'
 import type { Models } from './assets'
@@ -18,17 +20,15 @@ function rig(flank: T.Object3D, head: T.Object3D) {
   flank.updateWorldMatrix(true, true)
   const bones = new T.Skeleton([pelvis, chest, neck])
   return {
-    // Hairs take the weights of the skin at their root, so none are stretched.
-    bind(shape: T.BufferGeometry, material: T.Material, skin = shape, roots?: Uint32Array) {
+    weigh(skin: T.BufferGeometry) {
       const at = skin.getAttribute('position')
-      const count = shape.getAttribute('position').count
+      const count = at.count
       const ids = new Uint8Array(count * 4),
         weights = new Uint8Array(count * 4)
       for (let i = 0; i < count; i++) {
-        const j = roots?.[i] ?? i
-        const x = at.getX(j),
-          y = at.getY(j),
-          z = at.getZ(j)
+        const x = at.getX(i),
+          y = at.getY(i),
+          z = at.getZ(i)
         const free = smoothstep(y, 0.09, 0.25)
         const nape = smoothstep(z, -0.215, 0.015) * smoothstep(-x, 0.02, 0.17) * smoothstep(y, 0.1, 0.24)
         const raise = Math.round(nape * 255),
@@ -36,8 +36,10 @@ function rig(flank: T.Object3D, head: T.Object3D) {
         ids.set([0, 1, 2, 0], i * 4)
         weights.set([255 - raise - breath, breath, raise, 0], i * 4)
       }
-      shape.setAttribute('skinIndex', new T.BufferAttribute(ids, 4))
-      shape.setAttribute('skinWeight', new T.BufferAttribute(weights, 4, true))
+      skin.setAttribute('skinIndex', new T.BufferAttribute(ids, 4))
+      skin.setAttribute('skinWeight', new T.BufferAttribute(weights, 4, true))
+    },
+    bind(shape: T.BufferGeometry, material: T.Material) {
       const mesh = new T.SkinnedMesh(shape, material)
       flank.add(mesh)
       mesh.updateWorldMatrix(true, false)
@@ -88,23 +90,25 @@ export function fox(parts: Models, software = false) {
     })
     base.material = under
     const skin = skinOf(base, part)
-    const { coat, roots } = grow(skin, {
-      hairs: software ? Math.ceil(hairs / 3) : hairs,
-      seed: hairs + name.length,
-      locks,
-    })
-    let fur: T.Mesh
-    if (part === flank) {
+    const supple = part === flank
+    if (supple) {
+      skeleton.weigh(skin)
       base.visible = false
       const body = skeleton.bind(skin, under)
       body.castShadow = body.receiveShadow = true
-      fur = skeleton.bind(coat, hair, skin, roots)
-    } else {
-      skin.dispose()
-      part.add((fur = new T.Mesh(coat, hair)))
     }
-    fur.raycast = () => {}
-    fur.receiveShadow = true
+    const style = {
+      fur: { hairs: software ? Math.ceil(hairs / 3) : hairs, seed: hairs + name.length, locks },
+    }
+    const [full, plain] = groom(skin, [style, ...sparse(style)], (coat, roots) => {
+      if (supple) follow(coat, skin, roots)
+    }).map((coat) => {
+      const fur = supple ? skeleton.bind(coat, hair) : new T.Mesh(coat, hair)
+      fur.raycast = () => {}
+      fur.receiveShadow = true
+      return fur
+    })
+    part.add(distant(skin, full!, plain!))
   }
   const lining = new T.MeshStandardMaterial({
     vertexColors: true,

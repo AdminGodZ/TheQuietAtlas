@@ -88,6 +88,15 @@ watch(
           @change="sound.menu('press')"
           v-model="profile.still"
       /></label>
+      <label
+        >Save power when idle
+        <input
+          type="checkbox"
+          id="rest"
+          role="switch"
+          @change="sound.menu('press')"
+          v-model="profile.rest"
+      /></label>
       <ProgressFiles v-if="$route.name === 'title'" />
     </div>
     <div v-else id="acknowledgments">

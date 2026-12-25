@@ -21,6 +21,7 @@ test('The Uncharted has three ranks, medals, and independent checkpoints after a
     version: 2,
     last: levels[0],
     volume: 33,
+    rest: true,
     still: true,
     entries: Object.fromEntries(
       Object.keys(catalog.badges).map((id, i) => [

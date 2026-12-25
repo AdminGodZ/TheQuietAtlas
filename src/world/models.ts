@@ -2,16 +2,7 @@ import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import type { Builder } from '../game/types'
-import { packed, textureBuffer } from './modelFiles'
-
-// The build gzips the models, because few static hosts do. Some of them say so
-// in a header, and then the browser has already unpacked the file.
-async function download(url: string) {
-  const file = await packed(url)
-  const [first, second] = new Uint8Array(await file.slice(0, 2).arrayBuffer())
-  if (first !== 0x1f || second !== 0x8b) return file.arrayBuffer()
-  return new Response(file.stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
-}
+import { textureBuffer, unpacked } from './modelFiles'
 
 // An island holds on to some hundred megabytes of models and textures. Keep the
 // ones used last ready to show again, and let the browser have the others back.
@@ -69,7 +60,7 @@ export async function loadModels(
       return data.then((bytes) => bytes.slice(start, start + view.byteLength))
     },
   }))
-  const source = (await loader.parseAsync(await download(assetUrl), '')).scene
+  const source = (await loader.parseAsync(await unpacked(assetUrl), '')).scene
   const maps = new Set<T.Texture>()
   const parts = new Map<string, T.Object3D>()
   source.traverse((node) => {
@@ -77,6 +68,9 @@ export async function loadModels(
     if (!(node instanceof T.Mesh)) return
     node.castShadow = node.receiveShadow = true
     const m = node.material as T.MeshStandardMaterial
+    // Solids hide their back faces from the camera, but still cast a shadow with
+    // both, exactly as an open surface does.
+    m.shadowSide = T.DoubleSide
     finishMaterial(m)
     for (const t of [m.map, m.normalMap, m.roughnessMap, m.metalnessMap]) {
       if (t) {

@@ -26,6 +26,14 @@ Try turning the island halfway around from the starting view. If that reveals an
 
 The paintings in `src/art/` are concept references. The observatory and all 17 islands are rendered in real time. The simulation uses fixed 120 Hz steps. The islands combine Rapier rigid bodies, analytic motion and constrained animation according to the interaction.
 
+## Keep an island light
+
+Every island runs at 60 frames a second and never more. These habits keep it there.
+
+- **Solid surfaces are single-sided.** `art/common/solids.json` lists the materials of each island that never show a back face from anywhere the camera can go. Each model build applies the list, and `node art/common/sides.mjs` applies it to the checked-in models. A material that is not listed stays double-sided, which is always safe. Check a new one from all inspection views before you add it.
+- **Small things are drawn plainly.** `Detail` in `src/world/detail.ts` swaps something for a simpler version once it spans only a few pixels. Coats do this by themselves. Use `thrifty` for thousands of copies of a leaf or a flower.
+- **Fur and feathers grow in a worker.** `groom` returns the empty shape of a coat right away and fills it in later. Don't read its vertices while the island is being built.
+
 ## Badge and mask art
 
 The ten rank masks are hand-drawn SVG files in `src/assets/ranks`, named `rank-1.svg` to `rank-10.svg`. Each rank must look larger than the one before it, which a test checks. Adjust the `viewBox` of a file to change its size. The seventeen level medals are the SVG files in `src/assets/badges`, each designed after its own map and not its rank. They are drawn by the scripts in `art/badges`, one per level, with shared tools in `kit.mjs`.
@@ -148,7 +156,7 @@ Open `#/atlas/sunken-crown` for the fourth page. Each of the three islands has s
 
 Each optional art command accepts `-- --source "/path/to/island.blend"` to export an editable studio pose with packed assets. The browser adds animation, light effects and sound. The badge definitions live in `src/game/honours.json`. Run `npm run art:badges` to redraw the SVG medals from the scripts in `art/badges/`.
 
-The atlas shows a photograph of an island as soon as you pick it. The live miniature takes its place once its shaders and textures are ready. The photographs in `src/assets/previews` are taken from the live atlas, so they match it exactly. Take them again after changing an island, its opening camera or the finish:
+The atlas shows a photograph of an island as soon as you pick it. Nothing else loads while you leaf through the book. The live miniature takes the place of the photograph once a pointer comes to rest on it or on **Play**, or after a short stay on the page. The photographs in `src/assets/previews` are taken from the live atlas, so they match it exactly. Take them again after changing an island, its opening camera or the finish:
 
 ```sh
 npm run art:previews

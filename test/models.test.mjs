@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { readFile, readdir } from 'node:fs/promises'
-import { basename } from 'node:path'
+import { basename, dirname } from 'node:path'
 import { gunzipSync } from 'node:zlib'
 
 function glb(bytes) {
@@ -67,4 +67,27 @@ test('Every island ships the original model data, sharing only identical texture
     for (const [uri, size] of used) assert.equal(size, shared.get(uri).length, 'unused textures in ' + uri)
   }
   assert.ok(shared.size > 0)
+})
+
+test('The physics engine ships compressed, and unpacks to the original module', async () => {
+  const output = new URL('../dist/assets/', import.meta.url)
+  const [name, ...others] = (await readdir(output)).filter((file) => file.endsWith('.wasm'))
+  assert.equal(others.length, 0)
+  const engine = new URL('../node_modules/@dimforge/rapier3d/rapier_wasm3d_bg.wasm', import.meta.url)
+  assert.ok(gunzipSync(await readFile(new URL(name, output))).equals(await readFile(engine)))
+})
+
+test('Only surfaces that were checked from every side hide their back faces', async () => {
+  const solids = JSON.parse(await readFile(new URL('../art/common/solids.json', import.meta.url), 'utf8'))
+  const source = new URL('../src/assets/', import.meta.url)
+  const models = (await readdir(source, { recursive: true })).filter((name) => name.endsWith('.glb'))
+  assert.equal(models.length, Object.keys(solids).length)
+  for (const name of models) {
+    const { json } = glb(await readFile(new URL(name, source)))
+    const closed = solids[dirname(name)]
+    for (const material of json.materials)
+      assert.equal(!material.doubleSided, closed.includes(material.name), name + ' ' + material.name)
+    for (const listed of closed)
+      assert.ok(json.materials.some((m) => m.name === listed), `${listed} is no longer in ${name}`)
+  }
 })

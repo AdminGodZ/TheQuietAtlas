@@ -1,5 +1,6 @@
 import * as T from 'three'
-import { grow, skinOf } from '../../world/pelt'
+import { groom } from '../../world/groom'
+import { skinOf } from '../../world/pelt'
 import { action, cos, sin } from '../../world/craft'
 import { tint, touch } from '../../world/isles/shapes'
 import { journey, phase } from '../../world/isles/travel'
@@ -34,8 +35,9 @@ function down() {
     if (!layers) {
       part.updateWorldMatrix(true, true)
       const surface = skinOf(skin!, part)
-      layers = [hairs / 5, hairs].map((count) =>
-        grow(surface, { hairs: count, seed: count, locks: 0.028 }).coat,
+      layers = groom(
+        surface,
+        [hairs / 5, hairs].map((count) => ({ fur: { hairs: count, seed: count, locks: 0.028 } })),
       )
       coats.set(part.name, layers)
     }

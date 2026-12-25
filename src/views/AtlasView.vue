@@ -15,6 +15,7 @@ import Plate from '../components/Plate.vue'
 import Engraving from '../components/Engraving.vue'
 import WorldViewport from '../components/WorldViewport.vue'
 import { preview, fetchPreviews, cachePreview } from '../components/previews'
+import { settled } from '../components/settled'
 
 const route = useRoute(),
   router = useRouter()
@@ -28,6 +29,14 @@ const shown = computed(() => chapter.value.levels)
 const uncharted = computed(() => chapter.value.numeral === 'IV')
 const expedition = computed(() => chapter.value.numeral === 'III' || uncharted.value)
 const first = computed(() => levels.indexOf(shown.value[0]!))
+// Pointing at the open page brings its picture to life, and pointing at another
+// one fetches the photograph. A mouse on its way past does neither.
+const viewport = ref<InstanceType<typeof WorldViewport>>()
+const wake = () => viewport.value?.wake()
+const pointing = new Map(
+  levels.map(({ id }) => [id, settled(() => (id === selected.value.id ? wake() : cachePreview(id)))]),
+)
+const reaching = settled(wake)
 function status(id: string) {
   const entry = profile.entries[id]
   if (entry?.state) return 'In progress'
@@ -167,7 +176,7 @@ function step(e: KeyboardEvent) {
               :aria-current="level.id === selected.id"
               :tabindex="level.id === selected.id ? 0 : -1"
               @click="choose(level.id)"
-              @pointerenter="cachePreview(level.id)"
+              v-on="pointing.get(level.id)!"
               :class="{ current: level.id === selected.id }"
             >
               <span class="seal">{{ numberOf(level) }}</span>
@@ -210,10 +219,11 @@ function step(e: KeyboardEvent) {
           <div class="preview">
             <MapDetails />
             <WorldViewport
+              ref="viewport"
               :world="selected"
               view="atlas"
               :preview="preview(selected.id)"
-              @ready="fetchPreviews(selectedIndex)"
+              @pictured="fetchPreviews(selectedIndex)"
             />
             <button
               v-if="profile.entries[selected.id]?.completed"
@@ -239,6 +249,7 @@ function step(e: KeyboardEvent) {
               id="enter"
               :to="{ name: 'play', params: { id: selected.id } }"
               :icon="playLabel(selected) === 'Replay' ? 'restart' : 'right'"
+              v-on="reaching"
               >{{ playLabel(selected) }}</Plate
             >
           </div>

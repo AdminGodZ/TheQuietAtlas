@@ -3,7 +3,6 @@ import { action, cos, sin } from '../../world/craft'
 import { lids } from '../../world/lids'
 import type { Models } from '../../world/models'
 import { clamp } from '../../world/motion'
-import { grow } from '../../world/pelt'
 import { tailor, type Tailor } from '../../world/tailor'
 import layout from './layout.json' with { type: 'json' }
 
@@ -19,8 +18,7 @@ function* patron(parts: Models, { dress, lining }: Tailor, index: number) {
     head = item('Head'),
     paws = item('Paws'),
     tail = item('Tail')
-  const fur = (hairs: number, locks: number) => (skin: T.BufferGeometry) =>
-    grow(skin, { hairs, locks, seed: hairs + index })
+  const fur = (hairs: number, locks: number) => ({ fur: { hairs, locks, seed: hairs + index } })
   dress(head, fur(kit ? 45000 : 49000, 0.018))
   yield
   dress(torso, fur(kit ? 22000 : 25000, 0.028))

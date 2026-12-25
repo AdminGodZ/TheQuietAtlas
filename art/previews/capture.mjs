@@ -48,6 +48,7 @@ try {
     for (const id of chosen.length ? chosen : ids) {
       await page.goto('about:blank')
       await page.goto(base + '#/atlas/' + id)
+      await page.locator('.preview .viewport').hover()
       await page.waitForSelector('#atlas .loaded canvas', { timeout: 60000 })
       if (layout === 'tall') {
         const { width } = await page.locator('.viewport').boundingBox()
