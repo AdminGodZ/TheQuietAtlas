@@ -45,7 +45,7 @@ def pier():
             h.box((x, 0.824, z), (0.166, 1.589, 0.163), 0.479, TIM, 0.009)
             h.beam((x, 1.194, z), (x - 0.391, 1.688, z), 0.084, 0.097, 0.788, TIM, 0.005)
     for j in range(3):
-        reel(h, (-0.23, 1.973, 2.768 + j * 0.547), 1.617, [red, azure, saffron][j])
+        reel(h, (-0.2, 1.973, 3.2 + j * 0.5), 1.617, [red, azure, saffron][j])
     h.box((2.198, 2.121, 2.394), (5.242, 0.311, 0.211), green, E, 0.015)
     for i in range(15):
         x = 0.173 + i * 0.29
@@ -175,20 +175,13 @@ def furniture():
         x = 8.244 + j * 0.242
         h.box((x, 1.382, 4.861), (0.237, 0.723, 0.544), 0.861, TIM, 0.014)
         reel(h, (x, 1.73, 4.862), 0.823, [green, red, azure, saffron][j])
-    # Two giant pearl-headed pins.
+    # Two giant pearl-headed pins stand behind the silk.
     for p, end, col in [
-        ((-0.312, 3.791, -1.66), (-0.732, 6.361, -1.104), red),
-        ((-0.042, 3.791, -1.492), (0.719, 5.672, -1.819), azure),
+        ((1.312, 3.791, -2.86), (0.932, 6.061, -3.104), red),
+        ((1.742, 3.791, -2.992), (2.119, 5.472, -2.919), azure),
     ]:
         h.rod(p, end, 0.019, white, "Brushed", n=9)
         h.ball(end, (0.124, 0.124, 0.126), col, E, n=14, k=8)
-    for dx in [-0.384, 0.057, 0.462]:
-        reel(
-            h,
-            (dx, 3.791, 1.304),
-            1.186 + (dx + 0.5) * 0.7,
-            [azure, red, saffron][int(dx * 3)],
-        )
     x, y, z = dims["bell"]["at"]
     h.rod((x, y + 0.084, z), (x - 0.087, y + 0.084, z - 1.491), 0.042, white, B)
     h.rod((x, y + 0.007, z), (x, y + 0.082, z), 0.036, white, B)

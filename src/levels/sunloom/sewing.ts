@@ -47,31 +47,20 @@ export function works() {
   )
   p.shape('spool', axle, cylinder(1.285, 2.792).setMass(137), [0, 1.396, 0])
   p.hinge(axle, vec(0, 1, 0))
+  // At rest the needle is up. Every pull on the wheel asks for a full turn.
   let angle = 0,
-    assist = 0,
-    paused = false
-  const spin = (d = 1) => {
-    const speed = wheel.angvel().x
-    wheel.applyTorqueImpulse(
-      vec(clamp(d * 1.476, -3.756 - speed, 3.756 - speed) * inertia, 0, 0),
-      true,
-    )
-    assist = 1.842
+    rest = 0
+  const full = 2 * Math.PI
+  const spin = () => {
+    if (rest - angle < full) rest += full
   }
   let yarnAt = spool.span * 0.36
   function reset() {
-    angle = assist = 0
-    paused = false
-    wheel.setAngvel(vec(m.speed, 0, 0), true)
-    axle.setAngvel(vec(0, -0.249, 0), true)
+    angle = rest = 0
+    axle.setAngvel(vec(), true)
     yarnAt = spool.span * 0.36
     yarn.setTranslation(vec().fromArray(spool.at).addScaledVector(xAxis, yarnAt), true)
     rail.configureMotorPosition(yarnAt, 31, 6.68)
-  }
-  function manual() {
-    angle += Math.PI / 3
-    wheel.setRotation(turn(xAxis, angle), true)
-    wheel.setAngvel(vec(), true)
   }
   return {
     p,
@@ -81,16 +70,8 @@ export function works() {
     yarn,
     reset,
     spin,
-    manual,
     get angle() {
       return angle
-    },
-    get paused() {
-      return paused
-    },
-    pedal() {
-      paused = !paused
-      assist = 0
     },
     pushBell() {
       b.applyTorqueImpulse(vec(0, 0, 0.537), true)
@@ -98,20 +79,19 @@ export function works() {
     tug(instant: boolean) {
       yarnAt = yarnAt < spool.span / 2 ? spool.span : 0
       rail.configureMotorPosition(yarnAt, 32, 6.74)
-      if (instant) yarn.setTranslation(vec().fromArray(spool.at).addScaledVector(xAxis, yarnAt), true)
+      if (instant)
+        yarn.setTranslation(vec().fromArray(spool.at).addScaledVector(xAxis, yarnAt), true)
     },
     tick() {
       const before = rotation(wheel)
       const omega = wheel.angvel().x
-      // The flywheel coasts under a hand pull. The treadle restores shaft
-      // speed with bounded torque, with more resistance near bottom dead centre.
-      const target = paused ? 0 : m.speed
-      if (p.held !== wheel) {
-        const drive = clamp(2.31 * (target - omega), -2.427, 2.427) * (assist > 0 ? 0.238 : 1)
-        const friction = omega * 0.211 * Math.max(0, -Math.cos(angle)) ** 6
-        wheel.applyTorqueImpulse(vec(inertia * step * (drive - friction), 0, 0), true)
+      // A bounded torque brings the flywheel back to the top of its turn. Let
+      // go of it anywhere, and it finds the nearest one.
+      if (p.held === wheel) rest = full * Math.round(angle / full)
+      else {
+        const drive = clamp(41 * (rest - angle) - 12.4 * omega, -46, 46)
+        wheel.applyTorqueImpulse(vec(inertia * step * drive, 0, 0), true)
       }
-      assist = Math.max(0, assist - step)
       if (p.held !== axle)
         axle.applyTorqueImpulse(vec(0, (-omega * 0.121 - axle.angvel().y) * step * 123, 0), true)
       p.advance()

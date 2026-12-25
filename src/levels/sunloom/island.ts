@@ -3,12 +3,12 @@ import { prepare, type Library } from '../../world/isles/finishes'
 import { music } from '../../world/isles/sound'
 import { sky } from '../../world/isles/sky'
 import { opening, views, light, orbit, tour } from './tour'
-import { zAxis } from '../../physics/world'
 import { action } from '../../world/craft'
 import { village, cameraGuard } from './flowers'
 import { street } from './streets'
-import { loom } from './loom'
+import { tailor } from './tailor'
 import { drive } from './work'
+import site from './layout.json' with { type: 'json' }
 import asset from '../../assets/sunloom/sunloom.glb?url'
 
 export const load = prepare(asset, makeIsland)
@@ -39,60 +39,76 @@ export function makeIsland(create: Library) {
     yield
     const gardens = village(root)
     yield
-    const motor = drive(v, audio)
+    for (const name of ['Loft', 'LoftAwning']) {
+      const o = action(piece(name), 'loft', 'Sail loft')
+      o.position.fromArray(site.loft.at)
+      o.rotation.y = Math.PI
+    }
     yield
-    const mill = loom(v, audio)
+    const motor = drive(v, audio, () => bed.pierce())
+    yield
+    const bed = tailor(v, audio, motor.fibre)
     yield
     const town = street(v, audio, motor)
     return [
-      { opening, views, light, orbit, tour, audio, probe: [0.218, 5.773, 2.681], indoor: ['studio'] },
+      {
+        opening,
+        views,
+        light,
+        orbit,
+        tour,
+        audio,
+        probe: [0.218, 5.773, 2.681],
+        indoor: ['studio'],
+        duration: 7.6,
+        reveal: 0.35,
+      },
       {
         guard: cameraGuard(),
         place(id) {
-          eaves.visible = entry.visible = gardens.green.visible = town.scene.visible = id !== 'studio'
+          eaves.visible =
+            entry.visible =
+            gardens.green.visible =
+            town.scene.visible =
+              id !== 'studio'
         },
         reset(s) {
           motor.reset()
-          mill.reset(s)
+          bed.reset(s)
           town.reset()
           gardens.gulls.reset()
         },
         tick(dt) {
-          motor.tick(dt)
-          mill.tick(dt)
+          motor.tick()
+          bed.tick(dt)
           town.tick(dt)
           gardens.gulls.tick(dt)
         },
-        after: mill.after,
+        after: bed.ready,
         settle() {
-          mill.settle()
+          bed.settle()
           town.settle()
         },
-        hit(key) {
-          if (!mill.hit(key)) {
+        hit(key, point) {
+          if (!bed.hit(key, point)) {
             motor.hit(key)
             town.hit(key)
             if (key === 'gulls') gardens.gulls.rise()
           }
         },
-        normal: (key) => (key === 'flag' ? zAxis : motor.hand.normal(key)),
+        normal: (key) => bed.normal(key) ?? motor.hand.normal(key),
         drag(hit, dx, dy) {
           if (town.drag(hit, dx, dy)) return true
-          if (mill.drag(hit)) return true
-          if (hit.key === 'flag' && hit.target && !world.still) {
-            motor.cloth.take(hit.point, hit.target)
-            return true
-          }
-          return !world.still && motor.hand.drag(hit)
+          if (bed.drag(hit)) return true
+          return !world.still && motor.drag(hit)
         },
         release() {
-          mill.release()
+          bed.release()
           motor.hand.release()
-          motor.cloth.release()
         },
         cue(pass) {
           if (pass(3.619) || pass(21.4)) v.gust()
-          if (pass(6.442)) motor.sim.spin()
+          if (pass(6.442)) motor.turn(false)
           if (pass(19.419)) {
             motor.sim.pushBell()
             audio.play('chime')
@@ -105,11 +121,11 @@ export function makeIsland(create: Library) {
         finale() {
           town.notice()
           gardens.gulls.rise()
-          motor.sim.spin()
+          motor.sim.pushBell()
         },
         draw(t) {
           motor.draw()
-          mill.draw()
+          bed.draw(t)
           town.draw(t)
           gardens.draw(t, v.wind, Math.min(1, v.celebration))
         },
