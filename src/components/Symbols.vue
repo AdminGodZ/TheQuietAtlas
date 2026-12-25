@@ -6,10 +6,6 @@
         <stop offset=".52" stop-color="#dfb777" />
         <stop offset="1" stop-color="#b3814e" />
       </linearGradient>
-      <linearGradient id="sea" x2="0" y2="1">
-        <stop stop-color="#255661" />
-        <stop offset="1" stop-color="#0a2e3b" />
-      </linearGradient>
       <symbol id="star" viewBox="0 0 20 20">
         <path
           fill="currentColor"
@@ -42,27 +38,6 @@
         <use href="#star" width="8" height="8" x="6" y="49" />
         <use href="#star" width="8" height="8" x="166" y="49" />
       </symbol>
-      <symbol id="frame" viewBox="0 0 300 66">
-        <path
-          d="M17 4H283Q283 14 293 14V52Q283 52 283 62H17Q17 52 7 52V14Q17 14 17 4Z"
-          fill="url(#sea)"
-          stroke="url(#gold)"
-          stroke-width="1.3"
-        />
-        <path
-          d="M21 8H279Q280 16 289 18V48Q280 50 279 58H21Q20 50 11 48V18Q20 16 21 8Z"
-          fill="none"
-          stroke="currentColor"
-          stroke-width=".6"
-          opacity=".72"
-        />
-        <path
-          fill="currentColor"
-          d="m7 24 4 9-4 9-5-9Zm286 0 5 9-5 9-4-9ZM140 4l10-3 10 3-10 3zm0 58 10-3 10 3-10 3z"
-        />
-        <use href="#star" x="21" y="28" width="10" height="10" />
-        <use href="#star" x="269" y="28" width="10" height="10" />
-      </symbol>
       <symbol id="badge" viewBox="0 0 24 24">
         <path
           d="M9 2h6l1.1 2 2.5.8.1 2.7 1.5 2.5-1.5 2.5-.1 2.7-2.5.8-1.1 2H9l-1.1-2-2.5-.8-.1-2.7L3.8 10l1.5-2.5.1-2.7L8 4Z"
@@ -85,6 +60,10 @@
       </symbol>
       <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18" /></symbol>
       <symbol id="back" viewBox="0 0 24 24"><path d="M21 12H3m8 8-8-8 8-8" /></symbol>
+      <symbol id="info" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="9.5" />
+        <path d="M12 11v6M12 7.2v.1" />
+      </symbol>
       <symbol id="restart" viewBox="0 0 24 24"><path d="M4 4v6h6m-6 0a8.5 8.5 0 1 1 1.5 7" /></symbol>
       <symbol id="crosshair" viewBox="0 0 24 24">
         <circle cx="12" cy="12" r="7" />

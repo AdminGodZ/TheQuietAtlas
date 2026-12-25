@@ -9,7 +9,7 @@ export const touring = ref(false)
 export const stage = shallowRef<Stage>()
 // The island that stands ready on the stage, which can be shown at once.
 export const standing = { id: '' }
-export const panel = ref<'settings' | 'credits' | 'badges' | null>(null)
+export const panel = ref<'about' | 'settings' | 'credits' | 'badges' | null>(null)
 export const featured = ref('')
 export function showBadges(id: string) {
   featured.value = id

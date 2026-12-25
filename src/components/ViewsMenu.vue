@@ -89,7 +89,6 @@ onBeforeUnmount(() => {
   bottom: max(var(--edge), env(safe-area-inset-bottom));
   left: max(var(--edge), env(safe-area-inset-left));
   z-index: 3;
-  color: var(--pale);
 }
 button {
   display: flex;
@@ -98,24 +97,36 @@ button {
   padding: 0 1em;
   height: clamp(44px, 5.3vmin, 56px);
   font-size: clamp(15px, 1.84vmin, 20px);
-  transition: background 0.25s;
-}
-.trigger,
-nav {
-  border: 1px solid #e8c6867a;
-  background: #051a25c9;
-  backdrop-filter: blur(9px);
+  transition: background 0.2s;
 }
 .trigger {
+  color: var(--pale);
+  border: 1px solid #f0dcb066;
   border-radius: 30px;
+  background: var(--night);
+}
+.trigger .icon {
+  color: var(--brass);
+}
+.trigger:hover,
+.trigger[aria-expanded='true'] {
+  background: var(--night-lit);
 }
 nav {
+  --focus: #7c2a22;
   position: absolute;
-  bottom: calc(100% + 0.72em);
+  bottom: calc(100% + 0.9em);
+  color: var(--ink);
+  background: var(--paper);
+  box-shadow:
+    0 1px 0 #b99560,
+    0 2px 0 #f1dcae,
+    0 3px 0 #a37d49,
+    0 12px 30px #020a19aa;
   min-width: 173px;
   max-height: calc(100dvh - 150px);
   overflow: auto;
-  border-radius: 11px;
+  border-radius: 6px;
   animation: enter 0.24s ease;
 }
 nav button {
@@ -123,17 +134,16 @@ nav button {
   text-align: left;
 }
 nav .overview {
-  border-top: 1px solid #e8c68640;
+  border-top: 1px solid #8a5a2840;
 }
-button:is(:hover, :focus-visible),
-button[aria-expanded='true'] {
-  background: #224854;
+nav button:is(:hover, :focus-visible) {
+  background: #8a5a2826;
 }
 nav button:focus-visible {
   outline-offset: -3px;
 }
-.icon {
-  color: var(--brass);
+nav .icon {
+  color: var(--ribbon);
 }
 @media (max-width: 600px), (max-height: 520px) {
   button {

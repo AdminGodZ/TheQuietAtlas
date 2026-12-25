@@ -154,11 +154,11 @@ function restart() {
         </div>
       </div>
       <div class="actions">
-        <button class="secondary" @click="showBadges(level.id)" id="view-badges">
-          <Icon name="badge" /> Badges
+        <button class="plate" id="return" ref="winButton" @click="toBook">
+          <span>Return to atlas</span>
         </button>
-        <button class="secondary" id="return" ref="winButton" @click="toBook">
-          Return to atlas <Icon name="right" />
+        <button class="quiet" @click="showBadges(level.id)" id="view-badges">
+          <Icon name="badge" />Badges
         </button>
       </div>
     </section>
@@ -182,9 +182,9 @@ function restart() {
   left: 50%;
   transform: translateX(-50%);
   padding: 0.48em 0.98em;
-  background: #031820bb;
+  background: var(--night);
   color: var(--pale);
-  border: 1px solid #f6d18b61;
+  border: 1px solid #f0dcb066;
   border-radius: 25px;
   font-size: clamp(14px, 1.8vmin, 19px);
   animation: cinema 2.9s ease both;
@@ -265,6 +265,8 @@ function restart() {
   margin-top: 0.55em;
   font-size: clamp(14px, 1.429vw, 19px);
   color: #f8ddb1;
+  --bar-top: var(--gleam);
+  --bar-foot: color-mix(in srgb, var(--enamel) 72%, var(--gleam));
 }
 .award-name {
   color: #fff1d7;
@@ -272,18 +274,21 @@ function restart() {
   margin: 0.38em auto 0.291em;
 }
 .actions {
-  gap: clamp(17px, 2.317vw, 32px);
-  margin-top: 5px;
-}
-.actions .secondary {
+  gap: 14px;
+  margin-top: 14px;
   font-size: clamp(15px, 1.376vw, 19px);
-  width: fit-content;
 }
-.actions .secondary:hover {
-  color: #f7c876;
+.actions .plate {
+  width: auto;
+  padding: 0 1.5em 0 2.8em;
 }
-.actions .secondary .icon {
-  color: var(--brass);
+@media (max-width: 355px) {
+  .actions {
+    gap: 9px;
+  }
+  .actions .quiet {
+    padding-inline: 0.8em;
+  }
 }
 @keyframes pin {
   from {
@@ -327,7 +332,7 @@ function restart() {
     padding: 13vh 5px 8px;
   }
   #discovery .pre {
-    font-size: 11px;
+    font-size: 13px;
     margin-bottom: 4px;
   }
   .inscription h2 {
@@ -347,13 +352,12 @@ function restart() {
     gap: 12px;
   }
   .actions {
-    margin-top: 7px;
-    margin-right: 10vw;
-    gap: 17px;
-  }
-  .actions .secondary {
     font-size: 14px;
+    margin-right: 12vw;
+  }
+  .actions button {
     min-height: 39px;
+    height: 39px;
   }
 }
 #instruments:focus-within {
@@ -374,7 +378,7 @@ function restart() {
 #instruments button:focus-visible {
   left: 0;
   transform: translateX(-50%);
-  background: #091d26e6;
+  background: #0c1d3de6;
   color: var(--pale);
   padding: 0.45rem 0.8rem;
   white-space: nowrap;
@@ -386,15 +390,6 @@ function restart() {
 #discovery .pre::after {
   min-width: 0;
   max-width: 11vw;
-}
-#discovery .actions {
-  margin-top: 11px;
-}
-@media (max-width: 355px) {
-  #discovery .pre {
-    font-size: 12px;
-    letter-spacing: 0.176em;
-  }
 }
 @media (max-height: 540px) and (orientation: landscape) {
   #discovery .actions {

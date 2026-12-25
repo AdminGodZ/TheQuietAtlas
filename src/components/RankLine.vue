@@ -28,7 +28,6 @@ const rank = computed(() => award(props.level).rank)
   align-items: baseline;
   gap: 0.7em;
   white-space: nowrap;
-  font-weight: 500;
 }
 @supports (height: 1cap) {
   .rank {
@@ -62,7 +61,8 @@ const rank = computed(() => award(props.level).rank)
   opacity: 0.17;
 }
 .rank-scale .lit {
-  background: linear-gradient(var(--bar-top, var(--gleam)), var(--bar-foot, color-mix(in srgb, var(--enamel) 72%, var(--gleam))));
+  /* Deep enough to stand out on paper. The night asks for lighter bars. */
+  background: linear-gradient(var(--bar-top, var(--enamel)), var(--bar-foot, color-mix(in srgb, var(--enamel) 74%, #1a0f12)));
   opacity: 1;
 }
 </style>

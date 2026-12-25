@@ -1,15 +1,18 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { lastLevel, resumeState } from '../game/progress'
+import { completed, lastLevel, resumeState } from '../game/progress'
 import { panel, showBadges } from '../game/session'
-import { observatory } from '../game/atlas'
-import CompassFrame from '../components/CompassFrame.vue'
+import { levels, observatory } from '../game/atlas'
+import Constellation from '../components/Constellation.vue'
 import Icon from '../components/Icon.vue'
 import Plate from '../components/Plate.vue'
 import TitleLogo from '../components/TitleLogo.vue'
 import WorldViewport from '../components/WorldViewport.vue'
 
 const resume = computed(() => !!resumeState(lastLevel.value))
+const tally = computed(() =>
+  completed.value ? `${completed.value} of ${levels.length} islands solved.` : '',
+)
 const select = { name: 'atlas' }
 </script>
 
@@ -17,32 +20,34 @@ const select = { name: 'atlas' }
   <section id="home" class="screen" aria-label="Main menu" :class="{ resume }">
     <WorldViewport :world="observatory" view="title" />
     <div class="shade"></div>
-    <CompassFrame />
+    <Constellation />
     <div class="mast">
       <div>
         <h1 aria-label="The Quiet Atlas"><TitleLogo /></h1>
+        <p class="blurb" v-if="resume">You left off on {{ lastLevel.name }}. {{ tally }}</p>
+        <p class="blurb" v-else-if="tally">{{ tally }}</p>
+        <p class="blurb" v-else>
+          {{ levels.length }} miniature islands, and every one is a puzzle. Look closely, touch
+          things and work out what each island wants.
+        </p>
         <nav aria-label="Main">
-          <Plate
-            gilt
-            v-if="resume"
-            id="continue"
-            :to="{ name: 'play', params: { id: lastLevel.id } }"
-            icon="right"
+          <Plate v-if="resume" id="continue" :to="{ name: 'play', params: { id: lastLevel.id } }"
             >Continue</Plate
           >
-          <Plate gilt v-else id="begin" :to="select" icon="book">Open atlas</Plate>
-          <RouterLink v-if="resume" id="begin" :to="select" class="navitem choose"
+          <Plate v-else id="begin" :to="select">Open atlas</Plate>
+          <RouterLink v-if="resume" id="begin" :to="select" class="quiet"
             ><Icon name="book" />Open atlas</RouterLink
           >
           <div class="options">
+            <button class="navitem" id="about" @click="panel = 'about'">
+              <Icon name="info" />About
+            </button>
             <button class="navitem" id="badges" @click="showBadges(lastLevel.id)">
               <Icon name="badge" />Badges
             </button>
-            <svg viewBox="0 0 20 20" class="spark" aria-hidden="true"><use href="#star" /></svg>
             <button class="navitem" id="settings" @click="panel = 'settings'">
               <Icon name="dial" />Settings
             </button>
-            <svg viewBox="0 0 20 20" class="spark" aria-hidden="true"><use href="#star" /></svg>
             <button class="navitem" id="credits" @click="panel = 'credits'">
               <Icon name="edit" />Credits
             </button>
@@ -85,70 +90,71 @@ h1 {
   font-size: 1em;
   filter: drop-shadow(0 4px 12px #020919be);
 }
+.blurb {
+  max-width: 27em;
+  margin: 1.1em auto 0;
+  padding-inline: 0.5em;
+  font-size: clamp(15px, 1.4em, 26px);
+  line-height: 1.45;
+  text-wrap: balance;
+  text-shadow: 0 1px 8px #050f22;
+}
 nav {
-  margin-top: 2em;
+  margin-top: 1.5em;
   font-size: clamp(14px, 1.48em, 29px);
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 0.84em;
+  gap: 1.25em;
 }
 .resume nav {
-  margin-top: 1.48em;
-  gap: 0.42em;
+  gap: 0.8em;
 }
 nav a,
 nav button {
   pointer-events: auto;
 }
+.quiet {
+  width: 14em;
+  max-width: 100%;
+  min-height: max(44px, 2.7em);
+  /* Clears the pages under the button above. */
+  margin-top: 4px;
+}
 .options {
-  display: flex;
-  gap: 0.92em;
-  align-items: center;
-  justify-content: center;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  width: 22em;
+  max-width: 100%;
 }
 .navitem {
-  font-size: 0.91em;
-  color: #fff0d1;
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 0.49em;
-  min-height: 44px;
-  padding: 0.22em;
-  transition:
-    color 0.2s,
-    text-shadow 0.2s;
+  justify-content: center;
+  gap: 0.42em;
+  min-height: 64px;
+  padding: 0.5em 0.2em;
+  border-radius: 12px;
+  font-size: 0.86em;
+  line-height: 1.1;
+  transition: background 0.2s;
 }
 .navitem:hover {
-  color: #fff8e8;
-  text-shadow: 0 0 9px #ffd178b0;
+  background: #ffffff14;
 }
 .navitem .icon {
+  width: 1.5em;
+  height: 1.5em;
   color: var(--brass);
-  width: 1.12em;
-  height: 1.12em;
+  transition: transform 0.25s;
 }
-.choose {
-  font-size: 1em;
-}
-.spark {
-  width: 0.39em;
-  height: 0.39em;
-  color: var(--brass);
+.navitem:hover .icon {
+  transform: translateY(-2px);
 }
 @media (min-aspect-ratio: 2/1) {
   #home {
     --midpoint: 26%;
-  }
-}
-@media (max-width: 900px), (max-height: 560px) {
-  .options {
-    gap: 0.5em;
-  }
-  .options .navitem {
-    gap: 0.33em;
-    padding-inline: 0.095em;
-    font-size: clamp(13px, 1.88vw, 16px);
   }
 }
 @media (orientation: portrait) {
@@ -161,22 +167,48 @@ nav button {
   }
   .mast {
     top: 46%;
-    bottom: max(68px, 8dvh);
+    bottom: max(3%, env(safe-area-inset-bottom));
   }
   h1 {
     width: 46em;
   }
-  nav {
-    font-size: clamp(15px, 2.22em, 24px);
-    margin-top: 1.42em;
-    gap: 0.5em;
+  .blurb {
+    font-size: clamp(15px, 1.9em, 24px);
   }
-  .options .navitem {
-    font-size: clamp(14px, 3.85vw, 20px);
+  nav {
+    font-size: clamp(15px, min(2.22em, 1.95dvh), 22px);
+    gap: 0.9em;
   }
   .resume nav {
-    margin-top: 1em;
-    gap: 0;
+    gap: 0.7em;
+  }
+  .options {
+    width: min(94vw, max(22em, 340px));
+  }
+  .navitem {
+    font-size: max(15px, 0.86em);
+  }
+}
+/* Too little height for icons above their labels. */
+@media (max-height: 560px) and (orientation: landscape), (max-height: 520px) and (orientation: portrait) {
+  nav,
+  .resume nav {
+    gap: 0.6em;
+  }
+  .options {
+    display: flex;
+    justify-content: center;
+    gap: 0.4em;
+    width: auto;
+  }
+  .navitem {
+    flex-direction: row;
+    min-height: 40px;
+    padding-inline: 0.5em;
+    font-size: 15px;
+  }
+  .navitem .icon {
+    display: none;
   }
 }
 @media (max-height: 560px) and (orientation: landscape) {
@@ -185,54 +217,36 @@ nav button {
   }
   nav {
     font-size: clamp(13px, 1.7em, 16px);
-    margin-top: 1.42em;
-    gap: 0.12em;
-  }
-  .resume nav {
-    margin-top: 1em;
-    gap: 0;
-  }
-  .navitem {
-    min-height: 37px;
+    margin-top: 1.1em;
   }
 }
-@media (orientation: landscape) and (max-width: 540px) {
-  .options .icon,
-  .spark {
-    display: none;
+@media (orientation: portrait) and (max-height: 760px) {
+  .mast {
+    top: 38%;
   }
-  .plate {
-    font-size: 2.45vw;
+  .blurb {
+    margin-top: 0.6em;
+    font-size: 14px;
+    line-height: 1.35;
   }
-  .options {
-    gap: 1em;
+  h1 {
+    width: 40em;
+  }
+  nav {
+    margin-top: 1em;
   }
 }
 @media (orientation: portrait) and (max-height: 610px) {
-  .mast {
-    top: 40%;
+  .resume .blurb {
+    display: none;
   }
   h1 {
     width: 37em;
   }
-  nav {
-    margin-top: 1em;
-    gap: 0.17em;
-  }
 }
 @media (orientation: portrait) and (max-height: 520px) {
-  .mast {
-    bottom: 4%;
-  }
-  .navitem {
-    min-height: clamp(30px, 9dvh, 42px);
-  }
-  nav,
-  .resume nav {
-    margin-top: 0.25em;
-  }
-  .options .navitem {
-    font-size: 14px;
+  nav {
+    margin-top: 0.5em;
   }
 }
 </style>
