@@ -32,7 +32,7 @@ On the roof of the tram, a red panda sleeps among the blossoms. Choose **Explore
 
 <img align="right" src="../src/assets/previews/porcelain-spring-small-wide.webp" width="25%" alt="The Porcelain Spring">
 
-Open the sliding screens at the bathhouse, nudge a yuzu across the pool or listen for the chimes.
+Open the sliding doors of the bathhouse, nudge a yuzu across the pool or listen for the chimes.
 
 <br clear="both">
 

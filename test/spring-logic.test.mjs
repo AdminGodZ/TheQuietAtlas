@@ -1,149 +1,160 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {
-  start,
-  code,
+import { Vector3 } from 'three'
+import * as spring from '../src/levels/porcelain-spring/rules.ts'
+import { close, drift, exact, eyes, spots } from '../src/levels/porcelain-spring/gaze.ts'
+import { opening, orbit, tour } from '../src/levels/porcelain-spring/tour.ts'
+
+const {
+  initial,
   pack,
   unpack,
   valid,
   solved,
-  aligned,
-  level,
-  center,
-  rail,
-  backToStart,
+  upgrade,
+  fits,
+  find,
+  slide,
   turn,
-  levers,
-} from '../src/levels/porcelain-spring/rules.ts'
-import site from '../src/levels/porcelain-spring/layout.json' with { type: 'json' }
-import { reachable, finish } from './spring-search.mjs'
-import { Apparatus } from '../src/levels/porcelain-spring/mechanism.ts'
-import { ready } from '../src/physics/world.ts'
-const { mill } = site
-const sum = (v) => v.reduce((s, n) => s + n, 0)
-
-test('Every resident state round-trips and has a legal return. Alignment is physical and unique.', () => {
-  const all = reachable()
-  assert.equal(all.length, 71)
-  assert.deepEqual(
-    all.filter((s) => aligned(s.v)),
-    [finish()],
-  )
-  assert.ok(finish().path.length >= 10)
-  for (const { v } of all) {
-    const id = pack(v)
-    assert.deepEqual(unpack(id), v)
-    assert.equal(valid(id), id !== '')
-    assert.equal(solved(id), false)
-    assert.equal(solved(pack(v, true)), aligned(v))
-    assert.equal(!!v.every((n, i) => Math.abs(level(i, n) - rail(center(i))) < 0.002), aligned(v))
-    let pos = v
-    assert.equal(sum(pos), sum(start))
-    for (const j of levers.keys()) {
-      const to = turn(pos, j)
-      const { from: a, to: b } = levers[j]
-      assert.equal(Math.abs(a - b), 1)
-      assert.equal(sum(to), sum(pos))
-      assert.ok(to.every((n, i) => n >= 0 && n <= mill.capacity[i]))
-      assert.ok(!to[a] || to[b] === mill.capacity[b])
-    }
-    if (!aligned(v)) {
-      for (const j of backToStart(pos)) {
-        pos = turn(pos, j)
-        assert.ok(!aligned(pos))
-      }
-      assert.deepEqual(pos, start)
-    }
-  }
-  const keys = new Set(all.map(({ v }) => code(v)))
-  for (let a = 0; a <= mill.capacity[0]; a++)
-    for (let b = 0; b <= mill.capacity[1]; b++)
-      for (let c = 0; c <= mill.capacity[2]; c++)
-        for (let d = 0; d <= mill.capacity[3]; d++) {
-          const v = [a, b, c, d]
-          if (keys.has(code(v))) continue
-          for (const suffix of ['', '!', '~']) assert.ok(!valid('p' + code(v) + suffix))
+  homes,
+  paintings,
+  slots,
+  steps,
+} = spring
+// Everything a player can set up, for one painting.
+function* setups(found) {
+  for (let a = 0; a < slots; a++)
+    for (let b = 0; b < slots; b++)
+      for (let n = 0; n < steps ** 3; n++)
+        yield {
+          found,
+          screens: [a, b],
+          lanterns: [n % steps, Math.floor(n / steps) % steps, Math.floor(n / steps ** 2)],
         }
-  for (const corrupt of [
-    'p',
-    'p0000',
-    'p' + code(start),
-    'p1234\u0000',
-    'p0237!',
-    'p00-4~',
-    pack(finish().v) + '!',
+}
+const place = ({ target, yaw, pitch }, far = opening.distance) =>
+  new Vector3().setFromSphericalCoords(far, Math.PI / 2 - pitch, yaw).add(new Vector3(...target))
+
+test('Every setup of the screens and lanterns survives a save, and nothing else does', () => {
+  const seen = new Set()
+  for (const found of [0, 1, 2, 3])
+    for (const s of setups(found)) {
+      const text = pack(s)
+      seen.add(text)
+      assert.deepEqual(unpack(text), s)
+      assert.equal(valid(text), text !== '')
+      assert.equal(solved(text), false)
+      assert.equal(solved(pack(s, true)), found === paintings.length)
+    }
+  assert.equal(seen.size, 4 * slots ** 2 * steps ** 3)
+  for (const wrong of [
+    'bp',
+    'bp000000',
+    'bp400000',
+    'bp050000',
+    'bp000008',
+    'bp300000',
+    'bp000001!',
+    'bp00000a',
   ])
-    assert.ok(!valid(corrupt))
+    assert.equal(valid(wrong), wrong === 'bp000000', wrong)
 })
 
-test('Stroke interpolation conserves volume and accepts a restart midway through a return', async (t) => {
-  await ready()
-  const visits = []
-  const drive = new Apparatus((s, won) => visits.push({ s, won }))
-  t.after(() => drive.dispose())
-  for (const { v } of reachable()) {
-    if (aligned(v)) continue
-    for (let i = 0; i < levers.length; i++) {
-      drive.open(pack(v))
-      drive.push(i)
-      const dest = turn(v, i)
-      for (let k = 0; k < 180 && drive.spinning >= 0; k++) {
-        drive.tick()
-        assert.ok(Math.abs(sum(drive.shown) - sum(start)) < 1e-8)
-        assert.ok(drive.shown.every((n, i) => n >= -1e-6 && n <= mill.capacity[i] + 1e-6))
+test('Each painting needs its own setup, and none is right by accident', () => {
+  assert.equal(fits(initial()), false)
+  let previous
+  for (const [found] of paintings.entries()) {
+    const right = [...setups(found)].filter(fits)
+    // Pieces that carry no stroke of a picture may stand anywhere.
+    const free = [
+      ...homes(found).screens.map((h) => (h === null ? slots : 1)),
+      ...homes(found).lanterns.map((h) => (h === null ? steps : 1)),
+    ]
+    assert.equal(
+      right.length,
+      free.reduce((a, b) => a * b, 1),
+    )
+    assert.ok(right.length / (slots ** 2 * steps ** 3) < 0.017)
+    // What was right for one picture is wrong for the next.
+    if (previous) assert.ok(previous.every((s) => !fits({ ...s, found })))
+    previous = right
+    for (const s of right.slice(0, 40)) {
+      const next = find(s)
+      assert.equal(next.found, found + 1)
+      assert.deepEqual([next.screens, next.lanterns], [s.screens, s.lanterns])
+    }
+  }
+  const lost = initial()
+  assert.equal(find(lost), lost)
+})
+
+test('Screens stop at the ends of their rails and lanterns turn all the way round', () => {
+  let s = initial()
+  assert.equal(slide(s, 0, s.screens[0]), s)
+  assert.equal(slide(s, 0, 99).screens[0], slots - 1)
+  assert.equal(slide(s, 1, -3).screens[1], 0)
+  assert.equal(slide(s, 5, 1), s)
+  for (let i = 0; i < steps; i++) s = turn(s, 1)
+  assert.deepEqual(s, initial())
+  assert.deepEqual(turn(turn(s, 2, -1), 2), s)
+  const won = { ...s, found: paintings.length }
+  assert.equal(turn(won, 0), won)
+  assert.equal(slide(won, 0, 1), won)
+})
+
+test('Turning the island is enough to reach every spot, also with the arrow keys', () => {
+  // One press of a key, as the view handles it.
+  const across = 15 * 0.0066,
+    up = 17 * 0.005
+  const nearest = (from, to, press) => from + Math.round((to - from) / press) * press
+  for (const [i, spot] of spots.entries()) {
+    assert.ok(drift(eyes[i], i) < 1e-6)
+    assert.ok(drift(place(spot), i) < 1e-6)
+    for (const from of [opening, ...spots.slice(0, i)]) {
+      assert.ok(drift(place(from), i) > 2 * close, 'a spot must not be in sight already')
+      const pose = {
+        ...spot,
+        yaw: nearest(from.yaw, spot.yaw, across),
+        pitch: nearest(from.pitch, spot.pitch, up),
       }
-      assert.deepEqual(drive.shown, dest)
+      assert.ok(drift(place(pose), i) < exact * 0.85, 'spot ' + i)
     }
-    drive.open(pack(v))
-    drive.rewind()
-    for (let i = 0; i < 1600 && drive.busy; i++) drive.tick()
-    assert.deepEqual(drive.shown, start)
-    assert.ok(!drive.completed)
-    drive.open(pack(v))
-    drive.rewind()
-    drive.tick()
-    drive.settle()
-    assert.deepEqual(drive.shown, start)
+    // Four degrees to the side is not good enough. A little zoom does no harm.
+    assert.ok(drift(place({ ...spot, yaw: spot.yaw + 0.07 / Math.cos(spot.pitch) }), i) > exact)
+    assert.ok(drift(place({ ...spot, pitch: spot.pitch + 0.07 }), i) > exact)
+    assert.ok(drift(place(spot, 38), i) < exact)
+    assert.ok(drift(place(spot, 28), i) > exact)
   }
-  assert.ok(visits.every(({ s, won }) => (!s || valid(s)) && !won))
+  assert.equal(drift(eyes[0], paintings.length), Infinity)
 })
 
-test('Only an actual impact completes the moving version, including after an interrupted ending', async (t) => {
-  await ready()
-  const saves = [],
-    sounds = []
-  const a = new Apparatus(
-    (state, done) => saves.push({ state, done }),
-    (s) => sounds.push(s),
+test('No tour gives a painting away', () => {
+  for (const aspect of [0.46, 1, 1.6, 2.2]) {
+    const far = ({ width, height }) =>
+      (opening.distance * Math.max(height, width / aspect)) /
+      Math.max(opening.height, opening.width / aspect)
+    for (const [path, long] of [
+      [tour, 38.4],
+      [orbit, 12],
+    ])
+      for (let t = 0; t < long; t += 0.05) {
+        const eye = place(path(t), far(path(t)))
+        for (const i of paintings.keys()) assert.ok(drift(eye, i) > exact * 1.5, `${i} at ${t}`)
+      }
+  }
+})
+
+test('Games from the old workshop start over and keep nothing broken', () => {
+  for (const old of ['p1234', 'p0237~', 'p0237!', 'pabcd']) {
+    assert.equal(upgrade(old), '')
+    assert.equal(valid(old), false)
+  }
+  for (const s of [initial(), { ...initial(), found: 2 }]) assert.equal(upgrade(pack(s)), pack(s))
+  const list = spring.controls(pack(turn(initial(), 0)))
+  assert.equal(new Set(list.map((c) => c.id)).size, list.length)
+  assert.equal(new Set(list.map((c) => c.label)).size, list.length)
+  assert.equal(
+    list.find((c) => c.id === 'globe-0').description,
+    `Turned to ${((initial().lanterns[0] + 1) % steps) + 1} of ${steps}`,
   )
-  t.after(() => a.dispose())
-  for (const move of finish().path) {
-    a.push(move)
-    for (let j = 0; j < 243 && a.spinning >= 0; j++) a.tick()
-  }
-  assert.ok(a.latched)
-  const saved = saves.at(-1)
-  assert.ok(saved.state.endsWith('~') && !saved.done)
-  a.rewind()
-  for (const fresh of [false, true]) {
-    if (fresh) a.open(saved.state)
-    const before = sounds.filter((s) => s === 'chime').length
-    let x = mill.stopX
-    for (let i = 0; i < 1340 && !a.completed; i++) {
-      a.tick()
-      const p = a.position
-      assert.ok(p.y >= rail(p.x) + mill.radius - 0.001)
-      assert.ok(Math.abs(p.z - mill.trackZ) < 0.001)
-      if (!a.impact) assert.ok(!a.completed && p.x > x - 0.0001)
-      x = p.x
-    }
-    assert.ok(a.chime.contact && a.completed)
-    assert.equal(sounds.filter((s) => s === 'chime').length, before + 1)
-    assert.ok(solved(saves.at(-1).state) && saves.at(-1).done)
-    a.settle()
-  }
-  a.open(saved.state)
-  a.settle()
-  a.settle()
-  assert.equal(saves.filter((s) => s.done).length, 3)
 })

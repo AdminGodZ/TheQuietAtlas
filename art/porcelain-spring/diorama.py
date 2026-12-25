@@ -50,19 +50,7 @@ def save(path, folder):
             "Moss",
         ),
         "Family": ("Capy", "Cub", "Yuzu", "Fruit"),
-        "Workshop": (
-            "Atelier",
-            "Apparatus",
-            "Valve",
-            "Float",
-            "Return",
-            "Ball",
-            "Gong",
-            "Lever",
-            "Mill",
-            "Pipe",
-            "Stop",
-        ),
+        "Paper": ("Screen", "Byobu", "Globe", "Pole"),
         "Lake": ("Studio water", "Pose ·"),
     }
     assemble(path, folder, setup, groups)

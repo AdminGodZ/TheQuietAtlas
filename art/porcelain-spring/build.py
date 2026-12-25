@@ -14,7 +14,7 @@ sys.path[:0] = [str(here), str(here.parent / "common")]
 import studio, pack, occlusion
 from fauna import skins
 from uv import end_grain
-import glaze, porcelain, inn, baths, family, atelier, garden
+import glaze, porcelain, inn, baths, family, easel, garden
 
 
 def main():
@@ -28,7 +28,7 @@ def main():
         json.loads((studio.ROOT / "src/levels/porcelain-spring/layout.json").read_text())
     )
     studio.materials.update(glaze.palette())
-    for module in (porcelain, inn, baths, family, atelier, garden):
+    for module in (porcelain, inn, baths, family, easel, garden):
         module.build()
     end_grain()
     if not options.draft:
@@ -59,10 +59,8 @@ def main():
                 "Iris",
                 "Ear",
                 "Fruit",
-                "Weight",
-                "Flap",
-                "Float",
-                "Lock",
+                "Globe",
+                "Byobu",
             ),
         )
     spring = studio.ROOT / "src/assets/porcelain-spring/spring.glb"
