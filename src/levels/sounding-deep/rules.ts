@@ -1,57 +1,105 @@
-import layout from './layout.json' with { type: 'json' }
-import { objects, records } from '../../world/isles/state.ts'
-const s = layout.score
-export const pairs = s.arches.map(([a, h, b, k]) => ({ a: a!, h: h!, b: b!, k: k! }))
-export const marks = s.marks
-export const initial = () => s.starts.slice()
-export const distance = (lengths: number[], i: number) =>
-  lengths.slice(0, i + 1).reduce((sum, n) => sum + n, 0)
-export const xAt = (n: number) => (n - 0.5 * s.length) * s.fret
-export function travel(lengths: number[], i: number) {
-  const a = lengths[i]!,
-    b = lengths[i + 1]!
-  return [Math.max(s.min - a, b - s.max), Math.min(s.max - a, b - s.min)] as const
+import { objects, records, type Control } from '../../world/isles/state.ts'
+import site from './layout.json' with { type: 'json' }
+
+// The moon moves the sea, and the sea moves the floats. Rising water carries
+// them towards the shore, falling water carries them out again. They only
+// cross a rim that is under water, and a pool has room for one.
+export const { marks } = site.sea
+export const { homes } = site.reef
+export type Gate = { sea: number; shore: number; rim: number }
+export const gates: readonly Gate[] = site.reef.gates.map(([sea, shore, rim]) => ({
+  sea: sea!,
+  shore: shore!,
+  rim: rim!,
+}))
+export const places = site.reef.pools.length
+export const names = ['Rose', 'Turquoise', 'Amber'] as const
+export type Sea = { tide: number; floats: number[] }
+export type Hop = { float: number; gate: number; from: number; to: number }
+
+// A gate is open once the tide has passed its rim.
+export const open = (gate: Gate, tide: number) => gate.rim < tide
+// The shells lie at the end of every channel, so nothing leads on from them.
+export const shell = (place: number) => gates.every(({ sea }) => sea !== place)
+
+// How far inland a pool lies, counted in gates.
+const depth = Array.from({ length: places }, () => 0)
+for (let i = 0; i < places; i++)
+  for (const { sea, shore } of gates) depth[shore] = Math.max(depth[shore]!, depth[sea]! + 1)
+
+// Whoever is ahead goes first, and takes the lowest rim that leads anywhere.
+export function drift(floats: readonly number[], tide: number, way: 1 | -1): Hop[] {
+  const now = floats.slice(),
+    hops: Hop[] = []
+  for (;;) {
+    let next: (Hop & { rank: number }) | undefined
+    now.forEach((from, float) => {
+      const ways = gates
+        .map((g, gate) => ({
+          gate,
+          rim: g.rim,
+          to: way > 0 ? g.shore : g.sea,
+          at: way > 0 ? g.sea : g.shore,
+        }))
+        .filter(({ rim, to, at }) => at === from && rim < tide && !now.includes(to))
+        .sort((a, b) => a.rim - b.rim)
+      if (!ways[0]) return
+      const { gate, rim, to } = ways[0]
+      const rank = rim - 10 * way * depth[from]!
+      if (!next || rank < next.rank) next = { float, gate, from, to, rank }
+    })
+    if (!next) return hops
+    const { float, gate, from, to } = next
+    now[float] = to
+    hops.push({ float, gate, from, to })
+  }
 }
-export function shift(lengths: number[], i: number, steps: number) {
-  if (!Number.isInteger(i) || !Number.isFinite(steps) || i < 0 || i + 1 >= lengths.length)
-    return lengths
-  const [low, high] = travel(lengths, i)
-  const delta = Math.min(high, Math.max(low, Math.round(steps)))
-  if (!delta) return lengths
-  const next = lengths.slice()
-  next[i] = lengths[i]! + delta
-  next[i + 1] = lengths[i + 1]! - delta
-  return next
+export const home = (s: Sea, float: number) => s.floats[float] === homes[float]
+export const complete = (s: Sea) => s.floats.every((_, i) => home(s, i))
+export const initial = (): Sea => ({ tide: 0, floats: site.reef.start.slice() })
+
+// The moon goes one mark up or down.
+export function pull(s: Sea, way: 1 | -1): Sea {
+  const tide = s.tide + way
+  if (tide < 0 || tide > marks || complete(s)) return s
+  const floats = s.floats.slice()
+  for (const { float, to } of drift(floats, tide, way)) floats[float] = to
+  return { tide, floats }
 }
-// Transverse wave speed is sqrt(tension / linear mass density).
-// A shared wire makes both constant. Compare harmonics by cross-multiplying,
-// keeping pitch tolerance independent of audio hardware and frame rate.
-export const speed = Math.sqrt(241.92 / 0.00175)
-export const hz = (length: number, mode = 1) => (speed * mode) / (2 * length * s.fret)
-export function chord(lengths: number[]) {
-  return pairs.map(({ a, h, b, k }) => h * lengths[b]! === k * lengths[a]!)
+
+const code = (s: Sea) => s.tide + s.floats.map((n) => n.toString(16)).join('')
+// Every sea the moon can make. There are few enough to know them all.
+export function voyages() {
+  const seen = new Map([[code(initial()), initial()]])
+  for (const s of seen.values())
+    for (const way of [1, -1] as const) {
+      const next = pull(s, way),
+        key = code(next)
+      if (!seen.has(key)) seen.set(key, next)
+    }
+  return seen
 }
-export const complete = (lengths: number[]) => chord(lengths).every(Boolean)
-export const { pack, unpack, valid, solved } = records(
-  'sd',
+let known: Map<string, Sea> | undefined
+export const { pack, unpack, valid, solved } = records<Sea>(
+  'mt',
   initial,
-  (v) => v.map((n) => n.toString(16)).join(''),
+  code,
   (key) => {
-    if (key.length !== marks.length) return null
-    const lengths = Array.from(key, (c) => parseInt(c, 16))
-    return lengths.every((n) => n >= s.min && n <= s.max) &&
-      distance(lengths, lengths.length - 1) === s.length
-      ? lengths
-      : null
+    known ??= voyages()
+    const s = known.get(key)
+    return s ? { ...s, floats: s.floats.slice() } : null
   },
   complete,
 )
+// The harp behind the organ is gone. Its strings say nothing about the tide.
+export const upgrade = (state: string) => (/^sd[0-9a-f]*[~!]?$/.test(state) ? '' : state)
+
 export const interval = [0, 2, 4, 5, 7, 9, 11, 12, 14, 16, 17, 19, 21, 23, 24]
 const details = objects({
   tide: 'Tide pools',
   hall: 'Concert hall',
   jetty: 'Breakwater',
-  instruments: 'Rehearsal room',
+  bellows: 'Bellows room',
   choir: 'Choir loft',
   studio: 'Study',
   arch: 'Sea arch',
@@ -70,40 +118,34 @@ const details = objects({
   kelp: 'Coast flowers',
   strings: 'String lights',
 })
-export function controls(text: string) {
-  const v = unpack(text)
+export const title = (place: number) =>
+  shell(place) ? names[homes.indexOf(place)] + ' shell' : 'Pool ' + (place + 1)
+export function controls(text: string): Control[] {
+  const s = unpack(text)
+  const level = s.tide ? 'Tide at mark ' + s.tide + ' of ' + marks : 'Low tide'
   return [
+    { id: 'moon-up', label: 'Raise the moon', description: level },
+    { id: 'moon-down', label: 'Lower the moon', description: level },
     ...details,
-    ...marks.map((name, i) => ({
-      id: 'wire-' + i,
-      label: name + ' string',
-      description: v[i] + ' divisions',
-    })),
-    ...pairs.flatMap(({ a, h, b, k }, i) => [
-      {
-        id: 'duet-' + i,
-        label: 'Window ' + (i + 1),
-        description:
-          marks[a] +
-          ' ' +
-          h +
-          ' arches. ' +
-          marks[b] +
-          ' ' +
-          k +
-          ' arches. ' +
-          (chord(v)[i] ? 'Steady pearl' : 'Dark pearl'),
-      },
-      ...[-1, 1].map((d) => ({
-        id: (d === 1 ? 'right-' : 'left-') + i,
-        label: 'Bridge ' + (i + 1) + (d === 1 ? ' right' : ' left'),
-        description: 'Division ' + distance(v, i),
-      })),
-    ]),
+    ...Array.from({ length: places }, (_, place) => {
+      const guest = s.floats.indexOf(place)
+      const ways = gates.flatMap((g) =>
+        g.sea === place
+          ? [title(g.shore) + ' from mark ' + (g.rim + 1)]
+          : g.shore === place
+            ? ['out to ' + title(g.sea) + ' from mark ' + (g.rim + 1)]
+            : [],
+      )
+      return {
+        id: 'pool-' + place,
+        label: title(place),
+        description: (guest < 0 ? 'Empty' : names[guest] + ' float') + '. Opens: ' + ways.join(', '),
+      }
+    }),
     ...interval.flatMap((n, i) =>
       interval[i + 1] === n + 2 ? [{ id: 'sharp-' + i, label: 'Upper key ' + (i + 1) }] : [],
     ),
-    ...Array.from({ length: layout.hall.keys }, (_, i) => ({
+    ...Array.from({ length: site.hall.keys }, (_, i) => ({
       id: 'ivory-' + i,
       label: 'Organ key ' + (i + 1),
     })),

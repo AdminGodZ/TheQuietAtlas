@@ -2,17 +2,23 @@ import * as T from 'three'
 import { beds } from '../../world/isles/gardens'
 import { sparks, drift } from '../../world/isles/air'
 import { cascade } from '../../world/isles/cascade'
-import { tau, sin, cos, v, sequence, action, Craft } from '../../world/craft'
+import { tau, sin, cos, v, sequence, action, type Point } from '../../world/craft'
 import { noiseMap, skyTime } from '../../world/materials'
 import { steam } from '../../world/steam'
 import { hearths } from '../../world/materials'
 import { keepOutside, volume, dome } from '../../world/clearance.ts'
+import site from './layout.json' with { type: 'json' }
 const trees = [
-  [-8.73, 1.1, -2.68, 7.814, -1],
-  [7.475, 1.124, -2.941, 7.915, 1],
-  [-5.514, 1.068, -3.331, 6.652, -1],
-  [8.453, 0.516, 1.488, 4.626, 1],
+  [-8.38, 1.1, -3.62, 7.814, -1],
+  [8.2, 1.124, -3.98, 7.915, 1],
 ] as const
+// Nothing grows in front of a window.
+const homes = site.houses.map(({ at, yaw, radius, ledge }): [number, number, number, number] => [
+  at[0]! + 0.66 * sin(yaw),
+  ledge - 0.5,
+  at[2]! + 0.66 * cos(yaw),
+  radius + 0.55,
+])
 export function forest(root: T.Group) {
   const flora = beds(root, {
     seed: 3682,
@@ -24,7 +30,7 @@ export function forest(root: T.Group) {
     stone: [root.getObjectByName('Island')!],
     free: ({ x, y, z }) =>
       !(x > 3.2 && x < 8.21 && z > 1.76) &&
-      !(z < -5.32 && Math.abs(x) < 4.4) &&
+      !homes.some(([hx, hy, hz, r]) => y > hy && y < hy + 1.9 && Math.hypot(x - hx, z - hz) < r) &&
       !(x > -6.67 && x < -3.92 && z > 1.348 && z < 5.611) &&
       !(y > 1.751 && Math.abs(x + 1.1) < 2.368 && z < 2.163),
   })
@@ -54,9 +60,6 @@ export function forest(root: T.Group) {
     [0.429, 6.485, 1.274, 1.06],
     [-2.791, 6.488, 1.548, 1.4],
     [-3.914, 6.482, -1.249, 1.37],
-    [4.752, 3.35, 0.782, 0.73],
-    [7.121, 3.31, 0.462, 0.917],
-    [-7.993, 3.319, -0.332, 0.79],
   ] as const) {
     flora.bush([x, y, z], 0.406 * s, 20)
     for (let j = 0; j < 9; j++)
@@ -68,30 +71,6 @@ export function forest(root: T.Group) {
       )
   }
   const ground = flora.finish('tree', 'Willow branches')
-  const cord = new Craft(root, 'Swags of fireflies')
-  const wire = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.5 })
-  const star = new T.MeshBasicMaterial({ vertexColors: true })
-  for (const [left, right, sag] of [
-    [[-3.91, 8.691, -0.317], [-6.941, 5.676, 0.581], 0.68],
-    [[1.382, 8.573, 0.747], [5.781, 6.722, 0.572], 0.99],
-    [[-6.73, 5.621, 0.39], [-3.268, 5.521, 2.511], 0.574],
-  ] as const) {
-    const path = (t: number) =>
-      v(...left)
-        .lerp(v(...right), t)
-        .add(v(0, -4 * t * (1 - t) * sag, 1.113 * Math.sin(Math.PI * t)))
-    for (let j = 1; j <= 18; j++) {
-      const a = path((j - 1) / 18),
-        b = path(j / 18)
-      cord.rod(a.toArray(), b.toArray(), 0.012, 0x473420, wire, undefined, 5)
-      if (j % 2 === 1) {
-        const drop = b.clone().add(v(0, -(0.122 + 0.066 * cos(j)), 0))
-        cord.rod(b.toArray(), drop.toArray(), 0.011, 0xdeb867, wire, undefined, 5)
-        cord.ball(drop.toArray(), [0.061, 0.087, 0.061], j % 4 === 1 ? 0xff9927 : 0xffed85, star)
-      }
-    }
-  }
-  action(cord.build(), 'lamp', 'Hanging lights')
   const rd = sequence(741)
   const bugs = sparks(
     root,
@@ -162,11 +141,36 @@ export function forest(root: T.Group) {
         width: 0.206,
         round: true,
       },
-      { lip: [-4.832, 1.489, 5.487], angle: 1.224, speed: 1.682, bottom: 0.749, width: 0.732 },
-      { lip: [-3.841, 0.741, 6.572], angle: 0.292, speed: 1.743, bottom: 0.006, width: 0.872 },
+      {
+        lip: [-4.832, 1.489, 5.487],
+        angle: 1.224,
+        speed: 1.682,
+        bottom: 0.749,
+        width: 0.732,
+      },
+      {
+        lip: [-3.841, 0.741, 6.572],
+        angle: 0.292,
+        speed: 1.743,
+        bottom: 0.006,
+        width: 0.872,
+      },
     ],
     'can',
     0xace3fa,
+  )
+  // Rain runs off the two caps that stand beside water.
+  const spouts = site.houses.flatMap(({ spout }, i) =>
+    spout
+      ? [
+          cascade(
+            root,
+            [{ ...spout, lip: spout.lip as Point, width: 0.1, round: true }],
+            'house-' + i,
+            0xace3fa,
+          ),
+        ]
+      : [],
   )
   const gen = new T.MeshStandardMaterial({
     color: 0x2c7978,
@@ -218,23 +222,26 @@ export function forest(root: T.Group) {
     volume(-1.109, 10.292, -1.039, 9.173, 2.744, 8.936),
     dome(-1.036, 11.233, -1.079, 2.617),
     volume(-1.117, 5.931, 2.418, 5.921, 1.123, 2.617),
-    volume(-0.046, 4.11, -7.442, 7.367, 6.434, 2.283),
-    dome(-6.978, 6.227, -1.441, 2.31),
-    dome(5.764, 7.652, -0.669, 2.847),
-    dome(8.337, 5.012, 0.166, 1.741),
-    dome(4.346, 4.721, 1.199, 1.56),
-    volume(5.773, 4.337, -0.727, 2.266, 5.814, 2.111),
+    ...site.houses.flatMap(({ foot, cap, height, at, ledge, radius, yaw }) => [
+      volume(at[0]! + 0.6 * sin(yaw), ledge + 0.7, at[2]! + 0.6 * cos(yaw), 2 * radius, 1.7, 1.2),
+      ...(foot && cap && height
+        ? [
+            dome(foot[0]!, foot[1]! + height + 0.22 * cap, foot[2]!, 1.06 * cap),
+            volume(foot[0]!, foot[1]! + height / 2, foot[2]!, cap * 1.1, height, cap * 1.1),
+          ]
+        : []),
+    ]),
     volume(5.491, 0.677, 6.363, 3.616, 1.761, 2.163),
   ])
   return {
     guard,
     draw(t: number, wind: number, final: number) {
       const aura = Math.min(1, final)
-      star.color.setScalar(1.161 + 0.159 * sin(1.229 * t) + aura * 2.39)
       ground(wind)
       bugs(aura)
       motes(t, wind, aura)
       falls(t)
+      for (const spout of spouts) spout(t)
       fog(wind)
       hearths.value[1]!.set(-5.447, 3.433, 1.763, 0.631)
       hearths.value[2]!.set(1.009, 4.713, 3.17, 0.818)

@@ -2,6 +2,7 @@ import * as T from 'three'
 import { groundHeight } from '../botany'
 import { sequence } from '../craft'
 import { waveSource } from '../../physics/waves'
+import { seaLevel } from '../materials'
 
 // Terminal-speed wind paths are intersected with a height field of the
 // actual roofs and shore once. Rain ends at that contact, with a separate
@@ -31,7 +32,7 @@ export function rainfall(root: T.Group, surfaces: T.Object3D[], ceiling = 16.2, 
     time = { value: 0 }
   const vertex =
     `
- uniform float t,rain;
+ uniform float t,rain,seaLevel;
  attribute vec4 landing,speed;
  varying vec2 p;
  varying float light;
@@ -42,7 +43,7 @@ export function rainfall(root: T.Group, surfaces: T.Object3D[], ceiling = 16.2, 
    float descent=(${ceiling.toFixed(3)}-landing.y)/speed.x;
    float period=descent+.621;
    float age=mod(t+landing.w*period,period);
-   float water=landing.y<.003?swellAt(landing.xz,t):0.;
+   float water=landing.y<.003?seaLevel+swellAt(landing.xz,t):0.;
    float damp=age-descent;
    p=uv-.5;
    vec3 base=landing.xyz+vec3(0.,water,0.);
@@ -87,7 +88,7 @@ export function rainfall(root: T.Group, surfaces: T.Object3D[], ceiling = 16.2, 
   root.add(group)
   for (const ring of [true, false]) {
     const mat = new T.ShaderMaterial({
-      uniforms: { t: time, rain: breeze },
+      uniforms: { t: time, rain: breeze, seaLevel },
       side: T.DoubleSide,
       transparent: true,
       depthWrite: false,

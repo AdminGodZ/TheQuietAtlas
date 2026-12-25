@@ -16,9 +16,9 @@ export const opening: Framing = {
 export const views: Record<string, Framing> = {
   quay: { target: [0.047, 1.698, 5.721], width: 10.448, height: 6.889, pitch: 0.371, yaw: 0.401 },
   studio: { target: [7.672, 3.053, 2.469], width: 5.141, height: 4.047, pitch: 0.349, yaw: 0.131 },
-  needle: { target: [-3.487, 5.921, 0.428], width: 8.376, height: 6.218, pitch: 0.222, yaw: -0.352 },
+  needle: { target: [-0.95, 3.0, 2.6], width: 8.8, height: 8.1, pitch: 0.67, yaw: -0.09 },
   terrace: { target: [2.149, 2.854, 4.064], width: 5.441, height: 3.521, pitch: 0.214, yaw: 0.117 },
-  weave: { target: [0.31, 3.881, -5.807], width: 10.101, height: 6.917, pitch: 0.094, yaw: Math.PI },
+  loft: { target: [0.31, 3.881, -5.807], width: 10.101, height: 6.917, pitch: 0.094, yaw: Math.PI },
   roof: { target: [3.974, 9.099, -0.453], width: 11.174, height: 8.896, pitch: 0.226, yaw: 1.123 },
   fountain: {
     target: [-6.311, 2.209, 4.412],

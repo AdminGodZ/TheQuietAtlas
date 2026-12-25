@@ -1,10 +1,9 @@
 import { prepare, type Library } from '../../world/isles/finishes'
 import { forest } from './woodland'
 import { wharf } from './wharf'
-import { inhabitants } from './inhabitants'
+import { company } from './lodgers'
 import { hinge } from '../../world/isles/motion'
 import { tint } from '../../world/isles/shapes'
-import { nursery } from './nursery'
 import { chapter } from '../../world/isles/stage'
 import { sky } from '../../world/isles/sky'
 import { music } from '../../world/isles/sound'
@@ -36,10 +35,11 @@ export function makeIsland(create: Library) {
     })
     const { piece } = parts
     action(piece('Cap'), 'spores', 'Scarlet canopy')
-    action(piece('Stalk'), 'village', 'Village')
+    const tower = action(piece('Stalk'), 'village', 'Village')
     action(piece('Stairs'), 'perch', 'High walk')
     action(piece('Porch'), 'shop', 'Apothecary')
-    action(piece('Hamlet'), 'hollow', 'Tangerine caps')
+    action(piece('Hamlet'), 'village', 'Toadstools')
+    action(piece('Casements'), 'village', 'Round windows')
     action(piece('Landing'), 'village', 'Bridge')
     piece('Island')
     const grove = action(piece('Grove'), 'leaf', 'Glowcaps')
@@ -52,9 +52,8 @@ export function makeIsland(create: Library) {
     yield
     const dock = wharf(v, audio)
     yield
-    const mice = inhabitants(parts)
+    const guests = company(v, audio)
     yield
-    const tracery = nursery(v, audio)
     const { piece: take } = parts
     const awning = action(take('Awning'), 'shop', 'Pharmacy sign')
     const facade = action(take('Shutter'), 'door', 'Apothecary door')
@@ -72,14 +71,26 @@ export function makeIsland(create: Library) {
     const spin = hinge(0, 0.126)
     const lamps = tint(facade, 'Light')
     const flasks = [...tint(bottles, 'Sea'), ...tint(bottles, 'Night')]
+    const rooms = [...tint(tower, 'Light'), ...tint(tower, 'Parchment')]
     let lit = true,
       dim = false
-    lamp(root, [-1.267, 4.917, 0.611], 0xffaa55, 4.914, 4.619)
-    lamp(root, [-1.287, 8.28, 1.451], 0xff9f43, 9.248, 6.43)
-    lamp(root, [0.823, 4.681, 3.284], 0xff9136, 4.832, 5.271)
+    const lanterns = [
+      lamp(root, [-1.267, 4.917, 0.611], 0xffaa55, 4.914, 4.619),
+      lamp(root, [-1.287, 8.28, 1.451], 0xff9f43, 9.248, 6.43),
+      lamp(root, [0.823, 4.681, 3.284], 0xff9136, 4.832, 5.271),
+    ].map((light) => ({ light, power: light.intensity }))
     lamp(root, [-6.116, 2.682, 5.494], 0x48e7eb, 5.177, 4.796)
     return [
-      { opening, views, light, orbit, tour, audio, probe: [0.41, 4.62, 3.445], indoor: ['shop'] },
+      {
+        opening,
+        views,
+        light,
+        orbit,
+        tour,
+        audio,
+        probe: [0.41, 4.62, 3.445],
+        indoor: ['shop'],
+      },
       {
         guard: garden.guard,
         place(id) {
@@ -87,8 +98,7 @@ export function makeIsland(create: Library) {
         },
         reset(state) {
           dock.reset()
-          mice.reset()
-          tracery.reset(state)
+          guests.reset(state)
           rack.reset()
           leaf.reset()
           spin.reset()
@@ -96,25 +106,24 @@ export function makeIsland(create: Library) {
           dim = false
         },
         settle() {
-          tracery.settle()
+          guests.settle()
           rack.settle()
           leaf.settle()
           spin.settle()
         },
         tick(dt) {
           dock.tick()
-          mice.tick(dt)
-          tracery.tick(dt)
+          guests.tick(dt)
           rack.tick(dt)
           leaf.tick(dt)
           spin.tick(dt)
         },
-        after: tracery.after,
-        release() {
-          tracery.release()
+        after: guests.ready,
+        release(over) {
+          guests.release(over)
           dock.grab.release()
         },
-        normal: dock.grab.normal,
+        normal: (key) => guests.normal(key) ?? dock.grab.normal(key),
         drag(hit, dx, dy) {
           if (hit.key === 'drawer') {
             rack.shift(0.008 * dy)
@@ -124,10 +133,10 @@ export function makeIsland(create: Library) {
             leaf.shift(-0.025 * dx)
             return true
           }
-          return tracery.drag(hit, dx, dy) || (!world.still && dock.grab.drag(hit))
+          return guests.drag(hit) || (!world.still && dock.grab.drag(hit))
         },
         hit(key) {
-          if (tracery.hit(key)) return
+          if (guests.hit(key)) return
           dock.hit(key)
           if (['door', 'drawer', 'book', 'globe', 'bottle'].includes(key)) v.move('shop')
           if (key === 'drawer') {
@@ -150,16 +159,7 @@ export function makeIsland(create: Library) {
             lit = !lit
             audio.play('tap')
           }
-          if (key === 'mouse') {
-            v.move('hollow')
-            mice.wake(world.still)
-            audio.play('voice', 1038)
-          }
-          if (key === 'moth') {
-            v.gust()
-            audio.play('flap')
-          }
-          if (key === 'spores' || key === 'roots') {
+          if (key === 'spores') {
             v.gust()
             v.move('perch')
             audio.play('spark')
@@ -176,20 +176,14 @@ export function makeIsland(create: Library) {
         dispose: dock.dispose,
         cue(passed) {
           if (passed(4.17) || passed(29.61)) v.gust(0.873)
-          if (passed(24.12)) {
-            mice.wake(false)
-            audio.play('voice', 918)
-          }
+          if (passed(24.12)) audio.play('voice', 918)
           if (passed(22.46)) dock.hit('bell')
           if (passed(28.002)) dock.hit('basket')
         },
-        finale() {
-          mice.wake(world.still)
-        },
         draw(t) {
-          tracery.draw(t)
+          // Once everybody sleeps, the last lights of the village go out too.
+          const dark = guests.draw(t)
           garden.draw(t, v.wind, v.celebration)
-          mice.draw(t, v.wind)
           dock.draw(t)
           drawer.position.z = base + rack.value
           page.rotation.z = leaf.value
@@ -199,7 +193,9 @@ export function makeIsland(create: Library) {
               1.214 +
               0.137 * Math.sin(1.681 * t + i) +
               Math.min(1, v.celebration) * (0.857 + 0.411 * Math.sin(4.41 * t + i))
-          for (const m of lamps) m.emissiveIntensity = lit ? 1.916 : 0.06
+          for (const m of lamps) m.emissiveIntensity = (lit ? 1.916 : 0.06) * (1 - 0.94 * dark)
+          for (const m of rooms) m.emissiveIntensity = 1 - 0.95 * dark
+          for (const { light, power } of lanterns) light.intensity = power * (1 - 0.82 * dark)
           for (const m of flasks) m.emissiveIntensity = dim ? 0.046 : 1.336
           hearths.value[0]!.set(-1.134, 8.14, 1.643, 0.71)
         },

@@ -8,13 +8,19 @@ sys.dont_write_bytecode = True
 sys.path[:0] = [str(here), str(here.parent / "common")]
 from chapter import build
 from fauna import skins
-import nautilus, pipes, breaking, survey, puffin, strings
+import nautilus, pipes, breaking, survey, puffin, reef, bellows
+
+
+def extras(surface):
+    nautilus.extras(surface)
+    reef.extras(surface)
+
 
 if __name__ == "__main__":
     build(
         here,
         "shell",
-        [nautilus, pipes, breaking, survey, puffin, strings],
+        [nautilus, pipes, breaking, survey, puffin, reef, bellows],
         combed=skins,
         fixed=[
             "Nacre",
@@ -28,10 +34,14 @@ if __name__ == "__main__":
             "Jetty",
             "Cliff",
             "Bellhouse",
-            "Tidebath",
+            "Reef",
         ],
         moving=[
-            "Bridge",
+            "Float",
+            "Fan",
+            "Moon",
+            "Cradle",
+            "Lung",
             "Swell",
             "Bell",
             "PipeKey",
@@ -53,9 +63,9 @@ if __name__ == "__main__":
                 ["Organ", "Windpipes", "Chancel", "Rose", "PipeKey", "Swell", "Key", "Bed", "Stage"]
             ),
             "By the tide": tuple(
-                ["Rock", "Cliff", "Arch", "Causeway", "Jetty", "Tidebath", "Seaweed"]
+                ["Rock", "Cliff", "Arch", "Causeway", "Jetty", "Reef", "Scallop", "Fan", "Float", "Moon", "Cradle"]
             ),
-            "Rehearsal hall": tuple(["Resonator", "Soundboard", "Bridge", "Stop", "Rails"]),
+            "Bellows room": tuple(["Blower", "Lung"]),
             "Navigator's study": tuple(
                 ["Bay", "Salon", "Specimen", "Desk", "Globe", "Book", "Glasscase"]
             ),
@@ -76,6 +86,6 @@ if __name__ == "__main__":
                 ("Far tide", (6, 13, 14), 4827, 6.447, (0.183, 0.71, 0.856)),
             ),
         ),
-        extras=nautilus.extras,
+        extras=extras,
         texture_bits=16,
     )

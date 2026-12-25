@@ -35,6 +35,9 @@ def extras(surface):
     surface("Morel", 0xA681E1, 0.067, 0.351, lit=0x6343AD)
     surface("Gill", 0xFFE1A0, 0.016, 0.81, lit=0xDA6724)
     surface("Parchment", 0xFFE8C7, 0.018, 0.643, lit=0xF59437)
+    surface("Paper", 0xFFFFFF, 0, 0.92, lit=0x94846A)
+    surface("Dream", 0xFFFFFF, 0, 0.6, lit=0x5F86D8)
+    surface("Song", 0xFFE3A0, 0, 0.5, lit=0xF0A430)
 
 
 def mixrgb(a, b, t):
@@ -53,6 +56,7 @@ def cap(
     spots=56,
     stem=0.24,
     glow=True,
+    seam=pi,
 ):
     # Work in polar coordinates aligned to the gills. The crown is asymmetrical
     # and its rough edge is gently scalloped. A full lip turns under at the rim.
@@ -90,7 +94,7 @@ def cap(
     color = []
     uv = []
     for i in range(n + 1):
-        a = i * tau / n
+        a = seam + i * tau / n
         for j in range(k + 1):
             v = j / k
             point = crown(a, max(0.002, v))
@@ -157,31 +161,47 @@ def cap(
         h.ball(p, (size, 0.928 * size, size), white, "Wick", n=7, k=4)
 
 
-def spire(h, foot, radius, height, tint, lip):
-    x, y, z = foot
-    turn = r.uniform(-0.379, 0.379)
-    path = [
-        bez(
-            (x, y - 0.36, z),
-            (x - turn, y + 0.34 * height, z + 0.271),
-            (x + 0.361, y + 0.63 * height, z - 0.273),
-            (x + turn, y + height, z),
-            i / 14,
-        )
-        for i in range(15)
-    ]
+def stem(house, t):
+    """A point on the middle line of a toadstool. The same line holds its window."""
+    (x, y, z), bend = house["foot"], house["bend"]
+    return V((x + bend * sin(pi * t), y + house["height"] * t, z + 0.4 * bend * sin(tau * t)))
+
+
+def girth(house, t):
+    stout = 1.16 if house["cap"] < 2 else 1
+    return house["cap"] * stout * (0.37 + 0.25 * max(0, 1 - t) ** 2.2)
+
+
+def toadstool(h, house, tint, lip):
+    R = house["cap"]
+    at = [i / 17 - 0.12 * (1 - i / 17) for i in range(18)]
+    path = [stem(house, max(0, t)) + Y * min(0, t) * house["height"] for t in at]
     h.tube(
         path,
-        [radius * (0.221 + 0.341 * (1 - i / 14) ** 3 + 0.033 * sin(i * 0.619)) for i in range(15)],
+        [girth(house, max(0, t)) * (1 + 0.026 * sin(t * 11)) for t in at],
         0xEED3A9,
         "Cuticle",
-        n=24,
-        shape=lambda t, a, s: (s * (1 + 0.074 * cos(9 * a + t)), 0.916 + 0.081 * cos(6 * a + t)),
+        n=30,
+        shape=lambda t, a, s: (s * (1 + 0.03 * cos(9 * a + 3 * t)), 0.9 + 0.085 * cos(9 * a + 3 * t)),
     )
-    cap(h, path[-1], radius, 0.741 * radius, tint, lip, (turn * 0.491, 0.039), 34, 19, 0.196)
-    for y0 in [0.41, 0.7]:
-        p = path[round(y0 * 14)]
-        h.pipe(p, radius * 0.245, 0.037 * radius, 0.773, TIM, UP, n=27)
+    # A torn skirt below the gills, as on a real fly agaric.
+    c, w = stem(house, 0.93), girth(house, 0.93)
+    n = 44
+    pts, faces, tones = [], [], []
+    for i in range(n):
+        a = tau * i / n
+        for j in range(5):
+            f = j / 4
+            k = w * (1.0 + 0.62 * f**0.8) + 0.02 * f * sin(9 * a)
+            drop = -0.3 * w * f**1.7 * (1 + 0.36 * sin(5 * a + 1) * f)
+            pts.append(c + V((k * sin(a), drop, k * cos(a))))
+            tones.append(0.72 + 0.3 * f + 0.07 * cos(9 * a))
+            if j:
+                u, v = i * 5 + j, (i + 1) % n * 5 + j
+                faces.append((u, v, v - 1, u - 1))
+    m = len(pts)
+    h.part("Cuticle", pts + [p - Y * 0.012 for p in pts], faces + [tuple(m + k for k in reversed(f)) for f in faces], 0xFFEFCF, colors=tones * 2, smooth=True)
+    cap(h, stem(house, 1), R, 0.741 * R, tint, lip, (0.03, 0.02), 40 if R > 2 else 30, 26, 0.3, seam=house["yaw"] + pi)
 
 
 def main_cap():
@@ -257,8 +277,9 @@ def main_cap():
         center = pt(t, 4.461 + 0.204 * cos(t * 6), 2.397)
         roundel(h, center + q @ Z * 0.186, 0.571, q, teal, "Parchment", 4, 0.452)
         h.box(center + q @ V((0, -0.627, 0.141)), (1.413, 0.129, 0.571), 1.0, TIM, 0.016, q)
-    for i in range(9):
-        t = i * tau / 9
+    # The front belongs to a lodger. The small lights continue around the back.
+    for i in range(7):
+        t = 0.2 + 0.96 + i * (tau - 1.92) / 6
         center = pt(t, 7.441, 1.79)
         q = Q(Y, t)
         roundel(h, center + q @ Z * 0.123, 0.417, q, teal, "Light", 0, 0.418)
@@ -292,7 +313,8 @@ def balcony():
         center = q @ V((0, y, rad))
         if j >= 6:
             h.box(center, (rad * 0.107, 0.114, 1.007), r.uniform(0.602, 1.026), TIM, 0.013, q)
-        if j % 3 == 0 and j >= 6:
+        # The rail ends before it would stand in front of the great window.
+        if j % 3 == 0 and 6 <= j < count:
             post = center + q @ Z * 0.422
             points.append(post + Y * 0.659)
             h.rod(post - Y * 0.069, post + Y * 0.698, 0.044, 0.624, TIM, n=9)

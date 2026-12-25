@@ -47,11 +47,11 @@ The mask beside each name is its rank. There are ten, from Easy to Impossible, a
 
 <img src="../src/assets/ranks/rank-3.svg" width="24" height="24" align="absmiddle" alt="Hard" title="Hard">&ensp;**The Porcelain Spring.** A bathhouse built into a china teapot, capybaras included.
 
-<img src="../src/assets/ranks/rank-3.svg" width="24" height="24" align="absmiddle" alt="Hard" title="Hard">&ensp;**Mooncap Hollow.** Lamplit houses under toadstool caps, deep in the woods.
+<img src="../src/assets/ranks/rank-3.svg" width="24" height="24" align="absmiddle" alt="Hard" title="Hard">&ensp;**Mooncap Hollow.** Seven lamplit windows under toadstool caps, and nobody can sleep.
 
-<img src="../src/assets/ranks/rank-4.svg" width="24" height="24" align="absmiddle" alt="Very Hard" title="Very Hard">&ensp;**The Sunloom.** A waterside village built around one enormous sewing machine.
+<img src="../src/assets/ranks/rank-4.svg" width="24" height="24" align="absmiddle" alt="Very Hard" title="Very Hard">&ensp;**The Sunloom.** A waterside village around one enormous sewing machine, and an old boat that needs a new sail.
 
-<img src="../src/assets/ranks/rank-4.svg" width="24" height="24" align="absmiddle" alt="Very Hard" title="Very Hard">&ensp;**The Sounding Deep.** A concert hall made from a seashell, pipe organ and all.
+<img src="../src/assets/ranks/rank-4.svg" width="24" height="24" align="absmiddle" alt="Very Hard" title="Very Hard">&ensp;**The Sounding Deep.** A concert hall in a giant seashell, where the sea follows the moon.
 
 <img src="../src/assets/ranks/rank-5.svg" width="24" height="24" align="absmiddle" alt="Extreme" title="Extreme">&ensp;**The Ember Archive.** A lantern tower in the coils of a dragon.
 

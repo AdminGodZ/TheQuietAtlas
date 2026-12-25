@@ -85,10 +85,12 @@ export class WaveField {
   readonly events = Array.from({ length: disturbances }, () => ({ x: 0, z: 0, at: -100, gain: 0 }))
   hull?: HullOpening
   time = 0
+  // Height of the calm water. The moon of the Sounding Deep moves it.
+  level = 0
   private index = 0
   reset() {
     this.index = 0
-    this.time = 0
+    this.time = this.level = 0
     this.hull = undefined
     this.events.forEach((r) => (r.at = -100))
   }
@@ -99,7 +101,7 @@ export class WaveField {
   // Circular waves lose height as their circumference grows. The derivative
   // includes both motion of the crest and decay of its envelope.
   height(x: number, z: number, t = this.time, verticalRate = false) {
-    let y = 0
+    let y = verticalRate ? 0 : this.level
     for (const w of trains) {
       const p = w.x * x + w.z * z - w.frequency * t + w.phase
       y += w.amplitude * (verticalRate ? -w.frequency * Math.cos(p) : Math.sin(p))

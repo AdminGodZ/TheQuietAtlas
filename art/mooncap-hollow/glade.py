@@ -4,8 +4,8 @@ from math import tau, cos, sin, pi
 from random import Random
 from studio import Model, V, Q, Y, Z, UP, B, G, TIM, C, K, white, bez, dims
 from coast import Shore, Rock
-from ornament import steps, boardwalk, lantern, leaf, roundel
-from hamlet import teal, rose, spire
+from ornament import steps, boardwalk, lantern, leaf
+from hamlet import teal, rose, toadstool
 
 r = Random(8277)
 moss = [0x435D3B, 0x5E772B, 0x518739, 0x285A41]
@@ -83,49 +83,17 @@ def land():
 
 def high():
     h = Model("Hamlet")
-    for foot, R, H, c, d in [
-        ((5.726, 1.167, -0.612), 2.777, 5.964, 0xC45014, 0xFFAE22),
-        ((8.261, 0.792, 0.061), 1.683, 3.944, 0xC12B41, 0xFF7837),
-        ((4.442, 1.237, 1.221), 1.448, 2.921, 0x8C293B, 0xFF594A),
-        ((-6.912, 1.631, -1.341), 2.351, 4.331, 0x71375D, 0xDD4771),
-        ((-8.444, 1.164, 0.412), 1.303, 3.862, 0xA43427, 0xFC7221),
-        ((-5.225, 1.01, -3.514), 1.316, 2.816, 0xB22834, 0xFF6443),
-    ]:
-        spire(h, foot, R, H, c, d)
-        a = r.uniform(-0.292, 0.3)
-        q = Q(Y, a)
-        p = V(foot) + Y * (H * 0.492) + q @ Z * (0.342 * R)
-        roundel(h, p, 0.161 * R, q, teal, "Light", 0, 0.432)
-    # Split-level balconies on the two inhabited satellite caps.
-    for x, y, z, R in [
-        (5.703, 3.273, -0.631, 1.757),
-        (-6.887, 3.251, -1.274, 1.418),
-        (8.16, 2.265, 0.074, 1.012),
-    ]:
-        h.turn(
-            TIM,
-            (x, y, z),
-            [
-                (R * 0.52, -0.473),
-                (0.915 * R, -0.226),
-                (R, -0.119),
-                (R, 0.035),
-                (0.411 * R, 0.035),
-                (0.411 * R, -0.514),
-            ],
-            0.622,
-            UP,
-            41,
-            True,
-        )
-        h.pipe((x, y, z), R, 0.052, white, B, UP, n=43)
-        for j in range(14):
-            t = j * tau / 14
-            p = V((x + sin(t) * 0.921 * R, y, z + cos(t) * 0.921 * R))
-            h.rod(p, p + Y * 0.476, 0.032, teal, C, n=7)
-            if j % 4 == 0:
-                lantern(h, p + Y * 0.721, 0.137, "Light", teal)
-        h.pipe((x, y + 0.448, z), R * 0.918, 0.029, 0.957, TIM, UP, n=35)
+    colours = {
+        "Fountain": (0xA43427, 0xFC7221),
+        "Violet": (0x71375D, 0xDD4771),
+        "Fern": (0x3C6A5C, 0x9FCB62),
+        "Tangerine": (0xC45014, 0xFFAE22),
+        "Jetty": (0x8C293B, 0xFF594A),
+        "Willow": (0x2F5C86, 0x7FC4D9),
+    }
+    for house in dims["houses"]:
+        if house["name"] in colours:
+            toadstool(h, house, *colours[house["name"]])
     h.finish()
     h = Model("Landing")
     # Real boards, trusses and lamp brackets over the channel.
@@ -141,7 +109,7 @@ def high():
         1.103,
         19,
     )
-    steps(h, (7.727, 1.677, 2.707), (6.819, 3.327, 0.616), 0.652, 10)
+    steps(h, (7.72, 1.677, 2.86), (7.12, 4.44, 0.86), 0.5, 17)
     # The hanging side of the bridge carries a pull bell.
     x, y, z = dims["bell"]["at"]
     h.rod((x - 0.62, y - 2.913, z), (x - 0.62, y + 0.123, z), 0.067, 0.743, TIM)
@@ -192,7 +160,7 @@ def spores():
         (-1.836, 0.892, 4.341, 1.12),
         (-0.622, 1.11, 3.228, 0.817),
         (1.671, 0.74, 3.862, 0.866),
-        (8.924, 1.046, 1.941, 0.956),
+        (10.05, 0.92, 2.24, 0.7),
         (8.937, 0.856, 3.357, 0.677),
         (9.021, 1.127, -1.511, 1.181),
         (4.477, 1.337, -3.374, 1.22),
@@ -248,10 +216,8 @@ def spores():
     h.finish()
     h = Model("Willow")
     for x, y, z, H, d in [
-        (-8.73, 1.1, -2.68, 7.814, -1),
-        (7.475, 1.124, -2.941, 7.915, 1),
-        (-5.514, 1.068, -3.331, 6.652, -1),
-        (8.453, 0.516, 1.488, 4.626, 1),
+        (-8.38, 1.1, -3.62, 7.814, -1),
+        (8.2, 1.124, -3.98, 7.915, 1),
     ]:
         path = [
             bez(

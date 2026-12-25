@@ -1,4 +1,4 @@
-"""Nut porters in woollen waistcoats and the large nocturnal moth."""
+"""The dormouse in its woollen waistcoat, and the wings of the luna moth."""
 
 from math import pi, sin
 from studio import Model, V, X, Y, Z, Q, white, UP, bez, B, G, D, C
@@ -183,19 +183,7 @@ def mouse():
     h.finish()
 
 
-def moth():
-    h = Model("Moth")
-    h.ball((0, 0, 0), (0.074, 0.212, 0.079), cream, fur, n=17, k=9)
-    for d in [-1, 1]:
-        h.tube(
-            [(d * 0.029, 0.163, 0), (d * 0.069, 0.273, 0.068), (d * 0.153, 0.296, 0.091)],
-            [0.009, 0.008, 0.003],
-            teal,
-            C,
-            n=6,
-        )
-        h.ball((d * 0.047, 0.152, 0.056), (0.024, 0.024, 0.019), white, "Onyx")
-    h.finish()
+def wing():
     h = Model("Wing")
     # The eyespots sit on two separate, scalloped membranes. The narrow hind
     # extension curls behind the lower lobe so the tips read even edge-on.
@@ -253,4 +241,4 @@ def moth():
 
 def build():
     mouse()
-    moth()
+    wing()

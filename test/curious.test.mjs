@@ -11,19 +11,10 @@ const second = ['porcelain-spring', 'mooncap-hollow', 'sunloom', 'sounding-deep'
 const third = ['cloudbreak-quay', 'rain-bell', 'saffron-sphinx', 'ivory-fjord', 'last-meridian']
 const progress = (state) => ({ state, completed: false })
 const done = { state: '', completed: true }
-const start = hollow.initial()
 const partial = {
-  'mooncap-hollow': progress(
-    hollow.pack(
-      hollow.adjust(
-        start,
-        start.findIndex((mask, i) => hollow.rotatable(i) && hollow.rotate(mask, 1) !== mask),
-        1,
-      ),
-    ),
-  ),
-  sunloom: progress(sun.pack(sun.toggle(sun.initial(), 0))),
-  'sounding-deep': progress(deep.pack(deep.shift(deep.initial(), 0, 1))),
+  'mooncap-hollow': progress(hollow.pack(hollow.swap(hollow.initial(), 0, 1))),
+  sunloom: progress(sun.pack(sun.fold(sun.initial(), 0))),
+  'sounding-deep': progress(deep.pack(deep.pull(deep.initial(), 1))),
   'ember-archive': progress(ember.pack(ember.open(ember.initial(), 0))),
 }
 const file = {
