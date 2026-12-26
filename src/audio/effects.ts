@@ -45,6 +45,7 @@ export type Cue =
   | 'loft'
   | 'loom'
   | 'pour'
+  | 'haul'
   | 'blade'
   | 'fall'
   | 'plunge'
@@ -734,5 +735,13 @@ export function effect(
       p.air(t + 0.3, 1900, 1100, 3.4, 0.1 * strength, x * 0.4, 0.7)
       for (let i = 0; i < 6; i++)
         hit(i % 2 ? 'bubbles' : 'splash', 0.15, 0.56 + 0.05 * i, 0.25 + 0.55 * i, 1.6, i % 2 ? -x : x)
+      break
+    case 'haul':
+      // A chain snaps taut, the planks groan, and the bell on board rings by itself.
+      hit('chain', 0.34 * value, 0.82, 0, 0.7)
+      hit('oak', 0.2 * value, 0.55, 0.03)
+      hit('splash', 0.09 * value, 0.8, 0.08)
+      for (const [i, wait] of [0.11, 0.42, 0.8].entries())
+        hit('bell', (0.075 - 0.022 * i) * value, 1.62, wait, 0.55)
   }
 }

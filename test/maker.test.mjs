@@ -170,6 +170,48 @@ test('The whole story plays through, survives being left, and ends in the evenin
   }, again)
 })
 
+test('When only the teapot is left, the boat runs into its chain until somebody lifts it', () =>
+  story(({ scene, game, p, run, rest, hit, act }) => {
+    const { boat } = p.crew
+    // How far the boat moves along the dock, and how far the giant leans over.
+    const watch = (seconds) => {
+      const z = [Infinity, -Infinity]
+      let lean = 0
+      run(seconds, () => {
+        z[0] = Math.min(z[0], boat.position.z)
+        z[1] = Math.max(z[1], boat.position.z)
+        lean = Math.max(lean, 2 * Math.acos(Math.min(1, Math.abs(p.things[2].root.quaternion.w))))
+      })
+      return { way: z[1] - z[0], front: z[1], back: z[0], lean }
+    }
+    // Without the bridge it only pulls a little, because there is more to be done.
+    scene.open('mmb8b7840')
+    run(2)
+    assert.ok(watch(11).way < 0.16)
+    act([5, 9])
+    rest()
+    const live = watch(11)
+    scene.open('mmb8b7849')
+    const loaded = watch(11)
+    const { afloat, length } = layout.boat
+    for (const { way, back, front, lean } of [live, loaded]) {
+      assert.ok(way > 0.4, 'the boat hardly moves: ' + way.toFixed(2))
+      assert.ok(lean > 0.03, 'the teapot does not feel it')
+      assert.ok(back - length / 2 > layout.dock.z[0], 'through the wall')
+      assert.ok(front < afloat[2] + 0.7)
+    }
+    // In the hand it holds nobody back, and back on the chain it does again.
+    hit('thing-2')
+    run(3)
+    assert.ok(watch(8).way < 0.1)
+    hit('thing-2')
+    rest()
+    assert.ok(watch(11).way > 0.4)
+    act([2, bench])
+    rest()
+    assert.ok(rules.complete(game.state) && watch(11).way > 3, 'the boat does not sail')
+  }))
+
 test('A place that will not do costs nothing: the thing comes back to where it was', () =>
   story(({ scene, game, rest, act, saved }) => {
     const seen = new Set()

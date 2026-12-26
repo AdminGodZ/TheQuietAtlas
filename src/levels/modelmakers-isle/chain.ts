@@ -170,6 +170,14 @@ export function chain(root: T.Object3D, link: T.Object3D, levels: readonly numbe
       seen.copy(end)
       draw()
     },
+    /** How far out over the water the chain lets its end go, at the height and in the lane of "end". */
+    reach(end: T.Vector3) {
+      if (held < 0) return Infinity
+      const over = d.set((trap.x + end.x) / 2, paving, lip)
+      const rest = (links - held) * pitch - trap.distanceTo(over)
+      const down = Math.hypot(paving - end.y, over.x - end.x)
+      return lip + Math.sqrt(Math.max(0, rest * rest - down * down))
+    },
     /** Follow the boat. */
     pull(end: T.Vector3) {
       if (awake <= 0 && (free || seen.distanceToSquared(end) < 1e-7)) return

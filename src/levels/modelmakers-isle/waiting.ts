@@ -32,12 +32,20 @@ export function wanted(s: Desk) {
 
 const { sin, cos, atan2, hypot, max, min, abs, PI } = Math
 const alone = [0] as const
+// When nothing but the teapot is left, the boat will not wait any longer. It
+// takes a run, the chain below the teapot stops it with a jerk, and it swings back.
+const again = 5 // seconds from one jerk to the next
+const { smoothstep } = T.MathUtils
+/** How far the boat has run into its chain, from 0 at the back to 1 where it is taut. */
+const run = (t: number) => (t < 4.1 ? 1 - smoothstep(t, 0.45, 1.8) : ((t - 4.1) / 0.9) ** 2)
+const freed = (s: Desk) => beacon(s) && bridged(s) && s.sea
 const glance = 4.5 // seconds for each thing
 const skip = (t: number) => (t < 0.9 ? 0.16 * abs(sin((PI * t) / 0.45)) : 0)
 const ease = (x: number) => T.MathUtils.smootherstep(x, 0, 1)
 const [wetX, wetY, wetZ] = layout.boat.afloat as [number, number, number],
   [, dryY] = layout.boat.dry as [number, number, number]
 const bed = layout.dock.floor
+const stern0 = wetZ - layout.boat.length / 2 - 0.05
 // The keeper's way home, in steps he takes at an even pace.
 const road = [spots.back, spots.wait, [11.9, 2.14, -3.05], [13.2, 1.9, -3.2], spots.under].map(vector)
 const from = new T.Vector3(),
@@ -94,25 +102,46 @@ export function waiting(root: T.Object3D, parts: Models, levels: readonly number
     sail = 0,
     shaken = 9,
     force = 0
+  // Where the boat lies in the dock, forward of its place, and when it last ran into its chain.
+  let ahead = 0,
+    turnOf = 0,
+    keen = 0,
+    jerk = 9,
+    clock = 0
   // Where the keeper is on the road, where he wants to be, and whether he sees a bridge.
   let step = 1,
     aim = 1,
-    crossing = false
+    crossing = false,
+    // The teapot is in somebody's hand, and the chain below it is free.
+    lifted = false
+
+  const caught = () => !lifted && state.at[teapot] === harbour
+  const eager = () => caught() && freed(state) && tide >= 1 && sail === 0
+  /** Where the boat wants to be. As long as the chain is caught, it ends where the chain does. */
+  function berth(time: number) {
+    if (!caught() || tide < 1) return 0.02 * sin(time * 0.6)
+    const end = max(-0.1, min(0.55, rope.reach(ring.set(wetX, wetY + 0.45, wetZ)) - stern0))
+    if (!eager()) return end - 0.05 + 0.05 * sin(time * 1.9) ** 3
+    // Behind it is the wall of the dock.
+    return max(-0.48, end - 0.6 * (1 - run(turnOf)))
+  }
 
   /** Boat, skipper and lamps at a moment. */
   function pose(time: number) {
-    const stuck = state.at[teapot] === harbour
+    const stuck = caught()
     const y = max(dryY, (bed + 0.05) * (1 - tide) + wetY)
     // It rights itself as soon as the water carries it.
     const float = T.MathUtils.smoothstep(y, dryY + 0.02, dryY + 0.34)
     const calm = (1 - float) * layout.boat.heel
     // While the water comes in it dances.
     const bob = float * (tide < 1 ? 4 : 1)
-    const tug = stuck ? 0.1 + 0.05 * sin(time * 1.9) ** 3 : 0.02 * sin(time * 0.6)
-    boat.position.set(wetX, y + 0.025 * bob * sin(time * 1.1), wetZ + float * tug)
+    // The bow goes down when the chain pulls at the stern.
+    const jolt = Math.exp(-2.6 * jerk) * cos(jerk * 8)
+    const strain = eager() ? 0.05 * run(turnOf) + 0.075 * jolt : 0.035 + 0.012 * sin(time * 1.9)
+    boat.position.set(wetX, y + 0.025 * bob * sin(time * 1.1), wetZ + float * ahead)
     boat.rotation.set(
-      stuck ? float * (0.035 + 0.012 * sin(time * 1.9)) : 0,
-      0.03 * (1 - float),
+      stuck ? float * strain : 0,
+      0.03 * (1 - float) + 0.03 * jolt,
       calm + 0.02 * bob * sin(time * 0.8) + 0.05 * bob * (1 - tide) * sin(time * 2.1),
     )
     if (sail > 0) {
@@ -212,25 +241,35 @@ export function waiting(root: T.Object3D, parts: Models, levels: readonly number
     /** Everything as it is once all has come to rest. */
     show(s: Desk) {
       state = s
+      lifted = false
       targets = wanted(s)
       tide = +s.sea
       sail = 0
-      shaken = 9
+      shaken = jerk = 9
+      turnOf = keen = 0
+      ahead = caught() && s.sea ? 0.14 : 0
       step = aim = place(s)
       crossing = bridged(s)
       pose(0)
       stand()
       mole.rotation.y = (step < 4 ? spots.wait : beacon(s) ? spots.home : spots.under)[3]!
-      rope.lay(stern(), s.at[teapot] === harbour ? spots.foot : null, s.sea)
+      rope.lay(stern(), caught() ? spots.foot : null, s.sea)
+      ahead = berth(0)
     },
     /** The same, but everybody goes there on foot. */
     turnTo(s: Desk) {
-      const heavy = s.at[teapot] === harbour
-      if (heavy !== (state.at[teapot] === harbour)) rope.hold(heavy ? spots.foot : null)
+      const before = caught()
       state = s
+      lifted = false
+      if (caught() !== before) rope.hold(before ? null : spots.foot)
       targets = wanted(s)
       aim = place(s)
       crossing = bridged(s)
+    },
+    /** The teapot comes off the ground, for the time being. */
+    lighten() {
+      lifted = true
+      rope.hold(null)
     },
     /** The bridge is about to go, or somebody wants to know whether he is still on it. */
     clear() {
@@ -251,14 +290,28 @@ export function waiting(root: T.Object3D, parts: Models, levels: readonly number
       shaken = 0
       force = amount
     },
+    /** Returns whether the boat has just run into its chain. */
     tick(dt: number) {
       shaken += dt
+      jerk += dt
+      const wild = eager()
+      turnOf = wild ? turnOf + dt : 0
+      keen = wild ? keen + dt : 0
+      const struck = turnOf >= again
+      if (struck) {
+        turnOf -= again
+        jerk = shaken = 0
+        force = 0.5
+      }
+      ahead += (berth(clock) - ahead) * (1 - Math.exp(-dt * min(34, 2.5 + 9 * keen)))
       hail[0]! += dt
       hail[1]! += dt
       const pace = dt * (crossing ? 1.25 : 2.4)
       step = step < aim ? min(aim, step + pace) : max(aim, step - pace)
+      return struck
     },
     animate(time: number) {
+      clock = time
       pose(time)
       stand()
       rope.pull(stern())

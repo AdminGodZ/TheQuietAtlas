@@ -9,8 +9,9 @@ import { above, hand as hands, height, outside, seat, sky, up } from './hand'
 import { deeper } from './heart'
 import { around } from './poses'
 import type { Props } from './props'
+import { dust } from './puffs'
 import * as rules from './rules'
-import { calm, rings, stir, stirring } from './stir'
+import { calm, rings, stir, stirring, thump } from './stir'
 
 const { bench, candle, glass, giant, shut, spent } = rules
 const { min, max, exp, abs, sin } = Math
@@ -41,6 +42,7 @@ export function play(v: Visit, p: Props, audio: Song) {
     q = new T.Quaternion()
   let flew = false,
     ping = 9,
+    tries = 0,
     time = 0
 
   // Everything that can be touched. A ray finds one of these first, and what
@@ -157,6 +159,7 @@ export function play(v: Visit, p: Props, audio: Song) {
 
   function commit(next: Desk) {
     state = next
+    tries = 0
     v.save(rules.pack(state), rules.complete(state) ? rules.pack(state, true) : '')
   }
   function start(act: Act) {
@@ -315,6 +318,18 @@ export function play(v: Visit, p: Props, audio: Song) {
     ping = 0
     audio.play('chime', 622)
     p.him.look(at, 1.6)
+  }
+
+  /** The boat has run into its chain. What stands on the chain feels it, and so does everybody else. */
+  function stopped() {
+    const at = seen[rules.teapot]!.at
+    const { x, y, z } = outside(at)
+    hand.rock(rules.teapot, 1.7)
+    thump(x, z + 1.6, 0.24)
+    p.dust.burst(dust, { x, y, z: z + 0.5 }, 0xe0d6c0, 0.38, 1.1, 1.1)
+    if (held < 0 && !queue.length) p.him.look(at, 2.2)
+    // Everybody has heard it after a few times.
+    audio.play('haul', tries++ < 3 ? 1 : 0.4)
   }
 
   function follow(dt: number) {
@@ -501,7 +516,7 @@ export function play(v: Visit, p: Props, audio: Song) {
       hand.tick(dt)
       p.him.tick(dt)
       p.bird.tick(dt)
-      p.crew.tick(dt)
+      if (p.crew.tick(dt)) stopped()
       p.dust.tick(dt)
       p.spout.tick(dt)
       p.trickle.tick(dt)

@@ -181,6 +181,7 @@ export function acts(v: Visit, p: Props, hand: Hand, audio: Song) {
       p.dust.burst(spray, { x: 3.0, y: 2.4, z: -1.2 }, 0xeffaf8, 0.26, 0.2, 2.4)
     }
     if (i === ruler && place === gap) p.crew.clear()
+    if (i === teapot && place === harbour) p.crew.lighten()
     if (i === biscuit && place === pier) p.crumbs.visible = false
   }
 
