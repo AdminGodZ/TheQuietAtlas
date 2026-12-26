@@ -240,15 +240,17 @@ export function wind(v: Visit) {
       for (const line of lines) line.visible = false
       if (plan[0]?.echo) send(calls.length - 1, mouth(5), cave, t / 1.0)
       for (const beat of plan) {
-        const f = (t - beat.voice) / 0.85
-        if (f <= 0 || f >= 1) continue
         const from = beat.echo ? cave : mouth(beat.stone)
         const held = beat.before.back ? mouth(3) : beat.before.all ? mouth(4) : undefined
         for (const goat of beat.ears) {
+          // In a shared call the wind reaches one after the other.
+          const step = beat.steps.find((s) => s.goat === goat)
+          const f = (t - beat.voice - (step ? step.begin - beat.act : 0)) / 0.85
+          if (f <= 0 || f >= 1) continue
           const to = shelf(beat.before.at[goat]!)
           to.y += 0.95
           to.z += 0.25
-          send(beat.stone, from, to, f, beat.echo ? undefined : held, goat % 2 ? -0.2 : 0.2)
+          send(beat.stone, from, to, f, held, goat % 2 ? -0.2 : 0.2)
         }
       }
       for (let k = used; k < ribbons; k++) lines[k]!.visible = false

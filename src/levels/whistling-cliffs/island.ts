@@ -120,6 +120,8 @@ export function makeIsland(create: Library) {
     const begin = () => {
       plan = trip.ready() ? [] : beats(trip.from, trip.to)
       seen = 0
+      // Whatever waits is carried into the echo, and can be heard in it.
+      if (plan[0]?.echo) quiet = Math.min(quiet, 0.25)
     }
     const show = () => {
       branch.set(trip.state, true)
@@ -135,21 +137,23 @@ export function makeIsland(create: Library) {
           audio.play('whistle', beat.stone + (beat.echo ? 6 : 0))
           for (const stone of [3, 4]) if (beat.stone === stone) quiet = 0
         }
-        if (passed(beat.act)) air.hold(waits(beat.after), false)
+        // What was held back is only used up when the last one has gone.
+        if (passed(beat.steps.at(-1)?.begin ?? beat.act)) air.hold(waits(beat.after), false)
         for (const step of beat.steps) {
-          const span = beat.end - beat.act,
+          const { begin: start, done } = step
+          const span = done - start,
             from = shelf(beat.before.at[step.goat]!)
           if ('balks' in step) {
-            if (passed(beat.act + 0.26 * span)) loose.puff(from, 0.35)
-            if (passed(beat.act + 0.5 * span)) audio.play('voice', voices[step.goat]!)
+            if (passed(start + 0.26 * span)) loose.puff(from, 0.35)
+            if (passed(start + 0.5 * span)) audio.play('voice', voices[step.goat]!)
             for (const at of stamps)
-              if (passed(beat.act + at * span)) {
+              if (passed(start + at * span)) {
                 loose.puff(from, 0.2)
                 audio.play('strike', step.goat)
               }
           } else {
-            if (passed(beat.act + off * span)) audio.play('foot', step.goat + 1)
-            if (passed(beat.act + down * span)) {
+            if (passed(start + off * span)) audio.play('foot', step.goat + 1)
+            if (passed(start + down * span)) {
               loose.puff(shelf(step.to), 1)
               audio.play('foot', step.goat + 1)
             }
@@ -216,10 +220,10 @@ export function makeIsland(create: Library) {
           }
           glad = c
           // A call that nobody has used yet can still be heard.
-          if (air.held.length && trip.ready()) {
+          if (air.held.length) {
             quiet -= dt
             if (quiet < 0) {
-              quiet = 2.6
+              quiet = trip.ready() ? 2.6 : 1.4
               for (const stone of air.held) audio.play('whistle', stone + 12)
             }
           }

@@ -62,7 +62,8 @@ test('Every call is acted out on the cliff the way the rules have it', async () 
     (root, scene) => {
       const herd = goatNames.map((_, i) => root.getObjectByName('Goat' + i))
       const ledge = site.shelves.map((p) => new Vector3(...p))
-      let time = 0
+      let time = 0,
+        shared = 0
       const at = () => herd.map((g) => g.position.clone())
       const run = (seconds, look = () => {}) => {
         for (let i = 0; i < seconds * 30; i++) {
@@ -82,16 +83,21 @@ test('Every call is acted out on the cliff the way the rules have it', async () 
           const next = s + c
           const [beat] = beats(s, next)
           const moved = herd.map(() => 0),
-            left = herd.map(() => Infinity)
+            left = herd.map(() => Infinity),
+            landed = herd.map(() => 0)
           scene.hit('stone-' + calls.indexOf(c), new Vector3())
           assert.equal(saved, pack(next), 'saved at once')
-          const from_ = time
+          const from_ = time,
+            where = at()
           run(duration(s, next) + 0.1, () => {
             const now = at()
             now.forEach((p, i) => {
               const d = p.distanceTo(before[i])
               moved[i] = Math.max(moved[i], d)
               if (d > 0.12) left[i] = Math.min(left[i], time - from_)
+              // The last moment at which it was not yet where it is now.
+              if (p.distanceTo(where[i]) > 0.05) landed[i] = time - from_
+              where[i].copy(p)
               // Nobody jumps through anybody.
               for (let j = 0; j < i; j++) assert.ok(p.distanceTo(now[j]) > 0.8, s + '>' + c)
             })
@@ -105,10 +111,14 @@ test('Every call is acted out on the cliff the way the rules have it', async () 
             if (!act.has(i)) assert.ok(moved[i] < 0.02, 'one that is not meant stays')
             else assert.ok(act.get(i) ? moved[i] > 0.25 && moved[i] < 1 : moved[i] > 2)
           })
-          // Two or three that answer one stone leave together.
-          const off = beat.steps.filter((step) => !('balks' in step)).map((step) => left[step.goat])
-          if (off.length > 1) assert.ok(Math.max(...off) - Math.min(...off) < 0.15)
-          assert.equal(from.at.length, 3)
+          // Two or three that answer one stone go one after the other, the one who listens first.
+          if (beat.steps.length) assert.equal(beat.steps[0].goat, from.who)
+          beat.steps.forEach((step, k) => {
+            const last = beat.steps[k - 1]
+            if (!last) return
+            shared++
+            assert.ok(left[step.goat] > landed[last.goat] + 0.1, 'a clean gap between two of them')
+          })
         }
         const way = homeward(after(s).at)
         way.forEach(({ path }, i) => assert.equal(path.at(-1), start[i]))
@@ -116,6 +126,7 @@ test('Every call is acted out on the cliff the way the rules have it', async () 
         run(duration(s, '') + 0.1)
         stands({ at: start }, 'after a new breath')
       }
+      assert.ok(shared > 2, 'shared calls were among them')
       // Calls may come much faster than goats can jump.
       const [quick] = wrong(1, 11)
       for (const c of quick) scene.hit('stone-' + calls.indexOf(c), new Vector3())

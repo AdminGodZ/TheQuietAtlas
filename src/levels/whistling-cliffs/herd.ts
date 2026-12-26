@@ -3,7 +3,7 @@ import { tailor } from '../../world/tailor'
 import type { Visit } from '../../world/isles/stage'
 import { blend, goat, stance, type Pose } from './goat'
 import { balk, leap, turnTo, type Moment } from './leap'
-import { beats, homeward, type Beat } from './phrase'
+import { beats, homeward, type Act, type Beat } from './phrase'
 import { after, columns, home, rows, start, type Herd } from './rules'
 import site from './layout.json' with { type: 'json' }
 
@@ -129,9 +129,9 @@ export function moment(goat: number, plan: Beat[], from: string, to: string, t: 
   const a = place(goat, beat.before, time),
     b = place(goat, beat.after, time)
   const step = beat.steps.find((s) => s.goat === goat)
-  const until = plan[done + 1] ? Math.min(beat.end, plan[done + 1]!.act) : beat.end
-  const f = clamp((t - beat.act) / (until - beat.act), 0, 1)
-  if (step && t >= beat.act) {
+  const share = (s: Act) => clamp((t - s.begin) / (s.done - s.begin), 0, 1)
+  if (step && t >= step.begin) {
+    const f = share(step)
     if (!('balks' in step)) return leap(f, a, b)
     const way = beat.stone === 2 ? 'x' : 'y'
     const back = beat.before.back ? -1 : 1
@@ -141,18 +141,22 @@ export function moment(goat: number, plan: Beat[], from: string, to: string, t: 
   }
   // The ears are up before the wind arrives.
   const hears = beat.ears.includes(goat) ? smoothstep(t, beat.voice + 0.06, beat.act) : 0
-  const turn = t < beat.act ? 0 : smoothstep(t, beat.act, Math.min(until, beat.act + 0.4))
+  // Whoever still has to wait for its turn keeps listening.
+  const turn = step || t < beat.act ? 0 : smoothstep(t, beat.act, Math.min(beat.end, beat.act + 0.4))
   const pose = blend(a.pose, b.pose, turn)
-  if (hears && t < beat.act) {
+  if (hears && (step || t < beat.act)) {
     pose.ears = [pose.ears[0] + (1 - pose.ears[0]) * hears, pose.ears[1] + (1 - pose.ears[1]) * hears]
     pose.nod -= 0.12 * hears
   }
   // Someone wants to stand where another already stands. The other one has an
   // opinion about that.
   for (const s of beat.steps)
-    if ('balks' in s && t >= beat.act) {
+    if ('balks' in s && t >= s.begin && t < s.done) {
       const spot = wanted(beat, s.goat)
-      if (spot !== null && beat.after.at[goat] === spot) {
+      // Where this one stands now, before or after its own turn.
+      const here = step && t < step.begin ? a : b
+      if (spot !== null && (here === a ? beat.before : beat.after).at[goat] === spot) {
+        const f = share(s)
         const glare = smoothstep(f, 0.2, 0.32) * (1 - smoothstep(f, 0.6, 0.78))
         const at = shelf(beat.after.at[s.goat]!),
           own = shelf(spot)
@@ -161,7 +165,7 @@ export function moment(goat: number, plan: Beat[], from: string, to: string, t: 
         pose.nod += (1.25 - pose.nod) * glare
         pose.turn *= 1 - glare
         pose.look *= 1 - glare
-        return { ...b, yaw: turnTo(b.yaw, aim, glare), pose }
+        return { ...here, yaw: turnTo(here.yaw, aim, glare), pose }
       }
     }
   return { at: a.at, yaw: turnTo(a.yaw, b.yaw, turn), pose, rush: calm }
