@@ -194,6 +194,8 @@ export type Nested = {
 export type Plain = { source: T.Mesh; error: number }
 // How far a plainer version may stray on the screen, in pixels.
 const stray = 1.35
+// Every version is a draw call of its own. For this many triangles it is not worth one.
+const worth = 900
 
 /**
  * Draw a mesh at several levels at once. The first level in the list is the
@@ -260,9 +262,15 @@ export function nested(
   // The version that is good enough for every level, from level -1 on.
   const picks: number[] = Array(deepest + 1).fill(0)
   const lots: number[][] = versions.map(() => [])
+  const cost = versions.map(({ mesh }) => (mesh.geometry.index?.count ?? 0) / 3)
   function deal() {
     for (const lot of lots) lot.length = 0
     for (const level of list) lots[picks[level + 1]!]!.push(level)
+    // Something small is drawn once for several levels, with the finer version.
+    for (let i = versions.length - 1; i > 0; i--)
+      for (let j = i - 1; j >= 0 && lots[i]!.length; j--)
+        if (lots[j]!.length && (cost[j]! - cost[i]!) * lots[i]!.length < worth)
+          lots[j]!.push(...lots[i]!.splice(0))
     versions.forEach(({ mesh, draws }, i) => {
       draws.fill(lots[i]!, outer, rise)
       // The full version stays, because it is the one that can be touched.
