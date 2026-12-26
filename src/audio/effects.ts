@@ -42,6 +42,11 @@ export type Cue =
   | 'splash'
   | 'gear'
   | 'thunder'
+  | 'giant'
+  | 'loft'
+  | 'loom'
+  | 'pour'
+  | 'haul'
   | 'tide'
   | 'knock'
   | 'blade'
@@ -167,6 +172,12 @@ function call(p: Players, place: Place, f: number, t: number, x: number) {
         chirp(0, f, 0.084, 0.062, [0.82, 1.24, 1.31, 1.12])
         chirp(0.105, f * 1.16, 0.066, 0.045, [0.9, 1.28, 1.1])
       } else chirp(0, f, 0.15, 0.054, [1.22, 1.3, 1.02, 0.86])
+      break
+    case 'modelmakers-isle':
+      // A gull that owns the place: a long cry, then short ones that fall.
+      chirp(0, f, 0.42, 0.071, [0.8, 1.32, 1.36, 1.2, 0.94])
+      for (let i = 0; i < 3; i++)
+        chirp(0.46 + i * 0.19, f * (1.08 - 0.05 * i), 0.15, 0.053, [1.02, 1.3, 1.1, 0.8])
       break
     case 'arcades-of-elsewhere':
       // The cry of a peacock across an empty square, and what comes back of it.
@@ -737,6 +748,49 @@ export function effect(
       hit('felt', 0.167, 0.43)
       p.air(t, 127, 48, 2.64, 0.531, x, 0.32)
       break
+    case 'giant':
+      // Something as big as a house comes to rest: a soft blow that is felt more
+      // than heard, the ground below it, and then everything that was loose.
+      hit('felt', 0.62 * value, 0.4)
+      hit('stone', 0.2 * value, 0.42, 0.016)
+      p.tone(t, 58, 0.34 * value * strength, 1.25, x, 0.012, [1.5, 1, 0.82, 0.74])
+      p.air(t, 210, 62, 1.5, 0.5 * value * strength, x, 0.02)
+      hit('sand', 0.13 * value, 0.62, 0.14)
+      for (let i = 0; i < 4; i++)
+        hit('rock', 0.05 * value, 0.8 + 0.5 * Math.random(), 0.2 + 0.17 * i + 0.1 * Math.random())
+      break
+    case 'loft':
+      // It comes free of the ground and takes the air with it.
+      hit('leather', 0.2 * value, 0.52)
+      p.air(t, 96, 620, 1.25, 0.34 * value * strength, x, 0.5)
+      hit('sand', 0.08 * value, 0.8, 0.1)
+      break
+    case 'loom':
+      p.air(t, 540, 120, 1.15, 0.3 * strength, x, 0.62)
+      p.air(t + 0.2, 1500, 320, 0.9, 0.09 * strength, -x, 0.5)
+      break
+    case 'pour':
+      // As much water as a lake holds, from as high as a tree.
+      p.air(t, 380, 620, 3.9, 0.3 * strength, x, 0.5)
+      p.air(t + 0.3, 1900, 1100, 3.4, 0.1 * strength, x * 0.4, 0.7)
+      for (let i = 0; i < 6; i++)
+        hit(
+          i % 2 ? 'bubbles' : 'splash',
+          0.15,
+          0.56 + 0.05 * i,
+          0.25 + 0.55 * i,
+          1.6,
+          i % 2 ? -x : x,
+        )
+      break
+    case 'haul':
+      // A chain snaps taut, the planks groan, and the bell on board rings by itself.
+      hit('chain', 0.34 * value, 0.82, 0, 0.7)
+      hit('oak', 0.2 * value, 0.55, 0.03)
+      hit('splash', 0.09 * value, 0.8, 0.08)
+      for (const [i, wait] of [0.11, 0.42, 0.8].entries())
+        hit('bell', (0.075 - 0.022 * i) * value, 1.62, wait, 0.55)
+      break
     case 'tide': {
       // Another world pours in: a breath that swells and runs out, and the
       // colour of whatever has arrived.
@@ -752,7 +806,9 @@ export function effect(
           ['horn', 45, 52],
         ] as const
       )[value]!
-      notes.forEach((n, i) => p.play(voice, n, t + 0.34 + 0.09 * i, 2.1, 0.105 * strength, x * 0.5 + 0.2 * (i - 1)))
+      notes.forEach((n, i) =>
+        p.play(voice, n, t + 0.34 + 0.09 * i, 2.1, 0.105 * strength, x * 0.5 + 0.2 * (i - 1)),
+      )
       if (value === 2) p.air(t + 0.5, 118, 46, 2.2, 0.32, x, 0.5)
       break
     }

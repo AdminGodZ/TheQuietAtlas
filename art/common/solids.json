@@ -134,7 +134,13 @@
     "Wool"
   ],
   "mantis-court": [],
-  "modelmakers-isle": [],
+  "modelmakers-isle": [
+    "Cotton",
+    "Hide",
+    "Mud",
+    "OldBark",
+    "Wax"
+  ],
   "mooncap-hollow": [
     "Bronze",
     "Copper",

@@ -95,7 +95,9 @@ export function controls(
     const span = Math.max(spec.height, spec.width / camera.aspect)
     return span / (2 * Math.tan((camera.fov * PI) / 360))
   }
-  const board = () => boardView(framing, camera.aspect)
+  // The height of the page, as of the last fit.
+  let tall = Infinity
+  const board = () => boardView(framing, camera.aspect, tall)
   function fit() {
     const w = canvas.clientWidth || 1,
       h = canvas.clientHeight || 1
@@ -104,6 +106,7 @@ export function controls(
     const previousClose = free && before && framedRange(before)
     camera.clearViewOffset()
     camera.aspect = w / h
+    tall = h
     const after = board()
     if (mode === 'play' && !zoomed && detail && detail !== after) {
       // Turning the phone brings the other view of the board.

@@ -254,9 +254,25 @@ export class SceneAudio {
         // Somewhere up there the wind tries one of the small holes, and a
         // bee-eater comments on it.
         p.air(t, 640, 910, 2.3, 0.05, x, 0.9)
-        p.tone(t + 0.3, [587, 659, 880][Math.floor(Math.random() * 3)]!, 0.011, 1.9, x, 0.7, [0.985, 1, 1.004, 0.99])
+        p.tone(
+          t + 0.3,
+          [587, 659, 880][Math.floor(Math.random() * 3)]!,
+          0.011,
+          1.9,
+          x,
+          0.7,
+          [0.985, 1, 1.004, 0.99],
+        )
         for (let i = 0; i < 3; i++)
-          p.tone(t + 1.6 + 0.17 * i, 1850 - 90 * i, 0.012, 0.13, -x, 0.012, [0.86, 1.16, 0.93, 1.12, 0.84])
+          p.tone(
+            t + 1.6 + 0.17 * i,
+            1850 - 90 * i,
+            0.012,
+            0.13,
+            -x,
+            0.012,
+            [0.86, 1.16, 0.93, 1.12, 0.84],
+          )
         break
       case 'ivory-fjord':
         p.clip('ice', t, 0.087, x, 0.31)
@@ -331,6 +347,11 @@ export class SceneAudio {
         p.clip('paper', t, 0.047, x, 1.27, 0.34)
         p.clip('hinge', t + 0.46, 0.021, -x, 1.71, 0.22)
         break
+      case 'modelmakers-isle':
+        // Somebody files a tiny thing, sets it down, and looks at it.
+        for (let i = 0; i < 3; i++) p.clip('brush', t + 0.31 * i, 0.03, x, 1.9, 0.2)
+        p.clip('pin', t + 1.3, 0.033, x, 0.84)
+        break
       case 'arcades-of-elsewhere': {
         // What one hears in an empty square: at dawn a train far off, at noon
         // the shutters, then drops, ice, and at night a drop into the basin.
@@ -344,7 +365,15 @@ export class SceneAudio {
         } else if (world === 2) {
           for (let i = 0; i < 16; i++) {
             const at = t + Math.random() * 1.6
-            p.air(at, 1700 + Math.random() * 3000, 820, 0.11, 0.028, Math.random() * 1.8 - 0.9, 0.002)
+            p.air(
+              at,
+              1700 + Math.random() * 3000,
+              820,
+              0.11,
+              0.028,
+              Math.random() * 1.8 - 0.9,
+              0.002,
+            )
           }
           return 1.5
         } else if (world === 3) {
