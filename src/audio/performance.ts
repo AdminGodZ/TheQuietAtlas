@@ -47,7 +47,7 @@ function voice(
 
 // The conductor handles timing and articulation. Each score supplies its own
 // meter, orchestration, harmony, counterpoint, rests and order of sections.
-function part(players: Players, score: Score, index: number, at: number) {
+function part(players: Players, score: Score, index: number, at: number, mood: readonly number[]) {
   const bar = index % score.bars.length
   const pass = Math.floor(index / score.bars.length) % score.form.length
   const section = score.form[pass]!
@@ -94,13 +94,21 @@ function part(players: Players, score: Score, index: number, at: number) {
   function hit(name: Clip, start: number, level: number, rate = 1, pan = 0) {
     players.clip(name, at + start * beat, level, pan, rate)
   }
-  return { bar, section, root, low, mid, high, play, line, lead, hit }
+  return { bar, section, root, low, mid, high, mood, play, line, lead, hit }
 }
 
 export type Part = ReturnType<typeof part>
 
-export function measure(players: Players, score: Score, index: number, at: number) {
-  score.arrange(part(players, score, index, at))
+// The mood is a list of numbers that an island may set while it is played. Its
+// own score alone knows what they mean, and has to do without them as well.
+export function measure(
+  players: Players,
+  score: Score,
+  index: number,
+  at: number,
+  mood: readonly number[] = [],
+) {
+  score.arrange(part(players, score, index, at, mood))
 }
 
 // A solution is heard over a ducked score. Its closing voicing and timing
