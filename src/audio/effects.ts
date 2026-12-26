@@ -240,7 +240,7 @@ export function effect(
         break
       }
       if (place === 'arcades-of-elsewhere') {
-        // Claws on stone, in the fourth of five worlds on snow, in the third in the wet.
+        // Claws on stone. It has rained in the third world and snowed in the fourth.
         if (value === 3) hit('snow', 0.15, 1.34, 0, 0.16)
         else if (value === 2) hit('splash', 0.055, 1.72, 0, 0.14)
         hit('click', value === 3 ? 0.03 : 0.085, 0.66, 0, 0.07)

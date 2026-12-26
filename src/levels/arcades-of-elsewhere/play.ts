@@ -51,7 +51,7 @@ export function play(v: Visit, { places, brush, shade, bird, gems, litter, audio
   const trip = journey<rules.Walk>(
     v,
     rules,
-    (a, b) => (a.at === b.at ? 1.15 : 0.72 + 0.165 * path(doorway(a, b), a.at, home(a)).long),
+    (a, b) => (a.at === b.at ? 1.15 : 0.95 + 0.12 * path(doorway(a, b), a.at, home(a)).long),
     (a, b) => {
       waiting = max(0, waiting - 1)
       arrive(a, b)
