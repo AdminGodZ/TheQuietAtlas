@@ -254,9 +254,25 @@ export class SceneAudio {
         // Somewhere up there the wind tries one of the small holes, and a
         // bee-eater comments on it.
         p.air(t, 640, 910, 2.3, 0.05, x, 0.9)
-        p.tone(t + 0.3, [587, 659, 880][Math.floor(Math.random() * 3)]!, 0.011, 1.9, x, 0.7, [0.985, 1, 1.004, 0.99])
+        p.tone(
+          t + 0.3,
+          [587, 659, 880][Math.floor(Math.random() * 3)]!,
+          0.011,
+          1.9,
+          x,
+          0.7,
+          [0.985, 1, 1.004, 0.99],
+        )
         for (let i = 0; i < 3; i++)
-          p.tone(t + 1.6 + 0.17 * i, 1850 - 90 * i, 0.012, 0.13, -x, 0.012, [0.86, 1.16, 0.93, 1.12, 0.84])
+          p.tone(
+            t + 1.6 + 0.17 * i,
+            1850 - 90 * i,
+            0.012,
+            0.13,
+            -x,
+            0.012,
+            [0.86, 1.16, 0.93, 1.12, 0.84],
+          )
         break
       case 'ivory-fjord':
         p.clip('ice', t, 0.087, x, 0.31)
@@ -342,7 +358,15 @@ export class SceneAudio {
         } else if (world === 2) {
           for (let i = 0; i < 16; i++) {
             const at = t + Math.random() * 1.6
-            p.air(at, 1700 + Math.random() * 3000, 820, 0.11, 0.028, Math.random() * 1.8 - 0.9, 0.002)
+            p.air(
+              at,
+              1700 + Math.random() * 3000,
+              820,
+              0.11,
+              0.028,
+              Math.random() * 1.8 - 0.9,
+              0.002,
+            )
           }
           return 1.5
         } else if (world === 3) {

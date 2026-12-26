@@ -751,7 +751,14 @@ export function effect(
       p.air(t, 380, 620, 3.9, 0.3 * strength, x, 0.5)
       p.air(t + 0.3, 1900, 1100, 3.4, 0.1 * strength, x * 0.4, 0.7)
       for (let i = 0; i < 6; i++)
-        hit(i % 2 ? 'bubbles' : 'splash', 0.15, 0.56 + 0.05 * i, 0.25 + 0.55 * i, 1.6, i % 2 ? -x : x)
+        hit(
+          i % 2 ? 'bubbles' : 'splash',
+          0.15,
+          0.56 + 0.05 * i,
+          0.25 + 0.55 * i,
+          1.6,
+          i % 2 ? -x : x,
+        )
       break
     case 'haul':
       // A chain snaps taut, the planks groan, and the bell on board rings by itself.
@@ -776,7 +783,9 @@ export function effect(
           ['horn', 45, 52],
         ] as const
       )[value]!
-      notes.forEach((n, i) => p.play(voice, n, t + 0.34 + 0.09 * i, 2.1, 0.105 * strength, x * 0.5 + 0.2 * (i - 1)))
+      notes.forEach((n, i) =>
+        p.play(voice, n, t + 0.34 + 0.09 * i, 2.1, 0.105 * strength, x * 0.5 + 0.2 * (i - 1)),
+      )
       if (value === 2) p.air(t + 0.5, 118, 46, 2.2, 0.32, x, 0.5)
       break
     }
