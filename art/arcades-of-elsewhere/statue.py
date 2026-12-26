@@ -1,8 +1,9 @@
 """A sleeping figure in marble, one arm over the head, wrapped in heavy folds.
 
-Three lumps of clay: a coarse one for the body and its cloth, a finer one for
-the arms and the finest for the head. The folds are pressed into the clay before the skin comes
-off, so they have real depth for the low sun to run into.
+Three lumps of clay: one for the body and its cloth, a finer one for the arms
+and the finest for the head. Every fold starts where something pulls at the
+cloth, the raised knee, the girdle or an elbow, and ends where it comes to rest.
+The low sun does the rest.
 """
 
 import numpy as np
@@ -43,61 +44,135 @@ def around_axis(p, a, b):
     return t / l, np.arctan2(q @ side, q @ up), np.hypot(q @ side, q @ up)
 
 
+def fold(c, path, r, soft=0.03):
+    """Lay one roll of cloth along a path."""
+    path, r = np.asarray(path, dtype=np.float32), np.asarray(r, dtype=np.float32)
+    pad = float(r.max()) + soft * 1.6 + 2 * c.voxel
+    low = np.maximum(0, np.floor((path.min(0) - pad - c.low) / c.voxel)).astype(int)
+    high = np.minimum(c.d.shape, np.ceil((path.max(0) + pad - c.low) / c.voxel)).astype(int)
+    if (high <= low).any():
+        return
+    box = tuple(slice(a, b) for a, b in zip(low, high))
+    p, d = c.p[box], c.d[box]
+    best = np.full(d.shape, 9.0, dtype=np.float32)
+    for a, b, ra, rb in zip(path, path[1:], r, r[1:]):
+        e = b - a
+        t = np.clip((p - a) @ e / max(1e-9, e @ e), 0, 1)
+        best = np.minimum(best, np.linalg.norm(p - a - t[..., None] * e, axis=-1) - ra - (rb - ra) * t)
+    h = np.maximum(soft - np.abs(d - best), 0) / soft
+    c.d[box] = np.minimum(d, best) - h * h * soft / 4
+
+
+def touch(c, start, way, far=0.75):
+    """Where a line that comes from outside meets the clay."""
+    way = unit(way)
+    s = np.linspace(far, 0, 260)
+    p = np.asarray(start, dtype=float) + way * s[:, None]
+    inside = c.sample(p) < 0
+    return p[np.argmax(inside)] if inside.any() else p[-1]
+
+
 def body():
-    c = Clay((-1.12, -0.03, -0.5), (1.32, 0.9, 0.56), 0.0092)
+    c = Clay((-1.12, -0.03, -0.5), (1.32, 0.9, 0.56), 0.0066)
     # A bed of rock under a heavy cloth. It rises towards the shoulders and
     # carries the whole back.
-    c.press((0.05, 0.02, 0.0), (1.16, 0.1, 0.44), soft=0.02)
+    c.press((0.05, 0.02, 0.0), (1.16, 0.09, 0.43), soft=0.02)
     c.press((-0.78, 0.12, 0.02), (0.3, 0.3, 0.36), soft=0.1)
     c.press((-0.8, 0.3, -0.06), (0.2, 0.17, 0.26), soft=0.12)
     c.press((-0.42, 0.2, -0.05), (0.36, 0.22, 0.31), soft=0.12)
     c.press((-0.12, 0.12, 0.0), (0.4, 0.16, 0.34), soft=0.12)
     # Trunk, half turned to the viewer.
-    c.press((0.06, 0.29, 0.0), (0.22, 0.2, 0.2), soft=0.05)
-    c.press((-0.2, 0.41, 0.02), (0.17, 0.145, 0.15), soft=0.09)
-    c.press((-0.4, 0.545, 0.03), (0.16, 0.17, 0.17), soft=0.08)
-    c.press((-0.385, 0.56, 0.165), (0.066, 0.07, 0.06), soft=0.05)
-    c.press((-0.32, 0.49, 0.175), (0.066, 0.066, 0.055), soft=0.05)
+    c.press((0.06, 0.29, 0.0), (0.21, 0.19, 0.19), soft=0.05)
+    c.press((-0.2, 0.41, 0.02), (0.16, 0.135, 0.14), soft=0.09)
+    c.press((-0.4, 0.545, 0.03), (0.155, 0.165, 0.165), soft=0.08)
+    c.press((-0.385, 0.56, 0.155), (0.064, 0.066, 0.055), soft=0.06)
+    c.press((-0.32, 0.49, 0.165), (0.064, 0.064, 0.05), soft=0.06)
     c.press((-0.49, 0.67, -0.12), (-0.47, 0.67, 0.17), 0.075, 0.072, soft=0.06)
     c.press((-0.5, 0.69, 0.03), (-0.6, 0.8, 0.06), 0.06, 0.055, soft=0.04)
     # Thighs and shins, one knee drawn up over the other leg.
-    c.press((0.08, 0.31, 0.09), (0.56, 0.44, 0.17), 0.145, 0.098, soft=0.06)
-    c.press((0.56, 0.44, 0.17), (0.98, 0.19, 0.13), 0.094, 0.056, soft=0.04)
-    c.press((0.08, 0.24, -0.07), (0.62, 0.25, 0.01), 0.14, 0.1, soft=0.06)
-    c.press((0.62, 0.25, 0.01), (1.08, 0.15, 0.0), 0.095, 0.055, soft=0.04)
+    c.press((0.08, 0.31, 0.09), (0.56, 0.44, 0.17), 0.137, 0.09, soft=0.06)
+    c.press((0.56, 0.44, 0.17), (0.98, 0.19, 0.13), 0.086, 0.05, soft=0.04)
+    c.press((0.08, 0.24, -0.07), (0.62, 0.25, 0.01), 0.135, 0.095, soft=0.06)
+    c.press((0.62, 0.25, 0.01), (1.08, 0.15, 0.0), 0.09, 0.052, soft=0.04)
     # The cloth spans the hollows between the legs and falls to the couch.
-    c.press((0.3, 0.2, 0.12), (0.86, 0.16, 0.12), 0.18, 0.12, soft=0.12)
-    c.press((0.2, 0.13, 0.24), (0.94, 0.1, 0.24), 0.11, 0.075, soft=0.1)
-    c.press((-0.1, 0.15, 0.22), (0.3, 0.13, 0.27), 0.12, 0.1, soft=0.1)
-    p = c.p
-    t, a, r = around_axis(p, (0.0, 0.3, 0.05), (1.05, 0.14, 0.09))
-    wobble = clay_noise(p, 0.21, 4)
-    fine = clay_noise(p, 0.09, 9)
-    legs = ramp(-0.1, 0.12, t) * (1 - ramp(0.93, 1.02, t))
-    folds = 0.036 * ridged(a * 4.6 + 1.5 * t + 0.9 * wobble) + 0.015 * ridged(a * 10 - 1.7 * t + 1.5 * wobble + 0.5 * fine)
-    # A few long ones run across from the raised knee to the hip.
-    swag = 0.013 * ridged(17 * (p[..., 1] - 0.35 * p[..., 0] + 0.1 * wobble) + 2.2 * p[..., 2]) * bell(t, 0.36, 0.26)
-    c.d = c.d - legs * (folds * ramp(0.03, 0.15, r) + swag * (p[..., 2] > 0)) + 0.012 * legs
-    # Fine pleats over the chest, gathered under a girdle.
-    t2, a2, r2 = around_axis(p, (0.0, 0.3, 0.02), (-0.5, 0.68, 0.02))
-    chest = ramp(0.12, 0.3, t2) * (1 - ramp(0.86, 1.0, t2)) * (p[..., 0] > -0.56)
-    c.d = c.d - chest * 0.014 * ridged(a2 * 9 + 1.9 * wobble + 1.4 * t2)
-    # The cloth over the rock falls to the front in long folds.
-    head = ramp(-0.02, -0.3, p[..., 0]) * ramp(0.02, 0.2, p[..., 2]) * (1 - ramp(0.33, 0.45, p[..., 1]))
-    fan = p[..., 0] + 0.35 * (p[..., 0] + 0.62) * (0.4 - p[..., 1])
-    deep = 0.7 + 0.45 * clay_noise(p, 0.3, 17)
-    drape = 0.026 * ridged(fan * 15 + 2.4 * wobble + 0.4 * fine) + 0.013 * ridged(fan * 37 + 3.3 * wobble + 0.8 * fine)
-    c.d = c.d - head * deep * drape * ramp(0.47, 0.24, p[..., 1])
-    # Creases where it lies on the plinth.
-    low = (1 - ramp(0.09, 0.15, p[..., 1])) * ramp(0.33, 0.4, np.abs(p[..., 2]))
-    c.d = c.d - low * 0.008 * ridged(p[..., 0] * 21 + wobble)
+    c.press((0.3, 0.2, 0.12), (0.86, 0.15, 0.12), 0.165, 0.105, soft=0.12)
+    c.press((0.2, 0.12, 0.24), (0.94, 0.08, 0.24), 0.1, 0.065, soft=0.1)
+    c.press((-0.1, 0.14, 0.22), (0.3, 0.12, 0.27), 0.11, 0.09, soft=0.1)
+    base = c.d.copy()
+    x, y, z = c.p[..., 0], c.p[..., 1], c.p[..., 2]
+    wobble = clay_noise(c.p, 0.24, 4)
+
+    def chance(k, seed):
+        """A number of its own for every fold."""
+        v = np.sin(np.floor(k) * 12.9898 + seed * 78.233) * 43758.5453
+        return v - np.floor(v)
+
+    def ridge(k, sharp=1.0, lean=0.16):
+        """Folds from a running count. One flank is steeper than the other."""
+        u = k - np.floor(k)
+        return (0.5 - 0.5 * np.cos(2 * pi * (u + lean * np.sin(2 * pi * u) / (2 * pi) * 2))) ** sharp
+
+    # The lap. "t" runs from the hip to the ankles, "v" from the top down over
+    # the front. All tension comes from the raised knee, so that is where the
+    # folds start. They open like a fan and grow on their way to the couch.
+    t, a, r = around_axis(c.p, (0.0, 0.27, 0.03), (1.05, 0.14, 0.07))
+    v = a * 0.17
+    lap = ramp(-0.06, 0.08, t) * (1 - ramp(0.95, 1.03, t)) * ramp(0.02, 0.1, r)
+    du, dv = (t - 0.53) * 1.06, np.abs(v - 0.045)
+    far = np.hypot(du, dv)
+    fan = np.arctan2(dv, du) / pi * 17 + 0.35 * wobble + np.where(v < 0.045, 40, 0)
+    begin = 0.03 + 0.13 * chance(fan, 1)
+    pull = ridge(fan, 1.15) * (0.5 + 0.7 * chance(fan, 2)) * ramp(begin, begin + 0.16, far) * (0.026 + 0.03 * ramp(0.12, 0.42, far))
+    # From hip to knee the cloth hangs in arcs.
+    sag = 1 - ((t - 0.27) / 0.27) ** 2
+    arc = (v - 0.085 * np.maximum(sag, 0) + 0.02 * wobble) / 0.047 + 60
+    hang = ridge(arc, 1.3) * (0.5 + 0.6 * chance(arc, 3)) * 0.021 * ramp(0.0, 0.5, sag) * ramp(-0.03, 0.05, v) * (1 - ramp(0.16, 0.25, v))
+    c.d = c.d - lap * np.maximum(pull, hang) + 0.016 * lap
+
+    # Fine pleats over the breast, gathered into a girdle.
+    t2, a2, r2 = around_axis(c.p, (0.0, 0.3, 0.02), (-0.5, 0.685, 0.04))
+    chest = ramp(0.02, 0.16, t2) * (1 - ramp(0.9, 1.02, t2)) * (x > -0.6) * ramp(0.03, 0.1, r2)
+    pleat = a2 * 5.2 + 0.5 * wobble + 0.9 * np.sin(4 * t2) + 30
+    tight = 1 - 0.75 * bell(t2, 0.47, 0.07)
+    c.d = c.d - chest * (ridge(pleat, 1.2) * (0.45 + 0.7 * chance(pleat, 5)) * 0.0155 * tight - 0.004)
+    # It puffs out a little over the cord.
+    c.d = c.d - chest * 0.016 * (bell(t2, 0.57, 0.05) + 0.7 * bell(t2, 0.37, 0.05))
+
+    # The heavy cloth over the rock falls to the front.
+    fall = ramp(0.06, -0.06, x) * ramp(0.05, 0.2, z) * ramp(0.47, 0.3, y)
+    k = (x - 0.34 * (x + 0.55) * (0.42 - y) + 0.016 * np.sin(13 * y + 9 * x) + 0.022 * wobble) / 0.088 + 50
+    big = ridge(k, 0.85, 0.24) * (0.35 + 0.85 * chance(k, 7))
+    f = k * 2.45 + 0.7 * np.sin(k * 1.7)
+    c.d = c.d - fall * ((0.05 * big + 0.012 * ridge(f, 1.2) * (0.3 + 0.9 * chance(f, 8))) * ramp(0.46, 0.2, y) - 0.02)
+    # Under the elbow it is drawn together.
+    ex, ez = x + 0.86, z - 0.08
+    near = np.hypot(ex, ez)
+    star = np.arctan2(ez, ex) / pi * 7 + 0.4 * wobble + 20
+    c.d = c.d - 0.013 * ridge(star, 1.2) * (0.4 + 0.8 * chance(star, 9)) * bell(near, 0.17, 0.09) * ramp(0.26, 0.36, y)
+    c.d = np.where(base > 0.12, base, c.d)
+
+    # What is laid by hand: the cord of the girdle, and the rolled edge of the
+    # cloak across the hips.
+    way = np.array((-0.5, 0.385, 0.02))
+    up = unit((0.61, 0.79, 0.0))
+    for q, thick in ((0.452, 0.0105), (0.487, 0.0095)):
+        ring = np.array([touch(c, np.array((0.0, 0.3, 0.02)) + way * (q + 0.012 * sin(3 * b)), up * cos(b) + np.array((0, 0, sin(b)))) for b in np.linspace(-1.0, 2.35, 44)])
+        fold(c, ring, np.full(44, thick), 0.007)
+    for n, (q, thick, end) in enumerate(((-0.055, 0.026, 1.75), (-0.008, 0.019, 1.95), (0.04, 0.029, 2.02), (0.092, 0.016, 1.8))):
+        b = np.linspace(-1.05, end, 34)
+        u = np.linspace(0, 1, 34)
+        path = [touch(c, (q + 0.045 * sin(pi * w) - 0.03 * w + 0.007 * sin(9 * w + n), 0.27, 0.03), (0.0, cos(o), sin(o))) for o, w in zip(b, u)]
+        path = np.array(path)
+        for _ in range(4):
+            path[1:-1] = 0.5 * path[1:-1] + 0.25 * (path[:-2] + path[2:])
+        fold(c, path, thick * (0.35 + 0.65 * np.sin(pi * np.clip(u * 0.94 + 0.03, 0, 1)) ** 0.5) * (1 + 0.12 * np.sin(u * 13 + n)), 0.014)
     c.floor(0.0)
     # Feet, side by side.
     for z, x, y in ((0.13, 1.0, 0.17), (0.0, 1.1, 0.13)):
         c.press((x, y, z), (x + 0.13, y - 0.06, z + 0.045), 0.045, 0.034, soft=0.03)
         for k in range(5):
             c.press((x + 0.13, y - 0.055, z + 0.02 + 0.014 * k), (x + 0.172 - 0.007 * k, y - 0.068, z + 0.024 + 0.0155 * k), 0.013, 0.0105, soft=0.008)
-    return skin_of(c, 72000, smooth=2)
+    return skin_of(c, 128000, smooth=1)
 
 
 def head():
@@ -166,40 +241,71 @@ def head():
 
 
 def arms():
-    c = Clay((-1.02, 0.36, -0.22), (-0.36, 1.2, 0.32), 0.005)
+    c = Clay((-1.02, 0.36, -0.22), (-0.36, 1.2, 0.32), 0.0034)
     # The round of the shoulders and the foot of the neck.
     c.press((-0.455, 0.655, 0.145), (0.078, 0.082, 0.072), soft=0.05)
     c.press((-0.5, 0.655, -0.02), (0.08, 0.075, 0.08), soft=0.05)
     c.press((-0.5, 0.69, 0.05), (-0.565, 0.765, 0.065), 0.07, 0.036, soft=0.05)
     # The arm that lies over the head.
-    c.press((-0.46, 0.68, 0.16), (-0.5, 1.03, 0.13), 0.058, 0.047, soft=0.03)
-    c.press((-0.5, 1.03, 0.13), (-0.775, 1.035, 0.03), 0.0455, 0.029, soft=0.02)
-    hand(c, (-0.775, 1.035, 0.03), (-0.862, 0.985, 0.0), (0.02, 0.05, 1.0), 0.0)
+    c.press((-0.46, 0.68, 0.16), (-0.482, 0.86, 0.15), 0.056, 0.052, soft=0.03)
+    c.press((-0.482, 0.86, 0.15), (-0.5, 1.03, 0.13), 0.052, 0.042, soft=0.03)
+    c.press((-0.505, 1.034, 0.13), (-0.6, 1.047, 0.1), 0.0425, 0.042, soft=0.02)
+    c.press((-0.6, 1.047, 0.1), (-0.775, 1.035, 0.03), 0.042, 0.0245, soft=0.03)
+    hand(c, (-0.775, 1.035, 0.03), (-0.87, 0.985, 0.0), (0.02, 0.05, 1.0), 0.18, 1)
     # The arm she leans on, with the back of the hand against her cheek.
-    c.press((-0.53, 0.64, -0.04), (-0.86, 0.47, 0.1), 0.056, 0.048, soft=0.03)
-    c.press((-0.86, 0.47, 0.1), (-0.8, 0.715, 0.115), 0.047, 0.029, soft=0.02)
-    hand(c, (-0.8, 0.715, 0.115), (-0.765, 0.82, 0.11), (0.3, 0.0, 1.0), 0.25)
-    return skin_of(c, 34000, smooth=2)
+    c.press((-0.53, 0.64, -0.04), (-0.86, 0.47, 0.1), 0.056, 0.043, soft=0.03)
+    c.press((-0.86, 0.47, 0.1), (-0.845, 0.56, 0.108), 0.0425, 0.041, soft=0.02)
+    c.press((-0.845, 0.56, 0.108), (-0.8, 0.715, 0.115), 0.041, 0.0245, soft=0.03)
+    hand(c, (-0.8, 0.715, 0.115), (-0.762, 0.812, 0.112), (0.3, 0.0, 1.0), 0.5, 1)
+    return skin_of(c, 60000, smooth=1)
 
 
-def hand(c, wrist, palm, across, curl):
-    w, p, a = np.array(wrist), np.array(palm), unit(across)
+def hand(c, wrist, palm, across, curl, thumb):
+    """A resting hand. The fingers close a little more from the first to the
+    last, as they do when nobody holds them."""
+    w, p = np.array(wrist, dtype=float), np.array(palm, dtype=float)
     way = unit(p - w)
-    a = unit(a - way * (a @ way))
+    a = unit(np.array(across, dtype=float) - way * (np.array(across) @ way))
     out = np.cross(way, a)
-    mid = w - way * 0.03
+    long = np.linalg.norm(p - w)
+
+    def at(x, y, z=0.0):
+        """Across the hand, along it, and up from its back."""
+        return w + a * x + way * y * long - out * z
+
+    def press(q, e, r0, r1, soft):
+        c.press(tuple(q), tuple(e), r0, r1, soft=soft)
+
+    # The wrist is oval, the back of the hand is flat and widens to the knuckles.
+    press(at(-0.009, -0.15), at(0.009, -0.15), 0.0185, 0.0185, 0.02)
     for k in range(4):
-        s = (k - 1.5) * 0.0165
-        root = p + a * s * 1.06
-        c.press(tuple(mid + a * s * 0.62), tuple(root), 0.0175, 0.0128, soft=0.022)
-        long = (0.058, 0.066, 0.062, 0.049)[k]
-        one = root + unit(way + out * curl * 0.5 + a * s * 2) * long * 0.55
-        two = one + unit(way + out * (curl + 0.35)) * long * 0.5
-        c.press(tuple(root), tuple(one), 0.0114, 0.0098, soft=0.004)
-        c.press(tuple(one), tuple(two), 0.0098, 0.0074, soft=0.003)
-    thumb = w + (p - w) * 0.3 + a * 0.028
-    c.press(tuple(thumb - a * 0.012), tuple(thumb + way * 0.035 + a * 0.016), 0.0125, 0.0105, soft=0.01)
-    c.press(tuple(thumb + way * 0.035 + a * 0.016), tuple(thumb + way * 0.066 + a * 0.012), 0.0105, 0.0078, soft=0.005)
+        x = (k - 1.5) * 0.0168
+        press(at(x * 0.55, 0.12), at(x, 0.92, 0.002 - 0.0012 * (k - 1.4) ** 2), 0.0165, 0.0112, 0.012)
+    # The ball of the thumb, and the soft edge on the other side.
+    press(at(0.017 * thumb, 0.2, -0.007), at(0.026 * thumb, 0.55, -0.008), 0.0165, 0.0135, 0.016)
+    press(at(-0.02 * thumb, 0.2, -0.006), at(-0.024 * thumb, 0.7, -0.005), 0.0145, 0.0125, 0.014)
+    order = range(4) if thumb < 0 else range(3, -1, -1)
+    for n, k in enumerate(order):
+        x = (k - 1.5) * 0.0168
+        size = (0.068, 0.077, 0.071, 0.056)[n]
+        thick = (0.0098, 0.0102, 0.0098, 0.0086)[n]
+        bend = curl * (0.75 + 0.3 * n)
+        q = at(x, 0.94, 0.002 - 0.0012 * (k - 1.4) ** 2)
+        spread = a * (x * 2.2)
+        # A knuckle, then three bones, each shorter and bent further.
+        c.press(tuple(q), (0.0112, 0.0112, 0.0112), soft=0.008)
+        turned = 0.0
+        for share, more, r0, r1 in ((0.46, 0.55, 1.0, 0.86), (0.3, 1.0, 0.92, 0.8), (0.24, 0.7, 0.82, 0.62)):
+            turned += bend * more
+            e = q + unit(way * cos(turned) + out * sin(turned) + spread) * size * share
+            press(q, e, thick * r0, thick * r1, 0.0035)
+            q = e
+    # The thumb lies loosely along the first finger.
+    t0 = at(0.027 * thumb, 0.42, -0.008)
+    t1 = t0 + unit(way + a * 0.62 * thumb + out * 0.25) * 0.036
+    t2 = t1 + unit(way + a * 0.12 * thumb + out * 0.2) * 0.03
+    press(t0, t1, 0.0122, 0.0106, 0.008)
+    press(t1, t2, 0.0108, 0.0074, 0.0035)
 
 
 def fringe():
@@ -244,15 +350,15 @@ def build(dims):
     # Weather has darkened the hollows and polished what stands out.
     plinth = [
         block((2.6, 0.14, 1.22), 0.025, 0.3, "border", 0.45).move((0, 0.07, 0)),
-        block((2.36, 0.46, 0.98), 0.018, 0.3, "wall", 0.55).move((0, 0.36, 0)),
-        around(-1.18, 1.18, 0.98, 0.56, cornice(0.09, 0.12), "trim", 0.6),
-        block((2.5, 0.06, 1.12), 0.02, 0.3, "border", 0.6).move((0, 0.7, 0)),
+        block((2.36, 0.36, 0.98), 0.018, 0.3, "wall", 0.55).move((0, 0.3, 0)),
+        around(-1.18, 1.18, 0.98, 0.45, cornice(0.09, 0.12), "trim", 0.6),
+        block((2.5, 0.06, 1.12), 0.02, 0.3, "border", 0.6).move((0, 0.59, 0)),
         around(-1.18, 1.18, 0.98, 0.14, [(0, 0), (0.06, 0), (0.05, 0.03), (0.02, 0.05), (0, 0.06)], "trim", 0.55),
     ]
     # A sunk panel on each long side, left empty. Whoever she is, it is not said.
     for s in (1, -1):
-        frame = moulding([(0.92, -0.13), (0.92, 0.13), (-0.92, 0.13), (-0.92, -0.13)], [(0, 0), (0, 0.016), (0.02, 0.022), (0.035, 0.0)], True, "trim", 0.55, 0.4)
-        plinth.append(frame.move((0, 0.36, 0.49)).move((0, 0, 0), None if s > 0 else turn((0, 1, 0), pi)))
+        frame = moulding([(0.92, -0.09), (0.92, 0.09), (-0.92, 0.09), (-0.92, -0.09)], [(0, 0), (0, 0.016), (0.02, 0.022), (0.035, 0.0)], True, "trim", 0.55, 0.4)
+        plinth.append(frame.move((0, 0.31, 0.49)).move((0, 0, 0), None if s > 0 else turn((0, 1, 0), pi)))
     rot = turn((0, 1, 0), angle)
     put(by_hand(join(plinth), 0.004, 0.6).move((x, y, z), rot), "Stone")
-    put(figure.move((x, y + 0.725, z), rot), "Marble")
+    put(figure.move((x, y + 0.615, z), rot), "Marble")

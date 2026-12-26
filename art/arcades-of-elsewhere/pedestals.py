@@ -1,7 +1,7 @@
 """Five pedestals, one in every world, and the three lights that lie on them.
 
 Three of them hold up a gilded wire in the shape of the light that belongs
-there. The other two only offer an empty dish.
+there. The other two only offer an empty dish. The rules say who gets what.
 """
 
 import numpy as np
@@ -105,8 +105,12 @@ def light(kind):
 
 
 def build(dims):
-    kinds = ["moon", "sun", None, "star", None]
-    for w, (x, y, z) in enumerate(dims["plinths"]):
+    lights = ("sun", "moon", "star")
+    kinds = [lights[dims["home"].index(w)] if w in dims["home"] else None for w in range(dims["worlds"])]
+    for w, at in enumerate(dims["pedestals"]):
+        # Worlds can keep their pedestals on the same square, each its own.
+        square = dims["squares"][at]
+        (x, z), y = square["plinth"], square["y"]
         parts = [
             block((0.62, 0.1, 0.62), 0.02, 9, "border", 0.5).move((0, 0.05, 0)),
             block((0.5, 0.06, 0.5), 0.02, 9, "trim", 0.55).move((0, 0.13, 0)),
@@ -136,5 +140,5 @@ def build(dims):
             wire.append(tube([(0, foot - 0.09, 0), (0, foot + 0.01, 0)], 0.0125, 8, "gold", 0.6))
             up = HIGH + 0.115 - foot + 0.03
             put(join(wire).move((x, y + up, z), turn((0, 1, 0), 0.62)), "Fine", 1 << w)
-    for k, kind in enumerate(("sun", "moon", "star")):
+    for k, kind in enumerate(lights):
         put(light(kind), "Fine", node=f"Light{k}")

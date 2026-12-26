@@ -34,9 +34,21 @@ uniform vec4 lamps[6];
 uniform vec4 gems[3];
 uniform vec3 gemCol[3];
 uniform int gemIn[3];
+// Where the peacock stands on both stages, and the squares around it.
+uniform vec4 stand,room[2];
+uniform int stride;
 float rough(vec2 p){return textureLod(cloud,p*.31,1.).r*2.-1.;}
 ${climateCode}
 ${elsewhereCode}
+// The front of the tide: a crest of light, and a thin dark line before it.
+vec3 surf(vec3 c,Place at,vec3 p){
+  if(tide.w<0.||at.e<-9.)return c;
+  float wide=.07+.022*tide.z;
+  float crest=at.e>0.?exp(-at.e/wide*.9):0.;
+  float ahead=at.e<0.?exp(at.e/wide*1.6):0.;
+  vec3 glow=mix(sunCol[int(tide.w)]*.5,horizon[int(tide.w)],.5)+vec3(.5,.34,.1);
+  return mix(c*(1.-.6*ahead),glow*1.25,crest*.85);
+}
 ${shadeCode}
 `
 // A part that moves brings its own way to place a point: some code that
@@ -82,10 +94,58 @@ in vec4 vTone,vBack;
 out vec4 result;
 uniform float shut[60],ready[12];
 uniform int worlds;
-struct Skin{vec3 n;int tin;float value,near,sky;vec4 back;vec4 s1,s2,hand;float dab;};
+struct Skin{int stage;vec3 n;int tin;float value,near,sky;vec4 back;vec4 s1,s2,hand;float dab;};
 Skin skin;
 vec3 eyeRay;
 float ruled(float x,float w){float d=abs(fract(x+.5)-.5);float f=fwidth(x);return (1.-smoothstep(w,w+f*1.2,d))*(1.-smoothstep(.12,.5,f));}
+// One tall arch of light falls on the peacock, wherever it goes. Its square
+// lies in shade around it, so white always stands against dark.
+float staged(int w,vec3 p,float lit){
+  vec4 r=room[skin.stage];
+  vec2 wide=max(r.xz-p.xz,p.xz-r.yw);
+  float inside=smoothstep(.09,.03,max(wide.x,wide.y)+.05*(skin.hand.r-.5))*smoothstep(-.5,-.3,p.y-stand.y)*smoothstep(3.9,3.4,p.y-stand.y);
+  lit*=mix(1.,hush[w],inside*stand.w);
+  vec3 s=sunAt[w];
+  float flat0=length(s.xz);
+  vec2 h=s.xz/flat0;
+  vec3 d=p-stand.xyz;
+  // Follow the light back to an upright plane a little in front of the bird.
+  float t=(dot(d.xz,h)-1.7)/flat0;
+  vec3 q=d-s*t;
+  float side=abs(q.x*h.y-q.z*h.x);
+  float up=q.y;
+  const float half0=1.12,spring=2.1;
+  float edge=half0-(up<spring?side:length(vec2(side,up-spring)));
+  edge=min(edge,up+.02)+.05*(skin.hand.g-.5);
+  return max(lit,beam[w]*1.15*stand.w*smoothstep(-.02,.045,edge));
+}
+// What a wet floor shows: the arches with another world behind them, and lamps.
+vec3 wetGlow(int w,vec3 p,vec3 r){
+  vec3 sum=vec3(0.);
+  for(int i=0;i<12;i++){
+    float next=route[i*5+w];
+    if(next<0.||int(next)==w)continue;
+    vec4 g=gate[i],s=span[i];
+    float n=g.x*p.x+g.y*p.z-g.z,rn=g.x*r.x+g.y*r.z;
+    float t=-n/rn;
+    if(t<=0.||t>9.)continue;
+    vec3 h=p+r*t;
+    float b=(g.y*h.x-g.x*h.z-g.w)/s.w+.5*lens[i].w;
+    if(b<0.||b>lens[i].w)continue;
+    float v=h.y-s.x,x=abs(fract(b)-.5)*s.w;
+    float edge=s.y-(v<s.z?x:length(vec2(x,v-s.z)));
+    float dim=.03+.05*t;
+    sum+=(horizon[int(next)]*.55+glowCol[int(next)]*.6)*smoothstep(-dim,dim,edge)*smoothstep(-.1,.05,v)*exp(-.16*t);
+  }
+  for(int i=0;i<6;i++){
+    vec3 d=lamps[i].xyz-p;
+    float t=dot(d,r);
+    if(t<0.)continue;
+    vec3 q=(d-r*t)*vec3(1.,.22,1.);
+    sum+=vec3(2.6,1.5,.55)*lamps[i].w*exp(-dot(q,q)*22.);
+  }
+  return sum;
+}
 // The light that reaches the shade: sky from above, ground from below.
 vec3 shadeLight(int w,vec3 n){
   float back=w==0?skin.back.x:w==1?skin.back.y:w==3?skin.back.z:w==4?skin.back.w:.3*(1.-skin.sky);
@@ -117,7 +177,7 @@ vec3 coat(int w,vec3 p){
     c+=c*vec3(.05,.0,-.05)*(skin.s2.r-.5)*2.;
   #endif
   #ifdef FEATHER
-    tone*=mix(.64,1.14,skin.value);
+    tone*=mix(.6,1.12,skin.value)*(1.-.24*ruled(vBack.z,.17)*vBack.w);
   #else
     tone*=mix(.8,1.16,skin.value);
   #endif
@@ -135,7 +195,9 @@ vec3 coat(int w,vec3 p){
       float hash=fract(sin(dot(id,vec2(12.98,78.23)))*43758.5);
       float line=max(ruled(cell.x,.006),ruled(cell.y,.009));
       float some=skin.tin==FLOORTIN?1.:0.;
-      tone*=1.+some*(.1*(hash-.5)-.26*line);
+      // From far away a square is one calm surface.
+      float close=1.-smoothstep(.012,.075,fwidth(cell.y));
+      tone*=1.+some*(.07*(hash-.5)-.2*line)*close;
     }
   #endif
   #if defined(BRICK)||defined(COURSE)
@@ -150,9 +212,15 @@ vec3 coat(int w,vec3 p){
       vec2 cell=vec2(q.x+.5*mod(row,2.),q.y);
       float hash=fract(sin(dot(vec2(floor(cell.x),row),vec2(12.98,78.23)))*43758.5);
       float line=max(ruled(cell.x,.03),ruled(cell.y,.07));
-      float close=1.-smoothstep(.1,.5,fwidth(cell.y));
-      tone*=1.+.3*(hash-.5)*mix(.35,1.,close);
-      c=mix(c,texelFetch(tins,ivec2(MORTARTIN,w),0).rgb*.62,line*.6);
+      // Bricks come out of the paint here and there, close by. Otherwise it is
+      // a red wall, and nothing else.
+      vec2 far0=vec2(q.x*.17,p.y*.55);
+      float bare=smoothstep(.4,.62,textureLod(cloud,far0*.09+.13,1.5).r+.16*(skin.s1.r-.5));
+      float close=(1.-smoothstep(.07,.34,fwidth(cell.y)))*mix(.16,1.,bare);
+      tone*=1.+.34*(hash-.5)*close;
+      tone*=1.+.3*(textureLod(cloud,far0*.21,2.).g-.5);
+      c=mix(c,c*vec3(1.2,.86,.7),.5*(textureLod(cloud,far0*.13+.5,2.).b-.3));
+      c=mix(c,mix(c,texelFetch(tins,ivec2(MORTARTIN,w),0).rgb,.55),line*.62*close);
     }
   #endif
   #ifdef ROCK
@@ -164,7 +232,7 @@ vec3 coat(int w,vec3 p){
   float near=skin.near;
   #ifndef FEATHER
   // Whatever stands here keeps some of the sky from the ground beneath it.
-  if(moving.w>0.&&w==int(here)){
+  if(moving.w>0.&&skin.stage>=0){
     vec3 d=(p-moving.xyz)*vec3(1.,.8,1.);
     near*=1.-.5*exp(-dot(d,d)*4.5)*smoothstep(.1,.8,up);
   }
@@ -192,7 +260,7 @@ vec3 coat(int w,vec3 p){
     #if defined(FEATHER)||defined(PLUMAGE)
     wet=.2;
     #endif
-    c*=mix(1.,.72,wet);
+    c*=mix(1.,.66,wet);
     #ifdef FLOOR
       if(up>.8){
         float pool=textureLod(cloud,p.xz*.083+.21,1.5).r;
@@ -205,7 +273,7 @@ vec3 coat(int w,vec3 p){
         float ring=length(q)-t*.42;
         float drop=exp(-ring*ring*900.)*(1.-t)*smoothstep(.02,.1,t);
         n=normalize(n+vec3(q.x,0.,q.y)*drop*5.*mix(.25,1.,mirror)+vec3(rough(p.xz*1.7+time*.05),0.,rough(p.zx*1.9-time*.05))*.02);
-        c*=mix(1.,.42,mirror);
+        c*=mix(1.,.3,mirror);
       }
     #endif
     gloss=max(gloss,mix(.24*wet,.86,mirror));
@@ -225,7 +293,8 @@ vec3 coat(int w,vec3 p){
   vec3 off=(skin.hand.rgb-.5)*.045;
   float lit=facing>0.?tile(w,p+skin.n*mix(.07,.03,facing)+off,1.7):0.;
   #ifndef NOMOVE
-  if(lit>0.&&moving.w>0.&&w==int(here)&&distance(p,moving.xyz)<moving.w*9.)lit*=tile(5,p+skin.n*.012+off*.3,1.6);
+  if(skin.stage>=0)lit=staged(w,p,facing>0.?lit:0.);
+  if(lit>0.&&moving.w>0.&&skin.stage==stride&&distance(p,moving.xyz)<moving.w*9.)lit*=tile(5,p+skin.n*.012+off*.3,1.6);
   #endif
   float body=max(0.,facing);
   body=mix(body,smoothstep(0.,.75,body),.4)*(1.+.12*(skin.dab-.5));
@@ -234,11 +303,22 @@ vec3 coat(int w,vec3 p){
     // Leaves and feathers let light through.
     light+=sunCol[w]*THIN*max(0.,-facing)*tile(w,p-skin.n*.05,1.7);
   #endif
-  if(w==4){
+  if(w==2||w==4){
+    // Undersides are nearly black where so little light goes round.
+    light*=mix(.3,1.,smoothstep(-.95,-.05,n.y));
+    #ifdef MARBLE
+    light*=1.15;
+    #endif
+  }
+  #ifdef MARBLE
+  // The square sends some of its light up into a sleeping face.
+  light+=glowCol[w]*.16*(.55-.45*n.y);
+  #endif
+  if(w==4||w==2){
     for(int i=0;i<6;i++){
       vec3 d=lamps[i].xyz-p;
       float r2=dot(d,d);
-      light+=vec3(1.6,.86,.3)*lamps[i].w*max(0.,.25+.75*dot(n,d)*inversesqrt(r2))/(.35+r2*1.4);
+      light+=vec3(1.6,.86,.3)*(w==4?1.:.8)*lamps[i].w*max(0.,.25+.75*dot(n,d)*inversesqrt(r2))/(.35+r2*1.4);
     }
   }
   for(int i=0;i<3;i++)if(gemIn[i]==w){
@@ -252,6 +332,10 @@ vec3 coat(int w,vec3 p){
     vec3 m=shine(w,p,n,c,gloss,lit)*near;
     col=gloss>.9?col+m:mix(col,col*.3+m,mirror)+(1.-mirror)*m*.8;
   }
+  #ifdef FLOOR
+  if(w==2&&up>.8)col+=wetGlow(w,p,reflect(eyeRay,n))*mix(.16,.95,mirror)*(.35+.65*pow(1.-max(0.,-dot(eyeRay,n)),1.5));
+  #endif
+  col=developed(w,col);
   if(skin.tin==PANETIN&&w==4)col=tin.rgb*(1.5+.35*rough(p.xy*2.+p.zy));
   if(skin.tin==DIALTIN&&w==4)col=tin.rgb*.95;
   #ifdef GLOW
@@ -261,11 +345,12 @@ vec3 coat(int w,vec3 p){
   #endif
   #ifdef RIB
     int id=int(vTone.a*16.);
-    if(w==int(here)&&ready[id]>0.)col+=vec3(1.5,.86,.22)*ready[id]*(.2+.05*sin(time*1.7+float(id)))*(.5+pow(1.-max(0.,-dot(eyeRay,n)),2.));
+    if(skin.stage==0&&ready[id]>0.)col+=vec3(1.5,.86,.22)*ready[id]*(.2+.05*sin(time*1.7+float(id)))*(.5+pow(1.-max(0.,-dot(eyeRay,n)),2.));
   #endif
   // The air between here and the horizon.
-  float away=smoothstep(15.,70.,length(p.xz));
-  return mix(col,horizon[w],away*.85);
+  float away=smoothstep(13.,36.,length(p.xz));
+  vec3 mist=mix(horizon[w],deep[w]*(sunCol[w]*sunAt[w].y+skyCol[w]),w==0||w==3?.3:.7);
+  return mix(col,mist,away*.95);
 }
 void main(){
   #ifdef FILL
@@ -283,6 +368,7 @@ void main(){
     if(at.f>=.5)discard;
     at.f=0.;
   }
+  skin.stage=at.s;
   skin.n=normalize(vNormal)*(gl_FrontFacing?1.:-1.);
   #ifdef CLOSED
     skin.n=normalize(vNormal);
@@ -301,7 +387,7 @@ void main(){
   #ifdef FILL
     int gateId=int(vTone.a*16.);
     if(shut[gateId*5+w]<.5)discard;
-    skin.value=.5+.45*rough(floor(vSite.xy*vec2(4.,7.5)+vSite.z*4.)*.37);
+    skin.value=.42+.2*rough(floor(vSite.xy*vec2(4.,7.5)+vSite.z*4.)*.37);
   #endif
   #ifdef RIB
     skin.value=.5;
@@ -314,7 +400,11 @@ void main(){
   skin.dab=skin.s1.b;
   eyeRay=normalize(vSite-cameraPosition);
   vec3 c=coat(w,vSite);
-  if(at.f>0.)c=mix(c,coat(at.o,vSite),at.f);
+  if(at.f>0.){
+    skin.stage=-1;
+    c=mix(c,coat(at.o,vSite),at.f);
+  }
+  c=surf(c,at,vSite);
   result=vec4(c,1.);
 }`
 
@@ -326,6 +416,10 @@ export function painter(places: Elsewhere, shades: Shades) {
     strokes: { value: strokes },
     cloud: { value: noiseMap },
     time: skyTime,
+    stand: { value: new T.Vector4(0, -50, 0, 0) },
+    room: { value: [new T.Vector4(), new T.Vector4()] },
+    // The stage that has the shadow of the peacock.
+    stride: { value: 0 },
     // Six lamps that only burn at night: where they are and how bright.
     lamps: { value: Array.from({ length: 6 }, () => new T.Vector4(0, -50, 0, 0)) },
     // Sun, moon and star: where each one is, in which world, and its colour.

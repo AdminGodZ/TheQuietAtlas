@@ -164,7 +164,6 @@ def build(dims):
     # The terrace behind, for the station and the tower, and the long podium.
     floor(-6.6, 2.7, -10.9, -8.2, 3.1, 0.49)
     parts.append(slab(-11.0, -8.88, -2.5, 8.1, 1.9, paint="border", value=0.47))
-    parts += stairs(-8.9, -7.9, 3.2, 8.1, 0.9, 1.9, "-x", 0.5)
     # The passages under the arcades lie a hair lower than the squares.
     for x0, x1, y in ((-6.0, 6.0, 3.088),):
         parts.append(slab(x0, x1, -3.1, -2.5, y, paint="border", value=0.45))
@@ -176,14 +175,9 @@ def build(dims):
     parts.append(slab(-0.3, 0.3, -8.2, -3.08, 3.088, paint="border", value=0.45))
     parts.append(slab(-0.9, -0.3, 3.2, 8.2, 0.888, paint="border", value=0.45))
     parts.append(slab(4.1, 4.7, 3.18, 7.8, 0.888, paint="border", value=0.45))
-    # Stairs.
-    parts += stairs(-3.3, 3.3, -2.52, -1.05, 1.9, 3.1, "-z")
-    parts += stairs(-6.2, -4.05, -2.52, -1.3, 1.9, 3.1, "-z", 0.52)
-    parts += stairs(3.88, 6.02, -2.52, 0.3, 0.9, 3.1, "-z", 0.5)
-    parts += stairs(-7.0, -4.0, 3.18, 4.42, 0.9, 1.9, "-z", 0.5)
-    parts += stairs(-3.35, -1.35, 3.18, 4.42, 0.9, 1.9, "-z", 0.5)
-    parts += stairs(-0.32, 1.45, 3.18, 4.42, 0.9, 1.9, "-z", 0.5)
-    parts += stairs(3.86, 5.1, -0.1, 1.9, 0.9, 1.9, "-x", 0.5)
+    # The peacock walks on the same stairs, so they stand in the layout.
+    for flight in dims["stairs"]:
+        parts += stairs(*flight)
     put(by_hand(join(parts), 0.004, 0.8), "Floor")
 
     # Quays and retaining walls: from, to, facing, foot, top.

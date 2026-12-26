@@ -39,23 +39,47 @@ def around(a, b, depth, y, profile, paint="trim", value=0.5):
     return s.move((0, y, 0))
 
 
+def gate(dims, i):
+    """The measures of an arcade. The rules say which ones are low."""
+    g = dict(dims["gates"][i])
+    if dims["arches"][i]["low"]:
+        low = dims["low"]
+        g.update(half=low["half"], spring=low["spring"])
+        # The long wall behind the middle square keeps its height.
+        if i not in (0, 2):
+            g["top"] = low["top"]
+    return g
+
+
 def wall(a, b, centres, half, spring, top, depth, *, bevel=0.02, value=0.5, keystones=True, foot=0.0):
-    """An arcade from a to b in its own coordinates: X along it, Z through it."""
+    """An arcade from a to b in its own coordinates: X along it, Z through it.
+    An opening is a place along it, or a place with measures of its own."""
     parts = []
+    size = {}
+    for k, c in enumerate(centres):
+        if isinstance(c, tuple):
+            size[c[0]] = c[1:]
+        else:
+            size[c] = (half, spring)
+    centres = sorted(size)
     line = [(a, foot)]
     for c in centres:
-        line += [tuple(p) for p in arch(c, half, spring, foot)]
+        line += [tuple(p) for p in arch(c, *size[c], foot)]
     line += [(b, foot), (b, top), (a, top)]
     body = prism([split(line, 0.36)], depth, bevel, 0.36, "wall", value)
     # The inside of the arches is a little darker, as if smoke had gone through.
     soffit = np.abs(body.n[:, 2]) < 0.4
     for c in centres:
+        half, spring = size[c]
         near = (np.abs(body.p[:, 0] - c) < half + 0.03) & (body.p[:, 1] < spring + half + 0.03)
         body.c[soffit & near] = paints["soffit"]
     parts.append(body)
     d = depth / 2
-    piers = [a] + [x for c in centres for x in (c - half, c + half)] + [b]
-    for l, r in zip(piers[::2], piers[1::2]):
+    piers = [a] + [x for c in centres for x in (c - size[c][0], c + size[c][0])] + [b]
+    # A pier between two different arches carries the impost of the lower one.
+    rises = [size[c][1] for c in centres]
+    rises = [min(p) for p in zip([rises[0], *rises], [*rises, rises[-1]])]
+    for l, r, spring in zip(piers[::2], piers[1::2], rises):
         # A plinth where feet and carts reach, and an impost where the arch starts.
         parts.append(
             block((r - l + 0.07, 0.2, depth + 0.07), 0.022, 0.4, "border", value - 0.06).move(
@@ -65,6 +89,7 @@ def wall(a, b, centres, half, spring, top, depth, *, bevel=0.02, value=0.5, keys
         rise = [(0, 0), (0.028, 0.012), (0.028, 0.04), (0.05, 0.062), (0.05, 0.1), (0.0, 0.115)]
         parts.append(around(l, r, depth, spring - 0.115, rise, "trim", value))
     for c in centres:
+        half, spring = size[c]
         for s in (1, -1):
             k = pi / 26
             ring = arch(c, half + 0.012, spring, n=26)[1:-1]
@@ -178,7 +203,8 @@ def build(dims):
         10: (-1.12, 1.12),
         11: (-1.3, 1.02),
     }
-    for i, g in enumerate(dims["gates"]):
+    for i in range(len(dims["gates"])):
+        g = gate(dims, i)
         n, pitch, half, spring, top = (g[k] for k in ("bays", "pitch", "half", "spring", "top"))
         centres = [(k - (n - 1) / 2) * pitch for k in range(n)]
         a, b = spans[i]
@@ -187,8 +213,11 @@ def build(dims):
         value = 0.46 + 0.03 * (i * 7 % 5)
         if i == 0:
             # The long wall is one piece with four openings, without a seam.
-            shift = dims["gates"][2]["at"][0] - g["at"][0]
-            a, openings = spans[2][0] - g["at"][0], [c + shift for c in centres] + centres
+            other = gate(dims, 2)
+            shift = other["at"][0] - g["at"][0]
+            m = other["bays"]
+            left = [((k - (m - 1) / 2) * other["pitch"] + shift, other["half"], other["spring"]) for k in range(m)]
+            a, openings = spans[2][0] - g["at"][0], left + centres
         else:
             openings = centres
         parts = [] if i == 2 else wall(a, b, openings, half, spring, top - 0.16, thick, value=value)
@@ -197,7 +226,7 @@ def build(dims):
             parts.append(around(a, b, thick, top - 0.16, cornice(out, high), "trim", value + 0.03))
             cap = block((b - a + 0.02, 0.07, thick + 0.03), 0.02, 0.5, "course", value + 0.05)
             parts.append(cap.move(((a + b) / 2, top - 0.16 + high + 0.02, 0)))
-        if g["axis"] == "x" and i in (7, 9):
+        if i in (7, 9):
             # Free-standing arcades end in a stone ball on each side.
             for x in (a + 0.2, b - 0.2):
                 foot = top - 0.16 + high + 0.05

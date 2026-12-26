@@ -13,16 +13,28 @@ export interface World {
   heaven: [number, number, number]
   halo: [number, number, number]
   sea: [number, number]
+  // How quickly the sky darkens above the horizon, and how far light and dark
+  // are pulled apart in the finished picture.
+  rise: number
+  punch: number
+  // The square the peacock stands in lies in shade, except where one tall arch
+  // of light falls on the bird: what is left of the sun, and what the arch adds.
+  hush: number
+  beam: number
 }
 export const worlds: World[] = [
   // Morning
   {
-    sun: [2.85, 2.08, 1.46],
-    sky: [0.3, 0.5, 0.6],
-    glow: [1.45, 0.86, 0.66],
-    heaven: [0x0b6a68, 0x63b7a0, 0xffdf94],
-    halo: [0.7, 0.42, 0.16],
-    sea: [0x127a78, 0x86d2ba],
+    sun: [2.85, 1.98, 1.26],
+    sky: [0.24, 0.42, 0.46],
+    glow: [1.2, 0.68, 0.46],
+    heaven: [0x04332f, 0x3f8f73, 0xf7d98e],
+    halo: [0.5, 0.32, 0.12],
+    sea: [0x0b5d58, 0x6dbda2],
+    rise: 1.9,
+    punch: 0.12,
+    hush: 0.1,
+    beam: 1.05,
   },
   // Noon
   {
@@ -32,15 +44,23 @@ export const worlds: World[] = [
     heaven: [0x0a3fa6, 0x2b80dc, 0xc4e8f6],
     halo: [0.5, 0.5, 0.45],
     sea: [0x0a55b4, 0x36a0dc],
+    rise: 1.2,
+    punch: 0.04,
+    hush: 0.3,
+    beam: 1.1,
   },
   // Storm
   {
-    sun: [0.62, 0.6, 0.74],
-    sky: [0.5, 0.52, 0.7],
-    glow: [0.3, 0.28, 0.4],
-    heaven: [0x211f38, 0x4b4870, 0xa79bb6],
-    halo: [0.08, 0.07, 0.1],
-    sea: [0x232844, 0x5a5d84],
+    sun: [1.02, 0.98, 0.84],
+    sky: [0.3, 0.33, 0.46],
+    glow: [0.2, 0.19, 0.24],
+    heaven: [0x0b0b14, 0x34344e, 0xe6dcb8],
+    halo: [0.1, 0.09, 0.06],
+    sea: [0x0e1424, 0x3c4562],
+    rise: 2.6,
+    punch: 0.34,
+    hush: 0.25,
+    beam: 1.9,
   },
   // Winter
   {
@@ -50,15 +70,23 @@ export const worlds: World[] = [
     heaven: [0x74abd8, 0xb4d4ea, 0xfae8dc],
     halo: [0.5, 0.42, 0.36],
     sea: [0x9fc6dc, 0xe2eff5],
+    rise: 1,
+    punch: 0.05,
+    hush: 0.22,
+    beam: 1.15,
   },
   // Night
   {
-    sun: [0.6, 1.12, 1.02],
-    sky: [0.03, 0.105, 0.11],
-    glow: [0.16, 0.34, 0.28],
-    heaven: [0x010b10, 0x05282c, 0x17605a],
-    halo: [0.12, 0.2, 0.18],
-    sea: [0x021417, 0x0a4442],
+    sun: [1.05, 1.9, 1.7],
+    sky: [0.022, 0.075, 0.082],
+    glow: [0.14, 0.3, 0.25],
+    heaven: [0x01070a, 0x042025, 0x1c6a62],
+    halo: [0.1, 0.17, 0.15],
+    sea: [0x010d10, 0x07383a],
+    rise: 1.3,
+    punch: 0.2,
+    hush: 0.18,
+    beam: 1.35,
   },
 ]
 
@@ -68,15 +96,16 @@ const tins: Record<string, Mix> = {
   wall: [0xfbdacb, 0xfdfaf2, 0x8d90a6, 0xd3e0ec, 0x7fa196],
   trim: [0xfff2e6, 0xffffff, 0xa6a8bb, 0xeaf2f8, 0x93b4a7],
   soffit: [0xd98f6d, 0xd5e2ea, 0x5b5b78, 0x93afc9, 0x3f625c],
-  floor: [0xf0b98a, 0xcb6a40, 0x5d5f74, 0xdbe6f0, 0x47695f],
+  floor: [0xe9ab74, 0xcb6a40, 0x565a70, 0xdbe6f0, 0x47695f],
   border: [0xf6d9b8, 0xecbd98, 0x6e7089, 0xc9d8e5, 0x5d8176],
   step: [0xf8dfc6, 0xf6e9da, 0x7c7e96, 0xdce7f0, 0x6e9186],
   rock: [0xcf9a72, 0xe2d8c8, 0x55576d, 0xa5b8c9, 0x3f5f59],
-  brick: [0xb23f27, 0xc8452a, 0x6a3644, 0x9a5a5a, 0x4c2f33],
+  brick: [0xa83a25, 0xc24a2e, 0x5c3140, 0x97595a, 0x452b30],
   course: [0xf2cdb0, 0xf7ead8, 0x86818f, 0xdfe6ec, 0x86a093],
   tile: [0xbb5a3a, 0xc9532f, 0x57404f, 0x8f6a6c, 0x3b3a3c],
-  fresh: [0xd98a63, 0xe08a5e, 0x87707e, 0xb99a98, 0x5f6f66],
-  mortar: [0xe9dcc6, 0xf3eee2, 0x8f8f9d, 0xdfe5ea, 0x7f998e],
+  // Bricks that close an arch are meant to be read, not looked at.
+  fresh: [0xa8735c, 0xb9826a, 0x5e5663, 0x9c9092, 0x47564f],
+  mortar: [0xb48c74, 0xc79a83, 0x6b6674, 0xaaa2a3, 0x556861],
   marble: [0xf6efe4, 0xffffff, 0xb9bccb, 0xeaf1f7, 0xb4cfc4],
   shutter: [0x3f7d6c, 0x2f7f86, 0x35495a, 0x5c8a94, 0x1f4540],
   pane: [0x2c4a4c, 0x27476a, 0x2a2c40, 0x54718a, 0xffc46a],
@@ -96,7 +125,7 @@ const tins: Record<string, Mix> = {
   snow: 0xf4f9ff,
   ice: 0xbfe3f5,
   water: [0x8fd0c4, 0x5fb0d8, 0x7f86a6, 0xcfe6f2, 0x4fd6c0],
-  feather: [0xe8dfd2, 0xe9ebec, 0xd8dbea, 0xeef4fa, 0xcfe4dc],
+  feather: [0xe9e1d6, 0xe4e6e8, 0xd8dbea, 0xe4ebf2, 0xcfe4dc],
   quill: [0xf3e2c4, 0xf5ecd8, 0xc9c8d4, 0xe6eaf0, 0xb9cfc4],
   horn: [0xe2b98f, 0xe8c39c, 0xa8929c, 0xd8bfb4, 0x9aa08c],
   eye: 0x15161f,
@@ -175,16 +204,27 @@ export const climate = {
   horizon: tones((w) => w.heaven[2]),
   deep: tones((w) => w.sea[0]),
   shallow: tones((w) => w.sea[1]),
+  rise: { value: worlds.map((w) => w.rise) },
+  punch: { value: worlds.map((w) => w.punch) },
+  hush: { value: worlds.map((w) => w.hush) },
+  beam: { value: worlds.map((w) => w.beam) },
+  // The moon hangs a little further round than its light would have it, so
+  // that its path on the water runs into the picture.
+  moon: { value: new T.Vector3(...site.moon).normalize() },
 }
 export const climateCode = `
 // The sea is not as wide as it looks, so its edge lies a little below eye level.
 float edgeDip(){return cameraPosition.y/99.;}
 uniform vec3 sunAt[5],sunCol[5],skyCol[5],glowCol[5],halo[5],zenith[5],middle[5],horizon[5],deep[5],shallow[5];
+uniform vec3 moon;
+uniform float rise[5],punch[5],hush[5],beam[5];
+// Pull light and dark apart, as far as this world wants it.
+vec3 developed(int w,vec3 c){return c*pow(max(dot(c,vec3(.3,.59,.11)),.0015)*4.2,punch[w]);}
 vec3 heaven(int w,vec3 d){
-  float y=max(d.y+edgeDip(),0.);
+  float y=max(d.y+edgeDip(),0.)*rise[w];
   vec3 c=mix(horizon[w],middle[w],smoothstep(.0,.2,y));
   c=mix(c,zenith[w],smoothstep(.12,.72,y));
-  float s=max(0.,dot(d,sunAt[w]));
+  float s=max(0.,dot(d,w==4?moon:sunAt[w]));
   return c+halo[w]*(.55*pow(s,6.)+.9*pow(s,40.));
 }
 `

@@ -3,6 +3,7 @@
 import numpy as np
 from math import cos, pi, sin, tau
 from fountain import MORNING, NIGHT, NOON, STORM, WINTER
+from gates import gate
 from mason import *
 
 GREEN = MORNING | NOON | STORM | NIGHT
@@ -236,9 +237,10 @@ def build(dims):
 
     # Winter: icicles under the cornices, in groups as the melt water found them.
     t = dims["thick"] / 2
-    edges = [((-3.3, 6.22, -2.8 + t + 0.1), (3.3, 6.22, -2.8 + t + 0.1))]
+    under = dims["gates"][0]["at"][1] + dims["gates"][0]["top"] - 0.18
+    edges = [((-3.3, under, -2.8 + t + 0.1), (3.3, under, -2.8 + t + 0.1))]
     for i in (4, 6, 7, 8, 9, 10):
-        g = dims["gates"][i]
+        g = gate(dims, i)
         (gx, gy, gz), high = g["at"], g["top"] - 0.17
         half = g["bays"] * g["pitch"] / 2 + 0.1
         if g["axis"] == "x":

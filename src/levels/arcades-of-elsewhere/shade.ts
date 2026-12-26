@@ -54,7 +54,9 @@ export function shades(size: number) {
     lively = new T.Scene()
   still.matrixWorldAutoUpdate = false
   const kept: { mesh: T.Mesh; worlds: number }[] = []
-  const bounds = new T.Box3()
+  // The viaduct runs far out over the sea. Its shadows end where nobody looks.
+  const bounds = new T.Box3(),
+    all = new T.Box3(new T.Vector3(-12.6, -1, -13.4), new T.Vector3(12.5, 14, 10.4))
   const cameras = cast.map(() => new T.OrthographicCamera())
   let stale = true,
     moved = true
@@ -117,7 +119,7 @@ export function shades(size: number) {
       still.add(mesh)
       kept.push({ mesh, worlds })
       if (!geometry.boundingBox) geometry.computeBoundingBox()
-      bounds.union(geometry.boundingBox!.clone().applyMatrix4(matrix))
+      bounds.union(geometry.boundingBox!.clone().applyMatrix4(matrix).intersect(all))
       stale = true
     },
     // Something that moves is about to stand here, in this world.

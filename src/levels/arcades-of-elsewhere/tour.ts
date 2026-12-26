@@ -1,13 +1,24 @@
 import type { Framing, Lighting, Opening } from '../../game/types'
 import { cameras } from '../../world/isles/camera.ts'
 
+// An upright phone shows little to the sides, so there the picture comes closer
+// and looks down more steeply. The island then fills it from top to bottom.
+const upright = () => typeof innerWidth === 'number' && innerWidth < innerHeight
 export const opening: Opening = {
-  target: [0.5, 3.2, -1],
-  width: 27,
-  height: 17.4,
-  yaw: 0.6,
-  pitch: 0.37,
-  distance: 25,
+  get target(): [number, number, number] {
+    return upright() ? [0, 2.2, -0.8] : [0.7, 2.0, -1.0]
+  },
+  get width() {
+    return upright() ? 14.4 : 35
+  },
+  height: 21.8,
+  get yaw() {
+    return upright() ? 0.5 : 0.6
+  },
+  get pitch() {
+    return upright() ? 0.72 : 0.42
+  },
+  distance: 27,
   flyover: 9,
   panBounds: [
     [-12, 0.1, -12],
@@ -20,8 +31,8 @@ export const views: Record<string, Framing> = {
   fountain: { target: [1.9, 1.95, 4.9], width: 7, height: 4.4, yaw: 0.26, pitch: 0.24 },
   station: { target: [0.7, 4.3, -6.4], width: 12, height: 7.6, yaw: 1.2, pitch: 0.42 },
   stairs: { target: [4.9, 2.7, -1.2], width: 7.4, height: 5.6, yaw: 0.42, pitch: 0.3 },
-  statue: { target: [7.0, 1.75, 5.5], width: 4.6, height: 3.1, yaw: 0.6, pitch: 0.2 },
-  peacock: { target: [0.72, 2.66, -0.45], width: 3.7, height: 2.35, yaw: 0.34, pitch: 0.17 },
+  statue: { target: [6.95, 1.6, 5.15], width: 4.5, height: 3, yaw: 0.52, pitch: 0.2 },
+  peacock: { target: [0.25, 3.1, -0.05], width: 5.4, height: 3.5, yaw: 0.92, pitch: 0.2 },
 }
 // The island lights itself. The stage only grades the finished picture, so it
 // is asked to leave the colours alone.

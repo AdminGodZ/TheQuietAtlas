@@ -32,7 +32,7 @@ export function makeIsland(create: Library) {
     yield
     const streets = town(v, brush, shade)
     yield
-    const bird = peacock(v, brush, shade)
+    const bird = peacock(v, brush, shade, small)
     const gems = lights(v, brush)
     site.lanterns.forEach(([x, y, z], i) => brush.shared.lamps.value[i]!.set(x!, y! + 2.26, z!, 1))
     yield
@@ -64,7 +64,8 @@ export function makeIsland(create: Library) {
     const trip = journey<rules.Walk>(v, rules, () => 0)
     function show(s: rules.Walk) {
       places.show(s)
-      const { y, stand, turn } = site.squares[s.at]!
+      const { y, stand, turn, box } = site.squares[s.at]!
+      brush.shared.room.value[0]!.fromArray(box)
       bird.stand(s.world, stand[0]!, y, stand[1]!, turn, rules.load(s) >= 0)
       gems.show(s, bird.body.matrixWorld)
     }

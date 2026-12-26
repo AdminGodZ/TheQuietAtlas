@@ -6,7 +6,9 @@ import type { Shades } from './shade'
 // The white peacock. Its body is one piece with ten joints. The train is a
 // single feather, drawn a hundred times over: a shader lays them along the path
 // the bird has walked, or raises them to a wheel.
-const big = 1.3
+const big = 1.95
+// The train was drawn for a bird of 1.3 and grows with it.
+const size = big / 1.3
 const at = (x: number, y: number, z: number) => new T.Vector3(x, y, z).multiplyScalar(big)
 // Where each joint sits in the resting bird, and the one it hangs on.
 const rest: [T.Vector3, number][] = [
@@ -55,16 +57,18 @@ vec3 cloak(float d,float a,float rank){
   vec3 side=normalize(vec3(-way.z,0.,way.x));
   float wide=mix(.085,.4,smoothstep(0.,1.35,d))*(1.-.28*rank);
   float drape=.15*smoothstep(-.05,.3,d)*exp(-d*1.4)+.012;
-  vec3 low=c+side*sin(a*1.25)*wide*.92;
-  low.y+=drape*(cos(a*1.75)-.55)+(.01+.07*rank)*smoothstep(0.,.25,d)*exp(-d*.5);
+  vec3 low=c+side*sin(a*1.25)*wide*.92*${size.toFixed(3)};
+  low.y+=(drape*(cos(a*1.75)-.55)+(.01+.07*rank)*smoothstep(0.,.25,d)*exp(-d*.5))*${size.toFixed(3)};
   if(open<=0.)return low;
   float turn=a*1.95;
-  vec4 q=vec4(sin(turn)*(d+.04),cos(turn)*(d+.04),-.1-.16*d+.1*d*d+.05*rank,1.);
+  vec4 q=vec4(vec3(sin(turn)*(d+.04),cos(turn)*(d+.04),-.1-.16*d+.1*d*d+.05*rank)*${size.toFixed(3)},1.);
   return mix(low,(rump*q).xyz,open);
 }`
 const lay = `
   float near0=smoothstep(.85,.87,p.z);
-  float d=mix(p.z*own.z,own.z*.905+(p.z-.905)*1.3,near0);
+  // The short ones on the back are small in every way, like scales.
+  float full=1.3*mix(.4,1.,smoothstep(.1,1.1,own.z));
+  float d=mix(p.z*own.z,own.z*.905+(p.z-.905)*full,near0);
   float a=own.x+(own.w-.5)*.05*p.z;
   vec3 o=cloak(d,a,own.y);
   vec3 t=normalize(cloak(d+.02,a,own.y)-o);
@@ -76,7 +80,7 @@ const lay = `
   dim=(1.-.25*smoothstep(.015,.085,abs(p.x))*(1.-near0))*mix(.88,1.,smoothstep(0.,.4,p.z))*(.88+.12*fract(own.w*7.));
   // Feathers in the same rank lie over each other like the slats of a fan.
   float lap=.003*own.w+.02*own.y;
-  p.xyz=o+s*p.x*1.3+u*(p.y*1.3+lap+p.x*.1);
+  p.xyz=o+(s*p.x*full+u*(p.y*full+lap+p.x*.1))*${size.toFixed(3)};
   n=normalize(s*n.x+u*n.y-t*n.z*-1.);`
 
 // The model keeps its points in a few bits and stretches them afterwards. A
@@ -105,7 +109,7 @@ function loosen(m: T.Mesh) {
   return to
 }
 
-export function peacock(v: Visit, painter: Painter, shades: Shades) {
+export function peacock(v: Visit, painter: Painter, shades: Shades, small = false) {
   const body = new T.Group()
   body.name = 'Peacock'
   const bones = rest.map(() => new T.Matrix4())
@@ -139,7 +143,8 @@ gl_Position=projectionMatrix*viewMatrix*modelMatrix*p;}`,
   const made: T.BufferGeometry[] = []
   function dress(name: string) {
     const all: T.Mesh[] = []
-    v.parts.piece(name).traverse((m) => {
+    const whole = v.parts.piece(name)
+    whole.traverse((m) => {
       if (!(m instanceof T.Mesh)) return
       const cut = loosen(m)
       made.push(cut)
@@ -151,6 +156,7 @@ gl_Position=projectionMatrix*viewMatrix*modelMatrix*p;}`,
       body.add(mesh)
       all.push(mesh, shadow)
     })
+    whole.removeFromParent()
     return all
   }
   dress('Peacock')
@@ -160,16 +166,18 @@ gl_Position=projectionMatrix*viewMatrix*modelMatrix*p;}`,
   // little longer than the last one and a golden step further round. That
   // fills the closed train as evenly as the open wheel.
   const own: number[] = []
-  const feathers = 124
+  const feathers = small ? 104 : 156
   for (let i = 0; i < feathers; i++) {
     const t = (i + 0.5) / feathers
     const a = ((i * 0.61803 + 0.23) % 1) * 2 - 1
-    own.push(a, 1 - t, 0.46 + 1.5 * t ** 0.62 - 0.13 * a * a * t, (i * 0.7548) % 1)
+    own.push(a, 1 - t, 0.15 + 1.81 * t ** 0.78 - 0.13 * a * a * t, (i * 0.7548) % 1)
   }
   let quill: T.BufferGeometry | undefined
-  v.parts.piece('Quill').traverse((m) => {
+  const one = v.parts.piece('Quill')
+  one.traverse((m) => {
     if (m instanceof T.Mesh) made.push((quill = loosen(m)))
   })
+  one.removeFromParent()
   const lace = new T.InstancedBufferGeometry()
   if (quill) {
     lace.index = quill.index
@@ -205,11 +213,11 @@ gl_Position=projectionMatrix*viewMatrix*modelMatrix*p;}`,
       body.rotation.y = turn
       body.updateMatrixWorld(true)
       const fall = [0.75, 0.74, 0.665, 0.54, 0.39, 0.25, 0.145, 0.08, 0.045, 0.03]
-      let out = -0.17 * big
+      let out = -0.17 * 1.3
       spine.forEach((s, i) => {
         const high = fall[Math.min(i, fall.length - 1)]!
         if (i) out -= Math.sqrt(Math.max(0.004, link ** 2 - (fall[Math.min(i - 1, 9)]! - high) ** 2))
-        s.set(0.05 * Math.sin(i * 0.3), high, out).applyMatrix4(body.matrixWorld)
+        s.set(0.05 * Math.sin(i * 0.3), high, out).multiplyScalar(size).applyMatrix4(body.matrixWorld)
       })
       rump.makeTranslation(0, 0.61 * big, -0.2 * big).premultiply(body.matrixWorld)
       skin.uniforms.worlds!.value = silk.uniforms.worlds!.value = 1 << world
@@ -227,9 +235,10 @@ gl_Position=projectionMatrix*viewMatrix*modelMatrix*p;}`,
       bow()
       twin.matrix.copy(body.matrixWorld)
       twin.matrixWorldNeedsUpdate = true
-      const middle = p.set(0, 0.75, -0.85).applyMatrix4(body.matrixWorld)
-      shades.follow(world, middle, 1.95)
-      shades.uniforms.moving.value.set(x, y + 0.3, z, 1)
+      const middle = p.set(0, 1.12, -1.27).applyMatrix4(body.matrixWorld)
+      shades.follow(world, middle, 2.9)
+      shades.uniforms.moving.value.set(x, y + 0.45, z, 1)
+      painter.shared.stand.value.set(middle.x, y, middle.z, 1)
     },
     dispose() {
       lace.dispose()

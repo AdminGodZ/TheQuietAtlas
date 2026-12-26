@@ -1,7 +1,7 @@
 import * as T from 'three'
 import type { Visit } from '../../world/isles/stage'
 import type { Painter } from './paint'
-import { carried, home, load, type Walk } from './rules'
+import { carried, home, load, pedestals, type Walk } from './rules.ts'
 import site from './layout.json' with { type: 'json' }
 
 // Sun, moon and star. Each lies on a pedestal in one of the worlds or in the
@@ -34,12 +34,15 @@ export function lights(v: Visit, painter: Painter) {
         const w = s.lights[i]!
         const here = w === carried ? s.world : w
         if (w === carried && load(s) === i) {
-          holder.position.set(0, 1.15, -0.045).applyMatrix4(back)
+          holder.position.set(0, 1.7, -0.067).applyMatrix4(back)
           holder.rotation.set(0, 0.62, 0)
+          holder.scale.setScalar(1.3)
         } else {
-          const [x, y, z] = site.plinths[w] as [number, number, number]
+          const { plinth, y } = site.squares[pedestals[w]!]!,
+            [x, z] = plinth as [number, number]
           holder.position.set(x, y + (w === home[i] ? framed : resting)[i]!, z)
           holder.rotation.set(0, 0.62, 0)
+          holder.scale.setScalar(1)
         }
         material.uniforms.worlds!.value = 1 << here
         gems.value[i]!.set(holder.position.x, holder.position.y, holder.position.z, strength[i]!)

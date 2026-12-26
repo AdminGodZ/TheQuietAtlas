@@ -14,7 +14,7 @@ from sculpt import Clay, bell, curve, ramp
 from mason import *
 
 # Everything below is modelled for a bird of 1.2 and then enlarged.
-BIG = 1.3
+BIG = 1.95
 NECK = [(0, 0.63, 0.155), (0, 0.735, 0.262), (0, 0.86, 0.288), (0, 0.975, 0.262), (0, 1.062, 0.272), (0, 1.1, 0.325)]
 HIP, KNEE, HOCK, FOOT = (0.066, 0.5, 0.0), (0.082, 0.36, 0.055), (0.078, 0.275, -0.045), (0.078, 0.03, 0.012)
 
@@ -49,10 +49,14 @@ def neck_share(p):
 
 
 def rig(shape, joint, weight=1.0):
+    """Hang a shape on a joint."""
     k = len(shape.p)
     shape.rig = np.zeros((k, 4))
     shape.rig[:, 0] = joint
     shape.rig[:, 1] = weight
+    # The last two say where a barb of the feather runs, and how clearly.
+    if hasattr(shape, "barb"):
+        shape.rig[:, 2], shape.rig[:, 3] = shape.barb, 1
     return shape
 
 
@@ -143,6 +147,9 @@ def plumage(points, faces, normals, seed=4, gap=0.4, width=0.36):
     index = (tri[None] + np.arange(m)[:, None, None] * 25).reshape(-1, 3)
     shape = Shape(P.transpose(1, 0, 2), N.transpose(1, 0, 2), index, "feather")
     shape.v[:] = V.T.ravel()
+    across = np.tile(np.array((1, 0.5, 0, 0.5, 1)), len(ROWS)) * np.repeat([w for _, w, _ in ROWS], 5)
+    along_ = np.repeat([t for t, _, _ in ROWS], 5)
+    shape.barb = ((along_[None] * size[:, None] - 0.8 * across[None] * half[:, None]) / 0.0056).ravel()
     root = np.repeat(p, 25, 0)
     return shape, root
 
@@ -172,12 +179,24 @@ def quill(base, tip, wide, up, sag=0.0, camber=0.18, n=13, tone=0.55, paint="fea
         P[i] = base + way * (t[i] * long - slant * (t[i] > 0.05))[:, None] + across * (x + side * t[i] ** 2)[:, None] + up * h[:, None]
         N[i] = unit(up + across * (2 * camber * s * 0.9)[:, None] - way * (0.05 + 8 * curl * end * (1 - 0.4 * end)))
     g = grid(P, N, paint, tone)
+    # Barbs run from the shaft to the edge and lean towards the tip.
+    reach = np.outer(wide * outline, np.abs(s))
+    g.barb = ((t[:, None] - 0.5) * long / 0.0064 - 0.8 * reach / 0.0064).ravel()
     g.v = np.clip(g.v + np.tile(np.array((0.2, 0.06, -0.05, -0.12, 0.3, -0.12, -0.03, 0.08, 0.24)), n + 1) + np.repeat(np.interp(t, (0, 0.6, 1), (-0.22, -0.04, 0.2)), len(s)), 0, 1)
     return g
 
 
+def gather(parts):
+    """Join feathers and keep the count of their barbs."""
+    barb = np.concatenate([getattr(q, "barb", np.zeros(len(q.p))) for q in parts])
+    whole = join(parts)
+    whole.barb = barb
+    return whole
+
+
 def wing():
-    """One folded wing, left side. Four rows, the lowest and longest first."""
+    """One folded wing, left side. The long quills lie at the bottom, and row
+    after row of shorter and rounder feathers covers the root of the last."""
     parts = []
     r = Random(12)
 
@@ -187,25 +206,31 @@ def wing():
         h = max(0.0, 1 - ((y - 0.557 - 0.3 * z) / 0.152) ** 2) ** 0.5
         return 0.012 + 0.13 * q * h
 
-    def lay(count, z0, z1, y0, y1, long, wide, down, lift, tone, blunt, droop, curl):
+    def lay(count, zs, ys, long, wide, down, lift, tone, blunt, droop, curl, camber=0.15, bow=0.0):
         for i in range(count):
             t = i / max(1, count - 1)
-            z, y = z0 + (z1 - z0) * t, y0 + (y1 - y0) * t
-            l = (long[0] + (long[1] - long[0]) * t) * r.uniform(0.96, 1.04)
+            z = zs[0] + (zs[1] - zs[0]) * t + bow * sin(pi * t) + r.uniform(-0.004, 0.004)
+            y = ys[0] + (ys[1] - ys[0]) * t
+            l = (long[0] + (long[1] - long[0]) * t) * r.uniform(0.95, 1.05)
             # The wing opens like a fan, the lowest feathers hang the most.
-            angle = down[0] + (down[1] - down[0]) * t + r.uniform(-0.025, 0.025)
+            angle = down[0] + (down[1] - down[0]) * t + r.uniform(-0.03, 0.03)
             zt, yt = z - l * cos(angle), y - l * sin(angle)
             a = (skin(z, y) + lift, y, z)
-            b = (skin(max(zt, -0.33), yt) * 0.92 + lift + 0.004, yt, zt)
+            b = (skin(max(zt, -0.33), yt) * 0.92 + lift + 0.003, yt, zt)
             up = unit((1.0, 0.42 + 0.5 * (y - 0.55) / 0.12, 0.0))
-            parts.append(quill(a, b, wide * r.uniform(0.94, 1.06), up, 0.012, 0.24, 13, tone + r.uniform(-0.07, 0.07), blunt=blunt, side=droop, curl=curl))
+            parts.append(quill(a, b, wide * r.uniform(0.92, 1.08), up, 0.008, camber, 13, tone + r.uniform(-0.09, 0.09), blunt=blunt, side=droop, curl=curl))
 
-    lay(8, 0.0, -0.1, 0.5, 0.6, (0.27, 0.24), 0.028, (0.3, 0.06), 0.002, 0.46, 0.2, 0.022, 0.012)
-    lay(9, 0.07, -0.06, 0.488, 0.64, (0.235, 0.235), 0.031, (0.32, 0.05), 0.012, 0.52, 0.22, 0.022, 0.014)
-    lay(9, 0.12, 0.0, 0.495, 0.66, (0.15, 0.165), 0.03, (0.4, 0.08), 0.02, 0.57, 0.32, 0.014, 0.011)
-    lay(9, 0.155, 0.045, 0.505, 0.672, (0.1, 0.115), 0.026, (0.46, 0.12), 0.027, 0.6, 0.4, 0.008, 0.008)
-    lay(8, 0.18, 0.09, 0.52, 0.675, (0.066, 0.076), 0.021, (0.5, 0.18), 0.032, 0.63, 0.5, 0.004, 0.005)
-    return join(parts)
+    lay(7, (-0.02, -0.08), (0.512, 0.566), (0.33, 0.27), 0.019, (0.2, 0.06), 0.001, 0.44, 0.28, 0.018, 0.006)
+    lay(11, (0.05, -0.08), (0.492, 0.638), (0.245, 0.2), 0.0255, (0.31, 0.04), 0.008, 0.5, 0.34, 0.016, 0.006)
+    lay(12, (0.095, -0.01), (0.487, 0.655), (0.14, 0.135), 0.0245, (0.38, 0.08), 0.0145, 0.55, 0.5, 0.01, 0.006, bow=0.012)
+    lay(12, (0.13, 0.03), (0.49, 0.665), (0.098, 0.1), 0.0225, (0.44, 0.11), 0.0195, 0.58, 0.55, 0.006, 0.005, bow=0.016)
+    lay(12, (0.158, 0.068), (0.498, 0.67), (0.07, 0.074), 0.0195, (0.5, 0.15), 0.0235, 0.6, 0.6, 0.004, 0.004, bow=0.018)
+    lay(11, (0.18, 0.1), (0.51, 0.672), (0.05, 0.055), 0.0168, (0.55, 0.2), 0.0265, 0.62, 0.62, 0.003, 0.003, bow=0.018)
+    lay(9, (0.196, 0.13), (0.526, 0.672), (0.036, 0.042), 0.0142, (0.6, 0.25), 0.029, 0.63, 0.65, 0.002, 0.002, bow=0.016)
+    # Feathers of the back lie over the upper edge of the wing.
+    lay(8, (0.12, -0.09), (0.692, 0.664), (0.075, 0.12), 0.021, (0.1, 0.12), 0.012, 0.6, 0.6, 0.0, 0.004)
+    lay(7, (0.1, -0.1), (0.7, 0.676), (0.07, 0.11), 0.02, (0.02, 0.06), 0.009, 0.62, 0.6, 0.0, 0.004)
+    return gather(parts)
 
 
 def crown():
@@ -412,10 +437,7 @@ def train_feather():
         x, z = P[..., 0], P[..., 2] - eye
         g.barb = ((z - 0.8 * np.abs(x)) / 0.0062).ravel()
         parts.append(g)
-    barbs = np.concatenate([getattr(q, "barb", np.zeros(len(q.p))) for q in parts])
-    whole = join(parts)
-    whole.barb = barbs
-    return whole
+    return gather(parts)
 
 
 def tail():
@@ -431,7 +453,7 @@ def tail():
             tip = np.array(base) + long * np.array((sin(a) * 0.75, -fall - 0.25 * abs(a), -cos(a)))
             up = unit((sin(a) * 1.1, 0.9, -0.35))
             parts.append(quill(base, tip, wide, up, 0.012, 0.25, 11, tone + r.uniform(-0.05, 0.05), blunt=0.3, curl=0.008))
-    return join(parts)
+    return gather(parts)
 
 
 def shade(shapes, count=30, far=0.16):
@@ -494,6 +516,7 @@ def build(dims):
     print("Feathers:", len(root) // 25)
     left = wing()
     right = left.copy().mirror(0)
+    right.barb = left.barb
     parts = [skin, coat, rig(left, 0), rig(right, 0), rig(tail(), 0), rig(crown(), 3), rig(face(), 3)]
     parts += leg(1) + leg(-1)
     shade(parts)
