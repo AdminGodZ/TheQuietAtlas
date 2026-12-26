@@ -244,6 +244,14 @@ def hall():
         h.beam((-0.52, 1.44, 0), (0.52, 1.44, 0), 0.08, 0.09, cobalt, "Joinery", 0.012)
         h.turn("Joinery", (0, 0.86, -0.13), [(0.3, 0), (0.37, 0.02), (0.4, 0.13), (0.37, 0.24), (0.3, 0.26)], 0x1F7E70, None, 40)
         h.turn("Weave", (0, 0.86, 0.12), [(0.36, 0.0), (0.33, 0.02), (0.002, 0.024)], 0xE9DBBD, None, 40)
+        for r0, r1, c in ((0.3, 0.27, vermilion), (0.27, 0.255, ochre), (0.13, 0.002, ochre), (0.118, 0.002, 0x1F7E70)):
+            h.turn("Weave", (0, 0.86, 0.146 if r0 > 0.2 else 0.15), [(r0, 0), (r1, 0.002)], c, None, 40)
+        for i in range(8):
+            a = tau * i / 8
+            h.ball((0.185 * cos(a), 0.86 + 0.185 * sin(a), 0.147), (0.05, 0.034, 0.004), (vermilion, cobalt)[i % 2], "Weave", Q(Z, a), 12, 5)
+        for i in range(3):
+            a = tau * i / 3 + 0.4
+            h.ball((0.05 * cos(a), 0.86 + 0.05 * sin(a), 0.155), (0.05, 0.032, 0.004), (vermilion, ochre, shell)[i], "Weave", Q(Z, a + 0.9), 12, 5)
         for i in range(24):
             a = tau * i / 24
             h.ball((0.372 * cos(a), 0.86 + 0.372 * sin(a), 0.1), (0.014,) * 3, white, "Gilt", n=7, k=4)

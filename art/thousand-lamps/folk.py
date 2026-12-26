@@ -83,7 +83,8 @@ def head(name, parent, old):
     c.press((0.093, -0.118, 0.545), (0.122, 0.108, 0.115), both=True, soft=0.045)
     c.press((0, 0.06, 0.4), (0.13, 0.125, 0.25), soft=0.08)
     c.press((0, -0.235, 0.42), (0.125, 0.075, 0.135), soft=0.06)
-    c.press((0.215, 0.232, 0.29), (0.13, 0.062, 0.12), both=True, soft=0.07)
+    # The brow is lifted in the middle, which makes every face a friendly one.
+    c.press((0.205, 0.246, 0.27), (0.12, 0.05, 0.11), both=True, rot=Q(Z, -0.22), soft=0.07)
     c.press((0, -0.3, -0.02), (0.34, 0.22, 0.32), soft=0.14)
     c.carve(eye, (0.084, 0.084, 0.086), both=True, soft=0.022)
     c.carve((0, -0.2, 0.62), (0, -0.1, 0.665), 0.007, 0.004, soft=0.01)
@@ -94,13 +95,14 @@ def head(name, parent, old):
         fine = noise(p, 0.02, 41)
         orbit = np.linalg.norm(np.stack((a, y, z), 1) - eye, axis=1)
         coat = Coat(len(p), brown).lay(orange, 0.85 * ramp(0.09, 0.3, a) * ramp(0.12, -0.16, y))
-        cap = ramp(0.16, 0.3, y + 0.05 * fine - 0.25 * a + 0.12 * (z > 0.2) * z)
+        cap = ramp(0.16, 0.3, y + 0.05 * fine + 0.16 * (a - 0.24) - 0.05 + 0.12 * (z > 0.2) * z)
         coat.lay(bark, 0.88 * cap)
         coat.lay(bark, 0.9 * ramp(0.12, 0.05, a) * ramp(0.02, 0.1, y) * ramp(0.62, 0.3, z))
         coat.lay(cream, ramp(0.36, 0.52, z + 0.02 * fine) * ramp(0.05, -0.05, y))
         coat.lay(0xF3E2C0, 0.7 * bell(y, 0.02, 0.05) * ramp(0.4, 0.5, z) * ramp(0.02, 0.1, a))
         coat.lay(0x2A1B17, ramp(0.125, 0.088, orbit))
         coat.lay(0xE0B27A, 0.6 * bell(orbit, 0.15, 0.022))
+        coat.lay(0xF0CB95, 0.8 * ramp(0.075, 0.03, np.hypot((a - 0.17) * 0.8, y - 0.262)) * (z > 0.1))
         if old:
             grey = 0.36 + 0.4 * ramp(0.0, 0.5, z) + 0.16 * noise(p, 0.09, 45)
             coat.lay(0xCFC4B6, grey * ramp(0.09, 0.14, orbit))
@@ -160,11 +162,12 @@ def beard(h, surface):
     r = Random(77)
     # Brows as long as a winter up here.
     for s in (-1, 1):
-        for i in range(95):
+        for i in range(110):
             u = r.random()
-            root = V((s * (0.15 + 0.2 * u), 0.262 - 0.055 * u, 0.4 - 0.13 * u * u))
-            tip = root + V((s * (0.08 + 0.2 * u), -0.05 - 0.2 * r.random() * (0.5 + u), 0.14 - 0.02 * u + 0.04 * r.random()))
-            tuft(h, root, tip, (s * 0.03, 0.075, 0.05), 0.0052, scale(0xF7F2E8, r.uniform(0.82, 1.05)), sides=3)
+            root = V((s * (0.14 + 0.2 * u), 0.292 - 0.03 * u, 0.375 - 0.13 * u * u))
+            # They rise first, and only hang down beside the eye, never in front of it.
+            tip = root + V((s * (0.1 + 0.27 * u + 0.05 * r.random()), 0.05 - 0.3 * u * u * r.uniform(0.5, 1.1), 0.09 - 0.05 * u + 0.03 * r.random()))
+            tuft(h, root, tip, (s * 0.03, 0.1, 0.04), 0.0052, scale(0xF7F2E8, r.uniform(0.82, 1.05)), sides=3)
         for i in range(150):
             u = r.random() ** 0.8
             root = V((s * (0.035 + 0.24 * u), -0.222 - 0.03 * u + r.uniform(-0.02, 0.015), 0.5 - 0.24 * u))
@@ -258,6 +261,11 @@ def tools():
     h.tube([(0, 0.29, -0.09), (0, 0.27, -0.2), (0, 0.14, -0.22), (0, 0.07, -0.15)], 0.015, white, "Bell", 7)
     for y, r in ((0.05, 0.163), (0.225, 0.122)):
         h.pipe((0, y, 0), r, 0.008, white, "Gilt", UP, 26, k=5)
+    h.finish()
+    # A mouth wide open, for the one who should have gone to bed.
+    h = Model("Yawn")
+    h.ball((0, 0, 0), (0.062, 0.08, 0.03), 0x5A1F1C, C, n=18, k=12)
+    h.ball((0, -0.034, 0.018), (0.04, 0.032, 0.016), 0xD9737A, C, n=14, k=8)
     h.finish()
     # A load for the long stairs: rolled blankets, a sack of flour and a kettle on a frame of willow.
     h = Model("Bundle")

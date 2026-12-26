@@ -2,7 +2,7 @@
 
 from math import cos, pi, sin, tau
 from studio import V, Q, X, Y, Z, UP, Model, bez, dims, scale, white
-from kit import Town, chance, flight, plate, snowcap, sweep
+from kit import Town, chance, flight, lantern, plate, snowcap, sweep
 from ground import hook, lamp, lamps, stand
 from stuff import cobalt, lime, malachite, maroon, ochre, saffron, shell, slab, vermilion
 
@@ -125,7 +125,21 @@ def lotus():
     for k in range(10):
         a = tau * (k + 0.25) / 10
         h.ball((cos(a) * 0.147, 0.06, sin(a) * 0.147), (0.02,) * 3, (vermilion, 0x2FB3A2)[k % 2], "Eyes", n=8, k=5)
-    h.turn("Terracotta", (0, 0.2, 0), [(0.33, 0.24), (0.27, 0.06), (0.01, 0.0)], 0x1C1210, UP, 28)
+    h.turn("Terracotta", (0, 0.2, 0), [(0.335, 0.31), (0.3, 0.2), (0.2, 0.125), (0.01, 0.1)], 0x1C1210, UP, 28)
+    h.finish()
+
+
+def rime():
+    """Snow and soot on the rim of a bowl that lies on its side. The thick part is on top."""
+    h = Model("Rime")
+    n = 40
+    path, thick = [], []
+    for i in range(n + 1):
+        a = tau * i / n
+        top = 0.5 - 0.5 * sin(a)
+        path.append((0.455 * cos(a), 0.205 + 0.01 * sin(5 * a), 0.455 * sin(a)))
+        thick.append(0.016 + 0.05 * top**1.5 * (1 + 0.22 * sin(7 * a) + 0.12 * sin(13 * a + 1)))
+    h.tube(path, thick, white, "Drift", 9)
     h.finish()
 
 
@@ -157,6 +171,8 @@ def scarf():
 
 def build():
     h = Town("Bastions")
+    # And a small light for the court, so that its people are not left in the dark.
+    lantern(h, (-2.62, 0.9, 6.5), 0.62)
     for i, at in enumerate(lamps()):
         bastion(h, at, i)
     for i, j in dims["strings"]:
@@ -168,4 +184,5 @@ def build():
     clay()
     lotus()
     butter()
+    rime()
     scarf()

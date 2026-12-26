@@ -9,16 +9,16 @@ sys.path[:0] = [str(here), str(here.parent / "common")]
 from chapter import build
 from fauna import skins
 from stuff import extras
-import folk, gong, lamps, rock, rooms, town
+import folk, gong, lamps, rock, rooms, thousand, town
 
 if __name__ == "__main__":
     rock.fine = "--draft" not in sys.argv
     build(
         here,
         "monastery",
-        [rock, town, rooms, lamps, gong, folk],
+        [rock, town, rooms, lamps, gong, folk, thousand],
         fixed=["Mountain", "Monastery", "Facade", "Gable", "Hermitages", "Ridge", "Bastions", "GongFrame", "WheelHouse", "Horns", "Hall", "Kitchen"],
-        moving=["Clay", "Lotus", "Butter", "Scarf", "Gong", "Counter", "Drum", "Mallet", "Novice", "Abbot", "Jug", "Broom", "Bundle", "Candle", "Yak", "Leopard"],
+        moving=["Clay", "Lotus", "Butter", "Scarf", "Gong", "Counter", "Drum", "Mallet", "Novice", "Abbot", "Jug", "Broom", "Bundle", "Candle", "Yawn", "Rime", "Thousand", "Yak", "Leopard"],
         groups={},
         setup={},
         extras=extras,
