@@ -103,10 +103,12 @@ export function night(v: Visit, root: T.Group) {
     if (progress >= 1) return { s: to, hour: beat(to), rush: 0 }
     const kind = turn(from, to),
       f = smoothstep(progress, 0, 1)
-    if (kind === 'hop') return { s: to, hour: beat(from) + progress, rush: 0 }
-    if (kind === 'back') return { s: from, hour: beat(from) - f, rush: 0 }
+    // Whenever time moves, the stars draw it.
+    const flow = Math.sin(Math.PI * progress) ** 2
+    if (kind === 'hop') return { s: to, hour: beat(from) + progress, rush: 0.9 * flow }
+    if (kind === 'back') return { s: from, hour: beat(from) - f, rush: -0.9 * flow }
     // Everything runs back to the evening, slowly at first, then in a rush.
-    return { s: from, hour: beat(from) * (1 - f), rush: 1.6 * Math.sin(Math.PI * progress) ** 2 }
+    return { s: from, hour: beat(from) * (1 - f), rush: -1.6 * flow }
   }
   return {
     moment,

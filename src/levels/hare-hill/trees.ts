@@ -5,16 +5,16 @@ const { sin, cos, PI, hypot } = Math
 type Point = [number, number, number]
 // Old hawthorns, bent by the wind that combs the grass: x, z and height.
 const sites: Point[] = [
-  [-11.2, -2.3, 2.5],
-  [12.6, 4.7, 2.0],
-  [11.6, -1.9, 1.7],
+  [-10.2, -3.6, 2.7],
+  [12.6, 1.7, 2.1],
+  [9.2, -4.6, 2.1],
 ]
 export function trees(may: Hawthorn, software = false) {
   const { r } = may
   for (const [x, z, tall] of sites) {
     const [wx, wz] = lie(x, z),
       base = ground(x, z)
-    may.plant(gateCount, (a, b, c) => ({ p: [x + a, base + b, z + c], h: [x + a, 0, z + c] }))
+    may.plant(gateCount, (a, b, c) => ({ p: [x + a, base + b, z + c], h: [0, 0, 0] }))
     const tips: Point[] = []
     // Every limb starts out its own way and is slowly turned by the wind.
     const branch = (from: Point, way: Point, long: number, thick: number, depth: number) => {
@@ -34,7 +34,11 @@ export function trees(may: Hawthorn, software = false) {
           last[2] + (d[2] / l) * (long / n),
         ])
       }
-      may.limb(line, (t) => thick * (1 - 0.62 * t) + 0.004, 0, depth > 1 ? 4 : 7, 0x8a8278)
+      may.limb(line, (t) => thick * (1 - 0.62 * t) + 0.004, 0, {
+        sides: depth > 1 ? 4 : 12,
+        tint: 0x6f685d,
+        ribs: depth ? 0.05 : 0.16,
+      })
       if (depth === 3) return tips.push(...line.slice(2))
       if (depth === 2) tips.push(...line.slice(3))
       const forks = depth ? 4 : 6
@@ -54,10 +58,9 @@ export function trees(may: Hawthorn, software = false) {
     const keep = software ? 0.25 : 1
     for (const [a, b, c] of tips) {
       if (r() > keep) continue
-      const out = [a * 0.5, 0.6, c * 0.5]
-      for (let i = 0; i < 2; i++)
-        may.grow(may.leaf, a + 0.2 * (r() - 0.5), b + 0.16 * (r() - 0.5), c + 0.2 * (r() - 0.5), 0, out, 1.1)
-      if (r() < 0.42) may.cluster(a + 0.12 * (r() - 0.5), b + 0.06, c + 0.12 * (r() - 0.5), 0, out, 1.05)
+      const out = [a * 0.5 + wx * 0.4, 0.6, c * 0.5 + wz * 0.4]
+      if (r() < 0.55) may.grow(may.leaves, a, b, c, 0, out, 0.2 + 0.07 * r())
+      if (r() < 0.42) may.grow(may.may, a, b + 0.03, c, 0, out, 0.17 + 0.05 * r())
     }
   }
 }

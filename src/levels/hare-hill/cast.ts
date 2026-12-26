@@ -4,6 +4,8 @@ import { noiseMap, skyTime } from '../../world/materials'
 import type { Models } from '../../world/models'
 import site from './layout.json' with { type: 'json' }
 import { slope } from './ground'
+import { air, tints } from './ghost'
+import { picture } from '../../world/detail'
 import { warren, type Hare } from './hares'
 import { hares, stones, type Nights } from './rules'
 import { stance, type Stance } from './stride'
@@ -44,13 +46,14 @@ export function cast(root: T.Group, parts: Models, software = false) {
       transparent: true,
       depthWrite: false,
       blending: T.AdditiveBlending,
-      uniforms: { at, clock: skyTime, grain: { value: noiseMap } },
+      uniforms: { at, tints: { value: tints }, clock: skyTime, grain: { value: noiseMap } },
       vertexShader: `attribute vec4 chance; attribute float whose;
-uniform vec4 at[${hares - 1}]; uniform float clock;
-varying float glow;
+uniform vec4 at[${hares - 1}]; uniform vec3 tints[${hares - 1}]; uniform float clock;
+varying float glow; varying vec3 tone;
 void main() {
   vec4 home = at[int(whose + .5)];
   vec4 k = abs(chance);
+  tone = mix(tints[int(whose + .5)], vec3(1.), .25);
   float life = fract(k.x + clock * (.055 + .05 * k.y));
   float a = k.z * 6.283 + life * (1.5 + 2. * k.w);
   vec3 p = home.xyz + vec3(cos(a) * (.2 + .24 * k.w), .15 + .85 * k.y + life * .75, sin(a) * (.2 + .3 * k.w));
@@ -61,10 +64,10 @@ void main() {
   gl_Position = projectionMatrix * v;
   gl_PointSize = clamp((.028 + .03 * k.w) * projectionMatrix[1][1] * 620. / -v.z, 1.3, 9.);
 }`,
-      fragmentShader: `varying float glow;
+      fragmentShader: `varying float glow; varying vec3 tone;
 void main() {
   float d = length(gl_PointCoord - .5) * 2.;
-  gl_FragColor = vec4(vec3(.62, .8, 1.15) * glow * smoothstep(1., .1, d), 1.);
+  gl_FragColor = vec4(tone * glow * smoothstep(1., .1, d), 1.);
   #include <colorspace_fragment>
 }`,
     }),
@@ -80,18 +83,20 @@ void main() {
     above = new T.Vector3(0, 1, 0)
   function stand(h: Hare, p: Stance, t: number, still: boolean, number: number) {
     h.root.visible = true
-    h.root.position.set(p.x, p.y, p.z)
+    h.root.position.set(p.x, p.y - 0.012, p.z)
     const [gx, gz] = stones.includes(p.place) && p.run < 0 ? [0, 0] : slope(p.x, p.z, 0.3)
-    // A sitting hare keeps itself upright, a running one follows the slope.
-    const follow = p.run < 0 ? 0.35 : 0.9
-    up.set(-gx * follow, 1, -gz * follow).normalize()
+    // A sitting hare keeps itself upright. A running one follows the slope ahead, but hardly
+    // leans to the side.
+    const ahead = (gx * sin(p.yaw) + gz * cos(p.yaw)) * (p.run < 0 ? 0.3 : 0.75),
+      aside = (gx * cos(p.yaw) - gz * sin(p.yaw)) * (p.run < 0 ? 0.3 : 0.2)
+    up.set(-ahead * sin(p.yaw) - aside * cos(p.yaw), 1, -ahead * cos(p.yaw) + aside * sin(p.yaw)).normalize()
     tip.setFromUnitVectors(above, up)
     turn.setFromAxisAngle(above, p.yaw)
     h.root.quaternion.copy(tip).multiply(turn)
-    if (p.run < 0) sit(h, t, still, number)
+    if (p.run < 0) sit(h, t, still, number, +stones.includes(p.place))
     else run(h, p)
   }
-  function sit(h: Hare, t: number, still: boolean, i: number) {
+  function sit(h: Hare, t: number, still: boolean, i: number, alert: number) {
     h.pose('Sit')
     const time = still ? 0.9 : t + i * 7.3
     const breath = still ? 0 : sin(time * 2.1)
@@ -103,8 +108,17 @@ void main() {
       f = ease(0, 0.12, slow - step)
     const look = (n: number) => sin(n * 12.9898 + i * 4.1) * 0.5
     const yaw = still ? 0.14 * sin(i * 2.1) : lerp(look(step), look(step + 1), f)
-    b.get('neck')!.rotation.set(0.02 + 0.03 * breath, yaw * 0.45, 0)
-    h.head.rotation.set(-0.03 + 0.05 * look(step + 9), yaw * 0.55, yaw * 0.12)
+    // Whoever keeps a stone rises to look out, with its forepaws hanging down.
+    b.get('chest')!.rotation.x = -0.42 * alert
+    for (const [s, n] of [
+      ['L', -1],
+      ['R', 1],
+    ] as const) {
+      b.get('arm' + s)!.rotation.set(-0.25 * alert, 0, 0)
+      b.get('hand' + s)!.rotation.set((1.5 + 0.1 * n) * alert, 0, 0)
+    }
+    b.get('neck')!.rotation.set(0.02 + 0.03 * breath + 0.16 * alert, yaw * 0.45, 0)
+    h.head.rotation.set(-0.03 + 0.05 * look(step + 9) + 0.22 * alert, yaw * 0.55, yaw * 0.12)
     ears(h, 0.04 * sin(time * 0.7), (n) =>
       still ? 0.05 * n : 0.34 * exp(-(((slow - step - 0.3 - 0.2 * n) / 0.09) ** 2)) * n,
     )
@@ -166,6 +180,7 @@ void main() {
     ghosts,
     // The state of the night at an hour. The last run belongs to the hare that is awake.
     draw(s: Nights, hour: number, t: number, still: boolean) {
+      air.tall.value = picture.height
       live.forEach((h, i) => {
         if (i >= s.length) sleep(h, i, t, still)
         else if (i === s.length - 1) stand(h, stance(s, i, hour), t, still, i)

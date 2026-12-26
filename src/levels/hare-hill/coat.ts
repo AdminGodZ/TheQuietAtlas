@@ -3,8 +3,7 @@ import { groom } from '../../world/groom'
 import { skinOf } from '../../world/pelt'
 import { follow, sparse } from '../../world/tailor'
 import type { Models } from '../../world/models'
-import { skyTime, noiseMap } from '../../world/materials'
-import { weigher, type Bone } from './rig'
+import { earRoot, earWay, weigher, type Bone } from './rig'
 
 export type Coat = { skin: T.BufferGeometry; full: T.BufferGeometry; plain: T.BufferGeometry }
 
@@ -34,126 +33,49 @@ export function fit(parts: Models, name: string, bones: readonly Bone[], hairs: 
   return { skin, full: full!, plain: plain! }
 }
 
-// Pale flecks on the shoulder and the haunch, one to five, tell the hares apart.
-// Real hares and ghosts wear the same ones.
-const flecks = `uniform vec4 marks[5];
-float fleck(vec3 p) {
-  float k = 0.;
-  // No hare has perfectly round ones.
-  p += .009 * sin(p.yzx * 71. + 1.7 * sin(p.zxy * 43.));
-  for (int i = 0; i < 5; i++) {
-    vec3 d = vec3(abs(p.x), p.yz) - marks[i].xyz;
-    d.x *= .45;
-    k = max(k, smoothstep(marks[i].w, marks[i].w * .4, length(d)));
-  }
-  return k;
+// Rings of chalk around one ear, one to five, tell the hares apart. Ghosts wear the same.
+export type Rings = { value: number }
+export const rings = `uniform float ear;
+const vec3 earRoot = vec3(${earRoot.toArray().map((v) => v.toFixed(4))}), earWay = vec3(${earWay.toArray().map((v) => v.toFixed(4))});
+float ringed(vec3 p) {
+  float up = dot(p - earRoot, earWay);
+  // No finger draws an even line.
+  up += .0022 * sin(p.x * 210. + p.z * 130.) + .0016 * sin(p.z * 370.);
+  float n = floor((up - .06) / .042);
+  float k = abs(fract((up - .06) / .042) - .5) * .042;
+  return step(.004, p.x) * step(0., n) * step(n, ear - .5) * smoothstep(.0095, .0055, k);
 }
 `
-export const unmarked = () => Array.from({ length: 5 }, () => new T.Vector4(9, 9, 9, 0.001))
 
 // Living fur: warm, and rimmed by the moon behind it.
-export function fur(marks: T.Vector4[], tint: number, base: boolean) {
+export function fur(ear: Rings, tint: number, base: boolean, head: boolean) {
   const m = new T.MeshStandardMaterial({
     vertexColors: true,
     side: base ? T.FrontSide : T.DoubleSide,
     roughness: 1,
     color: new T.Color(tint).multiplyScalar(base ? 0.72 : 1),
   })
-  m.customProgramCacheKey = () => 'hare-fur'
+  m.customProgramCacheKey = () => 'hare-fur' + head
   m.onBeforeCompile = (s) => {
-    s.uniforms.marks = { value: marks }
+    s.uniforms.ear = ear
     s.vertexShader =
       'varying vec3 bare;\n' +
       s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  bare = position;')
     s.fragmentShader =
       'varying vec3 bare;\n' +
-      flecks +
+      rings +
       s.fragmentShader
         .replace(
           '#include <color_fragment>',
           `#include <color_fragment>
-  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.93, .87, .76), .92 * fleck(bare));`,
+  ${head ? 'diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.92, .92, .88), .9 * ringed(bare));' : ''}`,
         )
         .replace(
           '#include <opaque_fragment>',
           `float rim = pow(1. - abs(dot(normalize(vViewPosition), normal)), 2.4);
-  outgoingLight += diffuseColor.rgb * (vec3(.40, .385, .40) + rim * vec3(.8, .88, 1.15) * smoothstep(-.4, .6, normal.y));
+  outgoingLight += diffuseColor.rgb * (vec3(.36, .345, .35) + rim * vec3(.8, .88, 1.1) * smoothstep(-.4, .6, normal.y));
   #include <opaque_fragment>`,
         )
   }
   return m
-}
-
-// A ghost is moonlight in the shape of a hare. Three layers: a depth of its own,
-// so that it never shows its far side, a soft inside, and hair of pure light.
-const shine = `
-  vec3 eye = normalize(vViewPosition);
-  float edge = 1. - abs(dot(eye, normalize(vNormal)));
-  float mist = texture2D(grain, bare.xy * 1.1 + vec2(clock * .02, -clock * .045)).r;
-`
-const vary = `varying vec3 bare, vNormal, vViewPosition;
-`
-function spirit(name: string, marks: T.Vector4[], alpha: { value: number }, code: string, side: T.Side) {
-  return new T.ShaderMaterial({
-    name,
-    side,
-    transparent: true,
-    depthWrite: false,
-    blending: T.AdditiveBlending,
-    uniforms: { marks: { value: marks }, alpha, grain: { value: noiseMap }, clock: skyTime },
-    vertexShader: `${vary}varying vec3 tone;
-#ifdef USE_COLOR_ALPHA
-#endif
-#include <common>
-#include <skinning_pars_vertex>
-attribute vec4 color;
-void main() {
-  bare = position;
-  tone = color.rgb;
-  #include <beginnormal_vertex>
-  #include <skinbase_vertex>
-  #include <skinnormal_vertex>
-  #include <defaultnormal_vertex>
-  vNormal = normalize(transformedNormal);
-  #include <begin_vertex>
-  #include <skinning_vertex>
-  #include <project_vertex>
-  vViewPosition = -mvPosition.xyz;
-}`,
-    fragmentShader: `${vary}varying vec3 tone;
-uniform sampler2D grain;
-uniform float clock, alpha;
-${flecks}
-void main() {${shine}${code}
-  #include <colorspace_fragment>
-}`,
-  })
-}
-export function moonlight(marks: T.Vector4[], alpha: { value: number }) {
-  const depth = new T.MeshBasicMaterial({ colorWrite: false })
-  const inside = spirit(
-    'Ghost',
-    marks,
-    alpha,
-    `
-  float mark = fleck(bare);
-  vec3 c = mix(vec3(.16, .22, .52), vec3(.72, .88, 1.15), pow(edge, 1.7));
-  c *= .62 + .5 * mist + 1.7 * pow(edge, 3.);
-  c = mix(c, vec3(1.25, 1.18, .95), .85 * mark);
-  gl_FragColor = vec4(c * alpha, 1.);`,
-    T.FrontSide,
-  )
-  const hair = spirit(
-    'Ghost hair',
-    marks,
-    alpha,
-    `
-  float mark = fleck(bare);
-  float lum = dot(tone, vec3(.3, .55, .15));
-  vec3 c = mix(vec3(.10, .15, .34), vec3(.62, .78, 1.05), pow(edge, 1.5)) * (.24 + .95 * lum);
-  c += vec3(.5, .46, .36) * mark * .5;
-  gl_FragColor = vec4(c * alpha * (.7 + .5 * mist), 1.);`,
-    T.DoubleSide,
-  )
-  return { depth, inside, hair }
 }

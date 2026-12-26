@@ -2,40 +2,29 @@ import * as T from 'three'
 import { lids } from '../../world/lids'
 import { Detail } from '../../world/detail'
 import type { Models } from '../../world/models'
-import { fit, fur, moonlight, unmarked, type Coat } from './coat'
-import { headAt, postures, skeleton, skull, type Bone, type Posture } from './rig'
+import { fit, fur, type Coat } from './coat'
+import { moonlight } from './ghost'
+import { headAt, headSize, postures, skeleton, skull, type Bone, type Posture } from './rig'
 
 const kinds = Object.keys(postures) as Posture[]
 // A hare of the clay model is about as long as this on the hill.
-export const grown = 1.24
+export const grown = 1.16
 // Below this height in pixels a hare wears its plainer coat.
 const afar = 150
 
-// One to five pale flecks: first the shoulder, then the haunch.
-const spots: Record<Posture, [number, number, number][]> = {
-  Sit: [
-    [0.13, 0.46, 0.05],
-    [0.13, 0.38, -0.02],
-    [0.2, 0.27, -0.12],
-    [0.19, 0.26, -0.25],
-    [0.2, 0.17, -0.16],
-  ],
-  Stand: [
-    [0.13, 0.55, 0.18],
-    [0.13, 0.47, 0.11],
-    [0.14, 0.55, -0.24],
-    [0.15, 0.51, -0.36],
-    [0.15, 0.43, -0.27],
-  ],
-  Sleep: [
-    [0.12, 0.27, 0.12],
-    [0.13, 0.24, 0.03],
-    [0.2, 0.25, -0.08],
-    [0.2, 0.25, -0.22],
-    [0.21, 0.16, -0.15],
-  ],
-}
 const tints = [0xe4e6e2, 0xcfc4ba, 0xf6ecd8, 0xbfc2c6, 0xf0dcc4]
+
+// Lids and eyes gather as much light as the fur around them.
+function lifted(m: T.MeshStandardMaterial, name: string, much: number) {
+  m.customProgramCacheKey = () => 'hare-' + name
+  m.onBeforeCompile = (s) => {
+    s.fragmentShader = s.fragmentShader.replace(
+      '#include <opaque_fragment>',
+      `outgoingLight += diffuseColor.rgb * ${much.toFixed(2)};\n  #include <opaque_fragment>`,
+    )
+  }
+  return m
+}
 
 export function warren(parts: Models, software = false) {
   const hairs = (n: number) => (software ? Math.ceil(n / 4) : n)
@@ -53,20 +42,14 @@ export function warren(parts: Models, software = false) {
     T.Object3D,
     T.Object3D,
   ]
-  const lining = new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide, roughness: 1 })
-  // Lids gather as much light as the fur around them.
-  lining.customProgramCacheKey = () => 'hare-lids'
-  lining.onBeforeCompile = (s) => {
-    s.fragmentShader = s.fragmentShader.replace(
-      '#include <opaque_fragment>',
-      'outgoingLight += diffuseColor.rgb * vec3(.3, .29, .31);\n  #include <opaque_fragment>',
-    )
-  }
-  const glint = new T.MeshBasicMaterial({
-    color: new T.Color(0.3, 0.36, 0.5),
-    transparent: true,
-    blending: T.AdditiveBlending,
-    depthWrite: false,
+  const lining = lifted(
+    new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide, roughness: 1 }),
+    'lids',
+    0.3,
+  )
+  // An eye is a drop of amber, and shows its colour even in the shade.
+  eye.traverse((o) => {
+    if (o instanceof T.Mesh) o.material = lifted((o.material as T.MeshStandardMaterial).clone(), 'eye', 0.44)
   })
 
   // Hang a coat on its bones.
@@ -86,10 +69,10 @@ export function warren(parts: Models, software = false) {
       return mesh
     }
     if (ghost) {
-      const [depth, inside, hair] = layers as [T.Material, T.Material, T.Material]
+      const [depth, inside, outline] = layers as [T.Material, T.Material, T.Material]
       sew(coat.skin, depth).renderOrder = 3
       sew(coat.skin, inside).renderOrder = 4
-      sew(coat.plain, hair).renderOrder = 5
+      sew(coat.skin, outline).renderOrder = 5
       return made
     }
     const [under, hair] = layers as [T.Material, T.Material]
@@ -112,18 +95,16 @@ export function warren(parts: Models, software = false) {
     const root = new T.Group()
     root.scale.setScalar(grown * [1, 0.95, 1.02, 0.98, 0.93][number]!)
     const alpha = { value: 1 }
-    const layers = (marks: T.Vector4[]) => {
-      if (!ghost) return [fur(marks, tints[number]!, true), fur(marks, tints[number]!, false)]
-      const { depth, inside, hair } = moonlight(marks, alpha)
-      return [depth, inside, hair]
-    }
+    const ear = { value: number + 1 }
+    const layers = (kind: Posture | 'Head') =>
+      ghost
+        ? [...moonlight(kind, number, alpha, ear)]
+        : [true, false].map((base) => fur(ear, tints[number]!, base, kind === 'Head'))
     const bodies = Object.fromEntries(
       kinds.map((kind) => {
         const host = new T.Group()
         root.add(host)
-        const marks = unmarked()
-        spots[kind].slice(0, number + 1).forEach(([x, y, z], i) => marks[i]!.set(x, y, z, 0.04))
-        const bones = wear(host, coats[kind], postures[kind], layers(marks), ghost)
+        const bones = wear(host, coats[kind], postures[kind], layers(kind), ghost)
         const neck = postures[kind].find((b) => b.name === 'neck')! as Bone
         const [at, turn] = headAt[kind]
         const seat = new T.Group()
@@ -135,48 +116,34 @@ export function warren(parts: Models, software = false) {
     ) as unknown as Record<Posture, { host: T.Group; bones: Map<string, T.Bone>; seat: T.Group }>
 
     const head = new T.Group()
+    head.scale.setScalar(headSize)
     root.add(head)
-    const ears = wear(head, mask, skull, layers(unmarked()), ghost)
+    const ears = wear(head, mask, skull, layers('Head'), ghost)
     const bone = ears.get('skull')!
     const blinks: ((awake: number) => void)[] = []
-    for (const side of [-1, 1]) {
+    // A ghost has neither eyes nor whiskers.
+    for (const side of ghost ? [] : [-1, 1]) {
       const host = new T.Group()
-      host.position.set(0.0665 * side, 0.066, 0.094)
-      host.rotation.set(-0.08, side * 1.02, 0, 'YXZ')
-      host.scale.setScalar(0.031 / 0.0382)
+      host.position.set(0.0435 * side, 0.0765, 0.094)
+      host.rotation.set(-0.06, side * 1.12, 0, 'YXZ')
+      host.scale.setScalar(0.0325 / 0.0382)
       bone.add(host)
-      if (ghost) {
-        const shine = new T.Mesh(new T.SphereGeometry(0.031, 14, 10), glint)
-        shine.scale.set(1, 0.92, 1)
-        shine.position.z = 0.006
-        shine.renderOrder = 6
-        shine.raycast = () => {}
-        const spark = new T.Mesh(new T.SphereGeometry(0.0075, 10, 8), glint.clone())
-        spark.material.color.setRGB(1.1, 1.2, 1.4)
-        spark.position.set(0.006, 0.013, 0.035)
-        spark.renderOrder = 7
-        spark.raycast = () => {}
-        host.add(shine, spark)
-      } else {
-        for (const child of eye.clone(true).children) host.add(child)
-        blinks.push(
-          lids(host, {
-            side,
-            lining,
-            above: new T.Color(0xb98f63).multiply(new T.Color(tints[number])).getHex(),
-            below: 0xd9bf95,
-            slant: 0.05,
-            converge: 0.1,
-            width: 0.036,
-            gape: [0.027, 0.023],
-            face: [0.016, -0.004, -0.001],
-          }),
-        )
-      }
+      for (const child of eye.clone(true).children) host.add(child)
+      blinks.push(
+        lids(host, {
+          side,
+          lining,
+          above: new T.Color(0xd2b888).multiply(new T.Color(tints[number])).getHex(),
+          below: 0xd9bf8d,
+          slant: 0.05,
+          converge: 0.1,
+          width: 0.036,
+          gape: [0.027, 0.023],
+          face: [0.016, -0.004, -0.001],
+        }),
+      )
     }
-    if (!ghost) {
-      bone.add(nose.clone(true), whiskers.clone(true))
-    }
+    if (!ghost) bone.add(nose.clone(true), whiskers.clone(true))
     let now: Posture = 'Sit'
     function pose(kind: Posture) {
       now = kind

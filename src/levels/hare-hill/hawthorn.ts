@@ -2,32 +2,38 @@ import * as T from 'three'
 import { sequence } from '../../world/random'
 import { smooth } from '../../world/normals'
 import { noiseMap, skyTime } from '../../world/materials'
+import { bunch, sprig } from './foliage'
 import { trails } from './rules'
 
 const { sin, cos, PI } = Math
-// Everything that grows as hawthorn: twelve gates that open and close, and a few old
-// trees. All wood is one mesh, all leaves are one shape, and so is all the blossom.
-export const swing = 1.92
+// Everything that grows as hawthorn: the weave of twelve gates, and a few old trees.
+// All its wood is one mesh, all its leaves are one sprig, and all its may is one bunch.
 export const gateCount = trails.filter(([, , sign]) => sign >= 0).length
 // One number more than there are gates: the trees are always in bloom.
 export const wide = { value: new Float32Array(gateCount + 1).fill(1) }
 export const shiver = { value: new Float32Array(gateCount + 1) }
 
-// Wings turn around their post. Each point knows how high the hill is under it when
-// the gate is shut (already in its height) and how much that changes when it opens.
+// A gate is shut by rods that hold on to the trunks at both sides. When it opens, every
+// rod lets go in its own time and swings back around its trunk. Whatever belongs to no
+// side moves straight along its hinge instead, as the sign does, up into the crown.
+export const swing = 1.62,
+  loose = 0.7
 const swinging = `
 uniform float wide[${gateCount + 1}], shiver[${gateCount + 1}];
 uniform float clock;
-// hinge: post in the world, and the change of height. part: hedge, side (0 stands still), chance, size.
+// part: gate, side, chance, size.
 vec3 swung(vec3 p, vec3 hinge, vec4 part, out float turn) {
   int k = int(part.x + .5);
-  float shake = shiver[k];
-  turn = part.y * (wide[k] * ${swing.toFixed(2)} + shake * .055 * sin(clock * 47. + part.z * 2.));
-  vec2 d = p.xz - hinge.xz;
-  float c = cos(turn), s = sin(turn);
-  p.xz = hinge.xz + vec2(d.x * c + d.y * s, d.y * c - d.x * s);
-  p.y += hinge.y * wide[k] * abs(part.y);
-  p.x += .008 * sin(clock * 1.3 + p.y * 2. + p.z) + shake * .012 * sin(clock * 53. + p.y * 9.);
+  float open = wide[k], shake = shiver[k];
+  open = smoothstep(.22 * part.z, .78 + .22 * part.z, open);
+  turn = part.y * (open * (${swing.toFixed(2)} + ${loose.toFixed(2)} * part.z) + shake * .05 * sin(clock * 47. + part.z * 9.));
+  if (abs(part.y) > .5) {
+    vec2 d = p.xz - hinge.xz;
+    float c = cos(turn), s = sin(turn);
+    p.xz = hinge.xz + vec2(d.x * c + d.y * s, d.y * c - d.x * s);
+    p.y += open * (hinge.y + .34 * part.z * length(d));
+  } else p += hinge * open;
+  p.x += .007 * sin(clock * 1.3 + p.y * 2. + p.z) + shake * .012 * sin(clock * 53. + p.y * 9.);
   return p;
 }
 `
@@ -40,9 +46,9 @@ const spray = (): Spray => ({ at: [], hinge: [], part: [], out: [] })
 export class Hawthorn {
   readonly r = sequence(1893)
   private readonly wood = { at: [], hinge: [], part: [], tone: [], index: [] } as Record<string, number[]>
-  readonly leaf = spray()
-  readonly bloom = spray()
-  private lay: Lay = (x, y, z) => ({ p: [x, y, z], h: [x, 0, z] })
+  readonly leaves = spray()
+  readonly may = spray()
+  private lay: Lay = (x, y, z) => ({ p: [x, y, z], h: [0, 0, 0] })
   private turn = (x: number, y: number, z: number) => [x, y, z]
   private id = gateCount
   private readonly c = new T.Color()
@@ -53,7 +59,13 @@ export class Hawthorn {
     this.lay = lay
     this.turn = turn ?? ((x, y, z) => [x, y, z])
   }
-  limb(line: number[][], radius: (t: number) => number, side: number, sides = 6, tint = 0x6f6a63) {
+  // A rod, a bough or a thorn. Peeled wood is pale and shines with the sign.
+  limb(
+    line: number[][],
+    radius: (t: number) => number,
+    side: number,
+    { sides = 6, tint = 0x4b443c, peeled = 0, chance = this.r(), ribs = 0 } = {},
+  ) {
     const { wood, r, c } = this
     const first = wood.at!.length / 3
     const p = line.map(([x, y, z]) => new T.Vector3(x, y, z))
@@ -68,10 +80,10 @@ export class Hawthorn {
       if (!i) u.set(Math.abs(way.y) < 0.9 ? 0 : 1, Math.abs(way.y) < 0.9 ? 1 : 0, 0)
       w.crossVectors(way, u).normalize()
       u.crossVectors(w, way).normalize()
-      const f = i / (p.length - 1),
-        rad = radius(f)
+      const f = i / (p.length - 1)
       for (let j = 0; j < sides; j++) {
-        const a = (j / sides) * 2 * PI
+        const a = (j / sides) * 2 * PI,
+          rad = radius(f) * (1 + ribs * sin(3 * a + 5 * f))
         const g = this.lay(
           q.x + rad * (u.x * cos(a) + w.x * sin(a)),
           q.y + rad * (u.y * cos(a) + w.y * sin(a)),
@@ -80,8 +92,8 @@ export class Hawthorn {
         )
         wood.at!.push(...g.p)
         wood.hinge!.push(...g.h)
-        wood.part!.push(this.id, side, f, 1)
-        c.set(tint).multiplyScalar(0.8 + 0.4 * r())
+        wood.part!.push(this.id, side === 2 ? 0 : side, chance, peeled)
+        c.set(tint).multiplyScalar(0.82 + 0.36 * r())
         wood.tone!.push(c.r, c.g, c.b)
         if (i) {
           const a0 = first + (i - 1) * sides + j,
@@ -91,47 +103,49 @@ export class Hawthorn {
       }
     })
   }
-  spine(x: number, y: number, z: number, side: number, long: number) {
+  thorn(x: number, y: number, z: number, side: number, long: number, chance: number, front = 0) {
     const a = this.r() * 2 * PI,
-      b = (this.r() - 0.35) * 1.4
-    const way = [cos(a) * cos(b), sin(b), sin(a) * cos(b)]
+      b = (this.r() - 0.4) * 1.5
+    const way = [cos(a) * cos(b), sin(b), sin(a) * cos(b) + front]
     this.limb(
       [0, 0.5, 1].map((t) => [x + way[0]! * long * t, y + way[1]! * long * t, z + way[2]! * long * t]),
-      (t) => 0.0105 * (1 - t) + 0.0008,
+      (t) => 0.0085 * (1 - t) + 0.0006,
       side,
-      3,
-      0xd9d3c4,
+      { sides: 3, tint: 0x8f8674, chance },
     )
   }
-  grow(to: Spray, x: number, y: number, z: number, side: number, out: number[], big: number) {
+  // A sprig or a bunch: where it starts, and which way it grows.
+  grow(
+    to: Spray,
+    x: number,
+    y: number,
+    z: number,
+    side: number,
+    out: number[],
+    big: number,
+    chance = this.r(),
+  ) {
     const { r } = this,
       g = this.lay(x, y, z, side)
     to.at.push(...g.p)
     to.hinge.push(...g.h)
-    to.part.push(this.id, side, r(), big)
+    to.part.push(this.id, side, chance, big)
     to.out.push(
-      ...this.turn(out[0]! + (r() - 0.5) * 0.9, out[1]! + (r() - 0.4) * 0.9, out[2]! + (r() - 0.5) * 0.9),
+      ...this.turn(out[0]! + (r() - 0.5) * 0.7, out[1]! + (r() - 0.5) * 0.7, out[2]! + (r() - 0.5) * 0.7),
     )
-  }
-  // May grows in small flat bunches.
-  cluster(x: number, y: number, z: number, side: number, out: number[], big: number) {
-    const { r } = this
-    for (let i = 0; i < 8; i++)
-      this.grow(
-        this.bloom,
-        x + 0.13 * (r() - 0.5),
-        y + 0.11 * (r() - 0.5),
-        z + 0.08 * (r() - 0.5),
-        side,
-        out,
-        big * (0.75 + 0.5 * r()),
-      )
   }
 
   finish(root: T.Group) {
-    const { wood, leaf, bloom } = this
+    const { wood, leaves, may } = this
     const uniforms = { wide, shiver, clock: skyTime, grain: { value: noiseMap } }
-    const wire = (m: T.Material, name: string, head: string, normal: string, place: string, paint = '') => {
+    const wire = (
+      m: T.Material,
+      name: string,
+      head: string,
+      normal: string,
+      place: string,
+      paint?: [string, string],
+    ) => {
       m.customProgramCacheKey = () => 'hare-' + name
       m.onBeforeCompile = (s) => {
         Object.assign(s.uniforms, uniforms)
@@ -143,24 +157,14 @@ export class Hawthorn {
             .replace('#include <begin_vertex>', place)
         if (paint)
           s.fragmentShader =
-            'varying vec3 tone; varying float lift;\nuniform sampler2D grain;\n' +
+            'varying vec4 tone; varying vec3 spot;\nuniform sampler2D grain;\n' +
             s.fragmentShader
-              .replace('#include <map_fragment>', paint)
-              .replace(
-                '#include <normal_fragment_begin>',
-                // Both sides of a leaf are lit alike.
-                '#include <normal_fragment_begin>\n  normal = normalize(vNormal);',
-              )
-              .replace(
-                '#include <opaque_fragment>',
-                `outgoingLight += diffuseColor.rgb * vec3(.2, .23, .34);
-  #include <opaque_fragment>`,
-              )
+              .replace('#include <map_fragment>', paint[0])
+              .replace('#include <opaque_fragment>', paint[1] + '\n  #include <opaque_fragment>')
       }
       return m
     }
 
-    // Wood, one mesh for all twelve.
     const bark = new T.BufferGeometry()
     bark.setAttribute('position', new T.Float32BufferAttribute(wood.at!, 3))
     bark.setAttribute('hinge', new T.Float32BufferAttribute(wood.hinge!, 3))
@@ -168,19 +172,25 @@ export class Hawthorn {
     bark.setAttribute('color', new T.Float32BufferAttribute(wood.tone!, 3))
     bark.setIndex(wood.index!)
     smooth(bark)
-    const woodHead = 'attribute vec3 hinge; attribute vec4 part;\nvarying vec3 tone; varying float lift;\n'
-    const woodPlace = `float bend; vec3 transformed = swung(position, hinge, part, bend); lift = part.z;`
+    const woodHead = 'attribute vec3 hinge; attribute vec4 part;\nvarying vec4 tone; varying vec3 spot;\n'
+    const woodPlace = `float bend; vec3 transformed = swung(position, hinge, part, bend);
+  tone = vec4(part.w, wide[int(part.x + .5)], part.z, 0.); spot = position;`
     const stems = new T.Mesh(
       bark,
       wire(
-        new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.92 }),
+        new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.86 }),
         'bark',
         woodHead,
-        `int gate_ = int(part.x + .5); float a_ = part.y * wide[gate_] * ${swing.toFixed(2)};
-  vec3 objectNormal = vec3(normal.x * cos(a_) + normal.z * sin(a_), normal.y, normal.z * cos(a_) - normal.x * sin(a_));`,
-        woodPlace + ' tone = position;',
-        `#include <map_fragment>
-  diffuseColor.rgb *= .62 + .7 * texture2D(grain, tone.xy * 3.1 + tone.z).g;`,
+        `float turn_; vec3 ignored_ = swung(position, hinge, part, turn_);
+  vec3 objectNormal = vec3(normal.x * cos(turn_) + normal.z * sin(turn_), normal.y, normal.z * cos(turn_) - normal.x * sin(turn_));`,
+        woodPlace,
+        [
+          `#include <map_fragment>
+  float fibre = texture2D(grain, vec2(spot.x + spot.z, spot.y) * 5.3).g;
+  diffuseColor.rgb *= mix(.5 + .95 * fibre, .8 + .36 * fibre, step(.5, tone.x));`,
+          // Peeled branches keep a little light of their own, and more of it once they are called.
+          `outgoingLight += diffuseColor.rgb * mix(vec3(.10, .12, .16), mix(vec3(.34, .38, .44), vec3(1.2, 1.3, 1.4), tone.y), step(.5, tone.x));`,
+        ],
       ),
     )
     stems.customDepthMaterial = wire(
@@ -194,38 +204,53 @@ export class Hawthorn {
     stems.name = 'Thorn wood'
     stems.frustumCulled = false
     stems.raycast = () => {}
+    root.add(stems)
 
     function sprays(
       from: Spray,
-      shape: number[],
-      index: number[],
+      g: T.InstancedBufferGeometry,
       m: T.MeshStandardMaterial,
       name: string,
-      scale: string,
-      paint: string,
+      size: string,
+      paint: [string, string],
     ) {
-      const g = new T.InstancedBufferGeometry()
-      g.setAttribute('position', new T.Float32BufferAttribute(shape, 3))
-      g.setAttribute('normal', new T.Float32BufferAttribute(new Float32Array(shape.length), 3))
-      g.setIndex(index)
       g.setAttribute('at', new T.InstancedBufferAttribute(new Float32Array(from.at), 3))
       g.setAttribute('hinge', new T.InstancedBufferAttribute(new Float32Array(from.hinge), 3))
       g.setAttribute('part', new T.InstancedBufferAttribute(new Float32Array(from.part), 4))
       g.setAttribute('out_', new T.InstancedBufferAttribute(new Float32Array(from.out), 3))
       g.instanceCount = from.at.length / 3
-      const head =
-        'attribute vec3 at, hinge, out_; attribute vec4 part;\nvarying vec3 tone; varying float lift;\n'
+      const head = `attribute vec3 at, hinge, out_; attribute vec4 part, core;
+varying vec4 tone; varying vec3 spot;
+// Along the sprig, and the side that its leaves turn to the light.
+mat3 set_(float turn, float chance) {
+  float c = cos(turn), s = sin(turn);
+  vec3 up_ = normalize(vec3(out_.x * c + out_.z * s, out_.y, out_.z * c - out_.x * s));
+  vec3 face = vec3(.5 * sin(chance * 40.), .55, .75 + .4 * cos(chance * 31.));
+  face = normalize(face - up_ * dot(face, up_));
+  return mat3(cross(up_, face), up_, face);
+}
+`
       const place = `
   float bend; vec3 stem = swung(at, hinge, part, bend);
-  vec3 face = normalize(vec3(out_.x * cos(bend) + out_.z * sin(bend), out_.y, out_.z * cos(bend) - out_.x * sin(bend)));
-  vec3 right = normalize(cross(face, vec3(sin(part.z * 40.), cos(part.z * 40.), .3))), above = cross(right, face);
-  float open = wide[int(part.x + .5)];
-  float big = part.w * (${scale});
-  vec3 transformed = stem + big * (right * position.x + above * position.y + face * position.z);
-  tone = vec3(part.z, open, position.y); lift = length(position.xy);`
+  mat3 basis_ = set_(bend, part.z);
+  float open = wide[int(part.x + .5)], ripe = smoothstep(part.z * .45, .55 + part.z * .45, open);
+  // A bud is a flower drawn together around its heart.
+  vec3 shape_ = mix(core.xyz, position, mix(.3, 1., ripe));
+  float big = part.w * (${size});
+  shape_.x += .05 * sin(clock * 2.1 + part.z * 50. + at.x) * position.y;
+  vec3 transformed = stem + big * (basis_ * shape_);
+  tone = vec4(core.w, ripe, part.z, length(position - core.xyz)); spot = position;`
       const mesh = new T.Mesh(
         g,
-        wire(m, name, head, 'vec3 objectNormal = normalize(out_ + vec3(0., .35, 0.));', place, paint),
+        wire(
+          m,
+          name,
+          head,
+          `float turn_; vec3 ignored_ = swung(at, hinge, part, turn_);
+  vec3 objectNormal = normalize(set_(turn_, part.z) * normal);`,
+          place,
+          paint,
+        ),
       )
       mesh.customDepthMaterial = wire(
         new T.MeshDepthMaterial({ side: T.DoubleSide }),
@@ -239,47 +264,32 @@ export class Hawthorn {
       mesh.raycast = () => {}
       mesh.name = name
       root.add(mesh)
-      return mesh
     }
-    // The leaf of a hawthorn has deep rounded lobes.
-    const outline = [
-      [0, 0],
-      [0.36, 0.3],
-      [0.3, 0.5],
-      [0.4, 0.78],
-      [0, 1],
-      [-0.4, 0.78],
-      [-0.3, 0.5],
-      [-0.36, 0.3],
-    ]
-    const leafShape = [0, 0.5, -0.09, ...outline.flatMap(([x, y]) => [x!, y!, 0.12 * Math.abs(x!)])]
-    const fan = (n: number) => Array.from({ length: n }, (_, i) => [0, 1 + i, 1 + ((i + 1) % n)]).flat()
     sprays(
-      leaf,
-      leafShape,
-      fan(outline.length),
-      new T.MeshStandardMaterial({ side: T.DoubleSide, roughness: 0.66 }),
+      leaves,
+      sprig(12),
+      new T.MeshStandardMaterial({ side: T.DoubleSide, roughness: 0.55 }),
       'Thorn leaves',
-      '.058',
-      `diffuseColor.rgb = mix(vec3(.022, .06, .058), vec3(.098, .172, .125), tone.x * tone.x) * (.62 + .6 * lift);`,
+      '1.',
+      [
+        `float vein = texture2D(grain, spot.xy * 3. + tone.z).g;
+  diffuseColor.rgb = mix(mix(vec3(.022, .040, .033), vec3(.085, .125, .085), tone.z * tone.z), vec3(.07, .06, .05), step(.5, tone.x)) * (.7 + .6 * vein);`,
+        'outgoingLight += diffuseColor.rgb * vec3(.16, .19, .23);',
+      ],
     )
-    // Five round petals, folded into a bud while the gate is shut.
-    const petals: number[] = [0, 0, 0.03]
-    for (let i = 0; i < 20; i++) {
-      const a = (i / 20) * 2 * PI,
-        round = 0.62 + 0.38 * Math.abs(cos((a * 5) / 2)) ** 0.7
-      petals.push(round * sin(a), round * cos(a), 0.2 * round)
-    }
     sprays(
-      bloom,
-      petals,
-      fan(20),
+      may,
+      bunch(5),
       new T.MeshStandardMaterial({ side: T.DoubleSide, roughness: 0.8 }),
       'May blossom',
-      '.036 * mix(.17 * step(.55, fract(part.z * 7.)), 1., smoothstep(part.z * .5, .5 + part.z * .5, open))',
-      `diffuseColor.rgb = mix(mix(vec3(.20, .27, .22), vec3(.92, .92, .95), smoothstep(.1, .7, tone.y)), vec3(.78, .60, .52), smoothstep(.22, .05, lift) * .6);
-  diffuseColor.rgb *= 1. + .5 * tone.y;`,
+      'mix(.62, 1., ripe)',
+      [
+        `float kind_ = floor(tone.x + .5);
+  vec3 petal_ = mix(vec3(.42, .48, .40), vec3(.90, .91, .89), smoothstep(.02, .10, tone.w) * tone.y + .3 * (1. - tone.y));
+  vec3 rest_ = kind_ > 3.5 ? vec3(.40, .46, .25) : kind_ > 2.5 ? vec3(.42, .10, .12) : vec3(.10, .14, .09);
+  diffuseColor.rgb = kind_ > 1.5 && kind_ < 2.5 ? petal_ : rest_;`,
+        'outgoingLight += diffuseColor.rgb * mix(vec3(.14, .17, .21), vec3(.40, .43, .47), tone.y);',
+      ],
     )
-    root.add(stems)
   }
 }

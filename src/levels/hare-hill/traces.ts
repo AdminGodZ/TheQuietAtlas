@@ -3,12 +3,13 @@ import site from './layout.json' with { type: 'json' }
 import { picture } from '../../world/detail'
 import { skyTime } from '../../world/materials'
 import { ground, spots } from './ground'
+import { tints } from './ghost'
 import { beats, stones, summit, type Nights } from './rules'
 import { between, bounds, placeAt, stance, top } from './stride'
 
 const { sin, cos, PI } = Math
 // A ghost leaves a thread of moonlight where it runs, stitched in long bounds, with as
-// many strands as the hare has flecks. Around every place that it visits lies a mark
+// many strands as the hare has rings on its ear. Around every place that it visits lies a mark
 // for each beat it spends there. The marks go round like the shadow of the tall stone,
 // so the same hour lies in the same direction everywhere on the hill.
 export const bearing = (hour: number) => -(((hour / beats) * 2 - 1) * site.moon.turn * PI) / 180
@@ -21,6 +22,7 @@ export function traces(root: T.Group) {
     tall: { value: 900 },
     strength: { value: 1 },
     calm: { value: 0 },
+    tints: { value: tints },
   }
   const common = {
     uniforms,
@@ -35,8 +37,8 @@ export function traces(root: T.Group) {
     new T.ShaderMaterial({
       ...common,
       vertexShader: `attribute vec3 way; attribute vec2 time, side;
-uniform float tall;
-varying vec2 at; varying vec2 t;
+uniform float tall; uniform vec3 tints[${tints.length}];
+varying vec2 at; varying vec2 t; varying vec3 tone;
 void main() {
   vec4 p = modelViewMatrix * vec4(position, 1.);
   vec3 d = normalize((modelViewMatrix * vec4(way, 0.)).xyz);
@@ -47,10 +49,11 @@ void main() {
   float wide = max(.021 * strands, pixel * (.7 + .55 * strands));
   p.xyz += across * side.x * wide;
   at = vec2(side.x * strands, side.y); t = time;
+  tone = tints[int(time.y + .5)];
   gl_Position = projectionMatrix * p;
 }`,
       fragmentShader: `uniform float hour, clock, strength, calm;
-varying vec2 at; varying vec2 t;
+varying vec2 at; varying vec2 t; varying vec3 tone;
 void main() {
   float strands = t.y + 1.;
   // Even strands with dark between them, until they are too fine to tell apart.
@@ -58,13 +61,14 @@ void main() {
   float fine = clamp(fwidth(u) * 2.4, 0., 1.);
   float line = mix(smoothstep(.78, .35, f), .62, fine);
   float age = hour - t.x;
-  float past = age > 0. ? .16 + .84 * exp(-age * .9) : 0.;
-  float ahead = age <= 0. ? .30 : 0.;
+  // Only the beat just gone and the one to come are bright. The rest is a breath.
+  float past = age > 0. ? .035 + .9 * exp(-age * 1.15) * smoothstep(2.6, 1., age) : 0.;
+  float next = smoothstep(-1.25, -1., age) * step(age, 0.);
+  float ahead = age <= 0. ? .03 + .3 * next : 0.;
   // A glint runs ahead to the next place, to show what the coming beat will bring.
-  float next = age <= 0. && age > -1. ? 1. : 0.;
   float glint = next * mix(exp(-pow((fract(clock * .42) * 1.5 - .2 + age) / .13, 2.)), .35, calm);
-  vec3 c = mix(vec3(.34, .50, .95), vec3(.86, .97, 1.15), clamp(past + glint, 0., 1.));
-  gl_FragColor = vec4(c * line * (past + ahead + next * .16 + glint) * strength, 1.);
+  vec3 c = mix(tone, vec3(1.), .45 * clamp(past + glint, 0., 1.));
+  gl_FragColor = vec4(c * line * (past + ahead + glint) * strength, 1.);
   #include <colorspace_fragment>
 }`,
     }),
@@ -73,22 +77,22 @@ void main() {
     new T.BufferGeometry(),
     new T.ShaderMaterial({
       ...common,
-      vertexShader: `attribute vec3 mark; attribute vec2 side;
-varying vec3 m; varying vec2 st;
+      vertexShader: `attribute vec3 mark; attribute vec2 side; uniform vec3 tints[${tints.length}];
+varying vec3 m, tone; varying vec2 st;
 void main() {
-  m = mark; st = side;
+  m = mark; st = side; tone = mark.y < 0. ? vec3(.7, .8, 1.) : tints[int(mark.y + .5)];
   gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
 }`,
       fragmentShader: `uniform float hour, strength;
-varying vec3 m; varying vec2 st;
+varying vec3 m, tone; varying vec2 st;
 void main() {
   vec2 d = abs(st);
   float body = smoothstep(1., .72, d.x) * smoothstep(1., .55, d.y);
   float now = smoothstep(.55, .3, abs(m.x - hour));
   float past = step(m.x + .5, hour);
   // z is 1 for a visit and 0 for the faint ticks in between.
-  float power = m.z > .5 ? mix(mix(.52, .2, past), 1.5, now) : mix(.075, .34, now);
-  vec3 c = mix(vec3(.42, .58, 1.), vec3(1., 1.06, 1.12), now);
+  float power = m.z > .5 ? mix(mix(.34, .1, past), 1.25, now) : mix(.045, .26, now);
+  vec3 c = mix(tone, vec3(1.), .4 * now);
   gl_FragColor = vec4(c * body * power * strength, 1.);
   #include <colorspace_fragment>
 }`,
@@ -165,7 +169,7 @@ void main() {
       side: number[] = [],
       index: number[] = []
     // A curved tile on the ground.
-    const tile = (place: number, hour: number, low: number, high: number, span: number, kind: number) => {
+    const tile = (place: number, hour: number, low: number, high: number, span: number, hare: number) => {
       const [cx, cz] = spots[place]!,
         first = at.length / 3,
         n = 4
@@ -179,7 +183,7 @@ void main() {
             z = cz + r * cos(a)
           // Above the tips of the grass, or the blades would cut it to pieces.
           at.push(x, ground(x, z) + 0.13, z)
-          mark.push(hour, 0, kind)
+          mark.push(hour, hare, +(hare >= 0))
           side.push((i / n) * 2 - 1, e * 2 - 1)
           if (i && e) {
             const q = first + i * 2
@@ -194,12 +198,12 @@ void main() {
         if (place === 0) continue
         visited.add(place)
         const r = inner(place) + 0.13 * hare
-        tile(place, hour, r, r + 0.105, placeAt(run, hour + 1) === place && hour < beats ? 1.08 : 0.86, 1)
+        tile(place, hour, r, r + 0.105, placeAt(run, hour + 1) === place && hour < beats ? 1.08 : 0.86, hare)
       }
     })
     for (const place of visited)
       for (let hour = 0; hour <= beats; hour++)
-        tile(place, hour, inner(place) - 0.1, inner(place) - 0.05, 0.4, 0)
+        tile(place, hour, inner(place) - 0.1, inner(place) - 0.05, 0.4, -1)
     replace(marks, { position: [at, 3], mark: [mark, 3], side: [side, 2] }, index)
   }
   return {
