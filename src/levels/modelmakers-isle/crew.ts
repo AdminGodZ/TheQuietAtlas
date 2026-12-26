@@ -19,6 +19,9 @@ const meshes = (root: T.Object3D) => {
   })
   return list
 }
+// Roof tiles lie close above one another. The plainest roof gets dark spots long
+// before anything else shows a change, so it waits until it is a third as large.
+const care = (mesh: T.Mesh) => ((mesh.material as T.Material).name === 'Tile' ? 3 : 1)
 /**
  * A part of the model file, drawn at several levels. Its plainer versions are
  * trees of the same shape and hang on the joints of the full one.
@@ -39,7 +42,7 @@ export function actor(
       mesh,
       levels,
       casts && !(mesh.material as T.Material).transparent,
-      versions.map((p) => ({ source: p.list[i]!, error: p.error })),
+      versions.map((p, far) => ({ source: p.list[i]!, error: p.error * (far ? care(mesh) : 1) })),
     ),
   )
   return {
