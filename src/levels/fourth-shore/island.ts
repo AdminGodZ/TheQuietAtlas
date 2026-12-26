@@ -207,7 +207,8 @@ export function makeIsland(create: Library) {
             v.world.invalidate(true)
             return true
           }
-          if (h.key === 'pangolin') finger.still()
+          // A resting thumb is never quite still.
+          if (h.key === 'pangolin' && Math.hypot(x - h.point.x, z - h.point.z) > 0.7) finger.still()
           if (!/^(gravel|pangolin|lantern-)/.test(h.key)) return false
           if (!turning.angle) finger.lead(h.key, x, z, h.point)
           return true
