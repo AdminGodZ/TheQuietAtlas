@@ -6,7 +6,7 @@ import { expedition } from './horizon.mjs'
 import { board, checkTrip, chromiumStart, screen, useCamera } from './isles.mjs'
 import * as rules from '../src/levels/fourth-shore/rules.ts'
 import * as camera from '../src/levels/fourth-shore/tour.ts'
-import { chord, cut, layers, pass, sliceAt } from '../src/levels/fourth-shore/space.ts'
+import { chord, cut, layers, moor, pass, sliceAt } from '../src/levels/fourth-shore/space.ts'
 import { grown, lit } from '../src/levels/fourth-shore/places.ts'
 import { swing } from '../src/levels/fourth-shore/swing.ts'
 
@@ -81,6 +81,30 @@ test('every wall of the puzzle is a planter, and nothing tall hides an open cell
       [[first, 1], ...rest.map((c) => [c, 0])],
     )
   })
+})
+
+test('no stair and no wall comes loose while the island turns', () => {
+  const outer = grown(0).filter((t) => t.reach && t.at.some((v) => v < 0 || v > 5))
+  let kept = 0
+  for (const at of [2, 57, 62, 118])
+    for (let view = 0; view < views.length; view++)
+      for (const turning of [0, 1])
+        for (const angle of [0, 0.2, 0.5, 0.8, 1.1, 1.4]) {
+          const s = sliceAt({ at, view }, turning, angle),
+            l = main(s)
+          for (const thing of outer) {
+            const seen = cut(s, l, thing.at, thing.reach)
+            if (!seen) continue
+            for (const axis of [0, 1]) {
+              const [middle, half] = [seen[2 * axis], seen[2 * axis + 1]]
+              const to = moor(l, axis, middle, half, 0.99)
+              if (!angle) near(to, middle, thing.name + ' at rest')
+              else if (to !== middle) kept++
+              assert.ok(Math.abs(to - l.middle[axis]) - half <= l.half[axis] + 0.991, thing.name)
+            }
+          }
+        }
+  assert.ok(kept)
 })
 
 test('a turn can be held half way and falls to the nearer side', () => {

@@ -139,3 +139,11 @@ export function pass(s: Slice, l: Layer, centre: Three) {
   const d = mix(centre, 1, l.from, -1)
   return [dot(d, s.across), dot(d, s.into), dot(d, s.hidden)] as const
 }
+
+// On a slant, a stair or a shell would lie further out than the edge it belongs to,
+// all by itself. It keeps to that edge. The lengths are in cells.
+export function moor(l: Layer, axis: 0 | 1, at: number, half: number, out: number) {
+  const off = at - l.middle[axis]
+  const beyond = Math.abs(off) - half - l.half[axis] - out
+  return beyond > 0 ? at - Math.sign(off) * beyond : at
+}

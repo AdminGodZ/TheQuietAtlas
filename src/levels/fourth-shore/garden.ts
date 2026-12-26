@@ -7,7 +7,7 @@ import { middle } from './play'
 import { acts } from './rules'
 import { halos } from './halo'
 import { grown, lit, type Thing } from './places'
-import { cell, chord, cut, pass, type Layer, type Slice, type Three } from './space'
+import { cell, chord, cut, moor, pass, type Layer, type Slice, type Three } from './space'
 
 // The three ways a thing meets the slice: a box shows its share, something round
 // grows and shrinks, and a ring in a wall keeps its thickness while it closes.
@@ -30,6 +30,9 @@ const boxes: Record<string, [number, number]> = {
   CornerMoss: [0.99, 0.99],
   Stair: [0.87, 1.25],
 }
+// How far the walk around the court reaches, and the lowest step at the water.
+const brink = 0.99,
+  strand = 1.36
 const boxOf = (name: string) => boxes[name] ?? (/Bed$/.test(name) ? boxes.Bed : undefined)
 
 export function garden(root: T.Object3D, piece: Models['piece']) {
@@ -97,8 +100,10 @@ export function garden(root: T.Object3D, piece: Models['piece']) {
     const name = l.n || (plain(s) && /Great$/.test(thing.name)) ? far(thing.name) : thing.name
     const known = kinds.get(name) ?? kind(name, thing)
     if (known.way === 'box') {
-      const at = cut(s, l, thing.at, thing.reach!)
-      if (!at) return
+      const seen = cut(s, l, thing.at, thing.reach!)
+      if (!seen) return
+      const [a, b, c, d] = seen
+      const at = [moor(l, 0, a, b, brink), b, moor(l, 1, c, d, brink), d]
       // Which way a wall or a stair faces depends on the direction it closes.
       const wall = thing.reach!.indexOf(Math.min(...thing.reach!))
       const faces = thing.name.startsWith('Wall') ? wall : thing.name === 'Stair' ? longest(thing.reach!) : -1
@@ -107,7 +112,9 @@ export function garden(root: T.Object3D, piece: Models['piece']) {
       return
     }
     if (known.way === 'round') {
-      const [across, into, d] = pass(s, l, thing.at)
+      const [a, b, d] = pass(s, l, thing.at)
+      const across = moor(l, 0, a, 0, strand),
+        into = moor(l, 1, b, 0, strand)
       // Nothing reaches into the next row of cells, not even a wide crown: it is
       // flatter in the direction nobody sees.
       const share = 1 - ((d * cell) / Math.min(known.wide * thing.size, 1.96)) ** 2
