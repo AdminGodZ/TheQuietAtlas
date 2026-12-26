@@ -23,9 +23,10 @@ export function swing(hooks: { moved: () => void; through: (way: 0 | 1, lead: nu
     get held() {
       return !!held
     },
-    // Any edge may be pulled either way: sideways, or inwards.
-    pull(x: number, z: number) {
-      if (!held) held = { x, z, from: angle }
+    // Any edge may be pulled either way: sideways, or inwards. The way counts from
+    // where the hand took hold.
+    pull(x: number, z: number, grip = { x, z }) {
+      if (!held) held = { x: grip.x, z: grip.z, from: angle }
       if (!angle) {
         const wide = Math.abs(x - held.x),
           deep = Math.abs(z - held.z)

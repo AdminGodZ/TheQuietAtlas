@@ -203,7 +203,7 @@ export function makeIsland(create: Library) {
           if (h.key === 'turn-0' || h.key === 'turn-1') {
             // Whatever still moves comes to rest under the hand.
             if (!turning.held && game.waiting) game.settle()
-            turning.pull(x, z)
+            turning.pull(x, z, h.point)
             v.world.invalidate(true)
             return true
           }

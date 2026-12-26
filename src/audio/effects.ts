@@ -154,7 +154,7 @@ function shore(
       const share = back ? 0 : Math.min(0.98, value)
       const length = back ? 0.95 : 2.9 - 1.2 * share
       for (const { f, to, side } of voices)
-        for (const [i, amount] of [0.075, 0.021, 0.009].entries())
+        for (const [i, amount] of [0.044, 0.014, 0.006].entries())
           p.slide(
             t,
             f * (to / f) ** share * (i + 1),
@@ -189,8 +189,8 @@ function shore(
       return true
     // A whole garden goes down into the gravel, or a door opens in nothing.
     case 'globe':
-      hit('stone', 0.24, 0.42, 0, 1.5)
-      hit('sand', 0.2, 0.44, 0.1, 1.2)
+      hit('stone', 0.2, 0.42, 0, 1.5)
+      hit('sand', 0.17, 0.44, 0.1, 1.2)
       for (const { f, side } of voices) p.slide(t, f / 2, f, 0.035, 3.4, side)
       return true
     default:

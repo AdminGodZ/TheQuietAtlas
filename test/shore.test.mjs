@@ -204,6 +204,12 @@ function standing(name) {
     (found[kind] ?? []).map(([a, b]) => Math.round(a - left) + ',' + Math.round(b - low)).sort()
 }
 
+test('the way of a hand counts from where it took hold', () => {
+  const s = swing({ moved() {}, through() {} })
+  s.pull(1, 0, { x: 4, z: 0 })
+  near(s.angle, Math.PI / 6, 'three metres')
+})
+
 test('the picture agrees with the rules after every kind of move, in every court', () =>
   story(({ scene, run, hit, name }) => {
     for (const [court, moves] of courts.entries()) {
