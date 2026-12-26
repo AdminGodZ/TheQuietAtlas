@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { noiseMap, skyTime } from '../../world/materials'
+import { acts } from './rules'
 import { cell, farthest, layers, type Layer, type Slice } from './space'
 import { pearl } from './pearl'
 
@@ -8,7 +9,12 @@ import { pearl } from './pearl'
 // Something round, a tree or a lantern, is round in the hidden direction too: a
 // slice that passes it by at some distance shows a smaller one, and then none.
 const most = 2 * farthest + 1
-const lights = 5
+// One more place holds the image that walls and trees leave on the water when one
+// looks down on it.
+export const image = farthest + 1
+// The traveller's own light comes first, then the lanterns of a court.
+const lights = 1 + Math.max(...acts.map((a) => a.lanterns.length))
+const places = most + 1
 const vectors = (n: number) => Array.from({ length: n }, () => new T.Vector3())
 export const space = {
   across: { value: new T.Vector3(1, 0, 0) },
@@ -16,13 +22,16 @@ export const space = {
   away: { value: new T.Vector3(0, 0, 1) },
   // How far the island is from resting, between nothing and one.
   stir: { value: 0 },
-  from: { value: vectors(most) },
-  middle: { value: Array.from({ length: most }, () => new T.Vector2()) },
+  from: { value: vectors(places) },
+  middle: { value: Array.from({ length: places }, () => new T.Vector2()) },
   // Where a slice stands in the picture, its size, and how much haze lies before it.
-  spot: { value: Array.from({ length: most }, () => new T.Vector4(0, 0, 0, 0)) },
-  veils: { value: Array.from({ length: most }, () => 1) },
-  // The lantern stones and the traveller's own light: a place in all three
-  // directions, and how strongly it burns.
+  spot: { value: Array.from({ length: places }, () => new T.Vector4(0, 0, 0, 0)) },
+  veils: { value: Array.from({ length: places }, () => 1) },
+  // How steeply somebody looks down, between nothing and one.
+  steep: { value: 0 },
+  // Half the size of the whole island on the water, in metres.
+  shore: { value: new T.Vector2(8, 8) },
+  // A place in all three directions, and how strongly it burns.
   lamps: { value: Array.from({ length: lights }, () => new T.Vector4()) },
   grain: { value: noiseMap },
   time: skyTime,
@@ -30,7 +39,7 @@ export const space = {
 export const slot = (n: number) => n + farthest
 
 export const knobs = `
-#define SLICES ${most}
+#define SLICES ${places}
 uniform vec3 across,into,away;
 uniform vec3 from[SLICES];
 uniform vec2 middle[SLICES];
@@ -88,6 +97,8 @@ void lay(){
   nature=mark;glowing=glow;veil=veils[l];slice=home.w-${farthest.toFixed(1)};
   uw-=middle[l];
   laid=spot[l].xyz+spot[l].w*vec3(uw.x*${cell.toFixed(1)},p.y,-uw.y*${cell.toFixed(1)});
+  // The image lies flat on the water, away from the light.
+  if(l==${most})laid=vec3(laid.x+.66*laid.y,.1+.006*laid.y,laid.z-.52*laid.y);
   turned=n;
   SHADOW_ONLY
 }
@@ -127,7 +138,7 @@ void lay(){
 export const tools = `
 uniform sampler2D grain;
 uniform float time,stir;
-uniform vec4 lamps[5];
+uniform vec4 lamps[${lights}];
 ${pearl}
 // Noise in all four directions, so that a vein runs on when the island turns.
 vec4 grit(vec4 p,float f){
@@ -144,7 +155,7 @@ vec4 calm(vec4 p,float f,float soft){
 // dawn over noon to a blue night.
 vec3 hour(float h){
   h=clamp(h,0.,5.);
-  vec3 c=mix(vec3(1.10,.91,.87),vec3(1.10,1.,.86),smoothstep(.5,1.5,h));
+  vec3 c=mix(vec3(1.06,.955,.90),vec3(1.10,1.,.86),smoothstep(.5,1.5,h));
   c=mix(c,vec3(1.03,1.04,1.03),smoothstep(1.5,2.5,h));
   c=mix(c,vec3(.80,.68,.90),smoothstep(2.5,3.5,h));
   return mix(c,vec3(.33,.45,.80),smoothstep(3.5,4.5,h));
@@ -154,10 +165,10 @@ float dark(float h){return smoothstep(2.6,4.5,h);}
 // direction nobody sees.
 vec3 warmth(vec3 n){
   float sum=0.;
-  for(int i=0;i<5;i++){
+  for(int i=0;i<${lights};i++){
     vec3 q=(lamps[i].xyz-here.xyz)*2.;
     float hid=dot(q,away);
-    vec3 v=vec3(dot(q,across),(i==4?1.05:1.28)-here.w,-dot(q,into));
+    vec3 v=vec3(dot(q,across),(i==0?1.35:1.28)-here.w,-dot(q,into));
     float d=dot(v,v)+hid*hid*.8;
     sum+=lamps[i].w*max(0.,.28+.72*dot(n,v)/sqrt(d+.02))*(1.-smoothstep(4.,16.,d))/(.45+d);
   }
@@ -341,6 +352,9 @@ export interface Station {
   size: number
   veil: number
 }
+export const dim = () => {
+  space.veils.value[slot(image)] = 1 - 0.5 * space.steep.value
+}
 // Hands the current slice to every shader of the island.
 export function settle(s: Slice, station: (n: number, share: number) => Station): Layer[] {
   space.across.value.set(...s.across)
@@ -357,5 +371,13 @@ export function settle(s: Slice, station: (n: number, share: number) => Station)
     space.spot.value[i]!.set(...at, size)
     space.veils.value[i] = veil
   }
+  const own = all.find((l) => !l.n)!
+  space.shore.value.set(own.half[0] * cell + 2.7, own.half[1] * cell + 2.7)
+  const i = slot(0),
+    j = slot(image)
+  space.from.value[j]!.copy(space.from.value[i]!)
+  space.middle.value[j]!.copy(space.middle.value[i]!)
+  space.spot.value[j]!.copy(space.spot.value[i]!)
+  dim()
   return all.filter((l) => space.veils.value[slot(l.n)]! < 0.995)
 }

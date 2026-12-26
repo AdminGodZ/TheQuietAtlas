@@ -33,11 +33,14 @@ export function swing(change: () => void, through: (turning: 0 | 1) => void) {
       angle = still ? quarter : 0.0001
       if (still) rest()
     },
-    pull(way: 0 | 1, x: number, z: number) {
-      if (!held) {
-        if (angle > 0 && way !== turning) return
-        turning = way
-        held = { x, z, from: angle }
+    // Any edge may be pulled either way: sideways, or inwards.
+    pull(x: number, z: number) {
+      if (!held) held = { x, z, from: angle }
+      if (!angle) {
+        const wide = Math.abs(x - held.x),
+          deep = Math.abs(z - held.z)
+        if (Math.max(wide, deep) < 0.25) return
+        turning = deep > wide ? 1 : 0
       }
       const far = Math.abs(turning ? z - held.z : x - held.x)
       const next = clamp(held.from + (far / path) * quarter, 0, quarter * 0.995)

@@ -39,7 +39,7 @@ float crack(float n,float wide){
 vec3 lie(vec4 p){return vec3(p.x+.6*p.z,p.y-.6*p.z,p.w+.23*(p.x+p.y));}
 Stone chalk(vec4 p){
   vec4 a=grit(p,.11),b=grit(p,.47);
-  vec3 c=mix(vec3(.80,.775,.72),vec3(.93,.915,.875),smoothstep(.36,.62,a.r*.6+b.g*.4));
+  vec3 c=mix(vec3(.775,.785,.755),vec3(.915,.925,.90),smoothstep(.36,.62,a.r*.6+b.g*.4));
   float fleck=smoothstep(.70,.80,b.b*.5+a.g*.5);
   return Stone(c*(1.-.16*fleck),.86,0.,.0025*b.g+.0025*grit(p,1.9).g,.25);
 }

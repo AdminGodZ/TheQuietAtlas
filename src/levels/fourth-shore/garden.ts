@@ -1,12 +1,12 @@
 import * as T from 'three'
 import { skinOf } from '../../world/pelt'
 import type { Models } from '../../world/models'
-import { crowd, slot, space, type Crowd, type Look } from './body'
+import { crowd, image, slot, space, type Crowd, type Look } from './body'
 import { finish } from './finishes'
 import { halos } from './halo'
 import { grown, lit, type Thing } from './places'
 import { cell, chord, cut, pass, type Layer, type Slice, type Three } from './space'
-import type { Shore } from './rules'
+import { acts, type Shore } from './rules'
 
 // The three ways a thing meets the slice: a box shows its share, something round
 // grows and shrinks, and a ring in a wall keeps its thickness while it closes.
@@ -64,13 +64,15 @@ export function garden(root: T.Object3D, piece: Models['piece']) {
     kinds.set(name, made)
     return made
   }
-  const room = (name: string) => (/Planter|Paver|Wall/.test(name) ? 260 : 90)
+  const room = (name: string) => (/Planter|Paver|Wall|Basin/.test(name) ? 260 : 90)
 
   let still: Thing[] = []
   let shown = -1
   let moving: Thing[] = []
   // What nobody could make out in the haze.
   const small = /^(Tide|Bowl|Crag)/
+  // What stands high enough to leave an image on the water.
+  const high = /Great$|^Wall|Ring$|^Pier|^Bowl/
   // From afar a simpler tree does.
   const far = (name: string) => (/(Great|Tree|Lantern|Ring)$/.test(name) ? name + 'Far' : name)
   // A turn shows many trees at once. A small screen gets the simpler ones meanwhile.
@@ -145,7 +147,7 @@ export function garden(root: T.Object3D, piece: Models['piece']) {
 
   return {
     fill(s: Shore) {
-      if (s.act !== shown && s.act < 4) {
+      if (s.act !== shown && acts[s.act]) {
         still = grown(s.act)
         shown = s.act
       }
@@ -160,6 +162,8 @@ export function garden(root: T.Object3D, piece: Models['piece']) {
         for (const t of still) if (!l.n || !small.test(t.name)) put(s, l, t)
         for (const t of moving) put(s, l, t)
       }
+      const own = all.find((l) => !l.n)!
+      if (space.steep.value > 0) for (const t of still) if (high.test(t.name)) put(s, { ...own, n: image }, t)
       for (const k of kinds.values()) for (const c of k.crowds) c.flush()
       glow.flush()
     },

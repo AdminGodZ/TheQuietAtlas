@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { noiseMap, skyTime } from '../../world/materials'
+import { space } from './body'
 import { pearl } from './pearl'
 
 // There is no sky here and no sea, only one pale depth that meets itself. The
@@ -45,6 +46,8 @@ export function expanse(root: T.Group, scene: T.Object3D | null) {
         viewMirror: theirs.viewMirror!,
         splashes: theirs.splashes!,
         clock: theirs.time!,
+        shore: space.shore,
+        stir: space.stir,
       },
       vertexShader: `uniform mat4 viewMirror;varying vec4 projection;varying vec3 abroad;
       void main(){
@@ -52,7 +55,7 @@ export function expanse(root: T.Group, scene: T.Object3D | null) {
         abroad=w.xyz;projection=viewMirror*vec4(w.x,0.,w.z,1.);
         gl_Position=projectionMatrix*viewMatrix*w;
       }`,
-      fragmentShader: `uniform sampler2D grain,reflection;uniform float time,clock;uniform vec4 splashes[8];
+      fragmentShader: `uniform sampler2D grain,reflection;uniform float time,clock,stir;uniform vec4 splashes[8];uniform vec2 shore;
       varying vec4 projection;varying vec3 abroad;
       ${pearl}
       void main(){
@@ -87,6 +90,23 @@ export function expanse(root: T.Group, scene: T.Object3D | null) {
         // Clear water, a little green where one looks straight down into it.
         vec3 deep=vec3(.62,.90,.88);
         vec3 c=mix(far,mix(deep,seen,.58+.34*glance),near);
+        // Whoever looks down sees the inside of a shell: slow, broad bands of colour,
+        // and rings that run outwards from the island and grow faint.
+        float look=smoothstep(.45,.95,-d.y);
+        vec2 q=max(abs(p)-shore,0.);
+        float off=length(q)+min(max(abs(p.x)-shore.x,abs(p.y)-shore.y),0.);
+        // The noise is only used where it is smooth.
+        float m=textureLod(grain,p*.0021+vec2(.0004,.0002)*time,3.6).r;
+        float n=textureLod(grain,p*vec2(.0046,.0032)+.10*m-vec2(.0003,.0005)*time,3.4).g;
+        float depth=m*6.5+n*4.2+off*.05+.25*stir;
+        vec3 sheen=.5+.5*cos(6.2832*(vec3(.02,.36,.68)+depth));
+        vec3 shell=mix(vec3(.86,.89,.88),vec3(.95,.92,.89),smoothstep(.35,.65,n))*(.85+.23*sheen);
+        // Growth lines, finer than the bands.
+        float w=fwidth(depth)*9.;
+        shell*=1.+.022*cos(depth*44.)*(1.-smoothstep(.3,1.2,w));
+        c=mix(c,shell,look*.80);
+        float ring=cos(off*2.3-time*.55)*exp(-off*.16)*smoothstep(-.4,.6,off);
+        c+=vec3(.060,.056,.052)*ring*near*(.35+.65*look);
         c+=vec3(.16,.15,.14)*crest*near;
         gl_FragColor=vec4(c,1.);
         #include <colorspace_fragment>

@@ -8,10 +8,10 @@ import { opening, tall, upright } from './tour'
 type Place = readonly [number, number, number, number]
 const wide: Record<1 | -1, readonly Place[]> = {
   1: [
-    [15, 5, 0.56, 0.24],
-    [20.5, 23, 0.46, 0.38],
-    [18, 41, 0.38, 0.46],
-    [6, 56, 0.31, 0.5],
+    [14.6, 4.6, 0.56, 0.24],
+    [20, 21, 0.46, 0.38],
+    [17.5, 36, 0.38, 0.46],
+    [6.5, 48, 0.31, 0.5],
     [2, 60, 0.26, 1],
   ],
   [-1]: [

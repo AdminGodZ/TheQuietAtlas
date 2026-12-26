@@ -64,7 +64,7 @@ test('every wall of the puzzle is a planter, and nothing tall hides an open cell
         if (Math.floor(tree.at[axis]) < 4) assert.ok(act.walls[at(tree) + 5 ** axis], 'a tree hides a cell')
     // A seal shines once a lantern stands on it.
     const [first, ...rest] = act.seals
-    const lanterns = [first, ...act.lanterns.slice(1)]
+    const lanterns = [first, ...act.lanterns.filter((c) => !act.seals.includes(c)).slice(1)]
     const moving = lit({ act: i, at: act.start, lanterns, view: 0 })
     assert.deepEqual(moving.filter((t) => t.name === 'Lantern').map(at), lanterns)
     assert.deepEqual(
@@ -84,8 +84,8 @@ test('a turn can be held half way and falls to the nearer side', () => {
       () => {},
       () => through++,
     )
-    s.pull(0, 0, 0)
-    s.pull(0, pulled, 4)
+    s.pull(0, 0)
+    s.pull(pulled, 1)
     const held = s.angle
     for (let i = 0; i < 60; i++) s.tick(1 / 60)
     assert.equal(s.angle, held, 'a held island does not move')

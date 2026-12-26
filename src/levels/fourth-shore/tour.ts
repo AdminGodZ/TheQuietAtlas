@@ -13,20 +13,20 @@ export const upright: Framing = {
 }
 // A phone held sideways has little height: the court comes closer.
 const low: Framing = {
-  target: [1.8, 3.6, -1.3],
+  target: [1.9, 2.5, -1.3],
   yaw: -0.4,
   pitch: 0.8,
-  width: 30,
-  height: 15.8,
+  width: 37,
+  height: 20.2,
   distance: 50,
 }
 const short = () => typeof innerHeight === 'number' && innerHeight < 520
 export const opening: Opening = {
-  target: [3.4, 2.6, -2.8],
+  target: [4.5, 1.95, -2.6],
   yaw: -0.5,
   pitch: 0.42,
-  width: 39,
-  height: 24.4,
+  width: 36.4,
+  height: 22.75,
   distance: 52,
   flyover: 12,
   panBounds: [
@@ -39,7 +39,16 @@ export const opening: Opening = {
     return tall() ? upright : short() ? low : undefined
   },
 }
-export const spot: [number, number] = [0, 0]
+// Where the traveller stands and looks, and what stands in the way of a camera.
+export const spot = { x: 0, z: 0, facing: 0.75, blocked: (_x: number, _z: number): boolean => false }
+// The side from which one sees its face, unless a planter stands there.
+function beholding(): [number, number] {
+  const free = (yaw: number) =>
+    [1.6, 2.6, 3.6].every((d) => !spot.blocked(spot.x + Math.sin(yaw) * d, spot.z + Math.cos(yaw) * d))
+  const sides = [-0.75, 0.75, -0.35, 0.35, -1.2, 1.2, 0, -1.6, 1.6].map((a) => spot.facing + a)
+  const open = sides.find(free)
+  return open === undefined ? [spot.facing - 0.75, 0.62] : [open, 0.2]
+}
 // Whether another garden lies to the right. The picture from above makes room for it.
 export const beside = { right: true }
 export const views: Record<string, Framing> = {
@@ -63,8 +72,8 @@ export const views: Record<string, Framing> = {
   shore: { target: [-1.6, 1.45, 7], yaw: -0.42, pitch: 0.12, width: 12, height: 7.2, distance: 17 },
   // It goes where the traveller goes.
   get traveller(): Framing {
-    const [x, z] = spot
-    return { target: [x, 4.12, z], yaw: -0.42, pitch: 0.24, width: 4.2, height: 2.6, distance: 14 }
+    const [yaw, pitch] = beholding()
+    return { target: [spot.x, 4.34, spot.z], yaw, pitch, width: 4.6, height: 2.9, distance: 12 }
   },
 }
 export const light: Lighting = {

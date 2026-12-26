@@ -104,7 +104,7 @@ class Shell:
         extra = np.asarray(extra, dtype=float)
         return self.add(mat, rows.reshape(-1, 3), faces + ends, colour, smooth, extra.reshape(-1) if extra.ndim > 1 else extra, None if uv is None else np.asarray(uv).reshape(-1, 2))
 
-    def tube(self, mat, path, radius, colour=(1, 1, 1), sides=8, caps=(True, True), extra=1.0, shape=None):
+    def tube(self, mat, path, radius, colour=(1, 1, 1), sides=8, caps=(True, True), extra=1.0, shape=None, uv=None):
         path = np.asarray(path, dtype=float)
         r = np.broadcast_to(np.asarray(radius, dtype=float), (len(path),))
         u, v = frames(path)
@@ -113,7 +113,11 @@ class Shell:
         rows = path[:, None] + (r[:, None] * k)[..., None] * (np.cos(a)[None, :, None] * u[:, None] + np.sin(a)[None, :, None] * v[:, None])
         if isinstance(colour, np.ndarray) and colour.ndim == 2:
             colour = np.repeat(colour, sides, axis=0)
-        return self.grid(mat, rows, colour, True, caps, extra=np.repeat(np.broadcast_to(extra, (len(path),)), sides))
+        if uv is not None:
+            # Metres along the path and around it, for a knitted pattern.
+            s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(path, axis=0), axis=1))]
+            uv = np.stack((np.broadcast_to(uv + s[:, None], k.shape), np.broadcast_to(np.minimum(a, tau - a)[None] * r.max(), k.shape)), -1)
+        return self.grid(mat, rows, colour, True, caps, extra=np.repeat(np.broadcast_to(extra, (len(path),)), sides), uv=uv)
 
     def turn(self, mat, profile, colour=(1, 1, 1), n=32, at=(0, 0, 0), smooth=True, wave=None, caps=(False, False), spin=0.0, extra=1.0):
         """A lathe around the upright axis. A wave may change the radius on the way round."""

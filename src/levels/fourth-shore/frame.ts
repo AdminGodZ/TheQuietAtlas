@@ -205,18 +205,26 @@ export const still = {
   body: `vec4 p4=vec4(here.xyz*2.,0.);
     vec4 a=calm(p4+vec4(.05,.04,.03,0.)*time,.06,2.),b=calm(p4-vec4(.06,.02,.05,0.)*time,.13,2.);
     lift=(a.r*.6+b.g*.4)*.05;
-    vec4 c=calm(p4+(a.r-.5)*1.2+vec4(.03,-.05,.02,0.)*time,.16,2.);
+    // One looks through the surface down to the bottom, also from low above it.
+    vec3 e=normalize(abroad-cameraPosition);
+    vec3 down=vec3(e.xz/1.33,0.);
+    down.xy*=(here.w>.2?.62:.16)/sqrt(max(.2,1.-dot(down.xy,down.xy)));
+    vec4 bed=p4+vec4(across*down.x-into*down.y,0.);
+    vec4 c=calm(bed+(a.r-.5)*1.2+vec4(.03,-.05,.02,0.)*time,.16,2.);
     float net=pow(1.-abs(2.*c.g-1.),9.)*.7+pow(1.-abs(2.*c.r-1.),14.)*.5;
-    vec4 stone=grit(p4,.5);
-    diffuseColor.rgb=mix(vec3(.020,.095,.092),vec3(.055,.21,.185),smoothstep(.35,.65,stone.r*.5+a.b*.5));
-    diffuseColor.rgb+=vec3(.12,.22,.185)*net;
+    vec4 stone=grit(bed,.5);
+    vec3 g=abs(fract(bed.xyz*2.)-.5);
+    float tile=smoothstep(.44,.49,max(g.x*step(.01,abs(across.x)+abs(into.x)),max(g.y*step(.01,abs(across.y)+abs(into.y)),g.z*step(.01,abs(across.z)+abs(into.z)))));
+    diffuseColor.rgb=mix(vec3(.016,.105,.105),vec3(.050,.255,.225),smoothstep(.35,.65,stone.r*.5+a.b*.5));
+    diffuseColor.rgb*=1.-.4*tile;
+    diffuseColor.rgb+=vec3(.12,.25,.205)*net;
     roughnessFactor=.05;metalnessFactor=0.;`,
   relief: `normal=bump(normal,lift,1.);`,
   shine: `
     vec3 e=normalize(cameraPosition-abroad);
     vec3 n=inverseTransformDirection(normal,viewMatrix);
-    float f=.07+.93*pow(1.-max(0.,dot(e,n)),3.6);
-    outgoingLight=mix(outgoingLight,pearl(reflect(-e,n)),f*.9);`,
+    float f=.05+.95*pow(1.-max(0.,dot(e,n)),4.6);
+    outgoingLight=mix(outgoingLight,pearl(reflect(-e,n)),min(here.w>.2?.30:.62,f*.9));`,
 }
 const slabs = `
   // A slab for every step along the island, each of its own stone.

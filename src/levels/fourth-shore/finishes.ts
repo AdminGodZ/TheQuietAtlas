@@ -83,7 +83,10 @@ export const finishes: Record<string, [Look, T.MeshStandardMaterialParameters?]>
   Leaf: [
     {
       body: `vec4 a=grit(vec4(here.xyz*2.,here.w),1.1);
-        diffuseColor.rgb=vColor.rgb*(.86+.3*a.r);roughnessFactor=.62;`,
+        diffuseColor.rgb=vColor.rgb*(.86+.3*a.r);roughnessFactor=.62;
+        // Red leaves turn to wine in the blue light of the night.
+        float red=smoothstep(.05,.40,vColor.r-max(vColor.g,1.25*vColor.b))*dark(here.z);
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.96,.045,.075)*(.30+.75*diffuseColor.r),red*.9);`,
       // Light comes through a leaf and takes its colour along.
       shine: `vec3 c=diffuseColor.rgb;
         outgoingLight+=c*c*vec3(1.25,1.05,.8)*vColor.a*.85;`,
