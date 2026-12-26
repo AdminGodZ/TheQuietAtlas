@@ -19,7 +19,7 @@ export const opening: Opening = {
     return upright() ? [0, 2.2, -0.8] : [0.7, 2.0, -1.0]
   },
   get width() {
-    return upright() ? 14.4 : 35
+    return upright() ? 14.4 : 33.8
   },
   height: 21.8,
   get yaw() {
