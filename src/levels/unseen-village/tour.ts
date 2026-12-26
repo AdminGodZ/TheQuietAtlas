@@ -8,7 +8,6 @@ const look = (
   width: number,
   height: number,
 ): Framing => ({ target, yaw, pitch, width, height })
-const tall = () => typeof innerWidth === 'number' && innerWidth < innerHeight
 
 export const opening: Opening = {
   ...look([0.45, 4.5, -0.4], -0.2, 0.42, 34.4, 21.6),
@@ -18,12 +17,9 @@ export const opening: Opening = {
     [-14, 0.3, -9],
     [14.5, 9, 9],
   ],
+  playView: look([0.6, 4.5, -0.4], -0.2, 0.44, 32, 20.4),
   // A narrow screen follows the canal from the pier instead of shrinking the island.
-  get playView() {
-    return tall()
-      ? look([-0.75, 2.8, -0.95], -0.86, 0.6, 23.6, 30)
-      : look([0.6, 4.5, -0.4], -0.2, 0.44, 32, 20.4)
-  },
+  tallView: look([-0.75, 2.8, -0.95], -0.86, 0.6, 23.6, 30),
 }
 export const views: Record<string, Framing> = {
   house: look([-11.9, 2.95, 3.3], 0.02, 0.16, 5.2, 4.7),

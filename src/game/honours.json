@@ -146,24 +146,24 @@
       "title": "Virtuoso of Silence",
       "rank": 4
     },
+    "arcades-of-elsewhere": {
+      "title": "Citizen of Nowhere",
+      "rank": 5
+    },
     "hare-hill": {
       "title": "Herald of Dawn",
-      "rank": 5
+      "rank": 6
     },
     "whistling-cliffs": {
       "title": "Friend of the Herd",
-      "rank": 6
-    },
-    "arcades-of-elsewhere": {
-      "title": "Citizen of Nowhere",
       "rank": 7
-    },
-    "mantis-court": {
-      "title": "The Last Cut",
-      "rank": 8
     },
     "thousand-lamps": {
       "title": "Lamplighter of the Summit",
+      "rank": 8
+    },
+    "mantis-court": {
+      "title": "The Last Cut",
       "rank": 9
     },
     "fourth-shore": {

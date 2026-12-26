@@ -299,6 +299,11 @@ export class SceneAudio {
         else p.clip('hinge', t, 0.032, x, 1.4)
         return 5 + Math.random() * 7
       }
+      case 'paper-harbour':
+        // A leaf stirs, and somewhere a thread takes the strain.
+        p.clip('paper', t, 0.047, x, 1.27, 0.34)
+        p.clip('hinge', t + 0.46, 0.021, -x, 1.71, 0.22)
+        break
       default:
         return 10
     }

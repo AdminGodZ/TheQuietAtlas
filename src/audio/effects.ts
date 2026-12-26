@@ -32,6 +32,8 @@ export type Cue =
   | 'shuttle'
   | 'snip'
   | 'page'
+  | 'cover'
+  | 'spread'
   | 'whistle'
   | 'valve'
   | 'clock'
@@ -120,6 +122,13 @@ function call(p: Players, place: Place, f: number, t: number, x: number) {
     case 'ember-archive':
       for (const [i, r] of [1, 1.19, 0.93].entries())
         chirp(i * 0.109, f * r, 0.164, 0.048, [0.71, 1.24, 1.38, 0.92])
+      break
+    case 'paper-harbour':
+      // A squeak as small as a crease: up when it is glad, down when it wonders.
+      if (f > 1700) {
+        chirp(0, f, 0.084, 0.062, [0.82, 1.24, 1.31, 1.12])
+        chirp(0.105, f * 1.16, 0.066, 0.045, [0.9, 1.28, 1.1])
+      } else chirp(0, f, 0.15, 0.054, [1.22, 1.3, 1.02, 0.86])
       break
     default:
       chirp(0, f, 0.327, 0.073, [0.74, 1.18, 1.34, 0.99, 0.76])
@@ -225,6 +234,11 @@ export function effect(
       }
       break
     case 'foot':
+      if (place === 'paper-harbour') {
+        hit('paper', 0.27, 1.76, 0, 0.1)
+        hit('pin', 0.15, 1.38, 0.006)
+        break
+      }
       hit(
         place === 'saffron-sphinx'
           ? 'sand'
@@ -259,6 +273,18 @@ export function effect(
       break
     case 'page':
       hit('paper', 0.28, 0.92)
+      break
+    case 'cover':
+      // Two halves of a big book meet, and the air between them gets out.
+      hit('felt', 0.36 * value, 0.52)
+      hit('board', 0.21 * value, 0.61, 0.012)
+      hit('paper', 0.08 + 0.13 * value, 0.7, 0.03, 0.2)
+      p.air(t, 420, 120, 0.9, 0.16 * value, x, 0.03)
+      break
+    case 'spread':
+      hit('fabric', 0.27 * value, 0.66)
+      hit('paper', 0.1 + 0.2 * value, 1.12, 0.05, 0.3)
+      hit('page', 0.05 + 0.15 * value, 1.24, 0.11, 0.3)
       break
     case 'shuttle':
       hit('swish', 0.241, 1.29)

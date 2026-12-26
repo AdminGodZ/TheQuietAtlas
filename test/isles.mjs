@@ -20,6 +20,9 @@ export function screen(pos, viewport, opening, spec) {
     h / 2 - k * (y * Math.cos(b) - forward * Math.sin(b)),
   ]
 }
+// The view an island opens with for play, which can depend on how a phone is held.
+export const board = (opening, { width, height }) =>
+  (width < 0.7 * height && opening.tallView) || opening.playView || opening
 export async function game(
   t,
   level,
