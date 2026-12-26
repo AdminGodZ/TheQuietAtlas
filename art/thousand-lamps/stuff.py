@@ -9,6 +9,7 @@ def extras(surface):
     surface("Joinery", 0xFFFFFF, 0.02, 0.56)
     surface("Plank", 0xFFFFFF, 0, 0.83)
     surface("Gilt", 0xFFC44F, 0.92, 0.27)
+    surface("Lotus", 0xFFC84A, 0.62, 0.3)
     surface("Bell", 0xD89A4C, 0.86, 0.34)
     surface("Pane", 0xFFFFFF, 0, 0.6, lit=0xFFA046)
     surface("Weave", 0xFFFFFF, 0, 0.93)

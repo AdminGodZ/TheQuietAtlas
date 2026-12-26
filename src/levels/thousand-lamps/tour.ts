@@ -2,14 +2,14 @@ import type { Framing, Lighting, Opening } from '../../game/types'
 import { cameras } from '../../world/isles/camera.ts'
 
 export const opening: Opening = {
-  target: [0, 10.95, -0.4],
+  target: [0, 10.75, -0.4],
   width: 31,
   height: 28.6,
   yaw: 0.13,
   pitch: 0.13,
   distance: 46,
-  // On an upright phone the outer rocks may touch the edges.
-  playView: { target: [0, 10.95, -0.4], width: 26.4, height: 28.6, yaw: 0.13, pitch: 0.13 },
+  // On an upright phone the outer rocks touch the edges, but no lamp does.
+  playView: { target: [0, 10.75, -0.4], width: 28.6, height: 28.6, yaw: 0.13, pitch: 0.13 },
   flyover: 9,
   panBounds: [
     [-15, 0.6, -8],
@@ -22,16 +22,16 @@ export const views: Record<string, Framing> = {
   hall: { target: [0.75, 6.85, 0], width: 5, height: 3.7, yaw: 0.05, pitch: 0.05 },
   stairs: { target: [0.2, 9.4, -4.9], width: 18, height: 20, yaw: Math.PI - 0.5, pitch: 0.26 },
   flags: { target: [-7.4, 13.4, 1.2], width: 11, height: 8.6, yaw: -0.95, pitch: 0.12 },
-  kitchen: { target: [6.25, 2.05, 3.1], width: 5.2, height: 3.3, yaw: -0.32, pitch: 0.06 },
+  kitchen: { target: [6.5, 2.02, 3.1], width: 5.5, height: 3.45, yaw: -0.62, pitch: 0.03 },
   summit: { target: [0.3, 19.7, -2], width: 10.5, height: 8.4, yaw: -0.42, pitch: 0.2 },
 }
 // Two hours of the same evening. The island moves from the first to the second.
 export const dusk: Lighting = {
   extent: 17.5,
-  key: [-18, 19, 12, 2.95, 0xc8d0ff],
+  key: [-18, 19, 12, 3.8, 0xdcdaff],
   edge: [15, 9, -13, 2.1, 0xff9aa6],
-  fill: [0.34, 0xb7b2ff],
-  sky: [0x8ea2f2, 0x8d7fbd, 1.02],
+  fill: [0.3, 0xb7b2ff],
+  sky: [0x8ea2f2, 0x8d7fbd, 0.94],
   fog: [0x6f75b8, 0.0028],
   sea: [0x3c4a8c, 0x5a62a8, 0xc9b6e6],
   shadows: 0xa3b0f2,

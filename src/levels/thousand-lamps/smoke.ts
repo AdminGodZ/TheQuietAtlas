@@ -68,8 +68,10 @@ export function smoke(root: T.Group) {
   cloud.renderOrder = 7
   root.add(cloud)
   return {
-    set(i: number, age: number) {
-      if (spot.getW(i) === age) return
+    set(i: number, age: number, height: number) {
+      const y = places[i]!.y + height
+      if (spot.getW(i) === age && spot.getY(i) === Math.fround(y)) return
+      spot.setY(i, y)
       spot.setW(i, age)
       spot.needsUpdate = true
     },

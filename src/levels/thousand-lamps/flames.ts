@@ -106,10 +106,9 @@ export function flames(root: T.Group) {
   fire.renderOrder = 6
   for (let i = 0; i < total; i++) life.setY(i, (i * 0.618) % 1)
   return {
-    lamp(i: number, power: number, golden: number, size = 1) {
+    lamp(i: number, power: number, height: number, size = 1) {
       const p = places[i]!
-      // The golden bowls stand taller, so their flame starts higher.
-      spot.setXYZW(i, p.x, p.y + 0.17 + 0.39 * golden, p.z, 0.62 * size)
+      spot.setXYZW(i, p.x, p.y + height, p.z, 0.62 * size)
       life.setX(i, power)
     },
     runner(i: number, at: T.Vector3, power: number, size = 0.4) {

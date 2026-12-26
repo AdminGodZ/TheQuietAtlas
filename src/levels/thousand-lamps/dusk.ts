@@ -166,21 +166,27 @@ const surfaces: Record<string, string> = {
     float away=length(vViewPosition);
     float near=smoothstep(30.,9.,away);
     vec4 w1=wave3(site*vec3(1.7,.95,1.7)),w2=wave3(site.yzx*4.3),w3=wave3(site.zyx*vec3(8.,2.4,8.)+2.*w1.w);
-    vec4 w4=near>0.?wave3(site.zxy*21.+3.*w2.w):vec4(0.,0.,0.,.5);
+    vec4 w4=near>0.?wave3(site.zxy*21.+w2.w):vec4(0.,0.,0.,.5);
+    float close=smoothstep(15.,6.,away);
+    vec4 grit=around(site*vec3(1.,.8,1.),face,1.7);
     // Rock breaks along planes. Each block and each chip leans its own way.
     vec3 bend=site+vec3(w1.w,.5*w2.w,w1.w-w2.w)*.55+.16*vec3(w2.w,w3.w,1.-w2.w)+.05*w4.w;
     vec4 slab=facet(bend*vec3(.82,.36,.82)),chip=facet(bend*vec3(2.3,1.15,2.3)+3.);
     float ridge=1.-abs(2.*w3.w-1.);
-    vec3 slope=.5*slab.xyz+.42*chip.xyz+.13*w1.xyz+.1*w2.zxy+.13*w3.zyx+.07*near*w4.yzx;
-    float open=smoothstep(.05,.0,slab.w)*.4*smoothstep(.45,.62,broad.r)+smoothstep(.05,.0,chip.w)*.3*smoothstep(.5,.64,broad.g)*smoothstep(40.,14.,away);
-    // Beds lie almost level.
-    float bed=site.y*1.38+2.*broad.r+.5*w1.w+.25*slab.x;
-    float seam=smoothstep(.09,.0,abs(fract(bed)-.5));
-    diffuseColor.rgb*=(.62+.5*fine.r+.16*chip.y+.26*(ridge-.5)+.3*near*(w4.w-.5))*(1.-.62*open);
-    diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.4,1.06,.76),smoothstep(.46,.66,broad.g));
-    diffuseColor.rgb*=1.-.36*seam*smoothstep(.75,.3,abs(face.y));
+    vec3 slope=.5*slab.xyz+.42*chip.xyz+.13*w1.xyz+.1*w2.zxy+.13*w3.zyx+.11*near*w4.yzx;
+    float open=smoothstep(.04,.0,slab.w)*smoothstep(.56,.7,broad.r)*smoothstep(34.,14.,away);
+    // Beds lie almost level, each of its own colour. The soft ones have worn
+    // back, so every bed ends in a ledge that sees the sky, with shade below it.
+    float bed=dot(site,vec3(.13,1.22,-.08))+.7*broad.r+.2*w1.w+.08*w2.w+.12*slab.x;
+    float lay=floor(bed),up=bed-lay,kind=mix(chance2(vec2(lay,3.7)),chance2(vec2(lay+1.,3.7)),smoothstep(.55,1.,up)),steep=smoothstep(.8,.35,abs(face.y));
+    float firm=steep*smoothstep(.3,.55,w1.w)*(.35+.65*chance2(vec2(lay,9.1)));
+    slope.y+=firm*(.6*smoothstep(.42,.0,up)-.8*smoothstep(.6,1.,up));
+    diffuseColor.rgb*=(.7+.42*fine.r+.12*chip.y+.24*(ridge-.5)+.36*near*(w4.w-.5)+.9*close*(grit.r-.47))*(1.-.4*open);
+    diffuseColor.rgb*=mix(vec3(.72,.7,.82),mix(vec3(1.34,1.12,.9),vec3(1.16,1.12,1.14),smoothstep(.65,.8,kind)),smoothstep(.2,.6,kind));
+    diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.3,1.02,.78),smoothstep(.5,.66,broad.g)*.8);
+    diffuseColor.rgb*=1.-.42*firm*smoothstep(.5,.0,up);
     float high=smoothstep(15.5,20.5,site.y);
-    float bare=mix(.56,.28,high);
+    float bare=mix(.5,.28,high);
     float snow=smoothstep(bare,bare+.1,face.y+.18*(w1.w-.5)+.2*chip.x+.12*(w2.w-.5)+.1*(w3.w-.5)+.05*(w4.w-.5)+high*.3*(broad.g-.42));
     snow*=smoothstep(.2,1.6,site.y);
     vec3 white=mix(vec3(.72,.8,1.),vec3(.98,.98,1.),smoothstep(.3,.7,w1.w));
@@ -188,6 +194,7 @@ const surfaces: Record<string, string> = {
     roughnessFactor=mix(.95-.2*w4.w,.7,snow);
     vec3 drift=.05*w1.xyz+.012*near*w4.zxy;
     CARVE(mix(slope,drift,snow));
+    EMBOSS(.02*close*(1.-snow)*(grit.r+.5*grit.g),.7);
     cold=snow;`,
   Drift: `
     vec4 w1=wave3(site*2.3),w2=wave3(site*9.);
@@ -202,7 +209,7 @@ const surfaces: Record<string, string> = {
     vec3 s1=vec3(2.6,1.7,2.6),s2=vec3(9.,2.2,9.);
     vec4 w1=wave3(site*s1),w2=wave3(site*s2);
     float stream=smoothstep(.4,.66,.6*run.r+.42*thin.r);
-    diffuseColor.rgb*=mix(vec3(.88,.85,.83),vec3(1.06,1.05,1.03),stream);
+    diffuseColor.rgb*=mix(vec3(.96,.92,.88),vec3(1.2,1.18,1.14),stream);
     diffuseColor.rgb*=.92+.13*w1.w;
     diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.8,.66,.52),smoothstep(.62,.8,thin.r)*.4);
     CARVE(.03*w1.xyz*s1+.008*w2.xyz*s2);`,
@@ -238,6 +245,13 @@ const surfaces: Record<string, string> = {
     EMBOSS(.012*fine.r,.35);
     // Gold keeps a little of the sky when everything else has gone dark.
     totalEmissiveRadiance+=diffuseColor.rgb*vec3(.17,.17,.2)*late*(.35+.65*max(0.,face.y))*smoothstep(-.6,.6,face.z);`,
+  Lotus: `
+    vec4 fine=around(here,face,.8);
+    diffuseColor.rgb*=mix(vec3(.86,.74,.62),vec3(1.06),smoothstep(.36,.56,fine.r));
+    roughnessFactor=.26+.18*fine.r;
+    EMBOSS(.01*fine.r,.35);
+    // The golden bowls are polished every day. They hold the last light of the sky.
+    totalEmissiveRadiance+=diffuseColor.rgb*mix(vec3(.4,.36,.33),vec3(.3,.29,.3),late)*(.45+.55*max(0.,face.y))*smoothstep(-.9,.5,face.z);`,
   Bell: `
     vec4 fine=around(here,face,.9);
     diffuseColor.rgb*=mix(vec3(.6,.54,.5),vec3(1.12,1.05,.94),smoothstep(.34,.6,fine.r));
@@ -253,6 +267,7 @@ const surfaces: Record<string, string> = {
   Terracotta: `
     vec4 fine=around(here,face,.8);
     diffuseColor.rgb*=.82+.36*fine.r;
+    totalEmissiveRadiance+=diffuseColor.rgb*vec3(.09,.1,.15)*late;
     roughnessFactor=.52+.4*fine.r;
     EMBOSS(.02*fine.r,.45);`,
   Pane: ``,
@@ -262,7 +277,7 @@ const surfaces: Record<string, string> = {
   Flame: ``,
   Eyes: ``,
 }
-const metal = new Set(['Gilt', 'Bell'])
+const metal = new Set(['Gilt', 'Lotus', 'Bell'])
 
 // The evening light comes in low and the map of its shadows is large, so the
 // surfaces stand off from it a little more. Otherwise the snow shows its stripes.

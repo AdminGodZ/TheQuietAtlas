@@ -8,9 +8,32 @@ import site from './layout.json' with { type: 'json' }
 
 const sides = ['L', 'R'] as const
 
+// Lenses and claws: from far away they are smaller than a dot and only cost time.
+const tiny = (o: T.Object3D) => {
+  if (o instanceof T.Mesh && o.material.name === 'Lacquer' && /Arm/.test(o.parent?.name ?? '')) return true
+  for (let n: T.Object3D | null = o; n; n = n.parent) if (n.name.includes('Iris')) return true
+  return false
+}
+// How large something is on the screen, in pixels for each unit of its own size.
+const spot = new T.Vector3(),
+  eye = new T.Vector3()
+function size(o: T.Object3D) {
+  const camera = picture.eye
+  if (!camera) return Infinity
+  const away = spot
+    .setFromMatrixPosition(o.matrixWorld)
+    .distanceTo(eye.setFromMatrixPosition(camera.matrixWorld))
+  return (o.scale.x * camera.projectionMatrix.elements[5]! * picture.height) / (2 * away)
+}
+
 // Draws one dressed marmot many times. Every copy has its own bones, and all
 // copies of a mesh go to the graphics card together.
-function crowd(proto: T.Object3D, count: number, root: T.Object3D) {
+function crowd(
+  proto: T.Object3D,
+  count: number,
+  root: T.Object3D,
+  own: (i: number, close: boolean) => boolean,
+) {
   proto.updateWorldMatrix(true, true)
   const nodes: T.Object3D[] = []
   // A coat comes in two versions, and each marmot wears the one that fits its distance.
@@ -36,7 +59,12 @@ function crowd(proto: T.Object3D, count: number, root: T.Object3D) {
     root.add(mesh)
     const local = nodes[bone]!.matrixWorld.clone().invert().multiply(o.matrixWorld)
     const lod = o.parent instanceof T.LOD ? o.parent : undefined
-    meshes.push({ mesh, bone, local, wear: !lod ? 'always' : lod.children[0] === o ? 'near' : 'far' })
+    meshes.push({
+      mesh,
+      bone,
+      local,
+      wear: tiny(o) ? 'near' : !lod ? 'always' : lod.children[0] === o ? 'near' : 'far',
+    })
   })
   const rigs = Array.from({ length: count }, () => {
     const made = nodes.map((n) => {
@@ -50,28 +78,23 @@ function crowd(proto: T.Object3D, count: number, root: T.Object3D) {
     root.add(made[0]!)
     return made
   })
-  const pose = new T.Matrix4(),
-    spot = new T.Vector3(),
-    eye = new T.Vector3()
-  const close = rigs.map(() => false)
+  const pose = new T.Matrix4()
+  const close = rigs.map(() => false),
+    apart = rigs.map(() => false)
   return {
     rigs,
     joint: (i: number, name: string) => rigs[i]!.find((n) => n.name === 'Novice' + name)!,
     flush() {
-      const camera = picture.eye
-      if (camera) eye.setFromMatrixPosition(camera.matrixWorld)
       rigs.forEach((rig, i) => {
         rig[0]!.updateMatrixWorld(true)
-        if (!camera) return
         // Heads are half as wide as a marmot is tall.
-        const away = spot.setFromMatrixPosition(rig[0]!.matrixWorld).distanceTo(eye)
-        const size = (rig[0]!.scale.x * camera.projectionMatrix.elements[5]! * picture.height) / (2 * away)
-        close[i] = size > (close[i] ? 92 : 100)
+        close[i] = size(rig[0]!) > (close[i] ? 92 : 100)
+        apart[i] = own(i, close[i]!)
       })
       for (const { mesh, bone, local, wear } of meshes) {
         let n = 0
         rigs.forEach((rig, i) => {
-          if (wear !== 'always' && close[i] !== (wear === 'near')) return
+          if (apart[i] || (wear !== 'always' && close[i] !== (wear === 'near'))) return
           pose.copy(rig[0]!.matrix)
           if (bone) pose.multiply(rig[bone]!.matrix)
           mesh.setMatrixAt(n++, pose.multiply(local))
@@ -123,7 +146,7 @@ export function folk(root: T.Group, parts: Models) {
   }
   const turn = (o: T.Object3D, by?: number[]) => by && o.rotation.set(by[0]!, by[1]!, by[2]!, 'YXZ')
 
-  // The abbot, at the gong, with the mallet he has used for ninety years.
+  // The abbot, at the gong, with a mallet as old as the gong.
   const abbot = action(parts.piece('Abbot'), 'abbot', 'Abbot')
   place(abbot, site.abbot)
   turn(abbot.getObjectByName('AbbotHead')!, site.abbot.head)
@@ -134,8 +157,9 @@ export function folk(root: T.Group, parts: Models) {
   mallet.position.set(0.33, 0.62, 0.5)
   mallet.rotation.set(0.03, 0.4, 0.05)
 
-  // The sleeper is a marmot of its own, because its eyes are closed.
-  const { asleep, ...busy } = posts
+  // The sleeper is a marmot of its own, because its eyes are closed. From far
+  // away nobody sees that, so there one of the crowd takes its place.
+  const { asleep } = posts
   const sleeper = action(parts.piece('Novice'), 'novice', 'Novice')
   place(sleeper, asleep!)
   turn(sleeper.getObjectByName('NoviceHead')!, asleep!.head)
@@ -147,7 +171,7 @@ export function folk(root: T.Group, parts: Models) {
   const proto = parts.piece('Novice', wing)
   const eyes = dress(proto, 'Novice', 11000, true)
   eyes.forEach((lid) => lid(1))
-  const names = Object.keys(busy)
+  const names = Object.keys(posts)
   const group = new T.Group()
   group.name = 'Novices'
   root.add(group)
@@ -155,13 +179,16 @@ export function folk(root: T.Group, parts: Models) {
   let many: ReturnType<typeof crowd> | undefined
   const hold: Record<string, [string, number[], number[], number?]> = {
     filling: ['Jug', [0.0, 0.66, 0.66], [0.62, 0, 0]],
-    sweeping: ['Broom', [0.36, 0.1, 0.5], [0.42, 0, -0.26], 1.2],
+    sweeping: ['Broom', [0.3, 0.02, 0.62], [-0.17, 0, 0.67], 0.7],
     tea: ['Jug', [0.0, 0.62, 0.62], [0.1, 0, 0]],
   }
   function gather() {
-    many = crowd(proto, names.length, group)
+    many = crowd(proto, names.length, group, (i, close) => {
+      if (names[i] !== 'asleep') return false
+      return (sleeper.visible = close)
+    })
     names.forEach((name, i) => {
-      const post = busy[name]!
+      const post = posts[name]!
       place(many!.rigs[i]![0]!, post)
       turn(many!.joint(i, 'Head'), post.head)
       turn(many!.joint(i, 'ArmL'), post.left)
@@ -178,6 +205,7 @@ export function folk(root: T.Group, parts: Models) {
 
   const yak = action(parts.piece('Yak'), 'yak', 'Yak')
   place(yak, site.yak)
+  turn(yak.getObjectByName('YakHead')!, site.yak.head)
   coat.fur(yak, 30000, 0.05)
   coat.fur(yak.getObjectByName('YakHead')!, 13000, 0.034)
   coat.fur(yak.getObjectByName('YakTail')!, 2600, 0.06)
@@ -196,10 +224,19 @@ export function folk(root: T.Group, parts: Models) {
     one.traverse((o) => {
       if (o instanceof T.Mesh) warmed(o.material)
     })
+  const large = [abbot, sleeper, yak, leopard].map((who) => {
+    const small: T.Object3D[] = []
+    who.traverse((o) => o instanceof T.Mesh && tiny(o) && small.push(o))
+    return { who, small }
+  })
   return {
     abbot,
     mallet,
     draw(_t: number) {
+      for (const { who, small } of large) {
+        const seen = size(who) > 60
+        small.forEach((o) => (o.visible = seen))
+      }
       if (!many) gather()
       many!.flush()
       oldEyes.forEach((lid) => lid(0.52))

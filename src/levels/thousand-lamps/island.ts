@@ -63,10 +63,12 @@ export function makeIsland(create: Library) {
       ['GongFrame', 'gong', 'Great gong'],
       ['WheelHouse', 'wheel', 'Great prayer wheel'],
       ['Horns', 'horns', 'Long horns'],
-      ['Hall', 'altar', 'Altar'],
       ['Kitchen', 'stove', 'Tea kitchen'],
     ] as const)
       action(piece(part), id, label)
+    // The room behind the closed doors is only there while somebody is inside.
+    const room = action(piece('Hall'), 'altar', 'Altar')
+    room.visible = false
     const front = ['Facade', 'Gable'].map((name) => action(piece(name), 'hall', 'Prayer hall'))
     yield
     const flags = hang(root)
@@ -119,6 +121,7 @@ export function makeIsland(create: Library) {
       },
       {
         place(id) {
+          room.visible = id === 'hall'
           front.forEach((part) => (part.visible = id !== 'hall'))
           flags.group.visible = id !== 'hall'
         },

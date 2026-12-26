@@ -8,6 +8,12 @@ import { places } from './plan'
 import { lamps, near } from './rules.ts'
 import { smoke } from './smoke'
 
+// The golden bowls are larger than those of clay, because everybody must find them.
+const big = 1.2
+// How far above its place the butter of a bowl lies, and its flame begins.
+const rim = [0.1, 0.24 * (big - 1) + 0.52 * big]
+export const wick = (gold: number) => rim[gold]! + 0.06
+
 // Draws one part of the model many times.
 export function copies(parts: Models, name: string, count: number, root: T.Object3D) {
   const source = parts.piece(name, new T.Group())
@@ -57,7 +63,7 @@ export function bowls(root: T.Group, parts: Models, fire: ReturnType<typeof flam
   const matrix = (i: number, scale: number, turn = i * 1.9, y = 0) => {
     pose.position.copy(places[i]!)
     pose.position.y += y
-    pose.rotation.y = turn
+    pose.rotation.set(0, turn, 0)
     pose.scale.setScalar(scale)
     pose.updateMatrix()
     return pose.matrix
@@ -84,14 +90,16 @@ export function bowls(root: T.Group, parts: Models, fire: ReturnType<typeof flam
         const lean = (places[i]!.x > 0 ? -1 : 1) * 0.12
         pose.position.copy(places[i]!)
         // It rolls over its rim and comes to rest on it.
-        pose.position.y += (gold ? 0.36 : -0.03) * over + 0.55 * Math.sin(Math.PI * over)
+        pose.position.y +=
+          (gold ? T.MathUtils.lerp(0.24 * (big - 1), 0.62 * big - 0.27, over) : -0.03 * over) +
+          0.55 * Math.sin(Math.PI * over)
         pose.rotation.set(0, i * 1.9, 0)
         back.set(1, 0, 0)
         turn.setFromAxisAngle(back, over * Math.PI)
         pose.quaternion.premultiply(turn)
         turn.setFromAxisAngle(back.set(0, 0, 1), lean * over)
         pose.quaternion.premultiply(turn)
-        pose.scale.setScalar(1)
+        pose.scale.setScalar(gold ? big : 1)
         pose.updateMatrix()
         clay.set(i, gold ? hidden : pose.matrix)
         lotus.set(i, gold ? pose.matrix : hidden)
@@ -103,11 +111,11 @@ export function bowls(root: T.Group, parts: Models, fire: ReturnType<typeof flam
         const gold = golden & (1 << i) ? 1 : 0
         const p = places[i]!
         const beat = 1 + 0.09 * Math.sin(time * 9.1 + i * 2.7) + 0.05 * Math.sin(time * 17.3 + i)
-        fire.lamp(i, power[i]!, gold, (0.8 + 0.2 * power[i]!) * (gold ? 1.12 : 1))
-        glow.value[i]!.set(p.x, p.y + 0.55 + 0.4 * gold, p.z + 0.05, power[i]! * beat * (0.92 + 0.5 * late))
-        const wide = gold ? 0.92 : 1.12
-        pose.position.set(p.x, p.y + (gold ? 0.31 : -0.11) - (1 - fill[i]!) * 0.13, p.z)
-        pose.rotation.y = i
+        fire.lamp(i, power[i]!, wick(gold), (0.8 + 0.2 * power[i]!) * (gold ? 1.12 : 1))
+        glow.value[i]!.set(p.x, p.y + 0.42 + rim[gold]!, p.z + 0.05, power[i]! * beat * (0.92 + 0.5 * late))
+        const wide = gold ? 0.92 * big : 1.06
+        pose.position.set(p.x, p.y + rim[gold]! - (1 - fill[i]!) * 0.13, p.z)
+        pose.rotation.set(0, i, 0)
         pose.scale.set(wide, 1, wide).multiplyScalar(fill[i]! > 0.7 ? 1 : 0)
         pose.updateMatrix()
         butter.set(i, pose.matrix)

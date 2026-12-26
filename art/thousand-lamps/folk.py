@@ -10,7 +10,7 @@ from studio import V, Q, X, Y, Z, UP, Model, bez, scale, white
 from stuff import cobalt, malachite, maroon, ochre, saffron, shell, vermilion
 
 F, C, W = "Fur", "Lacquer", "Weave"
-brown, orange, cream, bark = 0xA86C3C, 0xCB8444, 0xEAD6B0, 0x4A3126
+brown, orange, cream, bark = 0xC48B56, 0xE0A561, 0xF7E8CB, 0x6B4936
 eye = (0.258, 0.118, 0.352)
 
 
@@ -61,7 +61,7 @@ def robe(h, old):
         push = 0.024 * pleat * ramp(0.02, 0.2, r) + over * 0.026 + 0.012 * drape + 0.02 * belt - 0.012 * bare
         return coat.c, push
 
-    cloth(h, c, dye, 15000)
+    cloth(h, c, dye, 15000 if old else 9000)
     # Toes under the hem.
     for s in (-1, 1):
         o = V((s * 0.21, 0.052, 0.42))
@@ -111,7 +111,7 @@ def head(name, parent, old):
         flow = np.stack((x * 1.5 + 0.0, y - 0.12 - 0.35 * ramp(0.0, 0.3, a), -0.62 + 0.0 * z), 1)
         return coat.c, length * (1.25 if old else 1), flow
 
-    surface = groom(h, c, mask, 12000)
+    surface = groom(h, c, mask, 12000 if old else 9000)
     # The nose: broad, black, a little damp.
     pad = Clay((-0.14, -0.13, 0.54), (0.14, 0.12, 0.76), 0.0055)
     pad.press((0, 0.012, 0.632), (0.094, 0.06, 0.056))
@@ -141,7 +141,7 @@ def head(name, parent, old):
             coat = Coat(len(p), 0xB88C6E if old else 0x9A633A).lay(0xD79A80, 0.8 * ramp(0.02, 0.05, z) * ramp(0.09, 0.04, np.abs(x - s * 0.05)))
             return coat.c, 0.03 + 0.012 * ramp(0.0, 0.04, z), np.stack((x, y + 0.05, z * 0.4), 1)
 
-        groom(ear, e, lining, 1500)
+        groom(ear, e, lining, 1500 if old else 800)
         ear.finish()
     if old:
         beard(h, surface)
@@ -149,27 +149,27 @@ def head(name, parent, old):
     h.finish()
 
 
-def tuft(h, root, tip, bend, w, colour, n=7):
+def tuft(h, root, tip, bend, w, colour, n=6, sides=4):
     """One lock of long hair."""
     a, b = V(root), V(tip)
     path = [bez(a, a.lerp(b, 0.35) + V(bend), a.lerp(b, 0.8) + V(bend) * 0.6, b, i / n) for i in range(n + 1)]
-    h.tube(path, [w * (1 - (i / n) ** 2.2) + 0.0012 for i in range(n + 1)], colour, W, 5)
+    h.tube(path, [w * (1 - (i / n) ** 2.2) + 0.0012 for i in range(n + 1)], colour, W, sides)
 
 
 def beard(h, surface):
     r = Random(77)
-    # Brows as long as his patience.
+    # Brows as long as a winter up here.
     for s in (-1, 1):
         for i in range(95):
             u = r.random()
             root = V((s * (0.15 + 0.2 * u), 0.262 - 0.055 * u, 0.4 - 0.13 * u * u))
             tip = root + V((s * (0.08 + 0.2 * u), -0.05 - 0.2 * r.random() * (0.5 + u), 0.14 - 0.02 * u + 0.04 * r.random()))
-            tuft(h, root, tip, (s * 0.03, 0.075, 0.05), 0.0052, scale(0xF7F2E8, r.uniform(0.82, 1.05)))
+            tuft(h, root, tip, (s * 0.03, 0.075, 0.05), 0.0052, scale(0xF7F2E8, r.uniform(0.82, 1.05)), sides=3)
         for i in range(150):
             u = r.random() ** 0.8
             root = V((s * (0.035 + 0.24 * u), -0.222 - 0.03 * u + r.uniform(-0.02, 0.015), 0.5 - 0.24 * u))
             tip = root + V((s * (0.02 + 0.1 * u), -0.2 - 0.2 * r.random(), 0.1 - 0.02 * u))
-            tuft(h, root, tip, (s * 0.02, -0.02, 0.06), 0.0062, scale(0xF4EEE2, r.uniform(0.78, 1.05)))
+            tuft(h, root, tip, (s * 0.02, -0.02, 0.06), 0.0062, scale(0xF4EEE2, r.uniform(0.78, 1.05)), sides=3)
 
 
 def crest(h):
@@ -197,7 +197,7 @@ def crest(h):
             out = V((off * 1.4 * thick, 0.35 + sin(a), 1.02 * cos(a) + 0.35)).normalized()
             reach = (0.13 + 0.24 * sin(a * 0.9)) * (1 - 0.35 * abs(row - 7) / 7) * r.uniform(0.94, 1.05)
             tip = base + out * reach + V((0, 0, 0.05))
-            tuft(h, base, tip, (0, 0.01, -0.02), 0.0125, scale((0xFFC021, 0xF4A313, 0xFFD24C)[(i + row) % 3], r.uniform(0.82, 1.08)), 4)
+            tuft(h, base, tip, (0, 0.01, -0.02), 0.0125, scale((0xFFC021, 0xF4A313, 0xFFD24C)[(i + row) % 3], r.uniform(0.82, 1.08)), 3)
 
 
 def arm(name, parent, s, old):
@@ -213,7 +213,7 @@ def arm(name, parent, s, old):
         tint = Coat(len(p), 0xB09078 if old else brown).lay(0x6B452E, ramp(0.2, 0.38, z)).lay(orange if not old else 0xD8CBB8, 0.5 * ramp(0.02, 0.14, z) * ramp(-0.1, -0.25, y))
         return tint.dim(1 + 0.15 * noise(p, 0.02, 9)).c, 0.045 * ramp(0.44, 0.28, z) + 0.008, np.stack((x * 0.3, -0.5 - 0 * y, 0.7 + 0 * z), 1)
 
-    groom(h, c, coat, 3000)
+    groom(h, c, coat, 3000 if old else 1500)
     for k in range(4):
         u = (k - 1.5) * 0.036
         p = V((u - s * 0.01, -0.215, 0.455))
@@ -300,12 +300,12 @@ def yak():
     # The skirt: locks as long as an arm along the belly, in three layers.
     for s in (-1, 1):
         for row in range(3):
-            for i in range(96):
-                z = -1.02 + 1.76 * (i + 0.33 * row) / 95 + r.uniform(-0.012, 0.012)
+            for i in range(210):
+                z = -1.02 + 1.5 * (i + 0.33 * row) / 209 + r.uniform(-0.02, 0.02)
                 y = 0.88 - 0.13 * row + r.uniform(-0.05, 0.05)
                 root = V((s * (0.415 - 0.03 * row), y, z))
                 tip = V((s * (0.41 + 0.02 * row + r.uniform(-0.02, 0.03)), 0.42 - 0.12 * row + r.uniform(-0.05, 0.07), z - 0.05 + r.uniform(-0.04, 0.04)))
-                tuft(h, root, tip, (s * 0.06, 0.02, 0.0), 0.0165, scale((0x4A2F23, 0x5D3C2B, 0x3A251C)[(i + row) % 3], r.uniform(0.75, 1.25)), 5)
+                tuft(h, root, tip, (s * r.uniform(0.03, 0.08), 0.02, r.uniform(-0.03, 0.03)), 0.0066, scale((0x7A5240, 0x64412E, 0x8E6650)[(i + row) % 3], r.uniform(0.75, 1.25)), 5, 3)
     for s in (-1, 1):
         for z in (0.38, -0.76):
             h.turn(F, (s * 0.27, 0, z), [(0.1, 0.0), (0.098, 0.05), (0.08, 0.11)], 0x17100F, UP, 14)

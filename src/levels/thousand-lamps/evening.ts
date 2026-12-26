@@ -1,7 +1,7 @@
 import * as T from 'three'
 import type { Visit } from '../../world/isles/stage'
 import { glide, journey, phase } from '../../world/isles/travel'
-import type { bowls } from './bowls'
+import { wick, type bowls } from './bowls'
 import { runners, type flames } from './flames'
 import { along, lines, swing } from './plan'
 import {
@@ -143,8 +143,11 @@ export function evening(v: Visit, lamp: ReturnType<typeof bowls>, fire: ReturnTy
       // Smoke stays until the next flames are on their way.
       const before = at ? quarrel(rounds[at - 1]!) : 0,
         after = next ? quarrel(now) : 0
-      for (let i = 0; i < lamps; i++)
-        lamp.burst.set(i, has(after, i) && taking ? taking : has(before, i) ? (next ? 1 + travel : 1) : 0)
+      const gold = golden(run.state)
+      for (let i = 0; i < lamps; i++) {
+        const age = has(after, i) && taking ? taking : has(before, i) ? (next ? 1 + travel : 1) : 0
+        lamp.burst.set(i, age, wick(has(gold, i) ? 1 : 0) - 0.16)
+      }
       const flying = travel > 0 && taking < 1
       for (let k = 0; k < runners; k++) {
         const line = lines[k >> 1]!,
@@ -159,8 +162,8 @@ export function evening(v: Visit, lamp: ReturnType<typeof bowls>, fire: ReturnTy
         if (back) f.setZ(s).setW(strength)
         else f.setX(s).setY(strength)
       }
-      lamp.bowls(golden(run.state), run.state.lit)
-      lamp.draw(golden(run.state), time, late)
+      lamp.bowls(gold, run.state.lit)
+      lamp.draw(gold, time, late)
       fire.flush()
     },
   }

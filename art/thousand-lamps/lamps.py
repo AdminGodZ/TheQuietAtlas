@@ -81,7 +81,7 @@ def clay():
             k = r * (1 + 0.012 * sin(3 * a + 1) + 0.008 * sin(5 * a))
             vs.append((k * cos(a), y + 0.008 * sin(2 * a + 0.5) * (y > 0.2) - 0.24, k * sin(a)))
             run = 0.27 + 0.055 * sin(4 * a) + 0.03 * sin(9 * a + 2)
-            c = 0x6A4030 if y > run else 0xA9684A
+            c = 0x64382A if y > run else 0xCF9A73
             tones.append(scale(c, 0.9 + 0.1 * sin(7 * a + 20 * y)))
             if j:
                 p, q = (j - 1) * n + i, (j - 1) * n + (i + 1) % n
@@ -89,43 +89,46 @@ def clay():
     h.part("Terracotta", vs, fs, colors=tones, smooth=True)
     for y in (0.235, 0.255):
         h.pipe((0, y - 0.24, 0), 0.392 + (y - 0.235) * 1.5, 0.007, 0x51301F, "Terracotta", UP, 36, k=5)
-    h.turn("Terracotta", (0, -0.17, 0), [(0.36, 0.1), (0.3, 0.02), (0.01, 0.0)], 0x1C1210, UP, 28)
+    h.turn("Terracotta", (0, -0.04, 0), [(0.37, 0.08), (0.3, 0.02), (0.01, 0.0)], 0x1C1210, UP, 28)
     h.finish()
 
 
-def petal(h, a, y0, r0, r1, t, w, curl, mat="Gilt"):
-    """One embossed lotus petal, its tip turned outwards."""
+def petal(h, a, y0, r0, r1, t, w, curl):
+    """One embossed lotus petal: broad and full, its tip turned a little outwards."""
     d, s = V((cos(a), 0, sin(a))), V((-sin(a), 0, cos(a)))
     vs, fs, tones = [], [], []
-    m = 7
+    m, n = 9, 6
     for j in range(m + 1):
         v = j / m
-        r = r0 + (r1 - r0) * v**0.8 + curl * v**5
-        y = y0 + t * v - curl * 0.35 * v**6
-        half = w * (max(0, sin(pi * (0.17 + 0.83 * v) ** 1.25)) ** 0.75 if v < 1 else 0.02)
-        for i in range(5):
-            u = i / 2 - 1
-            ridge = 0.016 * (1 - abs(u)) + 0.014 * abs(u) ** 3
-            vs.append(d * (r - 0.22 * half * u * u + ridge) + s * (u * half) + Y * (y + 0.0))
-            tones.append(0.8 + 0.25 * (1 - abs(u)))
+        r = r0 + (r1 - r0) * sin(pi / 2 * min(1, v * 1.15)) + curl * v**6
+        y = y0 + t * v
+        # Widest a little above the middle, and round almost up to the point.
+        half = w * (0.55 + 0.45 * sin(pi * min(1, v / 0.62) / 2)) * max(0.0, 1 - max(0.0, (v - 0.55) / 0.45) ** 2.4) ** 0.6 + 0.002
+        for i in range(n + 1):
+            u = 2 * i / n - 1
+            # A rolled edge and a rib down the middle catch the light.
+            swell = 0.03 * (1 - u * u) + 0.012 * max(0, 1 - 5 * abs(u)) * sin(pi * v) + 0.01 * abs(u) ** 6
+            vs.append(d * (r + swell - 0.35 * half * u * u) + s * (u * half) + Y * y)
+            tones.append(0.62 + 0.3 * v + 0.12 * (1 - abs(u)) + 0.16 * (abs(u) > 0.9))
             if i and j:
-                k = j * 5 + i
-                fs.append((k - 6, k - 1, k, k - 5))
-    h.part(mat, vs, fs, colors=tones, smooth=True)
+                k = j * (n + 1) + i
+                fs.append((k - n - 2, k - 1, k, k - n - 1))
+    h.part("Lotus", vs, fs, colors=tones, smooth=True)
 
 
 def lotus():
     h = Model("Lotus")
-    h.turn("Gilt", (0, -0.24, 0), [(0.3, 0), (0.33, 0.02), (0.32, 0.05), (0.24, 0.085), (0.13, 0.13), (0.085, 0.19), (0.08, 0.24), (0.13, 0.27), (0.145, 0.3), (0.13, 0.33), (0.075, 0.36), (0.07, 0.4), (0.12, 0.45), (0.25, 0.53), (0.33, 0.63), (0.355, 0.75), (0.365, 0.82), (0.35, 0.835), (0.335, 0.82), (0.32, 0.72)], white, UP, 36)
+    h.turn("Lotus", (0, -0.24, 0), [(0.3, 0), (0.33, 0.02), (0.32, 0.05), (0.24, 0.085), (0.13, 0.13), (0.085, 0.19), (0.08, 0.24), (0.13, 0.27), (0.145, 0.3), (0.13, 0.33), (0.075, 0.36), (0.07, 0.4), (0.12, 0.45), (0.25, 0.53), (0.33, 0.63), (0.355, 0.75), (0.37, 0.835), (0.385, 0.85), (0.37, 0.865), (0.345, 0.85), (0.32, 0.72)], white, UP, 36)
     for k in range(16):
         a = tau * k / 16
-        h.ball((cos(a) * 0.305, -0.2, sin(a) * 0.305), (0.028,) * 3, white, "Gilt", n=8, k=5)
-    for k in range(10):
-        petal(h, tau * k / 10, 0.17, 0.11, 0.4, 0.42, 0.135, 0.13)
-    for k in range(10):
-        petal(h, tau * (k + 0.5) / 10, 0.18, 0.1, 0.38, 0.52, 0.12, 0.05)
+        h.ball((cos(a) * 0.305, -0.2, sin(a) * 0.305), (0.028,) * 3, white, "Lotus", n=8, k=5)
+    # Two rows of petals hold the bowl, and a third hangs down over the stem.
     for k in range(9):
-        petal(h, tau * k / 9, 0.17, 0.09, 0.27, -0.13, 0.085, 0.05)
+        petal(h, tau * (k + 0.5) / 9, 0.18, 0.1, 0.37, 0.43, 0.15, 0.035)
+    for k in range(9):
+        petal(h, tau * k / 9, 0.16, 0.12, 0.4, 0.33, 0.15, 0.075)
+    for k in range(9):
+        petal(h, tau * k / 9, 0.175, 0.08, 0.25, -0.12, 0.085, 0.03)
     for k in range(10):
         a = tau * (k + 0.25) / 10
         h.ball((cos(a) * 0.147, 0.06, sin(a) * 0.147), (0.02,) * 3, (vermilion, 0x2FB3A2)[k % 2], "Eyes", n=8, k=5)
