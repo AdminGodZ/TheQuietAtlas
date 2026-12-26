@@ -1,5 +1,5 @@
 import { effect, menu, type Cue, type MenuCue } from './effects'
-import { gain, Library, Players, type Clip, type Instrument } from './players'
+import { gain, hz, Library, Players, type Clip, type Instrument } from './players'
 import { callers, ensemble, measure } from './performance'
 import { scores, type Place, type Score } from './scores'
 
@@ -106,6 +106,8 @@ export class SceneAudio {
   private heldUntil = 0
   private atPoint = 0
   private timer?: number
+  // Some islands have more than one weather. They say which one it is.
+  mood = 0
 
   constructor(
     readonly ctx: BaseAudioContext,
@@ -271,6 +273,29 @@ export class SceneAudio {
         // A leaf stirs, and somewhere a thread takes the strain.
         p.clip('paper', t, 0.047, x, 1.27, 0.34)
         p.clip('hinge', t + 0.46, 0.021, -x, 1.71, 0.22)
+        break
+      case 'arcades-of-elsewhere':
+        // What one hears in an empty square: at dawn a train far off, at noon
+        // the shutters, then drops, ice, and at night a drop into the basin.
+        if (this.mood === 0) {
+          for (const n of [67, 70]) p.tone(t, hz(n), 0.007, 1.9, x, 0.3, [0.97, 1, 1, 0.98])
+          p.air(t + 0.2, 900, 300, 1.8, 0.02, x, 0.4)
+        } else if (this.mood === 1) {
+          p.clip('hinge', t, 0.034, x, 0.83, 0.5)
+          p.clip('board', t + 0.52, 0.04, x, 0.92)
+        } else if (this.mood === 2) {
+          for (let i = 0; i < 16; i++) {
+            const at = t + Math.random() * 1.6
+            p.air(at, 1700 + Math.random() * 3000, 820, 0.11, 0.028, Math.random() * 1.8 - 0.9, 0.002)
+          }
+          return 1.5
+        } else if (this.mood === 3) {
+          p.clip('ice', t, 0.05, x, 0.46)
+          p.tone(t + 0.1, 1870, 0.006, 1.6, x, 0.01, [1, 0.99, 0.98])
+        } else {
+          p.tone(t, 720, 0.017, 0.2, x, 0.004, [0.8, 1.2, 1.7])
+          p.tone(t + 0.31, 910, 0.01, 0.17, x, 0.004, [0.8, 1.2, 1.7])
+        }
         break
       default:
         return 10

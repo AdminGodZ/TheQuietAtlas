@@ -5,7 +5,7 @@ import type { Vector3 } from 'three'
 import { clamp } from '../motion'
 
 export const hz = (n: number) => 440 * 2 ** ((n - 69) / 12)
-export type Song = ReturnType<typeof music>
+export type Song = Omit<ReturnType<typeof music>, 'mood'>
 
 // Keep the listener relative to the island's principal sound source. An
 // atlas miniature must never bind its actions to the active audio graph.
@@ -14,9 +14,11 @@ export function music([x, y, z]: [number, number, number]) {
   let pan = 0,
     near = 0.2,
     wind = 0,
+    weather = 0,
     indoors = false
   const environment: SoundEnvironment = (_ctx, _out, _noise, stage) => {
     scene = stage
+    scene.mood = weather
     scene.perspective(pan, near, wind, indoors)
     return () => {
       scene = undefined
@@ -26,6 +28,11 @@ export function music([x, y, z]: [number, number, number]) {
     environment,
     play(kind: Cue, value = 0) {
       scene?.play(kind, value)
+    },
+    // Which of its own weathers an island has now, for the sounds far away.
+    mood(kind: number) {
+      weather = kind
+      if (scene) scene.mood = kind
     },
     mix(eye: Vector3, target: Vector3, gust: number, inside: boolean) {
       const bearing = Math.atan2(eye.x - target.x, eye.z - target.z)
