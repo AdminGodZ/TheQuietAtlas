@@ -10,7 +10,7 @@ const look = (
 ): Framing => ({ target, yaw, pitch, width, height })
 
 export const opening: Opening = {
-  ...look([0.45, 4.5, -0.4], -0.2, 0.42, 34.4, 21.6),
+  ...look([0.45, 4.5, -0.4], -0.2, 0.42, 33.6, 21.6),
   distance: 38,
   flyover: 9,
   panBounds: [
