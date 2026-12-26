@@ -98,13 +98,17 @@ export function makeIsland(create: Library) {
     })
     yield
     const actors = cast(v, beds.copies, beds.flying, () => audio.play('land'))
-    // What reaches the water in the same moment is one splash.
-    let wet = -1
+    // What reaches the water in the same moment is one splash. After a cut the first
+    // one is heard, and whatever drips behind it only patters.
+    let wet = -1,
+      calm = -1
     beds.listen((speed) => {
       const now = v.world.lake.time
-      if (now >= wet && now < wet + 0.075) return
+      if (now >= wet && now < wet + 0.19) return
+      const first = now < wet || now >= calm
       wet = now
-      audio.play('plunge', speed)
+      calm = now + 0.9
+      audio.play('plunge', first ? speed : speed * 0.2)
     })
     yield
     const past = memory(root, beds)

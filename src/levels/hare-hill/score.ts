@@ -28,7 +28,7 @@ export const score: Score = {
     ['Am', 64, 65, 67, 69, -1, 72, 76, 74, 72, 71, 69],
     ['D5', 74, -1, -1, 69, -1, -1, 62, -1, -1, 0, 0],
   ],
-  form: ['one', 'two', 'three', 'four', 'five', 'one'],
+  form: ['one', 'two', 'three', 'four', 'five', 'last'],
   arrange({ bar, section, root, low, mid, high, play, line, lead, hit }) {
     const voices = { one: 1, two: 2, three: 3, four: 4, five: 5 }[section] ?? 1
     // The ground: the long beats in the bass, the short ones plucked.
@@ -38,7 +38,9 @@ export const score: Score = {
     line('pluck', [root + 12, 0, mid, low, 0, mid, root + 12, low, mid, low, mid], 0.125, 1.7)
     // The flute rests for the answer in the middle of the dance, once others can give it.
     const answer = bar === 8 || bar === 9
-    if (!answer || voices === 1) lead('flute', 0.17, 0.96)
+    // The last round leaves the hill to the low strings and the night for a while.
+    const listens = section === 'last' && bar < 8
+    if (!listens && (!answer || voices === 1)) lead('flute', 0.17, 0.96)
     // Every beat of the round is a foot on the turf.
     for (const at of steps) hit('felt', at, at ? 0.05 : 0.085, at === 9 ? 0.92 : 0.7, -0.12)
     if (voices > 1) {

@@ -28,11 +28,11 @@ export const score: Score = {
   form: ['calm', 'memory', 'calm', 'wind', 'memory'],
   arrange({ bar, section, mid, high, lead, play }) {
     // The drone breathes, and is never there for a whole bar.
-    if (section !== 'memory' || bar % 2 === 0) play('violin', 62, 0.4, 4.4, 0.052, -0.5, true)
-    if (section !== 'wind') play('violin', 69, 1.5, 3.9, 0.04, 0.42, true)
-    if (bar % 2 === 1 || section === 'wind') play('solo', sounding.pitch, 0.8, 3.6, 0.088, -0.12, true)
-    if (section === 'memory') lead('pizz', 0.15, 1.6)
-    else if (bar % 3 === 0) play('pizz', bar % 2 ? high : mid, 4.5, 1.3, 0.11, 0.3)
+    if (section !== 'memory' || bar % 2 === 0) play('violin', 62, 0.4, 4.4, 0.145, -0.5, true)
+    if (section !== 'wind') play('violin', 69, 1.5, 3.9, 0.115, 0.42, true)
+    if (bar % 2 === 1 || section === 'wind') play('solo', sounding.pitch, 0.8, 3.6, 0.23, -0.12, true)
+    if (section === 'memory') lead('pizz', 0.29, 1.6)
+    else if (bar % 3 === 0) play('pizz', bar % 2 ? high : mid, 4.5, 1.3, 0.21, 0.3)
   },
   coda: music,
 }
