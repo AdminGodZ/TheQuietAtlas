@@ -6,7 +6,7 @@ const hz = (note: number) => 440 * 2 ** ((note - 69) / 12)
 // that nobody needs a trained ear to tell them apart, and all of them belong to
 // the scale of the music. No voice says what the call means. From 6 on it is
 // the echo of a stone out of the cave, from 12 on a call that still waits.
-export function whistle(p: Players, value: number, t: number, x: number) {
+function whistle(p: Players, value: number, t: number, x: number) {
   const stone = value % 6,
     echo = value >= 6 && value < 12,
     waits = value >= 12
@@ -63,7 +63,7 @@ export function whistle(p: Players, value: number, t: number, x: number) {
 }
 
 // A bleat shakes, and it is never quite in tune.
-export function bleat(p: Players, f: number, t: number, x: number) {
+function bleat(p: Players, f: number, t: number, x: number) {
   const shake = [0.88, 1.03, 0.95, 1.05, 0.96, 1.05, 0.95, 1.03, 0.93, 0.98, 0.82]
   const life = 0.72 - f / 1400
   for (const [i, weight] of [0.5, 1, 0.75, 0.5, 0.24, 0.12].entries())
@@ -73,14 +73,24 @@ export function bleat(p: Players, f: number, t: number, x: number) {
 
 type Hit = (name: Clip, level: number, rate?: number, delay?: number, span?: number) => void
 // Small hard hooves on limestone, and the bell at the neck.
-export function hoof(p: Players, hit: Hit, goat: number, t: number, x: number) {
+function hoof(p: Players, hit: Hit, goat: number, t: number, x: number) {
   hit('rock', 0.13, 1.7, 0, 0.12)
   hit('block', 0.1, 1.5, 0.035, 0.1)
   const f = [1230, 980, 1610][goat] ?? 1230
   for (const [i, r] of [1, 2.63].entries()) p.tone(t + 0.03, f * r, 0.011 / (1 + i), 0.36, x, 0.002)
 }
 // One that means it.
-export function stamp(hit: Hit) {
+function stamp(hit: Hit) {
   hit('rock', 0.24, 1.05, 0, 0.2)
   hit('felt', 0.2, 1.2, 0.004)
+}
+
+// The sounds that are different on this island. All others stay as they are.
+export function cliffs(p: Players, kind: string, value: number, t: number, x: number, hit: Hit) {
+  if (kind === 'whistle') whistle(p, value, t, x)
+  else if (kind === 'voice') bleat(p, value, t, x)
+  else if (kind === 'foot') hoof(p, hit, value - 1, t, x)
+  else if (kind === 'strike') stamp(hit)
+  else return false
+  return true
 }
