@@ -10,7 +10,7 @@ const drawing = look([0, 1.5, 0.1], -Math.PI / 2, 1.44, 27.5, 16.2),
   drawingTall = look([0, 1.5, 0.3], 0, 1.44, 15.6, 25.4)
 const tall = () => typeof innerWidth === 'number' && innerWidth < innerHeight
 export const opening: Opening = {
-  ...look([3.2, 0.2, -0.8], -0.87, 0.42, 45, 25),
+  ...look([3.2, 0.2, -0.8], -0.87, 0.42, 43.5, 28.1),
   distance: 34,
   flyover: 10,
   panBounds: [

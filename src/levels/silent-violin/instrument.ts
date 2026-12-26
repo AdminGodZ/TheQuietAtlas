@@ -47,7 +47,8 @@ export function* instrument(v: Visit, violin: T.Group, plate: Plate, sun: T.Vect
   belly.traverse((o) => {
     if (o instanceof T.Mesh) o.customDepthMaterial = shade
   })
-  part('Edge', 'belly', 'Belly')
+  // Some lines run out to the rim, so the rim and its moss count as the belly.
+  part('Edge', 'sand', 'Belly')
   part('Ribs', 'belly', 'Ribs')
   part('Fittings', 'tail', 'End button')
   const mended = measured(part('Mended', 'crack', 'Mended crack'), violin)
@@ -75,7 +76,7 @@ export function* instrument(v: Visit, violin: T.Group, plate: Plate, sun: T.Vect
   })
   yield
   const gut = part('Tailgut', 'tail', 'Tail gut')
-  part('Verge', 'belly', 'Moss and thrift')
+  part('Verge', 'sand', 'Moss and thrift')
   part('Beach', 'belly', 'Beach')
   part('PineNorth', 'pine-north', 'Tall pine')
   part('PineSouth', 'pine-south', 'Low pine')

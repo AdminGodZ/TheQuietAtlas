@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Raycaster, Vector3 } from 'three'
+import { Box3, Raycaster, Vector3 } from 'three'
 import { game, screen, chromiumStart, useCamera, checkTrip } from './isles.mjs'
 import { withIsland } from '../art/silent-violin/assembly.mjs'
 import { clearance } from './solids.mjs'
@@ -20,6 +20,7 @@ import {
   start,
   step,
   tune,
+  underfoot,
   unpack,
   valid,
   walk,
@@ -295,7 +296,8 @@ async function chart() {
         root.traverse((o) => {
           if (!found && o.userData.action === key) found = o
         })
-        return found.getWorldPosition(new Vector3()).toArray()
+        // The middle of it, since a finger goes for what can be seen.
+        return new Box3().setFromObject(found).getCenter(new Vector3()).toArray()
       }
       const claw = () =>
         root
@@ -346,16 +348,46 @@ test('The whole violin is mended by touch, on a wide screen, a phone and a phone
   await pull(place(spots[0].claw), 0, -12)
   await pull(place(spots[0].claw), 0, -60)
   assert.equal(await a.state(), '')
-  let tunings = 0
+  let tunings = 0,
+    aside = false
   for (const [i, { key, to: next, before }] of plan.entries()) {
     if (i % 22 === 0) await turned(sizes[i / 22])
     if (i === 30) {
       await a.reload()
       assert.equal(await a.state(), pack(before))
     }
-    if (key.startsWith('sand')) await a.tap(place(spots[i].at))
-    else {
-      const up = key === 'peg-up' ? 1 : -1
+    // A step this short is under the crab. It takes it by itself with the claw.
+    const after = plan[i + 1]?.key
+    if (key.startsWith('sand') && after?.startsWith('peg')) {
+      const a = places[before.at],
+        b = places[next.at]
+      if (Math.hypot(a.x - b.x, a.z - b.z) < underfoot) {
+        assert.equal(footing(before, after === 'peg-up' ? 1 : -1), next.at)
+        aside = true
+        continue
+      }
+    }
+    if (key.startsWith('sand')) {
+      // Where the claw hides a place on a small screen, a finger goes for the
+      // side of it that can be seen.
+      const [x, y] = place(spots[i].at),
+        [cx, cy] = place(spots[i].claw)
+      const d = Math.hypot(x - cx, y - cy),
+        off = d < 20 ? 9 / d : 0
+      await a.tap([x + (x - cx) * off, y + (y - cy) * off])
+      // Two notes can cross the line in one and the same spot. Then either of
+      // the two places is right, because the claw finds the other by itself.
+      const got = unpack(await a.state())
+      if (got.at !== next.at) {
+        const [p, q] = [places[got.at], places[next.at]]
+        assert.ok(p.x === q.x && p.z === q.z && p.note === q.note, `step ${i}, ${key}, not ${got.at}`)
+        assert.equal(got.got, next.got)
+        continue
+      }
+    } else {
+      const up = key === 'peg-up' ? 1 : -1,
+        claw = place(spots[aside ? i - 1 : i].claw)
+      aside = false
       if (i < 22 && tunings % 3 === 2) {
         // A quarter turn of the wheel on the tailpiece.
         const [x, y, z] = spots[i].wheel
@@ -367,7 +399,7 @@ test('The whole violin is mended by touch, on a wide screen, a phone and a phone
         assert.equal(await a.state(), pack(next))
         continue
       }
-      const [x, y] = place(spots[i].claw)
+      const [x, y] = claw
       if (tunings++ % 2) await pull([x, y], 0, -52 * up)
       else await a.tap([x, y - 15 * up])
     }

@@ -121,14 +121,18 @@ export function performance(
     violin.add(m)
     return m
   })
+  // The top of the ridge at a place, which is what an eye and a finger aim at.
+  const top = (i: number, out: T.Vector3) => {
+    const { x, z } = places[i]!
+    return out.set(x, plate.floor(x, z) + 0.2, z)
+  }
   function chart() {
     const near = reach(trip.state.at).filter((i) => i !== trip.state.at)
     marks.forEach((m, k) => {
       const i = near[k]
       m.visible = i !== undefined
       m.userData.action = i === undefined ? '' : 'sand-' + i
-      if (i !== undefined)
-        m.position.set(places[i]!.x, plate.floor(places[i]!.x, places[i]!.z) + 0.2, places[i]!.z)
+      if (i !== undefined) top(i, m.position)
     })
   }
 
@@ -168,9 +172,9 @@ export function performance(
       play('tap')
     }
   }
-  // A touch on the sand sends the crab to the nearest place on the same line. A
-  // finger is wider than a ridge, so beside it counts as well.
-  function tap(x: number, z: number) {
+  // The place a touch at this spot stands for: the nearest on the same line, or
+  // -1. A finger is wider than a ridge, so beside it counts as well.
+  function meant(x: number, z: number) {
     const here = places[trip.state.at]!
     let own = Infinity,
       other = Infinity
@@ -191,7 +195,12 @@ export function performance(
       }
     const [ax, az] = berth(trip.state.at)
     // Right beside the crab somebody only wants to say hello to it.
-    if (best >= 0 && !(Math.hypot(ax - x, az - z) < 0.7 && least > 1)) go(best, x, z)
+    return Math.hypot(ax - x, az - z) < 0.7 && least > 1 ? -1 : best
+  }
+  // A touch on the belly. Where no line of the crab runs, the wood answers.
+  function tap(x: number, z: number) {
+    const place = meant(x, z)
+    if (place >= 0) go(place, x, z)
     else {
       look(x, z)
       reply.knock(x, z)
@@ -199,8 +208,9 @@ export function performance(
     }
   }
   // The handles of the claw are larger than the claw. A place in the sand wins
-  // if the finger is much closer to it. A step aside is not worth a tap, because
-  // the crab takes it by itself where that helps.
+  // if the finger is closer to it than to the middle of either half of the claw.
+  // A step aside is not worth a tap, because the crab takes it by itself where
+  // that helps.
   function beside(at: T.Vector3) {
     if (!picture.eye || !at.lengthSq()) return -1
     const wide = innerWidth / 2,
@@ -210,14 +220,12 @@ export function performance(
     const [cx, cy] = flat(crab.claw(palm).project(picture.eye))
     const here = places[trip.state.at]!
     let best = -1,
-      least = Math.min(20, 0.55 * Math.hypot(cx - x, cy - y))
+      least = Math.min(20, Math.hypot(cx - x, Math.abs(cy - y) - 14))
     for (const i of reach(trip.state.at)) {
       const p = places[i]!
       const lure = i === start || things.includes(i)
       if (i === trip.state.at || (!lure && Math.hypot(p.x - here.x, p.z - here.z) < underfoot)) continue
-      const [px, py] = flat(
-        violin.localToWorld(point.set(p.x, plate.floor(p.x, p.z), p.z)).project(picture.eye),
-      )
+      const [px, py] = flat(violin.localToWorld(top(i, point)).project(picture.eye))
       const d = Math.hypot(px - x, py - y)
       if (d < least) [best, least] = [i, d]
     }
@@ -458,7 +466,7 @@ export function performance(
         if (!v.ending) touch(key, at)
       } else if (key === 'listen-up' || key === 'listen-down') {
         if (!v.ending) lever.listen(key === 'listen-up' ? 1 : -1)
-      } else if (key === 'sand' && p) tap(p.x, p.z)
+      } else if (p && (key === 'sand' || (key === 'crack' && meant(p.x, p.z) >= 0))) tap(p.x, p.z)
       else if (key.startsWith('sand-')) go(Number(key.slice(5)))
       else if (reply.hit(key, p) && p) look(p.x, p.z)
       v.world.invalidate(true)
