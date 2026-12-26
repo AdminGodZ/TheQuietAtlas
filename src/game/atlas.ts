@@ -460,7 +460,7 @@ export const levels: readonly Level[] = [
     controls: lamps.controls,
     views: [
       { id: 'mountain', label: 'Mountain' },
-      { id: 'gong', label: 'Great gong' },
+      { id: 'court', label: 'Great gong' },
       { id: 'hall', label: 'Prayer hall' },
       { id: 'stairs', label: 'Long stairs' },
       { id: 'flags', label: 'Prayer flags' },

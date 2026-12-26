@@ -248,7 +248,15 @@
     "Pearl",
     "Stone"
   ],
-  "thousand-lamps": [],
+  "thousand-lamps": [
+    "Butter",
+    "Cliff",
+    "Ice",
+    "Pane",
+    "Plank",
+    "Slab",
+    "Twigs"
+  ],
   "unseen-village": [],
   "velvet-tide": [
     "Cornea",

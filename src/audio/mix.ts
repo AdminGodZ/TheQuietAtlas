@@ -293,6 +293,12 @@ export class SceneAudio {
         }
         if (Math.random() < 0.4) p.clip('iron', t + 1.6, 0.024, -x, 0.6)
         break
+      case 'thousand-lamps':
+        // A horn on another mountain, and a prayer wheel that reaches its bell.
+        p.tone(t, 73.4, 0.019, 5.2, x, 1.6, [0.96, 1, 1.002, 0.98])
+        p.tone(t + 0.4, 110.3, 0.008, 4.6, x, 1.7)
+        p.clip('bell', t + 2.6, 0.026, -x, 1.38, 0.9)
+        return 11 + Math.random() * 12
       default:
         return 10
     }
