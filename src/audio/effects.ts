@@ -122,10 +122,113 @@ function call(p: Players, place: Place, f: number, t: number, x: number) {
         chirp(0.105, f * 1.16, 0.066, 0.045, [0.9, 1.28, 1.1])
       } else chirp(0, f, 0.15, 0.054, [1.22, 1.3, 1.02, 0.86])
       break
+    case 'thousand-lamps':
+      if (f > 1000) {
+        // A young marmot whistles, short and clear, and once more for luck.
+        chirp(0, f, 0.13, 0.05, [0.7, 1.22, 1.3, 1.16])
+        chirp(0.19, f * 1.07, 0.1, 0.036, [0.8, 1.24, 1.2, 1.02])
+      } else if (f > 400) {
+        // The old one laughs softly, deep in the beard.
+        for (let i = 0; i < 4; i++)
+          chirp(i * 0.15, f * (1 - 0.06 * i), 0.12, 0.05, [1.05, 1.14, 0.9, 0.76])
+      } else if (f > 200) {
+        // A snow leopard does not roar. It snorts softly through its nose.
+        for (let i = 0; i < 3; i++)
+          p.air(t + i * 0.13, f * 3.4, f * 1.7, 0.11, 0.2 - 0.04 * i, x, 0.02)
+        chirp(0.02, f, 0.42, 0.03, [0.9, 1.05, 0.96, 0.82])
+      } else {
+        chirp(0, f, 0.95, 0.11, [0.86, 1.02, 1, 0.93, 0.74])
+        p.air(t, f * 5, f * 2, 0.9, 0.09, x, 0.12)
+        for (let i = 0; i < 3; i++)
+          p.clip('bell', t + 0.12 + i * 0.17, 0.07 - 0.015 * i, x, 0.8 + 0.03 * i, 0.5)
+      }
+      break
     default:
       chirp(0, f, 0.327, 0.073, [0.74, 1.18, 1.34, 0.99, 0.76])
       chirp(0.241, f * 1.13, 0.28, 0.056, [0.92, 1.24, 0.95, 0.76])
   }
+}
+
+// The sounds of the lamp monastery. Whatever is not here sounds as it does everywhere.
+function lamps(p: Players, kind: Cue, value: number, t: number, x: number) {
+  const clip = (name: Clip, delay: number, level: number, rate: number, where = x) =>
+    p.clip(name, t + delay, level, where, rate * (0.97 + 0.06 * Math.random()))
+  switch (kind) {
+    case 'strike':
+      // The blow first, then the body of the gong, and last its bright shimmer, which has to grow.
+      clip('felt', 0, 0.42, 0.55)
+      clip('gong', 0, 0.62, 0.5)
+      clip('gong', 0.015, 0.3, 0.76, -x)
+      for (const [i, ratio] of [1, 1.51, 2.02, 2.74, 3.71, 4.86, 6.3].entries())
+        p.tone(
+          t,
+          73.4 * ratio,
+          0.17 / (1 + 0.62 * i),
+          6.4 - 0.55 * i,
+          x,
+          0.012 + 0.09 * i,
+          [1.012, 1, 0.997],
+        )
+      break
+    case 'spark':
+      // The flames set off, and every flag they pass gives a small crackle.
+      p.air(t, 520, 1900, 1.25, 0.1, x, 0.7)
+      for (let i = 0; i < 10; i++)
+        p.clip(
+          'snow',
+          t + 0.05 + 0.115 * i,
+          0.035 + 0.006 * i,
+          x + 0.5 * Math.sin(i * 2.4),
+          1.9 + 0.04 * i,
+          0.07,
+        )
+      break
+    case 'ignition':
+      p.air(t, 190, 760, 0.62, 0.2 + 0.025 * Math.min(8, value), x, 0.05)
+      clip('brush', 0.01, 0.17, 0.5)
+      for (let i = 0; i < Math.min(4, value); i++)
+        p.play('glock', [74, 81, 86, 91][i]!, t + 0.05 + 0.055 * i, 2.2, 0.15, 0.5 - 0.3 * i)
+      break
+    case 'steam':
+      p.air(t, 5200, 900, 0.95, 0.2, x, 0.012)
+      clip('felt', 0, 0.16, 0.9)
+      break
+    case 'chime':
+      p.play('glock', 86, t, 1.8, 0.13, x)
+      p.tone(t, 1174, 0.02, 1.9, x, 0.004)
+      break
+    case 'splash':
+      for (let i = 0; i < 4; i++)
+        p.clip('bubbles', t + 0.07 * i, 0.08, x + 0.2 * (i - 1.5), 1.3 + 0.12 * i, 0.4)
+      break
+    case 'brass':
+      // A bowl is set down: gold rings, and clay knocks.
+      if (value) {
+        p.tone(t, 660 * (1 + 0.1 * Math.random()), 0.026, 1.7, x, 0.003)
+        clip('cup', 0, 0.12, 0.8)
+      } else clip('block', 0, 0.13, 0.72)
+      break
+    case 'turn':
+      clip('hinge', 0, 0.1, 0.62)
+      p.clip('cog', t + 0.05, 0.11, x, 0.7, 0.4)
+      clip('bell', 0.34, 0.075, 1.32)
+      break
+    case 'horn':
+      // As long as three marmots, and so deep that the snow trembles.
+      p.play('horn', 38, t, 4.2, 0.52, -0.4)
+      p.play('horn', 45, t + 0.5, 3.7, 0.36, 0.3)
+      p.tone(t, 73.4, 0.12, 4.4, x, 0.5, [0.94, 1, 1.003, 1, 0.97])
+      p.tone(t + 0.06, 36.7, 0.16, 4.2, x, 0.6, [0.95, 1, 1, 0.98])
+      break
+    case 'foot':
+    case 'leaf':
+      clip('snow', 0, 0.2, kind === 'leaf' ? 0.6 : 0.95)
+      if (kind === 'leaf') p.air(t, 1500, 420, 1.1, 0.1, x, 0.16)
+      break
+    default:
+      return false
+  }
+  return true
 }
 
 export function effect(
@@ -152,6 +255,7 @@ export function effect(
       p.tone(t + delay, f * r, (vol * strength) / (1 + i * 1.73), life / (1 + 0.43 * i), x),
     )
   }
+  if (place === 'thousand-lamps' && lamps(p, kind, value, t, x)) return
   switch (kind) {
     case 'finale':
       resolution(p, score, t)
