@@ -211,7 +211,14 @@ export function controls(
     apply()
   }
   function advance(dt: number) {
-    if (!flight) return
+    if (!flight) {
+      if (!detail?.follow || !dt) return
+      const to = v(...detail.target)
+      if (target.distanceToSquared(to) < 1e-6) return
+      target.lerp(to, 1 - Math.exp(-3.4 * dt))
+      apply()
+      return
+    }
     flight.u = clamp(flight.u + dt / (0.95 + 0.561 * flight.arc), 0, 1)
     const { spec, u } = flight
     const k = u * u * u * (u * (u * 6 - 15) + 10)

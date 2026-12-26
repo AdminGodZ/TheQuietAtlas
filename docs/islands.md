@@ -172,6 +172,8 @@ Open `#/atlas/paper-harbour` for the fifth page. The ranks begin again at Easy.
 
 The Paper Harbour is a pop-up book the size of an island, lying open on a bright morning sea. A paper mouse in a striped jumper lives between its pages, among a folded town, a card ship on its quay and a lighthouse that has gone dark. Everything on it is cut, creased and glued.
 
+The Unseen Village stands on rosy rocks around a small canal, and nobody has ever seen it. Lamps hang in the air, washing dries on a line between nothing and nothing, and an orange cat sleeps on a windowsill that is not there. A badger in a top hat waits on the pier with a long lighter, next to a weather house whose four small lodgers take turns at the door.
+
 The Silent Violin is a violin as large as an island. It has drifted out to sea and lies there without a sound, its strings rolled up on the neck and its tailpiece afloat behind it. Sand covers its belly, two small pines have taken root on its edge, and a fiddler crab in lacquer and ivory walks about on it, always sideways. In the evening light everything on it answers to a touch, from the hermit crab in its shell to the feather that sails a round of its own.
 
 | Level | Island | Rank | Badge | Route ID | Optional model build |
