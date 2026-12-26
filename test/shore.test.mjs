@@ -9,6 +9,7 @@ import * as camera from '../src/levels/fourth-shore/tour.ts'
 import { chord, cut, layers, moor, pass, sliceAt } from '../src/levels/fourth-shore/space.ts'
 import { grown, lit } from '../src/levels/fourth-shore/places.ts'
 import { swing } from '../src/levels/fourth-shore/swing.ts'
+import { play } from '../src/levels/fourth-shore/play.ts'
 
 const id = 'fourth-shore'
 const { acts, along, cells, turn, views } = rules
@@ -283,6 +284,49 @@ test('all four courts can be walked from the first step to the last, and every m
     },
     { still: true },
   ))
+
+test('the way back to the first step stays open after the page was closed', (t) => {
+  const box = new Map()
+  const store = {
+    getItem: (k) => box.get(k) ?? null,
+    setItem: (k, v) => box.set(k, v),
+    removeItem: (k) => box.delete(k),
+  }
+  const before = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
+  Object.defineProperty(globalThis, 'localStorage', { value: store, configurable: true })
+  t.after(() => {
+    delete globalThis.localStorage
+    if (before) Object.defineProperty(globalThis, 'localStorage', before)
+  })
+  const arrive = (state) => {
+    const game = play({ still: () => true, save() {}, starts() {}, passes() {} })
+    game.reset(state)
+    return game
+  }
+  let seed = 7
+  const any = (n) => (seed = (seed * 48271) % 2147483647) % n
+  for (const act of range(acts.length)) {
+    box.clear()
+    const { start: at, lanterns } = acts[act]
+    const first = rules.pack({ act, at, lanterns, view: 0 })
+    const game = arrive(first)
+    for (let i = 0; i < 600; i++) {
+      const k = any(20)
+      if (k < 12) game.step(any(2), any(2) ? 1 : -1)
+      else if (k < 15) game.walk(any(cells))
+      else if (k < 18) game.turn(any(2))
+      else if (k < 19) game.back()
+      else if (i % 4 === 0) game.reset(rules.restart(rules.pack(game.state)))
+    }
+    const later = arrive(rules.pack(game.state))
+    assert.ok(later.past > 100 && later.past === game.past, `${later.past} of ${game.past} steps`)
+    while (later.back()) if (game.back()) assert.deepEqual(later.state, game.state)
+    assert.equal(rules.pack(later.state), first)
+    // Steps that led somewhere else are not taken for these.
+    game.turn(0)
+    assert.equal(arrive(first).past, 0)
+  }
+})
 
 test('fingers that are quicker than the traveller lose nothing, and every step can be taken back', () =>
   story(({ run, hit, saved, name }) => {
