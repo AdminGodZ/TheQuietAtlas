@@ -176,6 +176,8 @@ The Unseen Village stands on rosy rocks around a small canal, and nobody has eve
 
 The Silent Violin is a violin as large as an island. It has drifted out to sea and lies there without a sound, its strings rolled up on the neck and its tailpiece afloat behind it. Sand covers its belly, two small pines have taken root on its edge, and a fiddler crab in lacquer and ivory walks about on it, always sideways. In the evening light everything on it answers to a touch, from the hermit crab in its shell to the feather that sails a round of its own.
 
+Arcades of Elsewhere is a town of seven empty squares, a station where nobody arrives and a red tower, all in the long shadows of a painted morning. A white peacock lives there alone. Look through the arches before you walk under them: noon, a storm, winter and night are all at home behind them.
+
 | Level | Island | Rank | Badge | Route ID | Optional model build |
 | --- | --- | --- | --- | --- | --- |
 | 18 | The Paper Harbour | Easy | Mouse of the Margins | `paper-harbour` | `npm run art:paper` |
@@ -188,16 +190,18 @@ The Silent Violin is a violin as large as an island. It has drifted out to sea a
 
 Open `#/atlas/hare-hill` for the sixth page.
 
-The Thousand Lamps is a monastery built into a mountain above the clouds. Butter lamps stand on its ledges, joined by strings of prayer flags, and a very old abbot waits beside a gong. The novices are busy everywhere, and somewhere above them a snow leopard is watching.
+The Whistling Cliffs rise from a warm sea, with a natural arch, dragon trees on the crown and a painted cave at the foot. Three goats stand on the ledges, and six weathered stones on the beach whistle when the wind goes through them. Seven bee-eaters watch from a dead branch, and a turtle comes by.
 
-The Mantis Court is a flooded glasshouse in the last light of the evening, with flowering vines hanging from its broken ribs. An orchid mantis with impeccable manners receives its guests on a giant lily pad, and a hummingbird carries the gilt scissors. Look around the gardener's bench, the pond and the dome, and come back after dark.
+A Thousand Lamps is a monastery built into a mountain above the clouds. Butter lamps stand on its ledges, joined by strings of prayer flags, and a very old abbot waits beside a gong. The novices are busy everywhere, and somewhere above them a snow leopard is watching.
 
 The Fourth Shore is a garden cut from stone, afloat in a pearl-coloured nowhere. A pangolin in an indigo cloak walks its raked gravel among planters where every step is another season, and pale gardens drift in the distance like mirages of this one.
+
+The Mantis Court is a flooded glasshouse in the last light of the evening, with flowering vines hanging from its broken ribs. An orchid mantis with impeccable manners receives its guests on a giant lily pad, and a hummingbird carries the gilt scissors. Look around the gardener's bench, the pond and the dome, and come back after dark.
 
 | Level | Island | Rank | Badge | Route ID | Optional model build |
 | --- | --- | --- | --- | --- | --- |
 | 23 | Hare Hill | Insane | Herald of Dawn | `hare-hill` | `npm run art:hare` |
 | 24 | The Whistling Cliffs | Nightmare | Friend of the Herd | `whistling-cliffs` | `npm run art:cliffs` |
-| 25 | The Thousand Lamps | Hell | Lamplighter of the Summit | `thousand-lamps` | `npm run art:lamps` |
-| 26 | The Mantis Court | Godlike | The Last Cut | `mantis-court` | `npm run art:mantis` |
-| 27 | The Fourth Shore | Impossible | Beyond All Compass | `fourth-shore` | `npm run art:shore` |
+| 25 | A Thousand Lamps | Hell | Lamplighter of the Summit | `thousand-lamps` | `npm run art:lamps` |
+| 26 | The Fourth Shore | Godlike | Beyond All Compass | `fourth-shore` | `npm run art:shore` |
+| 27 | The Mantis Court | Impossible | The Last Cut | `mantis-court` | `npm run art:mantis` |
