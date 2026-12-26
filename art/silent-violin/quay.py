@@ -19,7 +19,7 @@ def deck(x, z):
     """Height of the quay over the water. It is vaulted, and has a raised nut."""
     w = half_width(x)
     y = 0.3 + 0.27 * (1 - np.clip(z / w, -1, 1) ** 2) - 0.05 * form.ramp(0.5, 2.6, x)
-    nut = np.exp(-(((x + 1.5) / 0.085) ** 4))
+    nut = np.exp(-(((x + 2.3) / 0.085) ** 4))
     return y + 0.075 * nut
 
 
@@ -37,8 +37,8 @@ def keyhole(z):
     """A round hole for the knot and a slot to pull the string into."""
     r, w = 0.088, 0.032
     a = np.linspace(0.38, tau - 0.38, 22)
-    ring = np.c_[-2.13 + r * np.cos(a), z + r * np.sin(a)]
-    slot = [(-2.0, z - w), (-1.9, z - w), (-1.8, z - w * 0.9), (-1.775, z), (-1.8, z + w * 0.9), (-1.9, z + w), (-2.0, z + w)]
+    ring = np.c_[-1.67 - r * np.cos(a), z - r * np.sin(a)]
+    slot = [(-1.8, z + w), (-1.9, z + w), (-2.0, z + w * 0.9), (-2.025, z), (-2.0, z - w * 0.9), (-1.9, z - w), (-1.8, z - w)]
     return form.even(np.r_[ring, slot], 0.026)
 
 
@@ -74,14 +74,18 @@ def tailpiece():
         colours.append(paint(p))
         uv.append(np.c_[along * 0.34, np.full(len(along), 0.1 * k)])
     s.loft("Ebony", rows, np.array(colours), np.array(uv), flip=True)
+    # The underside. One sees it when the quay is lifted out of the water.
+    q, faces = fill([inset(rim, 0.2, 1)], (), 0.2)
+    p = np.c_[q[:, 0], np.minimum(deck(q[:, 0], q[:, 1]), 0.42) - 0.7, q[:, 1]]
+    s.add("Ebony", p, [tuple(f)[::-1] for f in faces], paint(p, 0.8), q * 0.34)
     for h, g in zip(holes, wider):
         rows = [top(g), top(h, -0.012), top(h, -0.1), top(h, -0.24)]
         tones = np.stack([np.tile(EBONY * k, (len(h), 1)) for k in (0.9, 0.6, 0.35, 0.15)])
         s.loft("Ebony", rows, tones, flip=True)
     # A hair of brass let into the nut.
-    z = np.linspace(-1.16, 1.16, 50)
+    z = np.linspace(-1.12, 1.12, 50)
     for side in (-1, 1):
-        x = np.full(50, -1.5 + side * 0.058)
+        x = np.full(50, -2.3 + side * 0.058)
         s.tube("Gilt", np.c_[x, deck(x, z) + 0.002, z], 0.009, BRASS, 6)
     # Eyes of bone where the gut goes in, and two mooring rings.
     for z in (-0.21, 0.21):

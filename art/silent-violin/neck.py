@@ -4,7 +4,7 @@ from math import cos, pi, sin, tau
 import numpy as np
 import form
 from body import AMBER, BLACK, CHESTNUT, GOLD
-from mesh import Shell, blend, noise, tone
+from mesh import Shell, blend, knots, noise, tone
 
 NUT = -18.05
 END = -10.45  # where the fingerboard stops, just over the edge of the belly
@@ -76,13 +76,17 @@ def fingerboard():
 
 # The outer line of neck, peg box and scroll, seen from the side as (z, y).
 CENTRE = np.array([-24.35, 1.86])
-FIRST, TURN = 2.12, 0.585  # radius of the outermost turn, and how much of it is left after each
+FIRST, TURN = 2.12, 0.485  # radius of the outermost turn, and how much of it is left after each
+EYE = 0.29
 LAST = 2.42 * tau
 
 
 def radius(a):
-    """Radius of the spiral at an angle from its lowest point."""
-    return FIRST * TURN ** (np.asarray(a) / tau)
+    """Radius of the spiral at an angle from its lowest point. Towards the end
+    it winds in faster and dies away on the eye."""
+    a = np.asarray(a, dtype=float)
+    free = FIRST * TURN ** (a / tau)
+    return EYE + (free - EYE) * (1 - form.ramp(LAST - 0.5 * tau, LAST, a) ** 1.4)
 
 
 BACK = np.array([(-11.0, 0.6), (-12.2, 0.98), (-14.5, 1.03), (-16.8, 0.98), (-18.1, 0.78), (-19.5, 0.42),
@@ -182,16 +186,19 @@ def chamfer(count):
 
 def ear(a):
     """Half the width of the scroll. Every turn stands out further than the last."""
-    return np.interp(a, [-1.2, 0, pi, tau, 1.5 * tau, 2 * tau, LAST], [0.72, 0.7, 0.76, 0.98, 1.24, 1.46, 1.6])
+    return knots(a, [(-1.2, 0.72), (0, 0.72), (pi, 0.78), (tau, 0.95), (1.5 * tau, 1.12), (2 * tau, 1.25), (LAST, 1.33)])
+
+
+GOUGE = np.r_[0.0, 0.015, 0.045, 0.1, 0.18, 0.28, 0.4, 0.53, 0.66, 0.78, 0.88, 0.95, 1.0]
 
 
 def scroll():
+    """A volute. One groove winds in to the eye, and the inked edge beside it is
+    a single line from the cheeks of the peg box to the very middle."""
     s = Shell("Scroll")
-    first = -1.12
-    angles = np.linspace(first, LAST, 330)
+    angles = np.r_[np.linspace(-1.12, tau, 190), np.linspace(tau, LAST, 330)[1:]]
     rows, colours, uvs = [], [], []
-    way = 0
-    last = None
+    way, last = 0, None
     for a in angles:
         w = float(ear(a))
         out = float(radius(max(a, 0)))
@@ -200,17 +207,21 @@ def scroll():
             z = CENTRE[0] + np.sin(-a) * np.linspace(1, 4.5, 200)
             y = CENTRE[1] - np.cos(a) * np.linspace(1, 4.5, 200)
             out = float(np.interp(0, (back(z) - y), np.linspace(1, 4.5, 200)))
-        inner = float(radius(a + tau)) if a + tau < LAST + 0.35 else 0.0
-        inner *= 1 - 0.0
+        inner = float(radius(min(a + tau, LAST)))
+        gap = max(out - inner, 0.0)
+        # The narrow edge between the outside and the groove, cut at a slant.
+        edge = min(0.085, 0.055 + 0.02 * gap, 0.05 + 0.4 * gap)
         u = np.linspace(-1, 1, FLUTES)
-        under = np.c_[u * w * 0.9, out - flute(u, w)]
-        gap = out - inner
-        nw = float(ear(min(a + tau, LAST)))
-        # From the inked edge the side falls into a hollow and rises to the next turn.
-        side = [(w * 0.965, out - 0.012), (w, out - 0.085)]
-        for f in (0.12, 0.25, 0.4, 0.55, 0.7, 0.84, 0.95, 1.04):
-            dip = 0.24 * w * np.sin(pi * min(1, f * 0.92) ** 0.8) ** 0.9
-            side.append((w - dip - 0.05 * f, out - 0.085 - (gap - 0.085) * f))
+        under = np.c_[u * (w - edge), out - flute(u, w) * form.ramp(1.25 * tau, 0.9 * tau, a)]
+        # The gouge goes in steeply behind the edge and is deepest at the foot of
+        # the next turn, which rises from there like a wall.
+        reach = max(gap - edge, 0) + 0.02
+        # It runs out softly towards the cheeks of the peg box.
+        fresh = form.ramp(-1.12, 0.35, a)
+        deep = min(0.1 + 0.2 * gap, 0.62 * reach + 0.02) * form.ramp(LAST + 0.1, LAST - 0.35 * tau, a) * fresh
+        side = [(w - edge * 0.12, out - edge * 0.72), (w - 0.012, out - edge * 1.02)]
+        for f in GOUGE[1:]:
+            side.append((w - 0.012 - deep * np.sqrt(1 - (1 - f) ** 2.3), out - edge * 1.02 - reach * f))
         half = np.array(side)
         ring = np.r_[under, half, half[::-1] * (-1, 1)]
         # x stays, the radius turns from straight down towards the open sea and over.
@@ -220,27 +231,31 @@ def scroll():
             way += np.linalg.norm(q[FLUTES // 2] - last)
         last = q[FLUTES // 2]
         g = noise(q, 0.8, 41) * 0.5 + noise(q, 0.2, 42) * 0.4
-        c = blend(AMBER * 1.08, CHESTNUT, 0.3 + 0.55 * g)
-        deep = np.zeros(len(ring))
-        for i, v in enumerate((0, 0, 0.1, 0.35, 0.6, 0.75, 0.85, 0.95, 1, 1)):
-            deep[FLUTES + i] = deep[len(ring) - 1 - i] = v
-        c = blend(c, tone(0x3A1A0D), 0.72 * deep)
+        c = blend(AMBER * 1.1, CHESTNUT, 0.22 + 0.5 * g)
+        # Dirt and old varnish have gathered where no cloth reaches.
+        foot = np.zeros(len(ring))
+        into = np.r_[0, GOUGE] ** 2.2
+        foot[FLUTES : FLUTES + len(half)] = into
+        foot[len(ring) - len(half) :] = into[::-1]
+        c = blend(c, tone(0x34160B), 0.78 * foot * fresh)
         # Rain and gulls have rubbed the crown of the scroll down to the wood.
         crown = form.ramp(2.2, 3.5, q[:, 1]) * (np.arange(len(ring)) < FLUTES)
         c = blend(c, GOLD, crown * (0.45 + 0.6 * g))
-        c = blend(c, BLACK * 1.2, chamfer(len(ring)) * 0.94)
+        ink = np.zeros(len(ring))
+        for i in (0, FLUTES - 1, FLUTES, FLUTES + 1, len(ring) - 2, len(ring) - 1):
+            ink[i] = 1
+        c = blend(c, BLACK * 1.2, ink * 0.94)
         colours.append(blend(c, tone(0x2C3324), form.ramp(0.36, 0.02, q[:, 1] + 0.12 * g)))
         uvs.append(np.c_[np.full(len(ring), -3.0 - way * 0.16), np.linspace(0, 1.6, len(ring))])
     s.loft("Maple", rows, np.array(colours), np.array(uvs), caps=(True, True), flip=True)
-    # The eye, a turned boss on either side.
-    r = float(radius(LAST)) * 1.04
+    # The eye, a small smooth boss on either side in which the edge comes to rest.
     w = float(ear(LAST))
     for side in (-1, 1):
         at = (0, CENTRE[1], CENTRE[0])
-        profile = [(r, 0.3), (r * 1.0, w - 0.1), (r * 0.95, w - 0.02), (r * 0.86, w + 0.02), (r * 0.6, w - 0.015), (r * 0.42, w - 0.01),
-                   (r * 0.3, w + 0.05), (r * 0.14, w + 0.085), (0, w + 0.09)]
-        tones = [CHESTNUT * 0.6, CHESTNUT, BLACK * 1.2, BLACK * 1.2, AMBER, AMBER, GOLD, GOLD, GOLD]
-        s.turn("Maple", at, (side, 0, 0), profile, np.array(tones), 48)
+        round_ = np.linspace(0, pi / 2, 9)
+        profile = [(EYE - 0.004, 0.3)] + [(EYE * np.cos(t) - 0.004 * (t < 1), w - 0.05 + 0.13 * np.sin(t)) for t in round_[:-1]] + [(0, w + 0.08)]
+        tones = [CHESTNUT * 0.5] + [blend(CHESTNUT * 0.8, blend(AMBER, GOLD, 0.7), form.ramp(0, 1.2, t)) for t in round_]
+        s.turn("Maple", at, (side, 0, 0), profile, np.array([np.asarray(t, dtype=float).reshape(-1) for t in tones]), 56)
     s.finish()
 
 
@@ -280,16 +295,15 @@ def pegs():
 
 
 GAUGE = (0.066, 0.056, 0.047, 0.032)
-COILS = [(-0.6, -12.95, 0.46), (0.44, -12.55, 0.4), (-0.5, -11.45, 0.42), (0.6, -11.3, 0.37)]
 
 
 def strings():
-    """They lost their bridge, so they lie on the causeway like hawsers on a quay."""
+    """What is still wound round the pegs, up to the nut. The loose ends beyond it
+    are made by the game, since they move."""
     s = Shell("Strings")
     for i in range(4):
         z, side, _ = PEGS[i]
         r = GAUGE[i]
-        # Wound round the peg, then up over the nut.
         t = np.linspace(0, 6.5 * tau, 150)
         axle = 0.2 + r
         x0 = -0.32 * side
@@ -299,32 +313,7 @@ def strings():
         for f in np.linspace(0.08, 0.95, 10):
             path.append(tuple(last + (nut - last) * f + np.array([0, 0.06 * sin(pi * f), 0])))
         path.append(tuple(nut))
-        cx, cz, cr = COILS[i]
-        # Slack along the board, a different lazy bend for each.
-        zs = np.linspace(NUT + 0.25, cz - cr * 1.02, 60)
-        end = cx + cr
-        for k, zz in enumerate(zs):
-            f = k / 59
-            x = string_x(i, zz) * (1 - form.ramp(0.62, 1, f)) + (cx - cr if i % 2 else cx + cr) * form.ramp(0.62, 1, f)
-            x += 0.085 * sin(2.3 * zz + i * 2.1) * sin(pi * f) ** 0.8 + 0.035 * sin(5.7 * zz + i) * sin(pi * f)
-            rest = deck(x, zz) + r
-            path.append((x, rest + (nut[1] - 0.02 - rest) * np.exp(-f * 16), zz))
-        spin = -1 if i % 2 else 1
-        a0 = pi if i % 2 else 0
-        turns = 2.55 + 0.21 * i
-        for a in np.linspace(0.12, turns * tau, int(60 * turns)):
-            lay = a / tau
-            # Every loop has slipped a little to one side of the one below.
-            rr = cr * (1 - 0.16 * lay) + 0.03 * sin(a * 0.61 + 2 * i)
-            sx, sz = 0.07 * lay * sin(2.1 * i + lay * 1.9), 0.08 * lay * cos(1.3 * i + lay * 2.3)
-            x, zz = cx + sx + rr * cos(a0 + spin * a), cz + sz + rr * sin(a0 + spin * a) * 0.94
-            spring = 0.16 * form.ramp(turns - 0.42, turns, lay) ** 1.5
-            path.append((x, deck(x, zz) + r + 1.5 * r * lay * (0.9 + 0.1 * sin(3 * a)) + spring, zz))
-        path = smooth(np.array(path), 2)
-        wound(s, path, r, (0xE4DFD6, 0xE4DCCB, 0xE6D3A8, 0xD9D3C8)[i])
-        # A little brass ball on the end, as on every violin string.
-        q = path[-1]
-        s.turn("Gilt", (q[0], q[1], q[2]), (0.3, 0.9, 0.3), [(0.0, -1.5 * r), (1.1 * r, -1.2 * r), (1.75 * r, 0), (1.1 * r, 1.2 * r), (0, 1.5 * r)], 0xE8B75A, 18)
+        wound(s, smooth(np.array(path), 2), r, (0xE4DFD6, 0xE4DCCB, 0xE6D3A8, 0xD9D3C8)[i])
     s.finish()
 
 

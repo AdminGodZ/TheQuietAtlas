@@ -2,9 +2,8 @@
 
 The belly is computed as a stiff plate with a bass bar, a soundpost and two
 f-holes. Nine of its resonances are the nine notes of the island. For each of
-them this finds the lines that stay still, piles sand along them, and gives
-every grain a place to rest. A grain keeps close to where it lay before, so
-that changing the note moves the sand and does not redraw it.
+them this finds the lines that stay still and piles sand along them. The game
+finds a place for every single grain from these piles.
 
   python3 art/silent-violin/plate.py            needs numpy and scipy
 
@@ -29,12 +28,10 @@ h = layout["step"]
 sand = np.array([[[int(c) for c in row] for row in n] for n in layout["sand"]])
 xs = layout["left"] + h * np.arange(sand.shape[2])
 zs = layout["far"] + h * np.arange(sand.shape[1])
-GRAINS = 52000
 FINE = 0.05
 REACH = (7.2, 11.6)
 fx = np.linspace(-REACH[0], REACH[0], 289)
 fz = np.linspace(-REACH[1], REACH[1], 465)
-rng = np.random.default_rng(2140)
 
 
 def resonances():
@@ -131,8 +128,8 @@ def ridge(u, mask, pieces, open_plate):
         # Along the edges the line can be a mere trickle. It still counts.
         trail = nd.gaussian_filter(np.minimum(soft, 0.6) * ~other * room, 2.5)
         far = nd.distance_transform_edt(pile < 0.02) * FINE / 2
-        bare = form.ramp(0.12, 0.3, far)
-        trail = 0.075 * bare * np.maximum(0, trail - 0.2)
+        thin = 0.17 * form.ramp(0.45, 0.8, far) * np.maximum(0, trail - 0.1)
+        trail = np.maximum(0.075 * form.ramp(0.12, 0.3, far) * np.maximum(0, trail - 0.2), thin)
         # A thin fringe of grains lies along the foot of every ridge.
         fringe = 0.0125 * (1 - form.ramp(0.2, 0.46, away)) * form.ramp(0.1, 0.24, soft) * ~other * room
         pile = np.maximum(pile, trail) + fringe
@@ -144,61 +141,6 @@ def ridge(u, mask, pieces, open_plate):
     found, count = nd.label(out > 0.004, np.ones((3, 3)))
     size = nd.sum(found > 0, found, range(count + 1))
     return out * (size[found] > 130)
-
-
-def scatter(height, open_plate, trembling, count):
-    """Places for the grains: on the ridges, beside them, and a few astray."""
-    foot = nd.gaussian_filter(height, 2.4)
-    weight = height**0.75 / (height**0.75).sum() * 0.82
-    side = foot**0.8 * open_plate
-    weight += side / side.sum() * 0.15
-    lost = (0.25 + np.abs(trembling)) * open_plate
-    weight += lost / lost.sum() * 0.03
-    edges = np.r_[0, np.cumsum(weight.ravel())]
-    at = (np.arange(count) + rng.random(count)) / count * edges[-1]
-    cell = np.clip(np.searchsorted(edges, at, side="right") - 1, 0, weight.size - 1)
-    row, col = np.unravel_index(cell, weight.shape)
-    p = np.c_[fx[col], fz[row]] + (rng.random((count, 2)) - 0.5) * FINE
-    return p[rng.permutation(count)]
-
-
-def pair(a, b):
-    """Splits two crowds along the same lines until each a has its own b."""
-    order = np.empty(len(a), int)
-    todo = [(np.arange(len(a)), np.arange(len(b)))]
-    while todo:
-        i, j = todo.pop()
-        if len(i) == 1:
-            order[i] = j
-            continue
-        axis = int(np.ptp(b[j], axis=0).argmax())
-        i, j = i[np.argsort(a[i, axis], kind="stable")], j[np.argsort(b[j, axis], kind="stable")]
-        k = len(i) // 2
-        todo += [(i[:k], j[:k]), (i[k:], j[k:])]
-    return order
-
-
-def carry(a, b):
-    """Moves one crowd into the shape of the other with little walking. Lines the
-    two up along many directions, then hands out the actual places."""
-    p = a.copy()
-    for k in range(130):
-        t = k * 2.39996
-        way = np.array([np.cos(t), np.sin(t)])
-        i, j = np.argsort(p @ way, kind="stable"), np.argsort(b @ way, kind="stable")
-        p[i] += ((b[j] - p[i]) @ way)[:, None] * way * (0.55 if k < 100 else 0.25)
-    to = b[pair(p, b)]
-    # Swap neighbours as long as both together have less far to go.
-    for k in range(36):
-        order = np.argsort((a @ rng.normal(size=2)) + 0.3 * rng.random(len(a)), kind="stable")
-        for skip in (1, 2, 5, 11, 29):
-            i, j = order[:-skip:2 * skip], order[skip :: 2 * skip][: len(order[:-skip:2 * skip])]
-            i = i[: len(j)]
-            now = ((a[i] - to[i]) ** 2).sum(1) + ((a[j] - to[j]) ** 2).sum(1)
-            then = ((a[i] - to[j]) ** 2).sum(1) + ((a[j] - to[i]) ** 2).sum(1)
-            s = then < now
-            to[i[s]], to[j[s]] = to[j[s]].copy(), to[i[s]].copy()
-    return to
 
 
 def shore():
@@ -225,7 +167,7 @@ def room():
     return out
 
 
-def main(crowded=True):
+def main(write=True):
     u, mask = resonances()
     holes = form.within(form.hole(1), fx, fz) | form.within(form.hole(-1), fx, fz)
     plate = nd.map_coordinates(mask.astype(float), np.meshgrid((fz - zs[0]) / h, (fx - xs[0]) / h, indexing="ij"), order=1)
@@ -239,13 +181,8 @@ def main(crowded=True):
         assert same > 0.9999, f"Note {i} no longer agrees with the puzzle ({same})"
         heights.append(ridge(u[i], mask, sand[i], open_plate))
     heights = np.array(heights)
-    if not crowded:
-        return u, mask, heights, None, open_plate
-    crowd = [scatter(heights[0], open_plate, enlarge(u[0], mask), GRAINS)]
-    for i in range(1, len(u)):
-        crowd.append(carry(crowd[-1], scatter(heights[i], open_plate, enlarge(u[i], mask), GRAINS)))
-        print("note", i, "average walk %.2f m" % np.linalg.norm(crowd[-1] - crowd[-2], axis=1).mean())
-    crowd = np.array(crowd)
+    if not write:
+        return u, mask, heights, open_plate
     arch, edge, _ = (a[::2, ::2] for a in form.arch(fx, fz))
     low, high = arch.min(), arch.max()
     tallest = heights.max()
@@ -259,7 +196,6 @@ def main(crowded=True):
         np.round(heights / tallest * 255).astype("<u1"),
         np.round((arch - low) / (high - low) * 65535).astype("<u2"),
         np.round(np.minimum(edge, 2.55) * 100).astype("<u1"),
-        np.round((crowd / REACH * 0.5 + 0.5) * 65535).astype("<u2"),
         np.round(shore() * 255).astype("<u1"),
         np.round(np.clip(room(), 0, 2) / 2 * 255).astype("<u1"),
     ]
@@ -268,7 +204,7 @@ def main(crowded=True):
     dest.parent.mkdir(parents=True, exist_ok=True)
     dest.write_bytes(gzip.compress(blob, 9, mtime=0))
     print([p.shape for p in parts], "arch", low, high, "ridge", tallest, dest.stat().st_size)
-    return u, mask, heights, crowd, open_plate
+    return u, mask, heights, open_plate
 
 
 if __name__ == "__main__":

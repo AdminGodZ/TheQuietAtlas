@@ -36,9 +36,9 @@ def pale():
     fleck = threshold(0.42, 0.75, 0.75 * f(34, 90) + 0.3 * f(60, 200))
     return maps(
         "Pale wood",
-        rgb(0xFFF8EC) * (0.92 + 0.07 * fibre - 0.2 * fleck + 0.04 * f(5))[..., None],
-        0.12 * fibre - 0.16 * fleck,
-        0.56 + 0.1 * fibre - 0.14 * fleck,
+        rgb(0xFFF8EC) * (0.92 + 0.07 * fibre - 0.075 * fleck + 0.04 * f(5))[..., None],
+        0.12 * fibre - 0.07 * fleck,
+        0.56 + 0.1 * fibre - 0.08 * fleck,
         np.zeros_like(x),
     )
 

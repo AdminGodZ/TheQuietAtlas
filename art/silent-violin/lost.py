@@ -20,40 +20,43 @@ def curve(points, step=0.02):
 def mirrored(half):
     """Closes half an outline, from the middle below round to the middle above."""
     loop = np.r_[half, (half * (-1, 1))[::-1][1:-1]]
-    return form.even(loop, 0.022)
+    return form.even(loop, 0.016)
 
 
 def bridge():
+    """Cut like a real one: two thin feet that hug the vault, a slim waist, a
+    heart and two kidneys, and a crown no thicker than a coin."""
     s = Shell("Bridge")
-    foot = curve([(0, 0.395), (0.13, 0.38), (0.26, 0.31), (0.345, 0.19), (0.36, 0.105), (0.31, 0.065), (0.27, 0.04)])
-    sole = curve([(0.27, 0.0), (0.6, 0.012), (0.95, 0.0)], 0.03)
-    leg = curve([(0.955, 0.035), (0.86, 0.075), (0.74, 0.15), (0.7, 0.27), (0.735, 0.4), (0.8, 0.475), (0.83, 0.53)])
-    wing = curve([(0.79, 0.575), (0.66, 0.565), (0.53, 0.585), (0.455, 0.655), (0.47, 0.745), (0.56, 0.785), (0.64, 0.745), (0.7, 0.735),
-                  (0.8, 0.8), (0.915, 0.86), (0.955, 0.93), (0.93, 1.02), (0.865, 1.1)])
-    crown = curve([(0.865, 1.1), (0.7, 1.225), (0.5, 1.325), (0.25, 1.4), (0, 1.425)])
+    foot = curve([(0, 0.42), (0.1, 0.412), (0.2, 0.375), (0.27, 0.305), (0.3, 0.215), (0.292, 0.14), (0.24, 0.098), (0.2, 0.07), (0.185, 0.03)], 0.014)
+    sole = curve([(0.19, 0.012), (0.42, 0.022), (0.7, 0.016), (0.95, -0.03)], 0.03)
+    leg = curve([(0.962, -0.012), (0.93, 0.022), (0.82, 0.06), (0.69, 0.105), (0.6, 0.18), (0.575, 0.28), (0.61, 0.38), (0.69, 0.45), (0.76, 0.495), (0.785, 0.54)], 0.014)
+    # The kidney opens to the side. Its two lips almost meet.
+    kidney = curve([(0.755, 0.572), (0.66, 0.548), (0.55, 0.545), (0.445, 0.585), (0.385, 0.665), (0.395, 0.76), (0.475, 0.815), (0.565, 0.8), (0.61, 0.735),
+                    (0.655, 0.712), (0.715, 0.735), (0.79, 0.785)], 0.013)
+    wing = curve([(0.79, 0.785), (0.865, 0.815), (0.905, 0.87), (0.9, 0.945), (0.85, 1.03), (0.79, 1.115)], 0.016)
+    crown = curve([(0.79, 1.115), (0.66, 1.235), (0.48, 1.34), (0.25, 1.412), (0, 1.437)], 0.014)
     # Four little notches in which the strings used to lie.
-    for at in (0.21, 0.63):
-        crown[:, 1] -= 0.022 * np.exp(-(((crown[:, 0] - at) / 0.02) ** 2))
-    loop = mirrored(np.r_[foot, sole, leg, wing, crown[1:]])
-    heart = curve([(0, 0.735), (0.07, 0.79), (0.15, 0.86), (0.165, 0.95), (0.105, 0.995), (0.04, 0.965), (0.0, 0.915)], 0.015)
-    heart = mirrored(heart)
+    for at in (0.2, 0.6):
+        crown[:, 1] -= 0.03 * np.exp(-(((crown[:, 0] - at) / 0.02) ** 2))
+    loop = mirrored(np.r_[foot, sole, leg, kidney[1:-1], wing, crown[1:]])
+    heart = mirrored(curve([(0, 0.7), (0.05, 0.742), (0.115, 0.8), (0.158, 0.872), (0.152, 0.945), (0.1, 0.982), (0.045, 0.962), (0.0, 0.905)], 0.012))
 
     def thick(y):
-        return np.interp(y, (0, 0.12, 0.5, 1.43), (0.25, 0.215, 0.18, 0.085))
+        return knots(y, [(-0.04, 0.215), (0.03, 0.21), (0.1, 0.172), (0.5, 0.142), (1.0, 0.088), (1.44, 0.04)])
 
     def paint(p):
         g = noise(p, 0.5, 31) * 0.6 + noise(p, 0.12, 32) * 0.4
-        c = blend(MAPLE, HONEY, 0.15 + 0.6 * g)
-        # Handled at the shoulders, dark with old polish where nobody wipes.
-        c = blend(c, SHADE, 0.55 * form.ramp(0.16, 0.0, p[:, 1]) + 0.25 * np.exp(-(((np.abs(p[:, 0]) - 0.5) / 0.1) ** 2) - ((p[:, 1] - 0.68) / 0.09) ** 2))
+        c = blend(MAPLE, HONEY, 0.12 + 0.5 * g)
+        # Dark with old polish where nobody wipes.
+        c = blend(c, SHADE, 0.5 * form.ramp(0.12, 0.0, p[:, 1]) + 0.3 * np.exp(-(((np.abs(p[:, 0]) - 0.47) / 0.12) ** 2) - ((p[:, 1] - 0.68) / 0.13) ** 2))
         # Black from the strings at the crown.
-        mark = sum(np.exp(-(((np.abs(p[:, 0]) - x) / 0.028) ** 2)) for x in (0.21, 0.63)) * form.ramp(0.17, 0.05, top(p[:, 0]) - p[:, 1])
-        return blend(c, tone(0x2A1A12), 0.75 * mark)
+        mark = sum(np.exp(-(((np.abs(p[:, 0]) - x) / 0.024) ** 2)) for x in (0.2, 0.6)) * form.ramp(0.14, 0.03, top(p[:, 0]) - p[:, 1])
+        return blend(c, tone(0x2A1A12), 0.8 * mark)
 
     def top(x):
         return np.interp(np.abs(x), crown[::-1, 0], crown[::-1, 1])
 
-    carved(s, "Pale", loop, [heart], thick, paint, 0.02, 0.05, 0.62)
+    carved(s, "Pale", loop, [heart], thick, paint, 0.014, 0.042, 0.62)
     s.finish()
 
 
