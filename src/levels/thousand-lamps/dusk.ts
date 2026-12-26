@@ -6,7 +6,7 @@ import { lamps } from './rules.ts'
 // What the whole mountain shares: where lamps burn, how late it is, and the
 // clouds, whose top is a function so that rock can sink into it softly.
 // Fires that burn all evening, besides the lamps of the puzzle.
-const rooms = 6
+const rooms = 7
 export const glow = { value: Array.from({ length: lamps + rooms }, () => new T.Vector4()) }
 export const late = { value: 0 }
 export const rose = { value: 1 }
@@ -230,7 +230,10 @@ const surfaces: Record<string, string> = {
     roughnessFactor=.26+.18*fine.r;
     EMBOSS(.01*fine.r,.35);
     // The golden bowls are polished every day. They hold the last light of the sky.
-    totalEmissiveRadiance+=diffuseColor.rgb*mix(vec3(.4,.36,.33),vec3(.3,.29,.3),late)*(.45+.55*max(0.,face.y))*smoothstep(-.9,.5,face.z);`,
+    totalEmissiveRadiance+=diffuseColor.rgb*mix(vec3(.4,.36,.33),vec3(.3,.29,.3),late)*(.45+.55*max(0.,face.y))*smoothstep(-.9,.5,face.z);
+    // A glint wanders over the mountain and touches one bowl after the other.
+    float wave=fract(clock*.11-site.x*.021-site.y*.017);
+    totalEmissiveRadiance+=vec3(1.,.72,.3)*smoothstep(.06,.0,abs(wave-.5))*pow(max(0.,dot(face,normalize(vec3(-.35,.35,.87)))),5.)*mix(.5,1.,late);`,
   Bell: `
     vec4 fine=around(here,face,.9);
     diffuseColor.rgb*=mix(vec3(.6,.54,.5),vec3(1.12,1.05,.94),smoothstep(.34,.6,fine.r));
@@ -252,7 +255,7 @@ const surfaces: Record<string, string> = {
   Pane: ``,
   Butter: `
     // A little light goes through butter.
-    totalEmissiveRadiance+=diffuseColor.rgb*.05;`,
+    totalEmissiveRadiance+=diffuseColor.rgb*mix(vec3(.06),vec3(.3,.29,.32),late);`,
   Flame: ``,
   Eyes: ``,
 }
@@ -361,6 +364,8 @@ export function weathered(m: T.MeshStandardMaterial) {
 // The stove burns all the time. The other fires are those of the hall for
 // somebody who stands in it, and for everybody else the lanterns on the stairs.
 const stove = [
+  // The stone lantern in the court.
+  [-2.62, 1.42, 6.62, 0.62],
   [6.05, 1.42, 2.35, 0.75],
   [6.4, 2.7, 2.7, 0.3],
 ]

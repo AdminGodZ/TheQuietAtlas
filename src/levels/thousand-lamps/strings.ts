@@ -1,7 +1,8 @@
 import * as T from 'three'
 import { panel, sequence } from '../../world/craft'
 import { shared } from './dusk'
-import { along, lines } from './plan'
+import { sound } from './ring'
+import { along, lines, places } from './plan'
 
 // Blue, white, red, green and yellow, always in this order.
 const dyes = [0x2a63e6, 0xf6f1e6, 0xe22b20, 0x1fa257, 0xfbc51f]
@@ -10,10 +11,13 @@ const pitch = 0.45,
   high = 0.46
 
 const sway = `
-uniform float clock,wind;
-vec3 swing(float i,float s){
+uniform float clock,wind;uniform vec4 sound;
+vec3 swing(float i,float s,vec3 at){
   float k=4.*s*(1.-s)*(.6+wind);
-  return k*vec3(.045*sin(.9*clock+1.7*i),.03*sin(1.3*clock+i),.09*sin(.7*clock+2.3*i));
+  // The sound of the gong pushes the string outwards as it passes.
+  float away=distance(at,sound.xyz)-sound.w;
+  float push=sound.w>0.?.2*exp(-away*away*1.1)*min(1.,4.*s*(1.-s)*1.6):0.;
+  return k*vec3(.045*sin(.9*clock+1.7*i),.03*sin(1.3*clock+i),.09*sin(.7*clock+2.3*i))+vec3(0.,push*.5,push);
 }`
 // For each string: how far the fire from either end has come, and how bright it is.
 export const fires = { value: Array.from({ length: lines.length }, () => new T.Vector4()) }
@@ -123,8 +127,12 @@ export function hang(root: T.Group) {
     mark: number[] = [],
     faces: number[] = []
   lines.forEach((line, i) => {
-    const n = Math.max(2, Math.floor((line.length - 0.85) / pitch))
-    const start = (1 - ((n - 1) * pitch) / line.length) / 2
+    // Where a string climbs steeply, its first flags would hang into the bowl below them.
+    const rise = (places[line.b]!.y - places[line.a]!.y) / line.length
+    const first = rise > 0.5 ? 1.34 : 0.42,
+      last = rise < -0.5 ? 1.34 : 0.42
+    const n = Math.max(2, Math.floor((line.length - first - last) / pitch))
+    const start = (first + (line.length - first - last - (n - 1) * pitch) / 2) / line.length
     const shift = Math.floor(r() * 5)
     for (let k = 0; k < n; k++) {
       const s = start + (k * pitch) / line.length
@@ -197,7 +205,7 @@ export function hang(root: T.Group) {
     float slope=cos(v*4.2-t+q.x*1.4)*.22*(.5+1.1*blow)*v;
     out_normal=normalize(face-fall*slope*1.8+way*.25*v*cos(q.x*5.+mark.z*20.));
     fold=bend*9.;
-    return anchor+o+swing(mark.x,mark.y);
+    return anchor+o+swing(mark.x,mark.y,anchor);
   }`
   const flags = new T.Mesh(
     g,
@@ -207,7 +215,7 @@ export function hang(root: T.Group) {
   const shade = flags.material as T.MeshStandardMaterial
   shade.customProgramCacheKey = () => 'lamps flags'
   shade.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, shared(), { wind, fires, ink: { value: map } })
+    Object.assign(s.uniforms, shared(), { wind, fires, sound, ink: { value: map } })
     s.vertexShader = s.vertexShader
       .replace(
         'void main() {',
@@ -240,7 +248,7 @@ export function hang(root: T.Group) {
           `
           // Thin cotton: the sky behind shines through, and so does a flame.
           outgoingLight+=diffuseColor.rgb*(.34+.12*fold)*mix(vec3(1.,.96,1.02),vec3(.27,.31,.46),late);
-          outgoingLight+=(diffuseColor.rgb*vec3(1.6,1.,.6)+vec3(.3,.1,.02))*warm*1.6;
+          outgoingLight+=(diffuseColor.rgb*vec3(1.7,1.,.55)+vec3(.36,.11,.02))*warm*mix(2.5,.75,at.y);
           #include <opaque_fragment>`,
         )
   }
@@ -256,12 +264,12 @@ export function hang(root: T.Group) {
   const twine = new T.MeshStandardMaterial({ color: 0x4c4046, roughness: 0.9 })
   twine.customProgramCacheKey = () => 'lamps cord'
   twine.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, { clock: shared().clock, wind, fires })
+    Object.assign(s.uniforms, { clock: shared().clock, wind, fires, sound })
     s.vertexShader =
       `attribute vec3 mark;varying float warm;${sway}${heat}\n` +
       s.vertexShader.replace(
         '#include <begin_vertex>',
-        'vec3 transformed=position+swing(mark.x,mark.y);warm=heat(mark.x,mark.y,mark.z);',
+        'vec3 transformed=position+swing(mark.x,mark.y,position);warm=heat(mark.x,mark.y,mark.z);',
       )
     s.fragmentShader =
       'varying float warm;\n' +

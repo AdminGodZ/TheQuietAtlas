@@ -24,7 +24,7 @@ vec4 tongue(vec2 p,float seed,float t){
   return vec4(c,a);
 }`
 // Many flames that are drawn together. Each is a tongue made in the shader.
-export function fires(root: T.Object3D, total: number) {
+export function fires(root: T.Object3D, total: number, name: string) {
   const quad = new T.PlaneGeometry(1, 1)
   const g = new T.InstancedBufferGeometry()
   g.setAttribute('position', quad.getAttribute('position'))
@@ -56,17 +56,19 @@ export function fires(root: T.Object3D, total: number) {
         own=life;
         gl_Position=life.x>.01?projectionMatrix*viewMatrix*vec4(q,1.):vec4(2.,2.,2.,1.);
       }`,
-      fragmentShader: `uniform sampler2D grain;uniform float clock;varying vec2 p;varying vec2 own;
+      fragmentShader: `uniform sampler2D grain;uniform float clock,late;varying vec2 p;varying vec2 own;
       ${tongue}
       void main(){
         vec4 c=tongue(p,own.y,clock*1.7+own.y*30.);
+        // Against a bright sky a flame is a deep orange, at night it is nearly white.
+        c.rgb*=mix(vec3(.92,.5,.26),vec3(1.),smoothstep(0.,.7,late));
         float a=c.a*min(1.,own.x);
-        gl_FragColor=vec4(c.rgb*a,a*.86);
+        gl_FragColor=vec4(c.rgb*a,a*mix(1.,.86,late));
         #include <colorspace_fragment>
       }`,
     }),
   )
-  fire.name = 'Flames'
+  fire.name = name
   // Light in the thin air around each of them.
   const halo = new T.Mesh(
     g,
@@ -116,7 +118,7 @@ export function fires(root: T.Object3D, total: number) {
 // every string from either end.
 export const runners = lines.length * 2
 export function flames(root: T.Group) {
-  const fire = fires(root, lamps + runners)
+  const fire = fires(root, lamps + runners, 'Flames')
   return {
     lamp(i: number, power: number, height: number, size = 1) {
       const p = places[i]!

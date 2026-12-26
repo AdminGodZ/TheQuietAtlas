@@ -11,7 +11,12 @@ import { evening } from './evening'
 import { flames } from './flames'
 import { folk } from './folk'
 import { heaven, peaks, sea, wisps } from './heaven'
+import { places } from './plan'
+import { peal } from './ring'
+import { snowfall } from './snowfall'
+import { sparks } from './sparks'
 import { hang } from './strings'
+import { alight, thousand } from './thousand'
 import site from './layout.json' with { type: 'json' }
 import { complete } from './rules.ts'
 import { dark, dusk, glowing, opening, orbit, tour, views } from './tour'
@@ -52,6 +57,15 @@ function at(hour: number, round: number): Lighting {
   }
 }
 
+// The height of each voice, in vibrations a second.
+const voices: Record<string, number> = { abbot: 520, novice: 1650, yak: 96, leopard: 230 }
+// What sounds during the last night, and when.
+const calls = [
+  [0.7, 'horn'],
+  [alight + 0.6, 'horn'],
+  [alight + 1.8, 'lantern'],
+] as const
+
 export function makeIsland(create: Library) {
   return chapter(create, function* (v) {
     const { root } = v.world
@@ -86,7 +100,10 @@ export function makeIsland(create: Library) {
     yield
     const fire = flames(root)
     const lamp = bowls(root, v.parts, fire)
-    const dusky = evening(v, lamp, fire)
+    const dusky = evening(v, lamp, fire, sparks(root), audio.play)
+    const ringing = peal(root)
+    const snow = snowfall(root)
+    const night = thousand(root, v.parts)
     yield
     // The disc hangs from the beam, a little turned towards the visitor.
     const { at: spot, radius, height } = site.gong
@@ -101,11 +118,14 @@ export function makeIsland(create: Library) {
     drum.position.fromArray(site.wheel)
     drum.position.y += 0.2
     yield
-    const people = folk(root, v.parts)
+    const people = folk(root, v.parts, lamp.carry)
     yield
     const pose = new T.Matrix4(),
       hidden = new T.Matrix4().makeScale(0, 0, 0)
     let turned = 0,
+      spin = 0,
+      horns = 99,
+      heard = -1,
       hourShown = -1
     const target = () => (complete(dusky.state) ? 1 : [0, 0.42, 0.95][dusky.state.evening]!)
     let now = 0,
@@ -132,6 +152,7 @@ export function makeIsland(create: Library) {
         probe: [0, 9, 9],
         indoor: ['hall'],
         submerged: true,
+        duration: 9.5,
         ownHorizon: true,
         optics: { bloom: 0.62, defocus: 0.22, haze: 0.16 },
       },
@@ -147,25 +168,37 @@ export function makeIsland(create: Library) {
         reset(text) {
           dusky.reset(text)
           now = target()
-          hourShown = -1
-          turned = 0
+          ;((heard = -1), (hourShown = -1))
+          turned = spin = 0
+          horns = 99
+          heard = -1
         },
         settle() {
-          dusky.run.settle()
+          dusky.settle()
           now = target()
         },
         tick(dt) {
           dusky.tick(dt)
           now += Math.max(-dt * 0.12, Math.min(dt * 0.12, target() - now))
           round += Math.max(-dt * 0.8, Math.min(dt * 0.8, behind - round))
-          turned += dt * 0.12
+          spin *= Math.exp(-dt * 1.6)
+          turned += dt * (0.12 + spin)
+          horns += dt
         },
-        draw(t) {
+        draw(t, dt) {
           light()
-          open(complete(dusky.state) ? Math.min(1, v.celebration / 3) : 0)
+          const won = complete(dusky.state)
+          const joy = won ? (v.world.still ? 99 : v.celebration) : 0
+          open(T.MathUtils.smoothstep(joy, 2.2, 6))
+          night.draw(joy)
+          snow(won ? 1 - 0.75 * T.MathUtils.smoothstep(joy, 1, 4) : 0.8)
           flags.wind.value = 0.35 + v.wind
           const blow = dusky.since
-          gong.rotation.x = blow < 9 && blow > 0 ? 0.13 * Math.exp(-blow * 0.7) * Math.cos(blow * 3.6) : 0
+          ringing(v.world.still ? 99 : blow)
+          gong.rotation.x =
+            (blow < 9 && blow > 0 ? -0.13 * Math.exp(-blow * 0.7) * Math.cos(blow * 3.6) : 0) + people.shiver
+          // Its edge trembles so fast that the eye only sees it blur.
+          gong.rotation.z = blow > 0 && blow < 2 ? 0.006 * Math.exp(-blow * 2) * Math.sin(blow * 90) : 0
           drum.rotation.y = turned
           const { gongs, struck } = dusky
           for (let i = 0; i < 5; i++) {
@@ -175,13 +208,54 @@ export function makeIsland(create: Library) {
             bells.set(i, i < gongs ? pose.makeTranslation(x, height + radius + 0.235 - low, 0.17) : hidden)
           }
           dusky.draw(t, flags.wind.value, hour.value)
-          people.draw(t)
+          people.draw(t, dt, {
+            still: v.world.still,
+            swing: dusky.swing,
+            since: blow,
+            busy: dusky.stage === 'round' || (won && joy < 12),
+            clock: dusky.clock,
+            errands: dusky.errands,
+            blowing: T.MathUtils.clamp(Math.min(horns * 5, 2.4 - horns), 0, 1),
+          })
         },
-        hit(key) {
-          if (key.startsWith('lamp-')) dusky.tap(Number(key.slice(5)))
+        hit(key, point) {
+          if (key.startsWith('lamp-')) {
+            dusky.tap(Number(key.slice(5)))
+            people.glance(places[Number(key.slice(5))]!)
+          }
           if (key === 'gong') dusky.strike()
-          if (key === 'wheel') dusky.turn(-1)
-          if (['rock', 'walls', 'stair'].includes(key)) v.gust(0.8)
+          if (key === 'wheel') {
+            dusky.turn(-1)
+            spin = 3
+          }
+          const who = voices[key]
+          if (who) {
+            people.poke(key, point)
+            audio.play('voice', who)
+          }
+          if (key === 'horns') {
+            horns = 0
+            people.poke(key)
+            audio.play('horn')
+          }
+          if (key === 'stove') audio.play('steam')
+          if (key === 'altar') audio.play('chime')
+          if (['rock', 'walls', 'stair', 'hall'].includes(key)) {
+            v.gust(0.8)
+            audio.play('leaf')
+          }
+        },
+        // Heads turn to whatever the pointer rests on.
+        notice(key, point) {
+          if (key.startsWith('lamp-') || key === 'gong') people.glance(point)
+        },
+        // The horns of the summit answer the end, and then the bells do.
+        after() {
+          const t = v.celebration
+          for (const [at, cue] of calls) if (heard < at && t >= at) audio.play(cue)
+          heard = t
+          if (t >= 0.8 && horns > 3 && t < alight + 3) horns = 0
+          return true
         },
         dispose: flags.dispose,
       },

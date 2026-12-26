@@ -41,7 +41,8 @@ export function smoke(root: T.Group) {
           float s=(k&1)==0?-1.:1.;
           float apart=pow(1.-f,1.6);
           vec2 c=vec2(s*(.36*apart+.2*f*f)+.04*sin(own*9.+f*7.+clock*.4),.14+1.12*grow*pow(f,.85));
-          float r=(.17+.3*f*f+.12*f)*(.6+.4*grow);
+          // Thin where it leaves the wick, wide where it rolls over.
+          float r=(.05+.42*pow(f,.8)+.1*f*f)*(.6+.4*grow);
           sum+=exp(7.*(1.-length(q-c)/r));
         }
         float d=log(sum)/7.;
@@ -56,7 +57,7 @@ export function smoke(root: T.Group) {
         float light=clamp(.42+1.5*slope,0.,1.);
         vec3 c=mix(vec3(.05,.045,.085),vec3(.6,.58,.72),light)*mix(vec3(1.),vec3(.42,.45,.58),late);
         c+=vec3(.5,.17,.04)*smoothstep(.55,.0,p.y)*.7*(2.-min(age,2.))*.5;
-        float a=smoothstep(.0,.2,d)*smoothstep(0.,.25,age)*(1.-smoothstep(1.,2.,age))*.96;
+        float a=smoothstep(.02,.34,p.y)*smoothstep(.0,.2,d)*smoothstep(0.,.25,age)*(1.-smoothstep(1.,2.,age))*.96;
         gl_FragColor=vec4(c,a);
         #include <colorspace_fragment>
       }`,

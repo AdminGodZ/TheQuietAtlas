@@ -30,7 +30,7 @@ export function choir(root: T.Object3D, parts: Models, novice: number[]) {
     for (const s of [-1, 1]) line(middle + s * out, back + space, middle + s * out, front, y)
   }
   const cups = copies(parts, 'Candle', spots.length, root)
-  const fire = fires(root, spots.length + 1)
+  const fire = fires(root, spots.length + 1, 'Small flames')
   const pose = new T.Matrix4(),
     hand = new T.Vector3().fromArray(novice)
   spots.forEach((p, i) => {

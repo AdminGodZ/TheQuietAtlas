@@ -8,8 +8,9 @@ export const opening: Opening = {
   yaw: -0.16,
   pitch: 0.13,
   distance: 46,
-  // On an upright phone the outer rocks touch the edges, but no lamp does.
   playView: { target: [0, 10.75, -0.4], width: 28.6, height: 28.6, yaw: -0.16, pitch: 0.13 },
+  // Held upright, the lamps reach from one edge of the picture to the other.
+  tallView: { target: [0.28, 10.4, -0.4], width: 29.2, height: 28.6, yaw: -0.16, pitch: 0.13 },
   flyover: 9,
   panBounds: [
     [-15, 0.6, -8],

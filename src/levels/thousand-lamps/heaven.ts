@@ -65,12 +65,21 @@ export function heaven(root: T.Group) {
         vec3 star=mix(vec3(1.,.86,.72),vec3(.75,.86,1.),fract(u*37.));
         c+=star*gate*(2.6*big+1.*small+.34*dust)*smoothstep(.12,.7,late);
         // The river of stars stands upright over the summit once the clouds open.
-        float line=dot(n,normalize(vec3(.93,.12,.34)));
-        float cloudy=texture2D(grain,vec2(polar.y*.35,line*.9)).r;
-        float fine=texture2D(grain,vec2(polar.y*1.3,line*3.1)+.1*cloudy).g;
-        float river=exp(-pow((line+.1*(cloudy-.5))/.17,2.));
-        float rift=smoothstep(.5,.66,cloudy*.6+fine*.42)*exp(-pow(line/.075,2.));
-        vec3 milk=mix(vec3(.1,.12,.3),vec3(.42,.32,.36),river*fine)*river*(.35+1.1*fine)*(1.-.8*rift);
+        vec3 across=normalize(vec3(.9,.3,.34));
+        float line=dot(n,across);
+        // Two directions along the river, so that nothing in it is drawn out.
+        vec2 bed=vec2(dot(n,normalize(cross(across,vec3(0.,0.,1.)))),line);
+        float broad=texture2D(grain,bed*.33+.13).r;
+        float cloudy=texture2D(grain,bed*.8+.12*broad).g;
+        float fine=texture2D(grain,bed*2.3+.09*cloudy).r;
+        float bent=line+.13*(broad-.5);
+        float river=exp(-pow(bent/.21,2.)),heart=exp(-pow(bent/.1,2.));
+        // Dust lies in front of the middle and branches off to one side.
+        float dark=smoothstep(.44,.62,.55*cloudy+.45*fine+.12*(broad-.5))*exp(-pow((bent-.018)/.085,2.));
+        vec3 milk=vec3(.045,.06,.17)*river*(.5+cloudy)+vec3(.27,.19,.2)*heart*(.25+1.25*cloudy*fine*2.);
+        milk*=1.-.86*dark;
+        // Far more stars there than anywhere else.
+        milk+=vec3(.8,.85,1.)*river*(1.-.7*dark)*(.75*dots(grid*150.+11.,.17,.25)+.9*dots(grid*88.+5.,.12,.35));
         c+=milk*opened*smoothstep(-.02,.3,y);
         gl_FragColor=vec4(c,1.);
         #include <colorspace_fragment>
