@@ -1,6 +1,7 @@
 import { type Clip, type Players, hz, midi } from './players'
 import { scores, harmony, type Place } from './scores'
 import { resolution } from './performance'
+import { cliffs } from '../levels/whistling-cliffs/voices'
 
 export type Cue =
   | 'leaf'
@@ -46,6 +47,8 @@ export type Cue =
   | 'loom'
   | 'pour'
   | 'haul'
+  | 'tide'
+  | 'knock'
   | 'blade'
   | 'fall'
   | 'plunge'
@@ -169,6 +172,12 @@ function call(p: Players, place: Place, f: number, t: number, x: number) {
       chirp(0, f, 0.42, 0.071, [0.8, 1.32, 1.36, 1.2, 0.94])
       for (let i = 0; i < 3; i++)
         chirp(0.46 + i * 0.19, f * (1.08 - 0.05 * i), 0.15, 0.053, [1.02, 1.3, 1.1, 0.8])
+      break
+    case 'arcades-of-elsewhere':
+      // The cry of a peacock across an empty square, and what comes back of it.
+      chirp(0, f, 0.46, 0.078, [0.66, 0.84, 1.36, 1.42, 1.3, 0.88])
+      chirp(0.52, f * 1.04, 0.62, 0.07, [0.7, 1.3, 1.46, 1.4, 1.12, 0.74])
+      chirp(1.13, f * 1.02, 0.5, 0.013, [0.7, 1.3, 1.44, 1.2, 0.8])
       break
     case 'mantis-court':
       // The hummingbird chatters. The mantis only ticks, dry and thin like a cup.
@@ -373,6 +382,7 @@ export function effect(
     if (!p.clip(name, t + delay, v * strength, where, speed * rate, span))
       p.air(t + delay, 1130 * speed, 438, 0.14, 0.28 * strength, where)
   }
+  if (place === 'whistling-cliffs' && cliffs(p, kind, value, t, x, hit)) return
   const ring = (f: number, vol: number, life: number, modes: number[], delay = 0) => {
     modes.forEach((r, i) =>
       p.tone(t + delay, f * r, (vol * strength) / (1 + i * 1.73), life / (1 + 0.43 * i), x),
@@ -457,6 +467,13 @@ export function effect(
       if (place === 'paper-harbour') {
         hit('paper', 0.27, 1.76, 0, 0.1)
         hit('pin', 0.15, 1.38, 0.006)
+        break
+      }
+      if (place === 'arcades-of-elsewhere') {
+        // Claws on stone. It has rained in the third world and snowed in the fourth.
+        if (value === 3) hit('snow', 0.15, 1.34, 0, 0.16)
+        else if (value === 2) hit('splash', 0.055, 1.72, 0, 0.14)
+        hit('click', value === 3 ? 0.03 : 0.085, 0.66, 0, 0.07)
         break
       }
       hit(
@@ -743,5 +760,36 @@ export function effect(
       hit('splash', 0.09 * value, 0.8, 0.08)
       for (const [i, wait] of [0.11, 0.42, 0.8].entries())
         hit('bell', (0.075 - 0.022 * i) * value, 1.62, wait, 0.55)
+      break
+    case 'tide': {
+      // Another world pours in: a breath that swells and runs out, and the
+      // colour of whatever has arrived.
+      p.air(t, 260, 150, 1.5, 0.3 * strength, x, 0.42)
+      p.air(t + 0.18, 1350 + 420 * value, 700, 1.25, 0.075 * strength, -x, 0.5)
+      hit('felt', 0.16, 0.46, 0.05)
+      const [voice, ...notes] = (
+        [
+          ['harp', 57, 64, 69],
+          ['harp', 61, 69, 76],
+          ['horn', 41, 48],
+          ['glock', 83, 88, 95],
+          ['horn', 45, 52],
+        ] as const
+      )[value]!
+      notes.forEach((n, i) => p.play(voice, n, t + 0.34 + 0.09 * i, 2.1, 0.105 * strength, x * 0.5 + 0.2 * (i - 1)))
+      if (value === 2) p.air(t + 0.5, 118, 46, 2.2, 0.32, x, 0.5)
+      break
+    }
+    case 'knock':
+      if (value) {
+        // A light against the stone over its head.
+        hit('glass', 0.2, 0.82, 0, 0.3)
+        hit('stone', 0.24, 1.3, 0.012, 0.3)
+        ring(1244, 0.06, 1.5, [1, 2.76, 5.4])
+      } else {
+        hit('rock', 0.23, 0.8, 0, 0.25)
+        hit('felt', 0.24, 0.72, 0.01)
+        hit('sand', 0.07, 1.2, 0.14, 0.5)
+      }
   }
 }

@@ -12,7 +12,8 @@ interface Settings {
   opening: Opening
   views: Record<string, Framing>
   light: NonNullable<Island['light']>
-  probe: [number, number, number]
+  // Where reflections are photographed from. An island that paints its own has none.
+  probe?: [number, number, number]
   tour: NonNullable<Island['tour']>
   orbit: NonNullable<Island['orbit']>
   audio: Omit<Song, 'mood'>

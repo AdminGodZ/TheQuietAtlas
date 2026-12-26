@@ -1,4 +1,4 @@
-import { objects, records, type Control } from '../../world/isles/state.ts'
+import { records, type Control } from '../../world/isles/state.ts'
 import site from './layout.json' with { type: 'json' }
 
 // Seven plazas joined by arches, and five worlds that all contain them. An
@@ -52,38 +52,54 @@ export const { pack, unpack, valid, solved } = records<Walk>(
   complete,
 )
 
-const details = objects({})
+// Things to touch that change nothing.
+const details: Control[] = [
+  { id: 'train', label: 'Train on the viaduct', description: 'Blow its whistle and let it leave.' },
+  { id: 'clock', label: 'Station clock', description: 'It has no hands, but it still strikes.' },
+  { id: 'basin', label: 'Fountain', description: 'Let the water leap.' },
+  { id: 'flags', label: 'Flags on the tower', description: 'Ask for more wind.' },
+]
 export const worldNames = ['Morning', 'Noon', 'Storm', 'Winter', 'Night']
 export const lightNames = ['Sun', 'Moon', 'Star']
+const small = (i: number) => lightNames[i]!.toLowerCase()
 export function controls(text: string): Control[] {
   const s = unpack(text),
     held = load(s),
-    here = s.lights.indexOf(s.world)
+    here = s.lights.indexOf(s.world),
+    own = home.indexOf(s.world)
+  const stone =
+    (here < 0 ? 'The pedestal is empty.' : `The ${small(here)} lies on it.`) +
+    (own < 0 ? ' No light belongs here.' : ` Its wire is bent for the ${small(own)}.`)
   return [
-    ...details,
     ...near(s.at).map((i) => {
       const w = behind(i, s.at, s.world)
-      const shut = w < 0 ? 'Walled up in this world.' : ''
-      const low = arches[i]!.low ? ' It is low.' : ''
       return {
         id: 'arch-' + i,
         label: 'Arch to plaza ' + (beyond(i, s.at) + 1),
-        description: (shut || `Through it: ${worldNames[w]}.`) + low,
+        description:
+          (w < 0
+            ? 'Walled up in this world.'
+            : w === s.world
+              ? 'It stays the same world.'
+              : `Leads into ${worldNames[w]}.`) +
+          (arches[i]!.low ? ' It is low: nobody gets through with a light on their back.' : ''),
       }
     }),
     ...(pedestals[s.world] === s.at
       ? [
           {
             id: 'pedestal',
-            label: held < 0 ? 'Take the light' : 'Put the light down',
-            description: here < 0 ? 'The pedestal is empty.' : lightNames[here] + ' lies here.',
+            label:
+              held < 0 ? (here < 0 ? 'Pedestal' : 'Take the ' + small(here)) : 'Put down the ' + small(held),
+            description: stone,
           },
         ]
       : []),
     {
-      id: 'peacock',
+      id: 'bird',
       label: 'Peacock',
-      description: `Plaza ${s.at + 1}, ${worldNames[s.world]}${held < 0 ? '' : ', carrying the ' + lightNames[held]!.toLowerCase()}.`,
+      description: `On plaza ${s.at + 1} in the world of ${worldNames[s.world]}${held < 0 ? '' : ', with the ' + small(held) + ' on its back'}.`,
     },
+    ...details,
   ]
 }

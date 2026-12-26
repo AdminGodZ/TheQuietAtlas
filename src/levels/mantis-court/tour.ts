@@ -37,7 +37,7 @@ export const enter = (n: number) => (court = Math.min(n, 2))
 export const opening: Opening = {
   target: [-0.7, 5.3, 0.6],
   width: 33.5,
-  height: 19.2,
+  height: 21.6,
   yaw: 0.35,
   pitch: 0.17,
   distance: 40,

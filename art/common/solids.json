@@ -292,7 +292,18 @@
     "Verdigris",
     "Wick"
   ],
-  "whistling-cliffs": [],
+  "whistling-cliffs": [
+    "Bark",
+    "Chalk",
+    "Eye",
+    "Glint",
+    "Horn",
+    "Resin",
+    "Salt",
+    "Sand",
+    "Walling",
+    "Wood"
+  ],
   "winter-quarters": [
     "Bronze",
     "Crystal",

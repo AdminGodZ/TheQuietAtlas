@@ -176,6 +176,8 @@ The Unseen Village stands on rosy rocks around a small canal, and nobody has eve
 
 The Silent Violin is a violin as large as an island. It has drifted out to sea and lies there without a sound, its strings rolled up on the neck and its tailpiece afloat behind it. Sand covers its belly, two small pines have taken root on its edge, and a fiddler crab in lacquer and ivory walks about on it, always sideways. In the evening light everything on it answers to a touch, from the hermit crab in its shell to the feather that sails a round of its own.
 
+Arcades of Elsewhere is a town of seven empty squares, a station where nobody arrives and a red tower, all in the long shadows of a painted morning. A white peacock lives there alone. Look through the arches before you walk under them: noon, a storm, winter and night are all at home behind them.
+
 | Level | Island | Rank | Badge | Route ID | Optional model build |
 | --- | --- | --- | --- | --- | --- |
 | 18 | The Paper Harbour | Easy | Mouse of the Margins | `paper-harbour` | `npm run art:paper` |
@@ -187,6 +189,8 @@ The Silent Violin is a violin as large as an island. It has drifted out to sea a
 ## Chapter VI · Where Maps End
 
 Open `#/atlas/hare-hill` for the sixth page.
+
+The Whistling Cliffs rise from a warm sea, with a natural arch, dragon trees on the crown and a painted cave at the foot. Three goats stand on the ledges, and six weathered stones on the beach whistle when the wind goes through them. Seven bee-eaters watch from a dead branch, and a turtle comes by.
 
 A Thousand Lamps is a monastery built into a mountain above the clouds. Butter lamps stand on its ledges, joined by strings of prayer flags, and a very old abbot waits beside a gong. The novices are busy everywhere, and somewhere above them a snow leopard is watching.
 

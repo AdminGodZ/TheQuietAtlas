@@ -49,6 +49,8 @@ export interface WorldContext {
 // surface and the air. Color constants in a level are sRGB.
 export interface Lighting {
   extent?: number
+  // How far shadows are moved off a surface. A wide island needs a little more.
+  bias?: number
   key: [number, number, number, number, number]
   edge: [number, number, number, number, number]
   fill: [number, number]
