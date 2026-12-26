@@ -40,6 +40,8 @@ export function expanse(root: T.Group, scene: T.Object3D | null) {
   const skin = new T.Mesh(
     new T.PlaneGeometry(300, 300).rotateX(-Math.PI / 2),
     new T.ShaderMaterial({
+      // The sea below it keeps its depth: the atlas cuts the water out by that.
+      depthWrite: false,
       uniforms: {
         ...uniforms,
         reflection: { value: theirs.reflection!.value },
@@ -123,6 +125,7 @@ export function expanse(root: T.Group, scene: T.Object3D | null) {
   }
   skin.name = 'Still water'
   skin.position.y = 0.075
+  skin.renderOrder = 1
   skin.frustumCulled = false
   skin.raycast = () => {}
   root.add(skin)
