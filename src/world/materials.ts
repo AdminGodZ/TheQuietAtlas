@@ -82,6 +82,7 @@ export const animatedWater = { value: 0 }
 // Height of the calm water, for mist and rain that end on its surface.
 export const seaLevel = { value: 0 }
 export const grading = {
+  glassy: { value: 0 },
   terrain: { value: 0 },
   seaNear: { value: new T.Color() },
   seaFar: { value: new T.Color() },

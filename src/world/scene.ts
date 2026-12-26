@@ -135,6 +135,7 @@ export function makeStage(sound: Soundscape) {
     animatedWater.value = style ? 1 : 0
     const lighting = typeof style === 'object' ? style : undefined
     grading.terrain.value = lighting ? 1 : 0
+    grading.glassy.value = lighting?.glassy ?? 0
     const soft = style === 'afternoon',
       winter = style === 'twilight'
     morning.value = style === 'morning' ? 1 : 0
@@ -393,6 +394,7 @@ export function makeStage(sound: Soundscape) {
   const view = controls(canvas, camera, scene, {
     touched: hit,
     move: drag,
+    press: (hit) => island?.press?.(hit),
     invalidate() {
       turned = performance.now()
       request()
@@ -471,7 +473,7 @@ export function makeStage(sound: Soundscape) {
       mode === 'title',
       !island.ownWeather,
       island.light === 'twilight',
-      island.light === 'autumn',
+      !!island.clearAir || island.light === 'autumn',
     )
     wind *= Math.exp(-dt * 1.02)
     island.animate(t, dt)

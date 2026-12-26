@@ -78,6 +78,7 @@ const dragSounds: Record<string, Clip> = {
   cart: 'chain',
   rocker: 'block',
   signal: 'bolt',
+  tuner: 'cog',
 }
 
 export class SceneAudio {
@@ -264,6 +265,12 @@ export class SceneAudio {
         p.clip('roll', t, 0.062, x, 1.41)
         p.air(t, 612, 132, 2.52, 0.119, -x, 0.428)
         break
+      case 'silent-violin':
+        // The breeze over an open string, and water under the wood.
+        for (const [i, f] of [146.8, 220, 440].entries())
+          p.tone(t + 0.2 * i, f, 0.012 / (1 + i), 4.2, x, 1.5, [0.997, 1, 1.002, 0.999])
+        p.clip('splash', t + 1.3, 0.05 * this.waveGain, -x, 0.52, 1.4)
+        break
       case 'porcelain-spring':
         p.air(t, 2509, 850, 1.97, 0.068, x, 0.39)
         break
@@ -312,10 +319,15 @@ export class SceneAudio {
     const t = this.ctx.currentTime
     const instrument = kind === 'wire' || kind === 'key'
     const pitched =
-      instrument || kind === 'chime' || kind === 'lantern' || kind === 'glass' || kind === 'horn'
+      instrument || ['chime', 'lantern', 'glass', 'horn', 'bow', 'overtone'].includes(kind)
     if (!pitched && t - (this.last.get(kind) ?? -1) < 0.041) return
     this.last.set(kind, t)
-    if (kind === 'finale') this.duck(4.22, 0.159)
+    // The score steps back for as long as the ending of the island lasts.
+    if (kind === 'finale')
+      this.duck(
+        Math.max(4.22, ...this.score.coda.map(([, , delay, seconds]) => delay + seconds)),
+        0.159,
+      )
     else if (pitched || kind === 'answer')
       this.duck(instrument ? 2.54 : 1.14, instrument ? 0.217 : 0.45)
     const pan = t < this.atPoint ? this.contactPan : this.pan * 0.38

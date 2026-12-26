@@ -173,7 +173,12 @@
     "Timber",
     "Wick"
   ],
-  "silent-violin": [],
+  "silent-violin": [
+    "Glint",
+    "Lamp",
+    "Nacre",
+    "Shore"
+  ],
   "sounding-deep": [
     "Basalt",
     "BlueGlass",
