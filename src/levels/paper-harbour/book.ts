@@ -1,128 +1,100 @@
 import * as T from 'three'
 import { action } from '../../world/craft'
 import type { Visit } from '../../world/isles/stage'
-import { book, open, page, poses, slant, slide, still, swing, type Extras } from './folding'
+import { bake, bind, bone, feel, type Touch, type Weights } from './stitch'
+import { book, flexed, open, page, poses, slant, slide, still, swing, type Extras } from './folding'
 
-const { block, board, level } = book
-// All printed card of the book is one mesh for each material. Every piece hangs
-// on its own bone, so the whole harbour folds in a handful of draw calls.
-export function bind(v: Visit, names: string[], pages: T.Object3D, kind = (name: string) => name) {
-  type Batch = {
-    material: T.Material
-    at: number[]
-    normal: number[]
-    uv: number[]
-    tint: number[]
-    bone: number[]
-    index: number[]
+const { block, board, level, wide, lip } = book
+// The right page, its block and its cover bend as one. Bones follow them from
+// the fold to the outer edge.
+const nodes = 11,
+  step = (wide + lip) / (nodes - 1)
+const along =
+  (first: number) =>
+  (x: number): Weights => {
+    const u = T.MathUtils.clamp(x / step, 0, nodes - 1.001),
+      i = Math.floor(u)
+    return [first + i, first + i + 1, u - i]
   }
-  const batches = new Map<string, Batch>()
-  const p = new T.Vector3(),
-    turn = new T.Matrix3()
-  const bones = names.map((name) => {
-    const bone = new T.Bone()
-    bone.name = 'Bone ' + name
-    bone.matrixAutoUpdate = false
-    pages.add(bone)
-    return bone
-  })
-  names.forEach((name, i) => {
-    const piece = v.parts.piece(kind(name))
-    piece.removeFromParent()
-    piece.updateMatrixWorld(true)
-    const home = piece.matrixWorld.clone().invert()
-    piece.traverse((o) => {
-      if (!(o instanceof T.Mesh)) return
-      const g = o.geometry as T.BufferGeometry
-      const place = home.clone().multiply(o.matrixWorld)
-      turn.getNormalMatrix(place)
-      let b = batches.get(o.material.name)
-      if (!b)
-        batches.set(
-          o.material.name,
-          (b = { material: o.material, at: [], normal: [], uv: [], tint: [], bone: [], index: [] }),
-        )
-      const base = b.at.length / 3
-      const { position, normal, uv, color } = g.attributes as Record<string, T.BufferAttribute>
-      for (let k = 0; k < position!.count; k++) {
-        b.at.push(...p.fromBufferAttribute(position!, k).applyMatrix4(place).toArray())
-        b.normal.push(...p.fromBufferAttribute(normal!, k).applyMatrix3(turn).normalize().toArray())
-        b.uv.push(uv ? uv.getX(k) : 0, uv ? uv.getY(k) : 0)
-        for (let c = 0; c < 4; c++) b.tint.push(Math.round(255 * color!.getComponent(k, c)))
-        b.bone.push(i, 0, 0, 0)
-      }
-      for (let k = 0; k < g.index!.count; k++) b.index.push(base + g.index!.getX(k))
-    })
-  })
-  const skeleton = new T.Skeleton(
-    bones,
-    bones.map(() => new T.Matrix4()),
-  )
-  const meshes = [...batches].map(([name, b]) => {
-    const g = new T.BufferGeometry()
-    g.setAttribute('position', new T.Float32BufferAttribute(b.at, 3))
-    g.setAttribute('normal', new T.Float32BufferAttribute(b.normal, 3))
-    g.setAttribute('uv', new T.Float32BufferAttribute(b.uv, 2))
-    g.setAttribute('color', new T.BufferAttribute(new Uint8Array(b.tint), 4, true))
-    g.setAttribute('skinIndex', new T.BufferAttribute(new Uint8Array(b.bone), 4))
-    const full = new Uint8Array(b.bone.length)
-    for (let k = 0; k < full.length; k += 4) full[k] = 255
-    g.setAttribute('skinWeight', new T.BufferAttribute(full, 4, true))
-    g.setIndex(b.index)
-    const mesh = new T.SkinnedMesh(g, b.material)
-    mesh.name = 'Card ' + name
-    mesh.castShadow = mesh.receiveShadow = true
-    mesh.frustumCulled = false
-    mesh.raycast = () => {}
-    mesh.bind(skeleton, new T.Matrix4())
-    v.world.root.add(mesh)
-    return mesh
-  })
-  return { bones, meshes, skeleton }
-}
 
-export function binding(v: Visit) {
+export function binding(v: Visit, touch: Touch) {
   const { root } = v.world,
     { piece } = v.parts
-  const pages = new T.Group(),
+  // Everything that floats together.
+  const raft = new T.Group(),
+    pages = new T.Group(),
     right = new T.Group()
+  raft.name = 'Book'
   pages.name = 'Pages'
   right.name = 'Right page'
   right.matrixAutoUpdate = false
   pages.position.y = level + board + block
   pages.add(right)
-  root.add(pages)
-  const caseLeft = action(piece('CaseLeft'), 'cover', 'Cloth cover')
+  raft.add(pages)
+  root.add(raft)
+  const caseLeft = action(piece('CaseLeft', raft), 'cover', 'Cloth cover')
   caseLeft.position.set(-block, level + board, 0)
-  const spine = action(piece('Spine'), 'cover', 'Cloth cover')
+  const spine = action(piece('Spine', raft), 'cover', 'Cloth cover')
   spine.position.copy(caseLeft.position)
-  const caseRight = action(piece('CaseRight', right), 'book', 'Close the book')
   action(piece('PageLeft', pages), 'left', 'Left page')
-  action(piece('PageRight', right), 'right', 'Right page')
-  const blocks = [piece('BlockLeft', pages), action(piece('BlockRight', right), 'book', 'Close the book')]
-  for (const b of blocks) b.matrixAutoUpdate = false
+  const blockLeft = piece('BlockLeft', pages)
+  blockLeft.matrixAutoUpdate = false
   piece('Sewing', pages)
-  piece('Ribbon', pages)
-  const names = Object.keys(poses(open))
-  const { bones } = bind(v, names, pages)
-  let shown = NaN
+  action(piece('Ribbon', pages), 'ribbon', 'Silk ribbon')
+  const names = Object.keys(poses(open)).filter((name) => name !== 'TabsRight')
+  const { bones } = bind(v, names, pages, { touch })
+
+  const strip = Array.from({ length: 3 * nodes }, (_, i) => bone('Page ' + i, pages))
+  const kinds = [
+    ['PageRight', 0, 'right', 'Right page'],
+    ['TabsRight', 0, 'book-edge', 'Close the book'],
+    ['BlockRight', nodes, 'book-edge', 'Close the book'],
+    ['CaseRight', 2 * nodes, 'book-edge', 'Close the book'],
+  ] as const
+  const halves = kinds.map(([name]) => {
+    const p = piece(name)
+    p.removeFromParent()
+    return p
+  })
+  bake(
+    v,
+    kinds.map(([, first], i) => ({ piece: halves[i]!, weigh: along(first) })),
+    strip,
+  )
+  const [pageRight, tabs, blockRight, caseRight] = halves as [T.Object3D, T.Object3D, T.Object3D, T.Object3D]
+  kinds.forEach(([, , id, label], i) => feel(halves[i]!, right, id, label))
+  blockRight.matrixAutoUpdate = false
+  const slope = new T.Matrix4(),
+    cover = new T.Matrix4()
   const last: Extras = { ...still }
+  const keys = Object.keys(still) as (keyof Extras)[]
+  let shown = NaN
   function fold(half: number, extra: Extras = still) {
-    if (half === shown && (Object.keys(still) as (keyof Extras)[]).every((k) => extra[k] === last[k]))
-      return false
+    if (half === shown && keys.every((k) => extra[k] === last[k])) return false
     shown = half
     Object.assign(last, extra)
     pages.position.x = slide(half)
-    right.matrix.copy(page(true, half))
+    const turned = page(true, half)
+    right.matrix.copy(turned)
     right.matrixWorldNeedsUpdate = true
     spine.rotation.z = swing(half) / 2
     const s = slant(half)
+    blockLeft.matrix.identity()
+    blockLeft.matrix.elements[4] = s
+    blockLeft.matrixWorldNeedsUpdate = true
+    slope.identity()
+    slope.elements[4] = -s
+    blockRight.matrix.copy(slope)
+    blockRight.matrixWorldNeedsUpdate = true
+    cover.makeTranslation(block * s, -block, 0)
     caseRight.position.set(block * s, -block, 0)
-    blocks.forEach((b, i) => {
-      b.matrix.identity()
-      b.matrix.elements[4] = i ? -s : s
-      b.matrixWorldNeedsUpdate = true
-    })
+    for (let i = 0; i < nodes; i++) {
+      const m = turned.clone().multiply(flexed(extra.bend, Math.max(1e-6, i * step)))
+      strip[i]!.matrix.copy(m)
+      strip[nodes + i]!.matrix.multiplyMatrices(m, slope)
+      strip[2 * nodes + i]!.matrix.multiplyMatrices(m, cover)
+    }
+    for (const b of strip) b.matrixWorldNeedsUpdate = true
     const all = poses(half, extra)
     names.forEach((name, i) => {
       bones[i]!.matrix.copy(all[name]!)
@@ -131,5 +103,9 @@ export function binding(v: Visit) {
     return true
   }
   fold(open)
-  return { pages, right, fold, bones: new Map(names.map((name, i) => [name, bones[i]!])) }
+  // While the book moves, nothing on the right half can be aimed at.
+  const steady = (yes: boolean) => {
+    pageRight.visible = tabs.visible = yes
+  }
+  return { raft, pages, right, fold, steady, bones: new Map(names.map((name, i) => [name, bones[i]!])) }
 }

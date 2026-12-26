@@ -41,7 +41,7 @@ void main(){
   }
   vec2 t=vec2(u*716.,y*128.);
   vec3 sparkle=texture2D(cloud,(floor(t)+.5)/512.).rgb;
-  col+=smoothstep(.741,.943,sparkle.b)*exp(-14.*dot(fract(t)-.5,fract(t)-.5))*stars*smoothstep(.03,.2,y);
+  col+=smoothstep(.741,.943,sparkle.b)*exp(-14.*dot(fract(t)-.5,fract(t)-.5))*stars*smoothstep(.03,.2,y)*(1.-.9*mirrored);
   col*=mix(1.28,1.,stars);
   gl_FragColor=vec4(mix(col,col*vec3(.55,.9,1.),mirrored),1.);
   #include <colorspace_fragment>

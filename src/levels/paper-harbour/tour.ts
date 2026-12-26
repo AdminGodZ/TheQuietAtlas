@@ -9,13 +9,15 @@ export const opening: Opening = {
   pitch: 0.63,
   distance: 40,
   flyover: 9,
+  // Steep enough that no pop-up stands in front of a place.
+  playView: { target: [0, 0.6, -0.2], width: 21.2, height: 15.8, yaw: 0, pitch: 1.22 },
   panBounds: [
     [-12, 0.1, -9],
     [12, 9, 10],
   ],
 }
 export const views: Record<string, Framing> = {
-  book: { target: [0, 1.2, -0.35], width: 20.4, height: 15.4, yaw: 0, pitch: 1.16 },
+  book: { target: [-0.6, 1.5, 1.2], width: 25, height: 13.4, yaw: -0.52, pitch: 0.3 },
   town: { target: [0.05, 3.68, -4.2], width: 9.6, height: 8, yaw: 0.2, pitch: 0.26 },
   harbour: { target: [7.0, 2.55, -3.6], width: 7.4, height: 6.1, yaw: -0.42, pitch: 0.24 },
   light: { target: [-6.9, 3.75, -4.2], width: 7.6, height: 8.3, yaw: 0.42, pitch: 0.17 },
@@ -34,6 +36,19 @@ export const light: Lighting = {
   shafts: 0x2c2a24,
   shadows: 0xe9efff,
   saturation: 1.2,
+}
+// The same light an hour after the lamp has been lit.
+export const evening: Lighting = {
+  extent: 15.2,
+  key: [-17, 12.8, 2.6, 1.5, 0xa9baf2],
+  edge: [10, 9, 13, 0.7, 0xffb98a],
+  fill: [0.26, 0x8d9cd6],
+  sky: [0x7c8fd2, 0x6c5b78, 0.56],
+  fog: [0x34406f, 0.0045],
+  sea: [0x1b3558, 0x335a80, 0x7585b4],
+  shafts: 0x1c1d2e,
+  shadows: 0xbcc6ff,
+  saturation: 1.08,
 }
 export const { tour, orbit } = cameras(
   opening,
