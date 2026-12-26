@@ -178,7 +178,8 @@ function dress(m: T.MeshStandardMaterial, bent: boolean, waving = false) {
           outgoingLight+=own*vLook.z*(.12+2.1*rim)+vec3(.09,.02,.035)*vLook.z*rim;
           vec3 r=transformDirectionByInverseViewMatrix(reflect(-eye,normal),viewMatrix);
           outgoingLight+=vLook.x*own*(.17+1.05*smoothstep(-.1,.75,r.y)*smoothstep(-.6,.5,-r.x)+1.2*pow(max(0.,dot(r,normalize(vec3(-.4,.55,.72)))),22.));
-          outgoingLight+=own*vOwn.x*.8;
+          // What hangs by the chosen stem lights up from within, with a bright edge.
+          outgoingLight+=vOwn.x*(own*1.25+vec3(.62,.44,.36)*(.16+1.5*rim));
           outgoingLight*=mix(1.,.74,vOwn.z);
           // Dew. It sits on leaves and petals, never on metal.
           vec3 cell=vSite*70.;
@@ -215,13 +216,14 @@ export function growth(models: Models) {
   // still shows through the dark water.
   const drowned = new T.ShaderMaterial({
     uniforms: { clock: skyTime, tide: uniforms.tide },
+    // It still writes its depth: one layer, however many leaves lie on top of each other.
     transparent: true,
     side: T.DoubleSide,
     vertexShader: `attribute vec3 color;varying vec3 tone;varying float own;varying vec2 site;${bending}
     void main(){
       bend();
       vec3 p=bentAt;
-      p.y=.0125+.05*(p.y-swellAt(p.xz,tide))+swellAt(p.xz,tide);
+      p.y=.034+.1*(p.y-swellAt(p.xz,tide))+swellAt(p.xz,tide);
       p.xz+=.016*vec2(sin(clock*1.1+p.x*7.+p.z*3.),cos(clock*.9+p.z*6.));
       tone=color;own=p1.w;site=p.xz;
       gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
@@ -230,8 +232,8 @@ export function growth(models: Models) {
     void main(){
       float light=max(0.,dot(tone,vec3(.3,.59,.11)));
       float caught=.5+.5*sin(site.x*5.+clock*.5+2.*sin(site.y*4.-clock*.4));
-      vec3 c=mix(vec3(.34,.25,.42),vec3(.8,.66,.78),sqrt(light))+tone*.12;
-      gl_FragColor=vec4(c*(.75+.35*caught),(.4+.1*caught)*own);
+      vec3 c=mix(mix(vec3(.24,.17,.3),vec3(.86,.72,.8),sqrt(light)),tone*1.1,.42);
+      gl_FragColor=vec4(c*(.5+.26*caught),(.74+.12*caught)*own);
       #include <colorspace_fragment>
     }`,
   })

@@ -45,7 +45,7 @@ function handles(root: T.Object3D, strands: Strand[], middle: T.Vector3) {
     const handle = action(
       new T.Mesh(new T.BoxGeometry(0.1, 0.1, 0.1)),
       'stem-' + i,
-      colours[s.colour] + ' stem',
+      `${colours[s.colour]} stem ${i + 1}`,
     )
     // It is never drawn, only touched.
     ;(handle.material as T.Material).visible = false

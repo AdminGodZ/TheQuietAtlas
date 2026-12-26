@@ -190,7 +190,7 @@ export function controls(text: string): Control[] {
         ? [
             {
               id: 'stem-' + i,
-              label: `${colours[colour]} stem`,
+              label: `${colours[colour]} stem ${i + 1}`,
               description:
                 `From ${at(a)} to ${at(b)}.` +
                 (colour === theirs ? ' Only the mantis may cut it.' : '') +

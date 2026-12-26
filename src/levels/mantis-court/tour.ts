@@ -21,7 +21,7 @@ const low: Framing[] = [
 const tall: Framing[] = [
   { ...wide[0]!, target: first.site(0.05, 2.35, 0).toArray(), width: 6, height: 7, pitch: 0.085 },
   { ...wide[1]!, target: second.site(-0.3, 2.7, 0).toArray(), width: 6.7, height: 7.3, pitch: 0.085 },
-  { ...wide[2]!, target: dome.site(0, 2.3, -1.6).toArray(), width: 7.1, height: 8, pitch: 0.085 },
+  { ...wide[2]!, target: dome.site(0, 2.3, -1.6).toArray(), width: 7.4, height: 8, pitch: 0.085 },
 ]
 const framings = { wide, low, tall }
 export const courts = (n: number) => framings[screen()][n]!
@@ -61,7 +61,7 @@ export const views: Record<string, Framing> = {
       pitch: 0.05,
     }
   },
-  bench: { target: [9.42, 1.3, -0.9], width: 3.1, height: 2.2, yaw: -0.2, pitch: 0.13 },
+  bench: { target: [9.42, 1.3, -0.9], width: 3.1, height: 2.2, yaw: -0.24, pitch: 0.24 },
   pond: { target: second.site(0.3, 0.35, 5.0).toArray(), width: 8.4, height: 5, yaw: 0.2, pitch: 0.24 },
   dome: { target: [3.2, 8.2, -2.6], width: 11.4, height: 9.4, yaw: 0.45, pitch: -0.1 },
   orchids: { target: [-6.68, 2.4, 4.8], width: 2.6, height: 2.5, yaw: 1.3, pitch: 0.05 },
@@ -104,10 +104,17 @@ export const thanks = (): Framing => {
 }
 export const { tour, orbit } = cameras(
   opening,
+  // Along the water from one end of the house to the other, as if in a small boat.
   [
-    [-0.7, 5.4, 0.6, 30, 17.4, 0.2, 0.15],
-    [-0.7, 5.4, 0.6, 29, 17, 0.1, 0.13],
-    [-0.7, 5.4, 0.6, 29, 17, 0.2, 0.15],
+    [-7.4, 3.9, 3.4, 15, 10, 0.6, 0.15],
+    [-8.9, 2.9, 4.9, 8.4, 6, 0.86, 0.09],
+    [-6.7, 2.4, 4.4, 5, 3.9, 0.98, 0.06],
+    [-4.4, 3.2, 1.7, 8.2, 6.2, 0.36, 0.09],
+    [-1.9, 0.9, 5.0, 8.4, 5.6, 0.14, 0.27],
+    [2.9, 2.6, 0.1, 8.4, 6.2, 0.02, 0.12],
+    [3.3, 7.6, -2.4, 11, 9, 0.3, -0.04],
+    [8.7, 2.5, -0.8, 6.6, 4.6, -0.16, 0.14],
+    [5.2, 4.1, -0.4, 20, 13, -0.3, 0.2],
   ],
   0.2,
   0.05,

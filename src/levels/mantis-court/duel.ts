@@ -292,6 +292,10 @@ export function duel(
         cut(Number(id.slice(5)))
       }
     },
+    // Never under water.
+    guard(eye) {
+      eye.y = Math.max(eye.y, 0.45)
+    },
     place(id) {
       if (id === 'mantis' && !v.world.still && !actor.aloft && play.ready()) actor.perform('greet')
     },

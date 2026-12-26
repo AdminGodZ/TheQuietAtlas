@@ -52,7 +52,7 @@ export function memory(root: T.Object3D, { shapes, bundle }: Pick<Growth, 'shape
         vec3 r=refract(eye,n,.75);
         vec3 c=heaven(vec3(r.x,-r.y*.9+.08,r.z))*1.15;
         c=mix(c,heaven(reflect(eye,n)),.12+.7*pow(1.-facing,3.));
-        c+=vec3(1.5,1.2,.95)*pow(max(0.,dot(reflect(eye,n),normalize(vec3(-.4,.6,.7)))),60.);
+        c+=vec3(3.,2.5,2.1)*pow(max(0.,dot(reflect(eye,n),normalize(vec3(-.4,.6,.7)))),40.);
         c+=vec3(1.4,.8,.5)*pow(max(0.,dot(r,setting)),9.);
         gl_FragColor=vec4(c*tint,1.);
         #include <colorspace_fragment>
@@ -88,7 +88,7 @@ export function memory(root: T.Object3D, { shapes, bundle }: Pick<Growth, 'shape
         const big = i < golden
         const size = newest ? fresh : 1
         place.position.copy(places[court]!(i + 0.5))
-        const r = (big ? 0.062 : 0.041) * size
+        const r = (big ? 0.082 : 0.062) * size
         place.scale.set(r, big ? r * 1.15 : r * (0.62 + 0.2 * few[i - golden]!), r)
         place.updateMatrix()
         dew.setMatrixAt(k, place.matrix)

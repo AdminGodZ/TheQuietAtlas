@@ -15,23 +15,23 @@ export interface Stand {
 }
 // The mantis stands on a giant pad in front of the court that is being played. A wide
 // screen shows it far out on the open water. The nearer the eye, the nearer it has to be
-// to the house to stay in the picture.
+// to the house to stay in the picture. The pads keep clear of the sill and the broken columns.
 export const stands: ({ room: (typeof halls)[0] | typeof dome } & Record<Shape, Stand>)[] = [
   {
     room: first,
     wide: { u: -1.45, s: 6, size: 1.36 },
-    low: { u: -1.4, s: 4, size: 1.3 },
-    tall: { u: 0.5, s: 3.3, size: 1 },
+    low: { u: -1.4, s: 4.3, size: 1.3 },
+    tall: { u: 0.5, s: 3.95, size: 1 },
   },
   {
     room: second,
     wide: { u: 0.1, s: 5.6, size: 1.32 },
-    low: { u: -0.2, s: 1.3, size: 1.3 },
-    tall: { u: 0.5, s: 3.5, size: 1 },
+    low: { u: -0.2, s: 0.8, size: 1.3 },
+    tall: { u: 0.5, s: 4.15, size: 1 },
   },
   {
     room: dome,
-    wide: { u: -1.25, s: 4.6, size: 1.32 },
+    wide: { u: -1.25, s: 3.2, size: 1.36 },
     low: { u: -1.35, s: 0.4, size: 1.35 },
     tall: { u: -0.6, s: 2.5, size: 1 },
   },
