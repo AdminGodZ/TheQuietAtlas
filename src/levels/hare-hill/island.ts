@@ -1,5 +1,4 @@
 import * as T from 'three'
-import { action } from '../../world/craft'
 import { chapter } from '../../world/isles/stage'
 import { prepare, type Library } from '../../world/isles/finishes'
 import { music } from '../../world/isles/sound'
@@ -19,6 +18,7 @@ import { traces } from './traces'
 import { night } from './night'
 import { heaven, lightFrom } from './heaven'
 import { finish } from './finishes'
+import { sea } from './sea'
 import { light, opening, orbit, tour, views } from './tour'
 import asset from '../../assets/hare-hill/hill.glb?url'
 
@@ -33,24 +33,28 @@ export function makeIsland(create: Library) {
     yield
     grass(root, field, software)
     yield
-    const sky = heaven(root, v.parts)
-    action(sky.moon, 'moon', 'Moon')
+    const sky = heaven(root, software)
     yield
-    for (const name of ['Cliffs', 'Rubble', 'Den', 'Nests', 'Roots']) v.parts.piece(name)
+    for (const name of ['Cliffs', 'Rubble', 'Den', 'Flints', 'Nests', 'Roots']) v.parts.piece(name)
     const arch = v.parts.piece('Arch')
-    arch.position.set(15.4, 0, -3.2)
-    arch.rotation.y = 0.5
+    arch.position.set(13.3, 0, -0.6)
+    arch.rotation.y = -0.2
     const stack = v.parts.piece('Stack')
-    stack.position.set(-16.6, 0, 5.4)
+    stack.position.set(-17.4, 0, 3.4)
+    const flow = sea(root, v.world, sky.moon, [
+      new T.Vector4(-17.4, 3.4, 1.25, 1),
+      new T.Vector4(-15.4, 4.1, 0.75, 1),
+      new T.Vector4(18.6, 0.75, 1.25, 1),
+    ])
     const stones = monuments(root, v.parts)
     yield
     const may = new Hawthorn()
-    gates(root, may, software)
+    gates(root, v.parts, may, software)
     yield
     trees(may, software)
     may.finish(root)
     yield
-    pond(root, sky.moon.position)
+    pond(root, sky.moon)
     poppies(root, field)
     const fly = owl(root, v.parts, software)
     yield
@@ -72,6 +76,7 @@ export function makeIsland(create: Library) {
         sky.draw(late, now.rush)
         stones.draw(late)
       }
+      flow()
       play.open(now)
       hares.draw(now.s, now.hour, t, v.world.still)
       lights.draw(now.hour, v.world.still)
@@ -85,9 +90,9 @@ export function makeIsland(create: Library) {
         orbit,
         tour,
         audio,
-        probe: [0, 14, 6],
+        // No probe: whatever the moon does not reach shall stay dark.
         ownHorizon: true,
-        optics: { bloom: 1, defocus: 0.35, haze: 0.5 },
+        optics: { bloom: 0.34, defocus: 0, haze: 0.2 },
       },
       {
         reset(text) {

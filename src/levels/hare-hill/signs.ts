@@ -15,7 +15,7 @@ export class Ribbons {
   private side: number[] = []
   private index: number[] = []
   // "place" puts a point of the drawing into the world.
-  add(sign: number, scale: number, place: (x: number, y: number) => T.Vector3, swell = 1) {
+  add(sign: number, scale: number, place: (x: number, y: number, fat: number) => T.Vector3, swell = 1) {
     for (const stroke of strokes[sign]!) {
       const line = thread(stroke, 0.055)
       const first = this.at.length / 3
@@ -27,7 +27,11 @@ export class Ribbons {
           ny = (bx! - ax!) / l
         for (const s of [-1, 1]) {
           this.at.push(
-            ...place((x! + s * w! * swell * nx) * scale, (y! + s * w! * swell * ny) * scale).toArray(),
+            ...place(
+              (x! + s * w! * swell * nx) * scale,
+              (y! + s * w! * swell * ny) * scale,
+              w! * scale,
+            ).toArray(),
           )
           this.sign.push(sign)
           this.side.push(s, i / (line.length - 1))
@@ -79,7 +83,7 @@ void main() {
   float hollow = across.y * st.x * abs(st.x);
   float chalk = (.66 + .34 * broad.r + .42 * (fine.g - .5)) * (1. - .42 * hollow) * (1. - .3 * smoothstep(.55, 1., abs(st.x)));
   chalk *= 1. - .16 * smoothstep(.6, .74, fine.r);
-  vec3 c = mix(vec3(.62, .66, .74) * ${calm.toFixed(3)} * chalk * 1.12, vec3(1.25, 1.36, 1.5) * ${bright.toFixed(3)} * (.86 + .28 * broad.r), shine);
+  vec3 c = mix(vec3(.62, .66, .74) * ${calm.toFixed(3)} * chalk * 1.12, vec3(1.25, 1.33, 1.42) * ${bright.toFixed(3)} * mix(.62, 1.02, chalk * (.8 + .4 * fine.r)), shine);
   gl_FragColor = vec4(c, edge);
   #include <colorspace_fragment>
 }`,

@@ -40,21 +40,21 @@ void main() {
   vec2 w = vec2(sin(p.x * 3.1 + 1.7 * sin(p.y * 2.3 + clock * .31) + clock * .5), sin(p.y * 3.7 + 1.4 * sin(p.x * 1.9 - clock * .27) - clock * .43));
   vec2 v = vec2(sin(p.y * 13. + 2. * w.x + clock * .9), sin(p.x * 11. + 2. * w.y - clock * .8));
   // Where in the sky the water looks, as angles aside and up from the middle.
-  vec2 q = vec2(dot(here - home, right), -dot(here - home, over_)) / 6.5 + .0012 * w + .0007 * v;
+  vec2 q = vec2(dot(here - home, right), -dot(here - home, over_)) / 6.5 + .0008 * w + .0002 * v;
   float rise = asin(back.y);
-  vec3 to = moon - home;
+  vec3 to = moon;
   float course = atan(-back.x, -back.z), bearing = atan(to.x, to.z) - course;
   bearing = atan(sin(bearing), cos(bearing));
   // However far round the moon stands, the pond keeps hold of it.
-  vec2 at = vec2(-.125 * bearing / (.6 + abs(bearing)), (atan(to.y, length(to.xz)) - .42) * .05);
-  vec3 sky = mix(vec3(.105, .098, .27), vec3(.022, .024, .10), smoothstep(.05, .75, rise + q.y));
+  vec2 at = vec2(-.125 * bearing / (.6 + abs(bearing)), (atan(to.y, length(to.xz)) - .42) * .05 - .008);
+  vec3 sky = mix(vec3(.030, .042, .068), vec3(.009, .012, .022), smoothstep(.05, .75, rise + q.y));
   vec2 far = vec2(course - q.x, rise + q.y) * 58.;
   vec2 cell = floor(far), f = far - cell - .5;
   float pick = hash(cell);
   f += .5 * vec2(fract(pick * 37.) - .5, fract(pick * 71.) - .5);
   sky += vec3(.8, .86, 1.) * step(.86, pick) * smoothstep(.09 + .1 * fract(pick * 91.), .0, length(f)) * 1.5;
   float size = .043, miss = length(q - at);
-  sky += vec3(.30, .33, .50) * exp(-max(0., miss - size) * 11.) * .5;
+  sky += vec3(.10, .125, .16) * exp(-max(0., miss - size) * 40.);
   if (miss < size) {
     // Upside down, as in every mirror.
     vec2 k = (q - at) / size * vec2(1., -1.);
@@ -70,14 +70,14 @@ void main() {
   float over = dot(lie, ahead), side = dot(lie, vec2(-ahead.y, ahead.x));
   float rim = sqrt(max(0., 1. - side * side)) - over + .012 * w.x;
   float blades = texture2D(grain, vec2(side * 3.1, .3)).r * .16 + texture2D(grain, vec2(side * 11., .7)).g * .1;
-  sky = mix(sky, vec3(.018, .034, .062), smoothstep(.02, -.02, rim - .03 - blades));
+  sky = mix(sky, vec3(.008, .014, .016), smoothstep(.02, -.02, rim - .03 - blades));
   float fresnel = .5 + .5 * pow(1. - max(0., back.y), 3.);
   float shore = length(st);
   // Chalk shows through where the water is shallow.
-  vec3 deep = mix(vec3(.012, .018, .045), vec3(.16, .20, .24), smoothstep(.7, 1.02, shore + .015 * (v.x + w.y)));
+  vec3 deep = mix(vec3(.006, .010, .016), vec3(.10, .125, .14), smoothstep(.7, 1.02, shore + .015 * (v.x + w.y)));
   vec3 c = deep * (1. - fresnel * .6) + sky * fresnel;
   // The skin of the water shines where it climbs up the bank.
-  c += vec3(.30, .36, .46) * exp(-pow((shore - .985) / .009, 2.)) * .5;
+  c += vec3(.30, .36, .42) * exp(-pow((shore - .985) / .007, 2.)) * .35;
   gl_FragColor = vec4(c, 1.);
   #include <colorspace_fragment>
 }`,

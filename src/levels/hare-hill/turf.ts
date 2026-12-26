@@ -32,10 +32,16 @@ vec3 meadow(vec2 p, vec2 s, float wave) {
   float comb = .55 * strand + .45 * fine;
   // Long strokes, broad enough to be read from the sea.
   float sweep = textureLod(grain, vec2(s.x * .019 + .3, s.y * .37), 1.).g * .62 + textureLod(grain, vec2(s.x * .034, s.y * .71 + .5), 1.).r * .38;
-  vec3 c = mix(vec3(.022, .055, .066), vec3(.094, .168, .132), smoothstep(.29, .68, comb));
-  c = mix(c, c * vec3(1.32, 1.14, .74), smoothstep(.46, .78, broad));
-  c *= mix(.52, 1.5, smoothstep(.36, .62, sweep));
-  c = mix(c, vec3(.30, .41, .37), wave * (.12 + .62 * smoothstep(.36, .8, comb)));
+  vec3 c = mix(vec3(.017, .029, .028), vec3(.082, .115, .088), smoothstep(.29, .68, comb));
+  c = mix(c, c * vec3(1.16, 1.04, .82), smoothstep(.46, .78, broad));
+  c *= mix(.5, 1.35, smoothstep(.36, .62, sweep));
+  // Combed like the lines of an engraving: thin, silver, and broken where the brush ran dry.
+  float u = s.y * 5.2 + .9 * (strand - .5), thin = fwidth(s.y) * 5.2;
+  float ink = smoothstep(.34, .62, texture2D(grain, vec2(s.x * .043, floor(u) * .137)).g + .3 * (sweep - .5));
+  float line = smoothstep(.36 + thin, .36 - thin, abs(fract(u) - .5)) * ink;
+  line = mix(line, .3 * ink, smoothstep(.25, .7, thin));
+  c = mix(c, vec3(.27, .325, .30), line * (.34 + .5 * wave));
+  c = mix(c, vec3(.33, .39, .37), wave * (.08 + .5 * smoothstep(.4, .8, comb)));
   return c;
 }
 `
@@ -73,10 +79,13 @@ function eaves(m: T.Material) {
 }
 
 export function turf(root: T.Group, field: Field) {
-  const around = 480,
-    rings = 176,
+  const around = 640,
+    rings = 250,
     lip = 4
   const at = new Float32Array((around * (rings + lip) + 1) * 3)
+  // How much longer the way down a column is than it looks from above. The strokes of the
+  // grass follow it, or they would smear on the steps.
+  const slip = new Float32Array(at.length / 3)
   const faces: number[] = []
   at.set([middleX, ground(middleX, middleZ), middleZ])
   const id = (i: number, j: number) => 1 + (i - 1) * around + (((j % around) + around) % around)
@@ -102,6 +111,11 @@ export function turf(root: T.Group, field: Field) {
       const worn = T.MathUtils.smoothstep(field.path(x, z), -0.05, 0.08)
       const y = (i > rings ? foot + 0.02 : ground(x, z)) - drop - 0.1 * cut - 0.035 * worn
       at.set([x, y, z], id(i, j) * 3)
+      if (i > 1) {
+        const up = id(i - 1, j) * 3,
+          flat = Math.hypot(x - at[up]!, z - at[up + 2]!)
+        slip[id(i, j)] = slip[id(i - 1, j)]! + Math.max(0, Math.hypot(flat, y - at[up + 1]!) - 1.35 * flat)
+      }
       if (i === 1) faces.push(0, id(1, j), id(1, j + 1))
       else faces.push(id(i - 1, j), id(i, j), id(i, j + 1), id(i - 1, j), id(i, j + 1), id(i - 1, j + 1))
     }
@@ -120,6 +134,7 @@ export function turf(root: T.Group, field: Field) {
   }
   const shape = new T.BufferGeometry()
   shape.setAttribute('position', new T.BufferAttribute(at, 3))
+  shape.setAttribute('slip', new T.BufferAttribute(slip, 1))
   shape.setIndex(new T.BufferAttribute(Uint32Array.from(kept), 1))
   smooth(shape)
   const m = new T.MeshStandardMaterial({ roughness: 1 })
@@ -129,13 +144,13 @@ export function turf(root: T.Group, field: Field) {
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, air, { field: { value: field.map }, glow })
     s.vertexShader =
-      'varying vec3 here;\n' +
+      'attribute float slip;\nvarying vec3 here; varying float further;\n' +
       s.vertexShader.replace(
         '#include <begin_vertex>',
-        '#include <begin_vertex>\n  here = (modelMatrix * vec4(position, 1.)).xyz;',
+        '#include <begin_vertex>\n  here = (modelMatrix * vec4(position, 1.)).xyz;\n  further = slip;',
       )
     s.fragmentShader =
-      `varying vec3 here;
+      `varying vec3 here; varying float further;
 uniform sampler2D field;
 uniform float glow;
 ${airCode}${grassCode}
@@ -163,9 +178,13 @@ vec4 survey(vec2 p) { return texture2D(field, (p - vec2(${low.join(',')})) / vec
   // The doorstep of the burrow has none.
   ring = min(ring, -.1 - (p.y - ${den.z.toFixed(3)} + .16 * pow((p.x - ${den.x.toFixed(3)}) / 1.5, 2.)) + 9. * step(2.6, abs(p.x - ${den.x.toFixed(3)})));
   float dust = max(smoothstep(-thin, thin, place), smoothstep(-thin, thin, ring));
-  vec2 s = stream(p);
+  vec2 along = p + normalize(p - vec2(${middleX.toFixed(3)}, ${middleZ.toFixed(3)}) + 1e-4) * further;
+  vec2 s = stream(along);
   float wave = gust(s);
-  vec3 grass = meadow(p, s, wave);
+  vec3 grass = meadow(along, s, wave);
+  // Cropped by sheep, the steps on the flanks are paler than the long grass between them.
+  float cropped_ = smoothstep(.86, .5, plan.a);
+  grass = mix(grass * mix(1., .78, smoothstep(.9, 1., plan.a)), vec3(.135, .172, .142) * (.62 + .7 * small.g), .8 * cropped_);
   // Nibbled short around the clearings.
   vec3 lawn = mix(vec3(.026, .056, .06), vec3(.10, .165, .13), smoothstep(.3, .72, .5 * small.r + .5 * texture2D(grain, p * 5.3).g));
   grass = mix(grass, lawn, smoothstep(.04, .14, plan.b));
@@ -210,7 +229,7 @@ vec4 survey(vec2 p) { return texture2D(field, (p - vec2(${low.join(',')})) / vec
         .replace(
           '#include <opaque_fragment>',
           `
-  outgoingLight += spark * glow * vec3(.168, .188, .235);
+  outgoingLight += spark * glow * vec3(.19, .212, .226);
   #include <opaque_fragment>`,
         )
   }

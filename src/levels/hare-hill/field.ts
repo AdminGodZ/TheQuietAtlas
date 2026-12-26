@@ -1,7 +1,10 @@
 import * as T from 'three'
 import site from './layout.json' with { type: 'json' }
 import { clamp } from '../../world/motion'
-import { den, doorstep, facing, gates, spots, thread, tracks } from './ground'
+import { feet } from './circle'
+import { den, doorstep, facing, gates, spots, terrace, thread, tracks } from './ground'
+import { stones } from './rules'
+import { seatTurn } from './stones'
 
 // A map of the hill from above. Red and green hold the distance to the edge of
 // the chalk figure and of the paths, so that both stay sharp from close by.
@@ -61,6 +64,24 @@ export function survey() {
   }
   for (const stroke of site.chalk) draw(figure, thread(stroke, 0.09))
   for (const track of tracks) draw(path, track, 0.1)
+  // Turf never holds around a stone that everybody leans on.
+  feet.forEach(([[x, z], , r], i) => {
+    each(x - 2 * r, z - 2 * r, x + 2 * r, z + 2 * r, (at, u, v) => {
+      const a = Math.atan2(v - z, u - x)
+      const worn =
+        r * (1 + 0.16 * Math.sin(2 * a + 2.3 * i) + 0.09 * Math.sin(5 * a + i) + 0.04 * Math.sin(11 * a))
+      path[at] = Math.max(path[at]!, worn - Math.hypot(u - x, v - z))
+    })
+  })
+  for (const place of stones) {
+    const [x, z] = spots[place]!,
+      a = seatTurn(x)
+    const end = (d: number) => [
+      x + d * Math.cos(a) + 0.08 * Math.sin(a),
+      z - d * Math.sin(a) + 0.08 * Math.cos(a),
+    ]
+    draw(path, [end(-0.4), end(0.4)], 0.66)
+  }
   // A hedge that grows on the chalk keeps the turf around its two posts.
   for (const gate of gates) {
     if (!gate) continue
@@ -90,10 +111,33 @@ export function survey() {
     const d = Math.hypot((x - den.x) / (den.wide - 0.2), Math.max(0, doorstep(x, z)) / 0.6)
     if (doorstep(x, z) > -0.08) bare[at] = Math.max(bare[at]!, clamp(0.5 + 4 * (1 - d), 0, 1))
   })
+  // On the steps of the sheep the grass is cropped short, and long on the bank below them.
+  const cell = 4,
+    cols = Math.ceil(wide / cell) + 1,
+    cropped = new Float32Array(cols * (Math.ceil(high / cell) + 1))
+  for (let i = 0; i < cropped.length; i++) {
+    const [much, f] = terrace(low[0] + ((i % cols) * cell) / sx, low[1] + (Math.floor(i / cols) * cell) / sz)
+    if (much > 0)
+      cropped[i] = much * T.MathUtils.smoothstep(f, 0.36, 0.52) * (1 - T.MathUtils.smoothstep(f, 0.86, 0.98))
+  }
+  const crop = (i: number) => {
+    const x = (i % wide) / cell,
+      y = Math.floor(i / wide) / cell,
+      a = Math.floor(x),
+      b = Math.floor(y),
+      k = b * cols + a,
+      u = x - a,
+      v = y - b
+    return (
+      (cropped[k]! * (1 - u) + cropped[k + 1]! * u) * (1 - v) +
+      (cropped[k + cols]! * (1 - u) + cropped[k + cols + 1]! * u) * v
+    )
+  }
   const bytes = new Uint8Array(count * 4)
   const byte = (x: number) => clamp(Math.round(255 * x), 0, 255)
   for (let i = 0; i < count; i++) {
     const short = Math.max(
+      0.55 * crop(i),
       T.MathUtils.smoothstep(figure[i]!, -0.05, 0.03),
       0.92 * T.MathUtils.smoothstep(path[i]!, -0.2, 0.05),
       // Short turf between a clearing and its ring.

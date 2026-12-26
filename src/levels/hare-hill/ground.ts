@@ -1,12 +1,13 @@
 import site from './layout.json' with { type: 'json' }
 import { clamp } from '../../world/motion.ts'
+import { feet } from './circle.ts'
 import { trails } from './rules.ts'
 
 // The shape of the hill, as plain arithmetic. Everything that stands, grows or
 // runs on it asks here for the height. art/hare-hill/land.py follows the same edge.
-const { hypot, atan2, sin, cos, sqrt, PI } = Math
+const { hypot, atan2, sin, cos, sqrt, exp, PI } = Math
 export type Spot = readonly [number, number]
-const { side, front, back, foot, rise, lobes } = site.hill
+const { side, front, back, foot, rise, skirt, lobes } = site.hill
 export const [middleX, middleZ] = site.hill.at as [number, number]
 export { foot }
 
@@ -27,12 +28,20 @@ export const share = (x: number, z: number) =>
   hypot(x - middleX, z - middleZ) / edge(atan2(x - middleX, z - middleZ))
 
 const [pondX, pondZ, pondSize] = site.pond as [number, number, number]
-const dome = (s: number) => (s < 1 ? (1 - s ** 2.25) ** 1.75 : 0)
+// A round bowl turned over, standing on a level apron.
+const dome = (s: number) => (s < skirt ? (1 - (s / skirt) ** 2.2) ** 1.5 : 0)
+// Dry valleys that the ice has cut into the flanks: bearing, breadth and depth.
+const combe = (a: number, s: number) => {
+  let deep = 0
+  for (const [at, broad, down] of site.hill.combes as [number, number, number][]) {
+    const off = atan2(sin(a - at), cos(a - at)) / broad
+    deep += down * exp(-off * off)
+  }
+  return deep * ease(0.2, 0.5, s) * ease(0.92, 0.6, s)
+}
 const bare = (x: number, z: number) => {
   const s = share(x, z)
-  // Long shallow folds, as the rain leaves them in chalk country.
-  const fold = 0.2 * sin(x * 0.52 + 0.9 * sin(z * 0.3)) * ease(0.3, 0.6, s) * ease(1, 0.8, s)
-  return foot + rise * dome(s) + fold
+  return foot + rise * dome(s) - combe(atan2(x - middleX, z - middleZ), s)
 }
 // The burrow lies under a low mound at the foot of the hill, open to the front.
 const { lip, wide, floor, mound } = site.burrow as {
@@ -53,19 +62,51 @@ function warren(x: number, z: number, y: number) {
 }
 export const pondLevel = bare(pondX, pondZ) - 0.12
 
-// Generations of sheep have trodden narrow steps into the steep flanks.
-function steps(x: number, z: number, h: number, s: number) {
-  const where = ease(6.2, 9.4, Math.abs(x - 0.4)) * ease(0.32, 0.5, s) * ease(0.93, 0.74, s)
-  if (where <= 0) return 0
-  const u = h / 0.44 + 0.55 * sin(x * 0.71 + z * 0.37) + 0.3 * sin(z * 1.13 - x * 0.4),
-    f = u - Math.floor(u)
-  return 0.062 * where * ((f < 0.3 ? f / 0.3 : (1 - f) / 0.7) - 0.5)
+// Generations of sheep have trodden level steps into the steep flanks. They leave
+// out the picture in the middle, and whatever stands on the hill.
+type Place = readonly [number, number]
+const places = site.spots as unknown as Place[],
+  gateways = (site.gates as unknown as (readonly [number, number, number] | null)[]).filter((g) => !!g)
+const step = 0.6
+// How strongly the steps show at a point, and where between two of them it lies.
+export function terrace(x: number, z: number) {
+  const s = share(x, z)
+  let much = ease(0.24, 0.36, s) * ease(0.9, 0.8, s)
+  const [ax, az, broad, deep] = site.hill.smooth as [number, number, number, number]
+  if (much > 0) much *= ease(0.82, 1.08, hypot((x - ax) / broad, (z - az) / deep))
+  const u = bare(x, z) / step + 0.3 * sin(x * 0.33 + z * 0.21) + 0.1 * sin(z * 0.8 - x * 0.45)
+  return [much, u - Math.floor(u)] as const
 }
+// Everything that is built has levelled its own ground a little.
+const pads = [
+  ...places.map((p) => [...p, 0.5, 1.45, 0.72]),
+  ...gateways.map(([x, z]) => [x, z, 0.9, 2.1, 0.55]),
+  ...feet.map(([[x, z]]) => [x, z, 0.5, 1.25, 0.6]),
+].map(([x, z, near, far, keep]) => {
+  const e = 0.4,
+    h = bare(x!, z!)
+  const gx = (bare(x! + e, z!) - bare(x! - e, z!)) / (2 * e),
+    gz = (bare(x!, z! + e) - bare(x!, z! - e)) / (2 * e)
+  return [x!, z!, near!, far!, h, gx * keep!, gz * keep!] as const
+})
 export function ground(x: number, z: number) {
-  const s = share(x, z),
-    h = bare(x, z)
+  let y = bare(x, z)
+  const [much, f] = terrace(x, z)
+  // A short steep riser and a long tread.
+  if (much > 0) y += step * much * 0.84 * (ease(0, 0.46, f) - f)
+  let sum = 0,
+    all = 0
+  for (const [px, pz, near, far, h, gx, gz] of pads) {
+    const dx = x - px,
+      dz = z - pz
+    if (Math.abs(dx) > far || Math.abs(dz) > far) continue
+    const w = ease(far, near, hypot(dx, dz))
+    sum += w * (h + gx * dx + gz * dz)
+    all += w
+  }
+  if (all > 0) y += (sum / all - y) * Math.min(1, all)
+  y = warren(x, z, y)
   const water = hypot(x - pondX, z - pondZ)
-  let y = warren(x, z, h + steps(x, z, h, s))
   if (water < pondSize + 2.6) {
     // A round basin with a low lip, puddled with clay and chalk.
     const bowl =

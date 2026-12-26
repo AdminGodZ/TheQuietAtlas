@@ -12,7 +12,8 @@ interface Settings {
   opening: Opening
   views: Record<string, Framing>
   light: NonNullable<Island['light']>
-  probe: [number, number, number]
+  // None for an island whose shadows must stay black.
+  probe?: [number, number, number]
   tour: NonNullable<Island['tour']>
   orbit: NonNullable<Island['orbit']>
   audio: Song

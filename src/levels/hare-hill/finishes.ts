@@ -11,6 +11,10 @@ vec3 around(vec3 p, vec3 n) {
   w /= w.x + w.y + w.z;
   return texture2D(grain, p.zy).rgb * w.x + texture2D(grain, p.xz).rgb * w.y + texture2D(grain, p.xy).rgb * w.z;
 }
+vec3 warm(vec3 p) {
+  vec3 d = (p - vec3(.2, 3.05, 9.95)) / vec3(1.55, .85, .95);
+  return vec3(.62, .43, .27) * exp(-1.25 * dot(d, d));
+}
 `
 const looks: Record<string, [string, string]> = {
   Chalk: [
@@ -20,32 +24,42 @@ const looks: Record<string, [string, string]> = {
   float line = exp(-pow((fract(bed) - .5) / .085, 2.));
   // Beds of black flint run through the whole cliff.
   float flint = smoothstep(.60, .66, around(site * vec3(1.3, 2.6, 1.3) + 4., side).g + .12 * line - .1) * line * smoothstep(.75, .4, abs(side.y));
-  diffuseColor.rgb *= .8 + .22 * big.g + .2 * fine.g;
+  diffuseColor.rgb *= (.66 + .22 * big.g + .2 * fine.g) * (1. - .3 * line * smoothstep(.75, .4, abs(side.y)));
   diffuseColor.rgb *= 1. - .16 * smoothstep(.62, .3, fine.r);
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.045, .05, .075), .85 * flint);
   float wet = smoothstep(.34, .05, site.y + .2 * (big.g - .5));
   diffuseColor.rgb *= 1. - .45 * wet;
   roughnessFactor = mix(.96, .42, wet);
   relief = (fine - .5) * .34 + (big - .5) * .2;`,
-    `outgoingLight += diffuseColor.rgb * vec3(.115, .13, .185) * (1. - flint);`,
+    `outgoingLight += diffuseColor.rgb * vec3(.03, .038, .05) * (1. - flint);`,
   ],
   Den: [
     `
   vec3 big = around(site * .8, side), fine = around(site * 3.7, side);
   diffuseColor.rgb *= .82 + .2 * big.g + .16 * fine.g;
   relief = (fine - .5) * .3 + (big - .5) * .2;`,
-    // Moonlight seeps through the chalk, so the room is never quite dark.
-    `outgoingLight += diffuseColor.rgb * mix(vec3(.12, .13, .18), vec3(.34, .335, .38), smoothstep(10.95, 9.9, site.z));`,
+    // The room has no light of its own. What glows is the warmth of the sleepers, low
+    // between them, and it is gone at the vault and at the door.
+    `vec3 heart = normalize(vec3(.2, 3.15, 10.) - site);
+  outgoingLight += diffuseColor.rgb * (vec3(.045, .055, .075) + warm(site) * (.32 + 1.05 * max(0., dot(normalize(side + relief * .5), heart))));`,
+  ],
+  Hay: [``, `outgoingLight += diffuseColor.rgb * (vec3(.07, .075, .085) + 1.15 * warm(site));`],
+  Bark: [
+    `
+  vec3 big = around(site * 1.3, side), fine = around(site * vec3(7., 1.6, 7.), side);
+  diffuseColor.rgb *= .62 + .5 * fine.g + .3 * big.r;
+  relief = (fine - .5) * vec3(.9, .25, .9);`,
+    `outgoingLight += diffuseColor.rgb * vec3(.10, .12, .16);`,
   ],
   Sarsen: [
     `
   vec3 big = around(site * .9, side), fine = around(site * 4.1, side);
-  diffuseColor.rgb *= .74 + .3 * fine.g + .24 * big.r;
+  diffuseColor.rgb *= .72 + .36 * fine.g + .26 * big.r;
   float crumb = smoothstep(.63, .72, around(site * 2.3 + 1.7, side).g);
-  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.55, .57, .47), .55 * crumb);
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.55, .57, .47), .3 * crumb);
   relief = (fine - .5) * .5 + (big - .5) * .16;`,
     `float rim = pow(1. - abs(dot(normalize(cameraPosition - site), side)), 3.);
-  outgoingLight += diffuseColor.rgb * vec3(.10, .115, .2) * (.35 + rim);`,
+  outgoingLight += diffuseColor.rgb * vec3(.045, .055, .075) * (.35 + rim);`,
   ],
   Quartz: [
     `
@@ -56,24 +70,6 @@ const looks: Record<string, [string, string]> = {
   ],
 }
 export function finish(m: T.MeshStandardMaterial) {
-  if (m.name === 'Moon') {
-    m.fog = false
-    m.toneMapped = false
-    m.customProgramCacheKey = () => 'hare-moon'
-    m.onBeforeCompile = (s) => {
-      s.fragmentShader = s.fragmentShader.replace(
-        '#include <opaque_fragment>',
-        `
-  // The sun shines on it from over our shoulder, whatever lights the island.
-  vec3 out_ = transformDirectionByInverseViewMatrix(normal, viewMatrix);
-  float day = dot(out_, normalize(vec3(.58, .3, .76)));
-  float face = smoothstep(-.2, .5, day) * (.62 + .38 * max(0., day));
-  outgoingLight = diffuseColor.rgb * mix(vec3(.16, .17, .30), vec3(1.42, 1.41, 1.36), face);
-  #include <opaque_fragment>`,
-      )
-    }
-    return
-  }
   const look = looks[m.name]
   if (!look) return
   m.customProgramCacheKey = () => 'hare-' + m.name

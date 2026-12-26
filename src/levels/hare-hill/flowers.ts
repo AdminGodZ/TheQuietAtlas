@@ -1,23 +1,23 @@
 import * as T from 'three'
 import { sequence } from '../../world/random'
 import { skyTime } from '../../world/materials'
-import { ground, slope } from './ground'
+import { ground, share, slope } from './ground'
 import type { Field } from './field'
 
 const { sin, cos, PI, sqrt } = Math
 // Drifts of poppies: x, z, how far they spread and how many there are.
 const drifts = [
-  [8.7, 8.1, 1.0, 30],
-  [11.6, 5.6, 0.7, 14],
-  [3.4, 10.7, 0.9, 24],
-  [-5.3, 10.6, 1.1, 30],
-  [-10.6, 5.2, 1.0, 22],
-  [-6.4, 8.2, 0.6, 12],
-  [1.7, 8.4, 0.6, 10],
-  [7.2, 9.3, 0.7, 14],
-  [-1.6, 5.0, 0.5, 8],
-  [3.6, 2.2, 0.8, 12],
-  [-12.6, 2.6, 0.9, 14],
+  [9.7, 5.0, 0.9, 26],
+  [12.6, 4.4, 0.5, 10],
+  [3.9, 10.9, 0.8, 22],
+  [-6.6, 9.3, 0.9, 24],
+  [-10.9, 4.9, 1.0, 24],
+  [-7.2, 5.1, 0.6, 10],
+  [6.9, 8.0, 0.6, 14],
+  [3.4, 5.2, 0.6, 10],
+  [-11.6, 1.4, 0.9, 16],
+  [10.8, 1.1, 0.7, 12],
+  [-2.4, 11.0, 0.5, 9],
 ] as const
 const petals = 4,
   across = 10,
@@ -35,6 +35,7 @@ export function poppies(root: T.Group, field: Field) {
         d = wide * sqrt(r()) * (0.6 + 0.9 * r())
       const x = x0 + d * cos(a),
         z = z0 + d * sin(a) * 0.8
+      if (share(x, z) > 0.97) continue
       if (field.figure(x, z) > -0.12 || field.path(x, z) > -0.12 || field.tall(x, z) < 0.9) continue
       const [gx, gz] = slope(x, z)
       foot.push(x, ground(x, z), z, 0.36 + 0.26 * r())
