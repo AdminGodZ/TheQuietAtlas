@@ -51,6 +51,9 @@ export interface Lighting {
   shafts: number
   shadows: number
   saturation: number
+  // How far the finest ripples have died down, from 0 to 1. They tear the edges
+  // of what the water mirrors.
+  glassy?: number
 }
 
 export interface Island {
@@ -79,6 +82,8 @@ export interface Island {
   animate: (time: number, dt: number) => void
   hit: (key: string, point: Vector3) => void
   drag: (hit: Hit, dx: number, dy: number) => boolean
+  // A finger has come down on something. It may lift again, move, or stay there.
+  press?: (hit: Hit) => void
   release?: (over?: () => Hit | undefined) => void
   focus?: (key: string, visible: boolean) => void
 }

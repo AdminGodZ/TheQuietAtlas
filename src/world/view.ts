@@ -15,6 +15,7 @@ export function controls(
   {
     touched,
     move,
+    press,
     invalidate,
     center,
     release,
@@ -23,6 +24,7 @@ export function controls(
   }: {
     touched: (hit: Hit) => void
     move: (hit: Hit, dx: number, dy: number) => boolean
+    press: (hit: Hit) => void
     invalidate: () => void
     center: () => void
     release: (over?: () => Hit | undefined) => void
@@ -34,6 +36,7 @@ export function controls(
   let framing: Opening | undefined
   let zoomed = false
   let detail: Framing | undefined
+  let lastPlayView: Framing | undefined
   let lastViewClick: { x: number; y: number; time: number } | undefined
   // Removing a wall can expose another control at exactly the same pixel.
   // A double-click on the house should never operate the newly exposed prop.
@@ -89,6 +92,16 @@ export function controls(
   function fit() {
     const w = canvas.clientWidth || 1,
       h = canvas.clientHeight || 1
+    // A play view can depend on the shape of the screen. When a phone is turned
+    // over during play, move on to the one that suits it now.
+    const suited = framing?.playView
+    if (mode === 'play' && suited && suited !== lastPlayView && detail && detail === lastPlayView) {
+      detail = suited
+      target.set(...suited.target)
+      yaw = suited.yaw
+      pitch = suited.pitch
+    }
+    lastPlayView = suited
     const board = mode === 'play' && !zoomed && !detail && !flight ? framing?.playView : undefined
     const previousClose = board && framedRange(board)
     camera.clearViewOffset()
@@ -295,6 +308,7 @@ export function controls(
       if (Math.abs(dragPlane.normal.dot(ray.ray.direction)) < 0.14)
         camera.getWorldDirection(dragPlane.normal)
       dragPlane.setFromNormalAndCoplanarPoint(dragPlane.normal, hold.point)
+      press(hold)
     }
   }
   canvas.onpointermove = (e) => {
