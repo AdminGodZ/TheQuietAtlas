@@ -41,6 +41,10 @@ export type Cue =
   | 'splash'
   | 'gear'
   | 'thunder'
+  | 'bow'
+  | 'overtone'
+  | 'snap'
+  | 'sand'
 
 export type MenuCue =
   'open' | 'close' | 'page' | 'medal' | 'press' | 'reset' | 'travel' | 'focus' | 'preview'
@@ -117,6 +121,13 @@ function call(p: Players, place: Place, f: number, t: number, x: number) {
           chirp(i * 0.17, f * r, 0.15, 0.1, [0.9, 1.06, 1, 0.82])
         p.air(t, 720, 310, 0.5, 0.05, x, 0.05)
       } else chirp(0, f, 0.46, 0.08, [0.82, 1.2, 1.3, 1.12, 0.84])
+      break
+    case 'silent-violin':
+      // A crab has no voice. It drums with its claw on the wood.
+      for (const at of [0, 0.075, 0.15, 0.31, 0.385]) {
+        p.clip('oak', t + at, 0.12, x, 2.1 + Math.random() * 0.2, 0.09)
+        p.tone(t + at, 412 - 130 * at, 0.05, 0.09, x, 0.002, [1.2, 0.9])
+      }
       break
     case 'mooncap-hollow':
     case 'ember-archive':
@@ -240,7 +251,7 @@ export function effect(
         break
       }
       hit(
-        place === 'saffron-sphinx'
+        place === 'saffron-sphinx' || place === 'silent-violin'
           ? 'sand'
           : place === 'ivory-fjord'
             ? 'snow'
@@ -338,6 +349,32 @@ export function effect(
         bright ? 0.87 : 1.12,
       )
       if (value) ring(value, 0.063, 0.33, [1, 2.69])
+      break
+    // A long stroke on the violin, the ghost of one, and a note that breaks.
+    case 'bow':
+      p.play(
+        place === 'silent-violin' ? 'solo' : 'horn',
+        midi(value),
+        t + 0.03,
+        2.9,
+        0.2,
+        x * 0.5,
+        true,
+      )
+      p.air(t, 2600, 1900, 0.9, 0.022, x, 0.2)
+      break
+    case 'overtone':
+      p.play(place === 'silent-violin' ? 'violin' : 'horn', midi(value), t, 2, 0.105, x * 0.5, true)
+      p.tone(t, value * 2, 0.016, 1.9, x, 0.5, [0.998, 1, 1.003, 1])
+      break
+    case 'snap':
+      hit('hinge', 0.1, 1.7, 0, 0.22)
+      p.air(t, 3100, 700, 0.34, 0.09, x, 0.012)
+      for (const [i, r] of [1, 2.01, 3.02].entries())
+        p.tone(t, value * r, 0.052 / (1 + i), 0.62, x, 0.012, [1, 1.05, 0.97, 0.8, 0.62])
+      break
+    case 'sand':
+      hit('sand', 0.11 + 0.14 * value, 0.9, 0, 1.1)
       break
     case 'thunder':
       hit('felt', 0.167, 0.43)

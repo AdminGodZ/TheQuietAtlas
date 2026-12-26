@@ -23,7 +23,7 @@ export interface Opening extends Framing {
   // A closer home for play when the full island dwarfs its puzzle.
   playView?: Framing
   // The same for a phone held upright, where a wide board leaves much of the
-  // height to fill.
+  // height to fill. See board.ts for when it is used.
   tallView?: Framing
 }
 
@@ -56,6 +56,9 @@ export interface Lighting {
   shafts: number
   shadows: number
   saturation: number
+  // How far the finest ripples have died down, from 0 to 1. They tear the edges
+  // of what the water mirrors.
+  glassy?: number
 }
 
 // Something an island draws over its finished picture, with the depth at hand:
@@ -91,6 +94,8 @@ export interface Island {
   animate: (time: number, dt: number) => void
   hit: (key: string, point: Vector3) => void
   drag: (hit: Hit, dx: number, dy: number) => boolean
+  // A finger has come down on something. It may lift again, move, or stay there.
+  press?: (hit: Hit) => void
   release?: (over?: () => Hit | undefined) => void
   focus?: (key: string, visible: boolean) => void
   // A mouse pointer rests on something without touching it.
