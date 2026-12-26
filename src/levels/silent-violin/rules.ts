@@ -34,6 +34,21 @@ export function tune(s: Air, way: 1 | -1): Air {
   return { ...s, at: to }
 }
 
+// Often the lines of the notes above and below cross in the same spot, or a
+// step apart. The crab then takes whichever leads the way it is asked to go.
+export const underfoot = 0.8
+export function footing(s: Air, way: 1 | -1) {
+  const here = places[s.at]!
+  let best = -1,
+    least = underfoot
+  for (const i of reach(s.at)) {
+    const p = places[i]!,
+      d = Math.hypot(p.x - here.x, p.z - here.z)
+    if (d < least && meets(i) === here.note + way) [best, least] = [i, d]
+  }
+  return best
+}
+
 // Which line runs through a point of the belly, 0 where the plate trembles.
 export function lineAt(n: number, x: number, z: number) {
   const r = Math.round((z - far) / step),
@@ -54,16 +69,36 @@ export const { pack, unpack, valid, solved } = records<Air>(
   complete,
 )
 
-const details = objects({})
+const details = objects({
+  crab: 'Fiddler crab',
+  hermit: 'Hermit crab',
+  coils: 'Loose strings',
+  crack: 'Mended crack',
+  landing: 'Landing in the lagoon',
+  nest: 'Cork raft',
+  boat: 'Feather boat',
+  'pine-north': 'Tall pine',
+  'pine-south': 'Low pine',
+})
 export const thingNames = ['Bridge', 'Soundpost', 'Rosin']
 export function controls(text: string): Control[] {
   const s = unpack(text)
   const here = places[s.at]!
-  const side = (x: number) => (Math.abs(x) < 1.2 ? 'middle' : x < 0 ? 'left' : 'right')
+  const side = (x: number) => (Math.abs(x) < 1.2 ? 'middle line' : x < 0 ? 'west side' : 'east side')
+  const tuning = (way: 1 | -1) => {
+    const n = here.note + way
+    if (n < 0 || n >= notes) return `Note ${here.note + 1} of ${notes}. There is nothing beyond it.`
+    return `Note ${here.note + 1} of ${notes}. Its line ${footing(s, way) < 0 ? 'does not run' : 'also runs'} under the crab.`
+  }
+  // Every crossing has its own number, so that no two of them sound alike.
+  const count = { higher: 0, lower: 0 }
+  const crossing = (kind: 'higher' | 'lower') => `Crossing ${++count[kind]} with the ${kind} note`
   return [
     ...details,
-    { id: 'peg-up', label: 'Tune higher', description: `Note ${note(s) + 1} of ${notes}.` },
-    { id: 'peg-down', label: 'Tune lower' },
+    { id: 'peg-up', label: 'Tune higher', description: tuning(1) },
+    { id: 'peg-down', label: 'Tune lower', description: tuning(-1) },
+    { id: 'listen-up', label: 'Listen to the note above' },
+    { id: 'listen-down', label: 'Listen to the note below' },
     ...reach(s.at)
       .filter((i) => i !== s.at)
       .map((i) => {
@@ -76,12 +111,12 @@ export function controls(text: string): Control[] {
               ? 'Where something lay'
               : thingNames[k]
             : i === start
-              ? 'Home'
-              : `Where the ${m > here.note ? 'higher' : 'lower'} note crosses`
+              ? 'Home, by the cork raft'
+              : crossing(m > here.note ? 'higher' : 'lower')
         return {
           id: 'sand-' + i,
           label: what!,
-          description: `${side(p.x)}, ${Math.round(p.z + 11)} steps from the neck.`,
+          description: `On the ${side(p.x)}, ${Math.round(p.z + 11)} steps from the neck.`,
         }
       }),
   ]

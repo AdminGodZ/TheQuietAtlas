@@ -40,7 +40,7 @@ export function flamed(source: T.MeshStandardMaterial) {
         `
         {
           vec3 look=normalize(vViewPosition);
-          float lean=dot(look,normalize(tbn[0]));
+          float lean=dot(look,tbn[0]/max(1e-4,length(tbn[0])));
           float flame=texture2D(roughnessMap,vRoughnessMapUv).b*2.-1.;
           float over=flame*(.62+.9*abs(lean))*sign(lean+.35);
           vec4 cloud=texture2D(grain,site.xz*.21+site.y*vec2(.13,.31));

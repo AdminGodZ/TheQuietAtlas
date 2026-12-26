@@ -1,11 +1,12 @@
 import * as T from 'three'
 import { unpacked } from '../../world/modelFiles.ts'
-import { notes, sand, places, left, far, step } from './rules.ts'
+import { notes, sand, left, far, step } from './rules.ts'
+import { strew } from './crowd.ts'
 import file from '../../assets/silent-violin/plate.bin?url'
 
 // Everything that is known about the belly: how it swings on each note, where
-// the sand piles up, its arch, and where each grain rests. Made by the script
-// art/silent-violin/plate.py. Lengths are metres in the violin's own frame.
+// the sand piles up, and its arch. Made by the script art/silent-violin/plate.py.
+// Lengths are metres in the violin's own frame.
 export const reachX = 7.2,
   reachZ = 11.6
 export const wide = 289,
@@ -41,9 +42,6 @@ export function makePlate(data?: ArrayBuffer) {
     : new Uint8Array(cells * notes)
   const arch = data ? new Uint16Array(data, take(knots * 2), knots) : new Uint16Array(knots)
   const edge = data ? new Uint8Array(data, take(knots), knots) : new Uint8Array(knots)
-  const crowd = data
-    ? new Uint16Array(data, take(notes * grains * 4), notes * grains * 2)
-    : new Uint16Array(notes * grains * 2)
   const banks = waters.wide * waters.long
   const coast = data ? new Uint8Array(data, take(banks), banks) : new Uint8Array(banks)
 
@@ -81,6 +79,35 @@ export function makePlate(data?: ArrayBuffer) {
   vaulting.unpackAlignment = 1
   vaulting.needsUpdate = true
 
+  // Where two notes meet. Filled in anew for every pair that is compared.
+  const quiet = new Uint8Array(nodes)
+  const calm = new T.DataTexture(quiet, coarse.wide, coarse.long, T.RedFormat)
+  calm.minFilter = calm.magFilter = T.LinearFilter
+  calm.unpackAlignment = 1
+  calm.needsUpdate = true
+  function hush(spots: readonly { x: number; z: number }[]) {
+    quiet.fill(0)
+    const wide_ = 4
+    for (const { x, z } of spots) {
+      const c = Math.round((x - left) / step),
+        r = Math.round((z - far) / step)
+      for (let j = -wide_; j <= wide_; j++)
+        for (let i = -wide_; i <= wide_; i++) {
+          const k = (r + j) * coarse.wide + c + i
+          const v = 1 - T.MathUtils.smoothstep(Math.hypot(i, j) * step, 0.42, 0.8)
+          if (quiet[k] !== undefined) quiet[k] = Math.max(quiet[k], v * 255)
+        }
+    }
+    calm.needsUpdate = true
+  }
+
+  // How calm a point keeps while two notes are compared, from 0 to 1.
+  function stillness(x: number, z: number) {
+    const c = Math.round((x - left) / step),
+      r = Math.round((z - far) / step)
+    return (quiet[r * coarse.wide + c] ?? 0) / 255
+  }
+
   const shore = new T.DataTexture(coast as Uint8Array<ArrayBuffer>, waters.wide, waters.long, T.RedFormat)
   shore.minFilter = shore.magFilter = T.LinearFilter
   shore.unpackAlignment = 1
@@ -103,7 +130,23 @@ export function makePlate(data?: ArrayBuffer) {
     pile,
     vaulting,
     shore,
-    crowd,
+    calm,
+    hush,
+    stillness,
+    // Where each grain rests on a note, as fractions of the whole table.
+    crowd: (note: number) =>
+      strew(
+        grains,
+        { wide, long },
+        (i) => piles[note * cells + i]! / 255,
+        (i) => {
+          const c = Math.round(((((i % wide) / (wide - 1)) * 2 - 1) * reachX - left) / step),
+            r = Math.round(((Math.floor(i / wide) / (long - 1)) * 2 - 1) * reachZ - far) / step
+          return (swings[(note * coarse.long + Math.round(r)) * coarse.wide + c] ?? 0) / 127
+        },
+        (i) => space[(Math.floor(i / wide) >> 1) * vault.wide + ((i % wide) >> 1)]! > 1,
+        907 + note,
+      ),
     // Height of the bare wood, and of the sand on top of it.
     floor: (x: number, z: number) => sample(heights, vault.wide, vault.long, x, z),
     // How far it is to the next hole or edge, up to two metres.
@@ -134,9 +177,7 @@ export function makePlate(data?: ArrayBuffer) {
     drift: (note: number, x: number, z: number) =>
       (sample(piles, wide, long, x, z, note * cells) / 255) * tallest,
     dispose() {
-      for (const t of [swing, pile, vaulting, shore]) t.dispose()
+      for (const t of [swing, pile, vaulting, shore, calm]) t.dispose()
     },
   }
 }
-
-export const spot = (i: number) => places[i]!

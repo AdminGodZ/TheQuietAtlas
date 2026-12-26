@@ -4,6 +4,7 @@ import { grains, reachX, reachZ, type Plate } from './plate'
 import { notes } from './rules'
 import { sequence } from '../../world/craft'
 import { picture } from '../../world/detail'
+import { penumbra } from './shade'
 
 // Every grain has a place in each of the nine figures. On the way from one to
 // the next it hops: it lands, is thrown up again by the swinging wood, and comes
@@ -33,17 +34,28 @@ vec2 landing(float when,float n,out float throwing){
   float wake=.02+.2*(1.-abs(swingAt(a,notes.y)))+.16*seed.x;
   float s=smoothstep(wake,wake+.38+.2*seed.y,travel);
   vec2 p=mix(a,b,s);
-  float still=1.;
-  if(pace.w>.001&&seed.z<.42){
+  float still=1.,loose=0.;
+  if(pace.w>.001){
+    // The loosest grains go over to the tried note first. The others tremble on
+    // the ridge, except where that one keeps as still as the note that sounds.
     vec2 c=(ghost*2.-1.)*reach;
-    float g=smoothstep(seed.x*.5,.5+seed.x*.5,pace.w);
+    float stir=unrest(p),at=.06+seed.z*.8;
+    float g=smoothstep(at,at+.22,pace.w)*step(.08+.3*seed.x,stir);
     p=mix(p,c,g);
     still=1.-g;
+    loose=pace.w*(.5*g*still+.26*mix(stir,1.,g)*(.4+seed.y));
   }
   float now=travel<1.?swingAt(p,notes.y):swingNow(p);
   float swingHere=abs(mix(now,swingAt(p,notes.x),(1.-smoothstep(0.,.12,travel))*still));
   float on=4.*s*(1.-s);
   throwing=beat.z*smoothstep(.05,.5,swingHere)+beat.w*(.2+.8*swingHere)*max(on,1.-smoothstep(.82,1.,travel))*step(.001,travel)*step(travel,.999);
+  throwing+=loose;
+  // A knock runs outwards through the wood and lifts the grains it passes.
+  float since=when-knock.z;
+  if(since>0.&&since<1.8){
+    float d=distance(p,knock.xy);
+    throwing+=knock.w*exp(-pow((d-3.1*since)*2.4,2.)-.55*d-1.3*since);
+  }
   vec2 stray=hash(n*7.13+seed.w*911.);
   return p+stray*throwing*(.5+1.15*on);
 }
@@ -93,7 +105,7 @@ void main(){
   tint=mix(tint,vec3(.62,.34,.22),step(seed.x,.07)*.7);
 }`
 
-export function sandfall(
+export function* sandfall(
   root: T.Object3D,
   plate: Plate,
   voice: Voices,
@@ -103,11 +115,11 @@ export function sandfall(
   const g = new T.BufferGeometry()
   const seeds = new Float32Array(grains * 4)
   for (let i = 0; i < seeds.length; i++) seeds[i] = r()
-  // One buffer holds all nine figures. The attributes only point into it.
-  const rests = Array.from({ length: notes }, (_, n) => {
-    const a = new T.BufferAttribute(plate.crowd.subarray(n * grains * 2, (n + 1) * grains * 2), 2, true)
-    return a
-  })
+  const rests: T.BufferAttribute[] = []
+  for (let n = 0; n < notes; n++) {
+    rests.push(new T.BufferAttribute(plate.crowd(n), 2, true))
+    yield
+  }
   // The renderer asks every mesh for positions, if only to count its points.
   g.setAttribute('position', new T.BufferAttribute(new Uint8Array(grains * 4), 4))
   g.setAttribute('seed', new T.BufferAttribute(seeds, 4))
@@ -134,7 +146,7 @@ export function sandfall(
     fragmentShader: `
     #include <common>
     #include <lights_pars_begin>
-    #include <shadowmap_pars_fragment>
+    ${penumbra}
     #include <shadowmask_pars_fragment>
     uniform vec3 sun,sky,below,towards;
     uniform vec3 fogColor;uniform float fogDensity;

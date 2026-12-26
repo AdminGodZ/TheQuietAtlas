@@ -1,173 +1,382 @@
 import * as T from 'three'
 import { skyTime } from '../../world/materials'
+import { picture } from '../../world/detail'
 import { journey } from '../../world/isles/travel'
-import type { Visit } from '../../world/isles/stage'
+import { hz } from '../../world/isles/sound'
+import type { Song } from '../../world/isles/sound'
+import type { Hit } from '../../world/view'
+import type { Performance, Visit } from '../../world/isles/stage'
+import { answers } from './answers'
+import { berths } from './berths'
+import type { Pose } from './crab'
+import { smooth } from './ease'
+import { finale, type Ending } from './finale'
+import type { Instrument } from './instrument'
+import { scale } from './melody'
+import type { Plate } from './plate'
 import {
   complete,
+  footing,
   initial,
   lineAt,
   note,
-  notes,
   pack,
   places,
   reach,
+  start,
   step,
+  things,
   tune,
+  underfoot,
   unpack,
   walk,
   type Air,
 } from './rules'
-import type { Instrument } from './instrument'
-import type { Plate } from './plate'
-import type { Pose } from './crab'
-import { trail, type Trail } from './trail'
-import { whereabouts } from './tour'
+import { sounding } from './score'
+import { follower } from './follow'
+import { tuning } from './tuning'
 
-export const settling = 2
+const settling = 1.7
 const hurry = 7.5 // metres a second
-const refusal = 1.25
 
 // Half a turn makes no difference to a crab that walks sideways.
 const nearest = (angle: number, to: number, round: number) => angle + Math.round((to - angle) / round) * round
+// Everything a hand can pull at to change the note, and which way a tap goes.
+const levers: Record<string, 1 | -1 | 0> = {
+  'peg-up': 1,
+  'peg-down': -1,
+  'high-peg': 1,
+  'low-peg': -1,
+  tuner: 0,
+}
 
 // The course of the puzzle: the note that sounds, the sand that follows it, and
 // the crab that follows the sand.
-export function performance(v: Visit, violin: T.Group, plate: Plate, wood: Instrument) {
-  const { voice, sand, crab, mooring, parts } = wood
+export function performance(
+  v: Visit,
+  violin: T.Group,
+  plate: Plate,
+  wood: Instrument,
+  audio: Song,
+  dusk: Ending['dusk'],
+): Performance {
+  const { voice, sand, crab, mooring, parts, pegs } = wood
   const pace = voice.pace.value,
     figure = voice.notes.value
-  // It likes to stand where the sand lies deep, not at the very end of a line.
-  const berths = new Map<number, [number, number]>()
-  function berth(i: number) {
-    let b = berths.get(i)
-    if (!b) {
-      const p = places[i]!
-      const deep = (x: number, z: number) => plate.drift(p.note, x, z)
-      let best = -Infinity
-      b = [p.x, p.z]
-      for (let dx = -5; dx <= 5; dx++)
-        for (let dz = -5; dz <= 5; dz++) {
-          const x = p.x + dx * step,
-            z = p.z + dz * step,
-            off = Math.hypot(dx, dz) * step
-          if (off > 1.01 || lineAt(p.note, x, z) !== p.piece || plate.room(x, z) < 0.62) continue
-          const e = 0.3
-          const sand = deep(x, z) + (deep(x + e, z) + deep(x - e, z) + deep(x, z + e) + deep(x, z - e)) / 2
-          if (sand - 0.16 * off > best) [best, b] = [sand - 0.16 * off, [x, z]]
-        }
-      berths.set(i, b)
-    }
-    return b
-  }
-  const ways = new Map<string, Trail>()
-  function way(from: Air, to: Air) {
-    const key = from.at + ' ' + to.at
-    let t = ways.get(key)
-    if (!t) {
-      const { note: n } = places[from.at]!
-      t = trail(n, berth(from.at), berth(to.at), (x, z) => plate.drift(n, x, z))
-      ways.set(key, t)
-    }
-    return t
-  }
-  const trip = journey<Air>(v, { initial, pack, unpack, complete }, (from, to) =>
-    note(from) === note(to) ? Math.min(2.4, 0.4 + way(from, to).length / hurry) : settling,
+  const { berth, way, facing } = berths(plate)
+  const play = audio.play
+  const reply = answers(v, violin, wood, play)
+  const trip = journey<Air>(
+    v,
+    { initial, pack, unpack, complete },
+    (from, to) => (note(from) === note(to) ? Math.min(2.4, 0.3 + way(from, to).length / hurry) : settling),
+    (from, to) => {
+      if (note(from) !== note(to) || from.got === to.got) return
+      play('wood')
+      play('answer', hz(scale[note(to)]! + 12))
+    },
   )
-  const pose: Pose = { x: 0, z: 0, yaw: 0, walked: 0, pace: 0, shaken: 0, raised: 0, time: 0 }
+  const lever = tuning(v, plate, play, {
+    state: () => trip.state,
+    settled: () => trip.ready() || note(trip.from) === note(trip.state),
+    tune(way_) {
+      // A step to the side, if the lines cross a little further on.
+      const at = footing(trip.state, way_)
+      if (at !== trip.state.at) change(walk(trip.state, at))
+      change(tune(trip.state, way_))
+    },
+  })
+  const end = finale(v, violin, plate, wood, play, dusk)
+  const pose: Pose = {
+    x: 0,
+    z: 0,
+    yaw: 0,
+    walked: 0,
+    pace: 0,
+    shaken: 0,
+    scrabble: 0,
+    lift: 0,
+    strain: 0,
+    polish: 0,
+    drum: 0,
+    gaze: [0, 0],
+    heed: 0,
+    time: 0,
+  }
   let phase = 0,
     began = -100,
     walked = 0,
-    refused = 0,
-    tried = 0,
-    dt_ = 0
+    stepped = 0,
+    idle = 0,
+    heed = 0,
+    since = 0,
+    shown = -1
+  const point = new T.Vector3(),
+    palm = new T.Vector3()
+
+  // Marks for the keyboard: one on every place the crab can walk to.
+  const marks = Array.from({ length: 48 }, () => {
+    const m = new T.Mesh(new T.BoxGeometry(0.2, 0.05, 0.2), new T.MeshBasicMaterial({ visible: false }))
+    m.raycast = () => {}
+    violin.add(m)
+    return m
+  })
+  function chart() {
+    const near = reach(trip.state.at).filter((i) => i !== trip.state.at)
+    marks.forEach((m, k) => {
+      const i = near[k]
+      m.visible = i !== undefined
+      m.userData.action = i === undefined ? '' : 'sand-' + i
+      if (i !== undefined)
+        m.position.set(places[i]!.x, plate.floor(places[i]!.x, places[i]!.z) + 0.2, places[i]!.z)
+    })
+  }
+
   function show(from: number, to: number, other: number) {
     if (figure.x === from && figure.y === to && figure.z === other) return
-    if (figure.x !== from || figure.y !== to) {
-      if (from !== to) began = skyTime.value - trip.progress * settling
-    }
     figure.set(from, to, other)
     sand.figure(from, to, other)
   }
-  // Along the line it stands on, and looking towards the player where it can.
-  function rest(s: Air) {
-    const { note: n } = places[s.at]!
-    const [x, z] = berth(s.at)
-    const e = 0.4
-    const gx = plate.swinging(n, x + e, z) - plate.swinging(n, x - e, z),
-      gz = plate.swinging(n, x, z + e) - plate.swinging(n, x, z - e)
-    const yaw = Math.atan2(gx, gz)
-    return Math.sin(yaw) * -0.6 + Math.cos(yaw) * 0.8 < 0 ? yaw + Math.PI : yaw
-  }
   function stand() {
     const [x, z] = berth(trip.state.at)
-    Object.assign(pose, { x, z, pace: 0, yaw: rest(trip.state) })
+    Object.assign(pose, { x, z, pace: 0, yaw: facing(trip.state) })
   }
-  const point = new T.Vector3()
   const firm = (x: number, z: number) => plate.firm(x, z, 0.07)
-  function change(next: Air, way_ = 0) {
-    if (next === trip.state) {
-      // The belly will not take this note while the crab stands in its way.
-      const n = note(trip.state) + way_
-      if (way_ && n >= 0 && n < notes && !v.world.still) {
-        refused = refusal
-        tried = n
-      }
-    } else trip.change(next)
+  function look(x: number, z: number) {
+    pose.gaze = [x, z]
+    heed = 1
+    idle = 0
   }
-  function tap(at: T.Vector3) {
-    const p = violin.worldToLocal(point.copy(at))
+  function change(next: Air) {
+    const before = trip.state
+    if (!trip.change(next)) return false
+    idle = 0
+    chart()
+    const n = note(next)
+    if (n === note(before)) play('sand', Math.min(1, way(before, next).length / 14))
+    else {
+      sounding.pitch = scale[n]!
+      play('bow', hz(scale[n]!))
+      play('sand', 1)
+    }
+    return true
+  }
+  function go(i: number, x = places[i]!.x, z = places[i]!.z) {
+    look(x, z)
+    if (!change(walk(trip.state, i))) {
+      reply.knock(x, z)
+      play('tap')
+    }
+  }
+  // A touch on the sand sends the crab to the nearest place on the same line. A
+  // finger is wider than a ridge, so beside it counts as well.
+  function tap(x: number, z: number) {
     const here = places[trip.state.at]!
-    const line = lineAt(here.note, p.x, p.z)
-    if (line && line !== here.piece) return
+    let own = Infinity,
+      other = Infinity
+    for (let r = -4; r <= 4; r++)
+      for (let c = -4; c <= 4; c++) {
+        const line = lineAt(here.note, x + c * step, z + r * step),
+          d = Math.hypot(c, r) * step
+        if (!line) continue
+        if (line === here.piece) own = Math.min(own, d)
+        else other = Math.min(other, d)
+      }
     let best = -1,
-      least = 2.4
+      least = Infinity
+    if (own < 0.75 && own <= other + 0.1)
+      for (const i of reach(trip.state.at)) {
+        const d = Math.hypot(places[i]!.x - x, places[i]!.z - z)
+        if (i !== trip.state.at && d < least) [best, least] = [i, d]
+      }
+    const [ax, az] = berth(trip.state.at)
+    // Right beside the crab somebody only wants to say hello to it.
+    if (best >= 0 && !(Math.hypot(ax - x, az - z) < 0.7 && least > 1)) go(best, x, z)
+    else {
+      look(x, z)
+      reply.knock(x, z)
+      play('tap')
+    }
+  }
+  // The handles of the claw are larger than the claw. A place in the sand wins
+  // if the finger is much closer to it. A step aside is not worth a tap, because
+  // the crab takes it by itself where that helps.
+  function beside(at: T.Vector3) {
+    if (!picture.eye || !at.lengthSq()) return -1
+    const wide = innerWidth / 2,
+      high = innerHeight / 2
+    const flat = (p: T.Vector3) => [p.x * wide, p.y * high] as const
+    const [x, y] = flat(point.copy(at).project(picture.eye))
+    const [cx, cy] = flat(crab.claw(palm).project(picture.eye))
+    const here = places[trip.state.at]!
+    let best = -1,
+      least = Math.min(20, 0.55 * Math.hypot(cx - x, cy - y))
     for (const i of reach(trip.state.at)) {
-      const d = Math.hypot(places[i]!.x - p.x, places[i]!.z - p.z)
+      const p = places[i]!
+      const lure = i === start || things.includes(i)
+      if (i === trip.state.at || (!lure && Math.hypot(p.x - here.x, p.z - here.z) < underfoot)) continue
+      const [px, py] = flat(
+        violin.localToWorld(point.set(p.x, plate.floor(p.x, p.z), p.z)).project(picture.eye),
+      )
+      const d = Math.hypot(px - x, py - y)
       if (d < least) [best, least] = [i, d]
     }
-    if (best >= 0) change(walk(trip.state, best))
+    return best
+  }
+
+  // A hand on a lever. It can tap it, pull it, or stay on it and listen.
+  let grab: { key: string; on: T.Vector3; way: 1 | -1; pulled: number; from: number; at: number } | undefined
+  let staying: ReturnType<typeof setTimeout> | undefined
+  function free() {
+    clearTimeout(staying)
+    grab = undefined
+  }
+  function around(at: T.Vector3) {
+    mooring.screw.getWorldPosition(point)
+    return Math.atan2(at.z - point.z, at.x - point.x)
+  }
+  function side(at: T.Vector3): 1 | -1 {
+    // Pushing the rim on one side turns the wheel up, on the other down.
+    const { camera, target } = v.world
+    mooring.screw.getWorldPosition(point)
+    return (at.x - point.x) * (camera.z - target.z) - (at.z - point.z) * (camera.x - target.x) > 0 ? 1 : -1
+  }
+  function press(hit: Hit) {
+    if (!(hit.key in levers) || v.ending) return
+    free()
+    grab = {
+      key: hit.key,
+      on: hit.point.clone(),
+      way: levers[hit.key] || side(hit.point),
+      pulled: 0,
+      from: around(hit.point),
+      at: globalThis.performance.now(),
+    }
+    const mine = grab
+    staying = setTimeout(() => {
+      if (grab !== mine || mine.pulled) return
+      lever.hold(0.8 * mine.way)
+      v.world.invalidate(true)
+    }, 280)
+  }
+  function drag(hit: Hit, dx: number, dy: number) {
+    if (!grab || grab.key !== hit.key || v.ending) return hit.key in levers && !!grab
+    clearTimeout(staying)
+    if (grab.key === 'tuner' && hit.target) {
+      const now = around(hit.target)
+      const turned = Math.atan2(Math.sin(now - grab.from), Math.cos(now - grab.from))
+      grab.pulled = turned / 0.95
+    } else grab.pulled -= (dy - (grab.key === 'tuner' ? dx : 0)) / 46
+    grab.pulled = T.MathUtils.clamp(grab.pulled, -1.25, 1.25)
+    lever.hold(grab.pulled)
+    return true
+  }
+  // A tap on a lever. A place in the sand right behind the claw comes first.
+  function touch(key: string, at: T.Vector3) {
+    const place = key.startsWith('peg-') ? beside(at) : -1
+    if (place >= 0) go(place)
+    else lever.commit(levers[key] || side(at))
+  }
+  function release(over?: () => Hit | undefined) {
+    if (!grab) return
+    const { key, on, pulled, at } = grab
+    const brief = globalThis.performance.now() - at < 350
+    free()
+    lever.drop()
+    if (over) {
+      // A finger is never quite still. A short twitch is still a tap.
+      if (brief && Math.abs(pulled) < 0.3) touch(key, on)
+      else if (Math.abs(pulled) > 0.55) lever.commit(pulled > 0 ? 1 : -1)
+    }
+    v.world.invalidate(true)
+  }
+
+  const follow = follower(v)
+  // How high the sand stands under the crab while two notes are compared.
+  function ridge(x: number, z: number, n: number, tried: number, w: number) {
+    let h = plate.drift(n, x, z)
+    if (w > 0.001 && tried >= 0) {
+      const stir =
+        Math.max(smooth(Math.abs(plate.swinging(tried, x, z)), 0.02, 0.3), 0.42) * (1 - plate.stillness(x, z))
+      h = Math.max(h * (1 - 0.96 * w ** 1.6 * stir), plate.drift(tried, x, z) * 0.85 * w ** 1.75)
+    }
+    return h
   }
   return {
-    reset(text: string) {
+    press,
+    drag,
+    release,
+    reset(text) {
+      free()
+      lever.clear()
+      reply.reset()
+      end.reset()
       trip.reset(text)
       figure.set(-1, -1, -1)
       began = -100
-      refused = 0
+      idle = heed = stepped = 0
+      shown = -1
+      sounding.pitch = scale[note(trip.state)]!
       stand()
+      chart()
     },
     settle() {
       trip.settle()
-      refused = 0
+      lever.settle()
+      heed = 0
       stand()
     },
-    tick(dt: number) {
+    tick(dt) {
       trip.tick(dt)
+      lever.tick(dt)
+      reply.tick(dt)
       phase += dt
-      dt_ += dt
-      refused = Math.max(0, refused - dt)
+      since += dt
+      idle += dt
+      heed = Math.max(0, heed - dt / 3.4)
     },
-    draw(time: number) {
+    after: () => trip.ready() && !lever.busy,
+    // The tour passes by a few things that move of themselves.
+    cue(at) {
+      if (at(4.4)) idle = 6
+      if (at(12.4)) reply.hit('pine-north')
+      if (at(15.1)) reply.hit('coils')
+      if (at(27.9)) reply.hit('boat')
+      if (at(31.2)) reply.hit('hermit')
+    },
+    finale: end.begin,
+    place: follow.place,
+    draw(time) {
       const { still } = v.world
-      const from = note(trip.from),
-        to = note(trip.to),
-        u = trip.progress
-      const moving = from !== to && !still
-      show(from, to, refused > 0 ? tried : to)
+      const film = end.draw()
+      const from = film ? film.from : note(trip.from),
+        to = film ? film.to : note(trip.to)
+      const u = film ? film.u : trip.progress,
+        span = film ? film.span : settling
+      const moving = from !== to && !still && u < 1
+      const hand = lever.look()
+      const w = film ? 0 : hand.level,
+        tried = w > 0 ? hand.tried : to
+      // The grains need to know when their change began.
+      const change_ = moving ? from * 10 + to : -1
+      if (change_ !== shown) {
+        shown = change_
+        began = moving ? skyTime.value - u * span : -100
+      }
+      show(from, to, tried)
       pace.x = moving ? u : 1
       const loud = moving ? Math.min(1, u * 9) * (1 - Math.min(1, Math.max(0, (u - 0.25) / 0.7))) ** 2 : 0
-      const shy = refused > 0 ? Math.sin((1 - refused / refusal) * Math.PI) : 0
-      pace.y = still ? 0 : 0.3 * loud + 0.12 * shy + 0.006
+      pace.y = still ? 0 : 0.3 * loud + 0.1 * w * (0.6 + hand.scrabble) + 0.006
       pace.z = phase * 6.2832 * 6.3
-      pace.w = 0.55 * shy
-      sand.beat.set(moving ? began : -100, settling, still ? 0 : 0.1 + 0.3 * shy, moving ? 0.62 : 0)
+      pace.w = w
+      sand.beat.set(began, span, still ? 0 : 0.1 + 0.16 * w, moving ? 0.62 : 0)
 
       // The crab. It walks the sand sideways and holds on while the sand moves.
       let speed = 0,
-        goal = rest(trip.to)
-      if (from === to && u < 1 && trip.from.at !== trip.to.at) {
+        goal = facing(trip.to)
+      if (!film && from === to && u < 1 && trip.from.at !== trip.to.at) {
         const path = way(trip.from, trip.to)
-        const f = u * u * (3 - 2 * u)
-        const s = f * path.length
+        const s = smooth(u) * path.length
         const [x, z] = path.at(s),
           [ax, az] = path.at(Math.max(0, s - 0.25)),
           [bx, bz] = path.at(Math.min(path.length, s + 0.25))
@@ -176,12 +385,18 @@ export function performance(v: Visit, violin: T.Group, plate: Plate, wood: Instr
         goal = nearest(Math.atan2(az - bz, bx - ax), pose.yaw, Math.PI)
         const ahead = (bx - ax) * Math.cos(pose.yaw) - (bz - az) * Math.sin(pose.yaw)
         speed = Math.sign(ahead) * 6 * u * (1 - u) * hurry
+      } else if (film) {
+        const [x, z] = berth(trip.state.at)
+        const turn = goal
+        pose.x = x + film.aside * Math.cos(turn)
+        pose.z = z - film.aside * Math.sin(turn)
+        speed = film.speed
       } else {
         // While the sand runs it holds on. Then it shuffles over to the new line.
         const [ax, az] = berth(trip.from.at),
           [bx, bz] = berth(trip.to.at)
         const h = from === to ? 1 : T.MathUtils.clamp((u - 0.6) / 0.34, 0, 1)
-        const f = h * h * (3 - 2 * h)
+        const f = smooth(h)
         pose.x = ax + (bx - ax) * f
         pose.z = az + (bz - az) * f
         if (h < 1) {
@@ -191,41 +406,63 @@ export function performance(v: Visit, violin: T.Group, plate: Plate, wood: Instr
         }
       }
       goal = nearest(goal, pose.yaw, 2 * Math.PI)
-      const most = (speed ? 9 : 4.5) * dt_
+      const most = (speed ? 9 : 4.5) * since
       pose.yaw = still ? goal : pose.yaw + T.MathUtils.clamp(goal - pose.yaw, -most, most)
-      walked += speed * dt_
+      walked += speed * since
+      stepped += Math.abs(speed) * since
+      if (stepped > 1.3) {
+        stepped = 0
+        play('foot')
+      }
+      since = 0
       pose.walked = walked
       pose.pace = speed
-      pose.shaken = still ? 0 : Math.max(loud * 0.5, shy)
+      pose.shaken = still ? 0 : Math.max(loud * 0.5, hand.shaken * 0.7)
+      pose.scrabble = film ? 0 : hand.scrabble
+      pose.strain = film ? 0 : hand.strain
+      pose.lift = film ? film.lift : hand.lift
+      // Left alone, it looks after its claw or drums a little with one leg.
+      const rest = film || still ? 0 : Math.max(0, idle - 4) % 19
+      const calm = lever.busy ? 0 : 1
+      pose.polish = calm * smooth(rest, 2, 2.6) * (1 - smooth(rest, 6.2, 6.9))
+      pose.drum = calm * smooth(rest, 10.5, 10.9) * (1 - smooth(rest, 14.6, 15))
+      pose.heed = still ? 0 : smooth(heed, 0, 0.35)
       pose.time = still ? 0.6 : time
+      const under = film ? (u < 0.5 ? from : to) : u < 0.5 ? from : to
       const heaved = (x: number, z: number) => {
-        let y = plate.floor(x, z) + plate.drift(u < 0.5 ? from : to, x, z) * 0.75
+        let y = plate.floor(x, z) + ridge(x, z, under, tried, w) * 0.75
         if (pace.y > 0.0005) y += plate.swinging(u < 0.2 ? from : to, x, z) * pace.y * Math.sin(pace.z)
         return y
       }
       // Its body never hangs over a hole or over the edge.
       const [sx, sz] = plate.firm(pose.x, pose.z, 0.62)
       crab.pose({ ...pose, x: sx, z: sz }, heaved, firm)
-      whereabouts.set(sx, plate.floor(sx, sz) + 0.4, sz)
-      parts.show(trip.progress < 0.92 ? trip.from.got : trip.to.got)
-      mooring.draw(time, moving ? from + (to - from) * Math.min(1, u * 1.6) : to)
-      dt_ = 0
+      if (picture.eye) crab.hold(picture.eye as T.PerspectiveCamera, innerHeight)
+      follow.draw(violin, sx, plate.floor(sx, sz) + 0.4, sz)
+      if (!film) parts.show(trip.progress < 0.92 ? trip.from.got : trip.to.got)
+      const tone = film ? 0 : (moving ? from + (to - from) * smooth(u, 0, 0.62) : to) + hand.turned * 0.19
+      mooring.draw(time, tone, film?.home ?? 0)
+      pegs.forEach((peg, i) => {
+        peg.rotation.x = (i < 2 ? -1 : 1) * (0.42 * tone + (film?.wound[i] ?? 0))
+      })
+      if (film) end.tie(time)
+      else wood.strings.draw(time, slack, reply.quiver)
+      if (!still && (moving || lever.busy || film?.busy || speed)) v.world.invalidate(true)
     },
-    hit(key: string, at: T.Vector3) {
-      if (key === 'peg-up' || key === 'peg-down') {
-        const up = key === 'peg-up' ? 1 : -1
-        change(tune(trip.state, up), up)
-      } else if (key === 'tuner') {
-        // Pushing the rim on one side turns the wheel up, on the other down.
-        const { camera, target } = v.world
-        mooring.screw.getWorldPosition(point)
-        const side = (at.x - point.x) * (camera.z - target.z) - (at.z - point.z) * (camera.x - target.x)
-        const up = side > 0 ? 1 : -1
-        change(tune(trip.state, up), up)
-      } else if (key === 'hermit') mooring.knock()
-      else if (key === 'sand') tap(at)
-      else if (key.startsWith('sand-')) change(walk(trip.state, Number(key.slice(5))))
+    hit(key, at) {
+      const seen = at.lengthSq() > 0
+      const p = seen ? violin.worldToLocal(at.clone()) : undefined
+      if (key in levers) {
+        free()
+        lever.drop()
+        if (!v.ending) touch(key, at)
+      } else if (key === 'listen-up' || key === 'listen-down') {
+        if (!v.ending) lever.listen(key === 'listen-up' ? 1 : -1)
+      } else if (key === 'sand' && p) tap(p.x, p.z)
+      else if (key.startsWith('sand-')) go(Number(key.slice(5)))
+      else if (reply.hit(key, p) && p) look(p.x, p.z)
       v.world.invalidate(true)
     },
   }
 }
+const slack = [0, 0, 0, 0]

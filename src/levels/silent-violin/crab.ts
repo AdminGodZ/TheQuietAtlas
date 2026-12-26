@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { action } from '../../world/craft'
 import type { Visit } from '../../world/isles/stage'
 import { measured } from './measure'
 
@@ -21,9 +22,20 @@ export interface Pose {
   // Metres walked so far, and how fast it goes sideways at the moment.
   walked: number
   pace: number
-  // From 0 to 1: how hard the ground shakes it, how far the big claw is raised.
+  // From 0 to 1: how hard the ground shakes it, and how desperately it runs on
+  // the spot when the sand goes from under its feet.
   shaken: number
-  raised: number
+  scrabble: number
+  // The big claw, from -1 on the ground to 1 high in the air, and how hard
+  // something pushes back.
+  lift: number
+  strain: number
+  // Small habits: polishing the claw like an instrument, drumming with one leg.
+  polish: number
+  drum: number
+  // What it looks at, in the violin's frame, and how much it cares.
+  gaze: readonly [number, number]
+  heed: number
   time: number
 }
 
@@ -33,7 +45,8 @@ export function fiddler(v: Visit, home: T.Group, dress: (o: T.Object3D) => T.Obj
   root.name = 'Fiddler crab'
   home.add(root)
   root.add(body)
-  const part = (name: string, host: T.Object3D) => dress(v.parts.piece(name, host))
+  const part = (name: string, host: T.Object3D) =>
+    dress(action(v.parts.piece(name, host), 'crab', 'Fiddler crab'))
   part('Crab', body)
   const eyes = [-1, 1].map((side) => {
     const eye = part('CrabEye', body)
@@ -57,6 +70,43 @@ export function fiddler(v: Visit, home: T.Group, dress: (o: T.Object3D) => T.Obj
   part('CrabElbow', elbow)
   const hand = joint(elbow, 0.2, 0, 0)
   part('CrabHand', hand)
+
+  // Two handles in front of the big claw, one above the other. They always face
+  // the player, and never get too small for a finger.
+  const grip = new T.Group()
+  root.add(grip)
+  for (const [id, label, up_] of [
+    ['peg-up', 'Raise the big claw', 0.5],
+    ['peg-down', 'Lower the big claw', -0.5],
+  ] as const) {
+    const handle = action(
+      new T.Mesh(
+        new T.PlaneGeometry(2.3, 1),
+        new T.MeshBasicMaterial({ visible: false, side: T.DoubleSide }),
+      ),
+      id,
+      label,
+    )
+    handle.position.y = up_
+    grip.add(handle)
+  }
+  const palm = new T.Vector3()
+  // Where the big claw is in the world.
+  function claw(out: T.Vector3) {
+    wrist.updateWorldMatrix(true, false)
+    return wrist.localToWorld(out.set(0.34, 0.02, 0))
+  }
+  function hold(eye: T.PerspectiveCamera, high: number) {
+    claw(palm)
+    const away = eye.position.distanceTo(palm)
+    const metre = high / (2 * away * Math.tan((eye.fov * Math.PI) / 360))
+    grip.scale.setScalar(T.MathUtils.clamp(34 / metre, 0.42, 1.5))
+    grip.position.copy(palm).addScaledVector(aside.subVectors(eye.position, palm).normalize(), 0.7)
+    root.worldToLocal(grip.position)
+    root.getWorldQuaternion(q).invert()
+    grip.quaternion.copy(q).multiply(eye.quaternion)
+  }
+  const aside = new T.Vector3()
 
   // Eight legs of three parts each are drawn as three batches.
   const limb = (name: string) => {
@@ -135,7 +185,7 @@ export function fiddler(v: Visit, home: T.Group, dress: (o: T.Object3D) => T.Obj
       busy = Math.min(1, Math.abs(p.pace) / 2)
     root.position.set(p.x, middle, p.z)
     root.rotation.set(0, p.yaw, 0)
-    const breath = Math.sin(t * 2.1) * 0.006
+    const breath = Math.sin(t * 2.1) * 0.006 - 0.035 * p.scrabble - 0.012 * p.strain
     const jolt = p.shaken * Math.sin(t * 61) * 0.02
     body.position.set(
       p.shaken * Math.sin(t * 47) * 0.012,
@@ -154,42 +204,91 @@ export function fiddler(v: Visit, home: T.Group, dress: (o: T.Object3D) => T.Obj
     body.updateMatrix()
 
     // The eyes look round, each a little on its own, and duck when it shakes.
+    // Whatever is touched on the island gets their attention.
+    const gx = (p.gaze[0] - p.x) * c - (p.gaze[1] - p.z) * s,
+      gz = (p.gaze[0] - p.x) * s + (p.gaze[1] - p.z) * c
+    const aim_ = T.MathUtils.clamp(Math.atan2(gx, gz), -1.5, 1.5),
+      low = 0.3 * Math.exp(-0.35 * Math.hypot(gx, gz))
     eyes.forEach((eye, i) => {
       const side = i ? 1 : -1
-      const glance = Math.sin(t * 0.43 + 1.3 * Math.sin(t * 0.19)) * 0.24
+      const glance = Math.sin(t * 0.43 + 1.3 * Math.sin(t * 0.19)) * 0.24 * (1 - p.heed)
+      const duck = 0.5 * Math.max(p.shaken, 0.8 * p.scrabble)
       eye.rotation.set(
-        -0.05 + 0.05 * Math.sin(t * 0.7 + i) + 0.5 * p.shaken,
-        glance + 0.4 * busy * Math.sign(p.pace),
-        -side * (0.13 + 0.03 * Math.sin(t * 0.83 + 2 * i)) - 0.16 * busy * Math.sign(p.pace),
+        -0.05 + 0.05 * Math.sin(t * 0.7 + i) + duck + p.heed * low + 0.3 * p.polish,
+        glance * (1 - p.polish) - 0.45 * p.polish + p.heed * aim_ + 0.4 * busy * Math.sign(p.pace),
+        -side * (0.13 + 0.03 * Math.sin(t * 0.83 + 2 * i)) -
+          0.16 * busy * Math.sign(p.pace) -
+          0.22 * p.heed * Math.sin(aim_),
       )
     })
-    // Now and then the great claw goes up, as if to an audience.
-    const swell = Math.max(0, Math.sin(t * 0.37)) ** 12 * (1 - busy) * (1 - p.shaken)
-    const lift = Math.max(p.raised, swell)
-    point(shoulder, -0.55 + 0.08 * lift, 0.12 + 0.75 * lift, 0.8 - 0.25 * lift)
-    q.setFromEuler(turned.set(0.14, -0.14 + 0.25 * lift, -0.07 + 0.5 * lift + 0.015 * Math.sin(t * 1.3)))
+    // The great claw answers the player's hand. Otherwise it goes up now and
+    // then, as if to an audience.
+    const swell =
+      Math.max(0, Math.sin(t * 0.37)) ** 12 *
+      (1 - busy) *
+      (1 - p.shaken) *
+      (1 - Math.min(1, Math.abs(p.lift) * 4))
+    const shudder = p.strain * Math.sin(t * 57) * 0.05
+    // Drumming, it nods along with the claw.
+    const nod = p.drum * Math.max(0, Math.sin(t * 7.4)) ** 2
+    const lift = p.lift + swell * (1 - p.polish) + 0.24 * p.polish + 0.13 * nod + shudder
+    const over = Math.max(0, lift),
+      under_ = Math.max(0, -lift)
+    point(shoulder, -0.55 + 0.08 * over, 0.12 + 0.75 * over - 0.2 * under_, 0.8 - 0.25 * over)
+    q.setFromEuler(
+      turned.set(
+        0.14 + shudder,
+        -0.14 + 0.25 * over - 0.1 * under_,
+        -0.07 + 0.5 * over - 0.2 * under_ + 0.015 * Math.sin(t * 1.3),
+      ),
+    )
     wrist.quaternion.copy(shoulder.quaternion).invert().multiply(q)
-    thumb.rotation.z = 0.2 + 0.16 * lift + 0.05 * Math.max(0, Math.sin(t * 0.71)) ** 6
-    // The small one picks at the sand and brings it to the mouth.
-    const bite = Math.max(0, Math.sin(t * 0.9)) ** 2 * (1 - busy) * (0.5 + 0.5 * Math.sin(t * 0.13 + 1))
-    point(elbow, 0.45 - 0.2 * bite, -0.1 - 0.22 * bite, 0.85)
-    q.setFromRotationMatrix(along(zero, tip.set(-0.62 + 0.3 * bite, 0.12 - 0.62 * bite, 0.55), up))
+    thumb.rotation.z =
+      0.2 +
+      0.16 * over -
+      0.1 * under_ +
+      0.12 * p.strain +
+      0.16 * nod -
+      0.12 * p.polish +
+      0.05 * Math.max(0, Math.sin(t * 0.71)) ** 6
+    // The small one picks at the sand and brings it to the mouth, or reaches over
+    // and rubs the big claw until it shines.
+    const bite =
+      Math.max(0, Math.sin(t * 0.9)) ** 2 * (1 - busy) * (1 - p.polish) * (0.5 + 0.5 * Math.sin(t * 0.13 + 1))
+    const rub = Math.sin(t * 4.6)
+    const w = p.polish
+    point(
+      elbow,
+      T.MathUtils.lerp(0.45 - 0.2 * bite, -0.34 + 0.16 * rub, w),
+      T.MathUtils.lerp(-0.1 - 0.22 * bite, 0.62, w),
+      T.MathUtils.lerp(0.85, 0.72, w),
+    )
+    tip.set(
+      T.MathUtils.lerp(-0.62 + 0.3 * bite, -0.62 + 0.42 * rub, w),
+      T.MathUtils.lerp(0.12 - 0.62 * bite, -0.42 + 0.06 * Math.cos(t * 9.2), w),
+      T.MathUtils.lerp(0.55, 0.75, w),
+    )
+    q.setFromRotationMatrix(along(zero, tip, up))
     hand.quaternion.copy(elbow.quaternion).invert().multiply(q)
 
     for (let i = 0; i < 8; i++) {
       const [hx, hy, hz, fx, fz, k] = hips[i % 4]!
       const side = i < 4 ? -1 : 1
       // Neighbours take turns, and the two sides work against each other.
-      const beat = p.walked / stride + (i % 2) * 0.5 + (i < 4 ? 0.25 : 0) + (i % 4) * 0.07
+      // Without sand under them they run on the spot.
+      const beat =
+        p.walked / stride + 5.5 * t * p.scrabble + (i % 2) * 0.5 + (i < 4 ? 0.25 : 0) + (i % 4) * 0.07
       const f = beat - Math.floor(beat)
       const swing = f > 0.62 ? (f - 0.62) / 0.38 : 0
       const travel = f > 0.62 ? -0.5 + swing * swing * (3 - 2 * swing) : 0.5 - f / 0.62
-      const wantX = side * fx + busy * travel * stride * 0.62,
+      const stir = Math.max(busy, 0.7 * p.scrabble)
+      const wantX = side * fx * (1 + 0.1 * p.scrabble) + stir * travel * stride * 0.62,
         wantZ = fz + 0.02 * Math.sin(i * 7)
       const [ax, az] = firm(p.x + wantX * c + wantZ * s, p.z - wantX * s + wantZ * c)
       const x = (ax - p.x) * c - (az - p.z) * s,
         z = (ax - p.x) * s + (az - p.z) * c
-      foot.set(x, under(x, z) - middle + 0.004 + busy * 0.15 * Math.sin(swing * Math.PI), z)
+      foot.set(x, under(x, z) - middle + 0.004 + stir * 0.15 * Math.sin(swing * Math.PI), z)
+      if (i === 0) foot.y += p.drum * 0.17 * Math.max(0, Math.sin(t * 7.4 + 1.6)) ** 2
       if (p.shaken) foot.y += Math.max(0, Math.sin(t * 53 + i * 2.4)) * 0.03 * p.shaken
       hip.set(side * hx, hy, hz).applyMatrix4(body.matrix)
       out.set(foot.x - hip.x, 0, foot.z - hip.z).normalize()
@@ -215,6 +314,6 @@ export function fiddler(v: Visit, home: T.Group, dress: (o: T.Object3D) => T.Obj
     for (const m of [thighs, shins, toes]) m.instanceMatrix.needsUpdate = true
   }
   const turned = new T.Euler()
-  return { root, body, wrist, hand, pose }
+  return { root, body, wrist, hand, pose, claw, hold }
 }
 export type Fiddler = ReturnType<typeof fiddler>

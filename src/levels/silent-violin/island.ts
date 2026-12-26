@@ -9,7 +9,8 @@ import { loadPlate, makePlate, type Plate } from './plate'
 import { instrument } from './instrument'
 import { performance as concert } from './concert'
 import { evening, shimmer } from './evening'
-import { origin, turn } from './frame'
+import { inward, origin, turn } from './frame'
+import { duration, last } from './melody'
 import asset from '../../assets/silent-violin/violin.glb?url'
 
 export const load = keep(async () => {
@@ -22,7 +23,7 @@ export function makeIsland(create: Library, plate: Plate = makePlate()) {
     const { root } = v.world
     const audio = music([0, 2, 0])
     const towards = new T.Vector3().fromArray(light.key).normalize()
-    const glow = evening(root, towards)
+    const sky = evening(root, towards)
     const violin = new T.Group()
     violin.name = 'Violin'
     violin.position.set(...origin)
@@ -30,10 +31,13 @@ export function makeIsland(create: Library, plate: Plate = makePlate()) {
     root.add(violin)
     violin.updateMatrixWorld(true)
     yield
-    const wood = instrument(v, violin, plate)
-    shimmer(violin, plate, wood.voice, towards, glow)
+    const wood = yield* instrument(v, violin, plate, towards)
+    shimmer(violin, plate, wood.voice, sky)
     yield
-    const show = concert(v, violin, plate, wood)
+    const show = concert(v, violin, plate, wood, audio, (k) => {
+      sky.set(k)
+      wood.voice.sunward.value.copy(inward(towards))
+    })
     return [
       {
         opening,
@@ -42,19 +46,15 @@ export function makeIsland(create: Library, plate: Plate = makePlate()) {
         orbit,
         tour,
         audio,
+        duration,
+        // The last chord belongs to the whole island.
+        reveal: last - 0.9,
         probe: [1, 7, 6],
         ownHorizon: true,
         clearAir: true,
         optics: { bloom: 0.9, defocus: 0.22, haze: 0.35 },
       },
-      {
-        reset: show.reset,
-        settle: show.settle,
-        tick: show.tick,
-        draw: show.draw,
-        hit: show.hit,
-        dispose: plate.dispose,
-      },
+      { ...show, dispose: plate.dispose },
     ]
   })
 }

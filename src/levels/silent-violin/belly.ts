@@ -22,6 +22,10 @@ export function voices(plate: Plate) {
     // How far the sand has moved over, how loud it is, the phase of the swing,
     // and how much of the tried note shows.
     pace: { value: new T.Vector4(1, 0, 0, 0) },
+    // Where a line of the note that sounds meets one of the tried note.
+    calm: { value: plate.calm },
+    // Where somebody knocked on the wood, when, and how hard.
+    knock: { value: new T.Vector4(0, 0, -100, 0) },
     clock: skyTime,
     // Towards the sun, in the frame of the violin.
     sunward: { value: new T.Vector3(0, 1, 0) },
@@ -31,9 +35,9 @@ export type Voices = ReturnType<typeof voices>
 
 export const figures = `
 uniform highp sampler2DArray swings,piles;
-uniform sampler2D vaulting,grain,grit;
+uniform sampler2D vaulting,grain,grit,calm;
 uniform vec3 notes,sunward;
-uniform vec4 pace;
+uniform vec4 pace,knock;
 uniform float clock;
 // Smooth reading of the coarse table. Four filtered taps make a cubic spline.
 float swingAt(vec2 p,float n){
@@ -65,10 +69,24 @@ float leaving(vec2 p,float rough){
   return 1.-smoothstep(at,at+.24,pace.x);
 }
 float arriving(float rough){return smoothstep(.42+.24*rough,.74+.26*rough,pace.x);}
+// How hard the tried note shakes the sand here. Where both notes keep still at
+// the same place, nothing stirs.
+float unrest(vec2 p){
+  float quiet=textureLod(calm,(p-vec2(${f(left)},${f(far)}))/${f(step)}/vec2(${columns}.,${rows}.)+.5/vec2(${columns}.,${rows}.),0.).r;
+  return max(smoothstep(.02,.3,abs(swingAt(p,notes.z))),.42)*(1.-quiet);
+}
+// What the tried note leaves of the ridges, and how high its own ones rise.
+float leaves(vec2 p){return 1.-.96*pow(pace.w,1.6)*unrest(p);}
+float raises(){return .85*pow(pace.w,1.75);}
 float pileNow(vec2 p,float lod){
-  if(pace.x>=1.)return pileAt(p,notes.y,lod);
-  float rough=textureLod(grain,p*.23,0.).g;
-  return max(pileAt(p,notes.x,lod)*leaving(p,rough),pileAt(p,notes.y,lod)*arriving(rough));
+  float h;
+  if(pace.x>=1.)h=pileAt(p,notes.y,lod);
+  else{
+    float rough=textureLod(grain,p*.23,0.).g;
+    h=max(pileAt(p,notes.x,lod)*leaving(p,rough),pileAt(p,notes.y,lod)*arriving(rough));
+  }
+  if(pace.w>.001)h=max(h*leaves(p),pileAt(p,notes.z,lod)*raises());
+  return h;
 }
 `
 // Shifts whatever is fixed to the belly along with it.
@@ -123,9 +141,11 @@ export function bellyWood(voice: Voices) {
         varying vec3 at,bare,abroad;uniform mat3 normalMatrix;
         ${figures}
         // The change of a figure is the same for a whole neighbourhood of points.
-        vec2 share;
+        vec3 share;
         float heapAt(vec2 p,float lod){
-          return pace.x>=1.?pileAt(p,notes.y,lod):max(pileAt(p,notes.x,lod)*share.x,pileAt(p,notes.y,lod)*share.y);
+          float h=pileAt(p,notes.y,lod)*share.y;
+          if(pace.x<1.)h=max(h,pileAt(p,notes.x,lod)*share.x);
+          return pace.w>.001?max(h,pileAt(p,notes.z,lod)*share.z):h;
         }
         float cover,sunlit;vec3 wood;`,
       )
@@ -242,7 +262,8 @@ float heap=0.;
 cover=0.;sunlit=1.;
 if(depth>.96){
   float rough=textureLod(grain,p*.23,0.).g;
-  share=pace.x>=1.?vec2(0.,1.):vec2(leaving(p,rough),arriving(rough));
+  share=pace.x>=1.?vec3(0.,1.,0.):vec3(leaving(p,rough),arriving(rough),0.);
+  if(pace.w>.001)share=vec3(share.xy*leaves(p),raises());
   float around=heapAt(p,3.2);
   if(around>.0002){
     heap=heapAt(p,0.);

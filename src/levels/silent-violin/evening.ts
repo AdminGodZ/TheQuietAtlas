@@ -6,17 +6,25 @@ import { waters, type Plate } from './plate'
 
 // The last hour of the day. The sky and the haze over the sea come from the
 // same formula, so that the horizon is a breath and not a line.
+// "dusk" turns it into the afterglow of the ending.
 const heaven = `
+uniform float dusk;
 vec3 heaven(vec3 n,vec3 sunAt,vec3 glow,sampler2D cloud,float time){
   float y=max(n.y,0.);
   float d=distance(n,sunAt);
-  float toward=.5+.5*dot(normalize(n.xz+1e-5),normalize(sunAt.xz));
+  float toward=clamp(.5+.5*dot(normalize(n.xz+1e-5),normalize(sunAt.xz)),0.,1.);
   // Between the rose of the horizon and the green above it lies a pale band.
   // Without it the two would meet in a dirty grey.
   vec3 low=mix(vec3(.86,.50,.36),vec3(1.30,.70,.27),pow(toward,2.2));
   vec3 pale=mix(vec3(.62,.60,.44),vec3(1.05,.72,.34),toward*toward);
   vec3 middle=mix(vec3(.13,.38,.38),vec3(.42,.47,.33),toward*toward);
   vec3 high=vec3(.012,.115,.135);
+  if(dusk>0.){
+    low=mix(low,mix(vec3(.60,.27,.33),vec3(1.50,.47,.17),pow(toward,1.7)),dusk);
+    pale=mix(pale,mix(vec3(.45,.29,.42),vec3(1.12,.47,.33),toward*toward),dusk);
+    middle=mix(middle,mix(vec3(.085,.15,.32),vec3(.40,.25,.40),toward*toward),dusk);
+    high=mix(high,vec3(.010,.036,.125),dusk);
+  }
   vec3 c=mix(low,pale,smoothstep(-.01,.085,y));
   c=mix(c,middle,smoothstep(.06,.24,y));
   c=mix(c,high,smoothstep(.17,.52,y));
@@ -26,7 +34,7 @@ vec3 heaven(vec3 n,vec3 sunAt,vec3 glow,sampler2D cloud,float time){
   float a=texture2D(cloud,p*vec2(.035,.115)+vec2(.0009*time,.13)).r;
   float b=texture2D(cloud,p*vec2(.11,.47)+.05*a+vec2(.0014*time,.4)).r;
   float wisp=smoothstep(.50,.80,.62*a+.46*b)*smoothstep(.015,.12,y)*(1.-smoothstep(.13,.36,y));
-  c=mix(c,mix(vec3(.62,.40,.27),vec3(1.25,.74,.36),toward),wisp*.62);
+  c=mix(c,mix(mix(vec3(.62,.40,.27),vec3(.55,.24,.32),dusk),mix(vec3(1.25,.74,.36),vec3(1.55,.50,.28),dusk),toward),wisp*.62);
   c+=glow*(.4*exp(-5.2*d)+.5*exp(-13.*d));
   return c;
 }
@@ -51,18 +59,45 @@ export function evening(root: T.Group, towards: T.Vector3) {
       vec3 n=normalize(site);
       vec3 c=heaven(n,direction,disc,cloud,time);
       c+=disc*(1.-smoothstep(radius-.003,radius+.002,distance(n,direction)));
+      if(dusk>.3){
+        // The first stars.
+        vec2 t=vec2(atan(n.x,-n.z)*114.,n.y*128.);
+        vec3 seed=texture2D(cloud,(floor(t)+.5)/512.).rgb;
+        vec2 off=fract(t)-.5;
+        c+=vec3(.9,.86,.8)*smoothstep(.93,1.,seed.b)*exp(-34.*dot(off,off))*(.7+.3*sin(2.3*time+60.*seed.g))*smoothstep(.16,.42,n.y)*smoothstep(.3,1.,dusk);
+      }
       gl_FragColor=vec4(c,1.);
       #include <colorspace_fragment>
     }`,
   )
   // This island is long. Its horizon has to lie further out than usual.
-  root.getObjectByName('Distant sky')!.scale.setScalar(1.58)
-  return glow
+  const dome = root.getObjectByName('Distant sky') as T.Mesh<T.BufferGeometry, T.ShaderMaterial>
+  dome.scale.setScalar(1.58)
+  const { uniforms } = dome.material
+  const dusk = (uniforms.dusk = { value: 0 })
+  const sunAt = uniforms.direction as T.IUniform<T.Vector3>,
+    shine = uniforms.disc as T.IUniform<T.Vector3>
+  const first = towards.clone()
+  return {
+    dusk,
+    sunAt,
+    glow: shine,
+    // The sun one sees sinks into the sea. The light on the island comes from a
+    // little higher, or there would be nothing but shadow.
+    set(k: number) {
+      dusk.value = k
+      sunAt.value.set(first.x, first.y * (1 - 1.12 * k), first.z).normalize()
+      shine.value.fromArray(glow).multiplyScalar(1 - 0.45 * k)
+      shine.value.y *= 1 - 0.3 * k
+      towards.set(first.x, first.y * (1 - 0.42 * k), first.z).normalize()
+    },
+  }
 }
+export type Evening = ReturnType<typeof evening>
 
 // What the shared sea does not know: where the sun stands here, that the water
 // ends in haze, and that the instrument hums into it.
-export function shimmer(violin: T.Object3D, plate: Plate, voice: Voices, towards: T.Vector3, glow: number[]) {
+export function shimmer(violin: T.Object3D, plate: Plate, voice: Voices, { dusk, sunAt, glow }: Evening) {
   const { left, right, far, near, reach } = waters
   const m = new T.ShaderMaterial({
     transparent: true,
@@ -75,8 +110,9 @@ export function shimmer(violin: T.Object3D, plate: Plate, voice: Voices, towards
       shore: { value: plate.shore },
       cloud: { value: noiseMap },
       time: skyTime,
-      sunAt: { value: towards },
-      glow: { value: new T.Vector3().fromArray(glow) },
+      sunAt,
+      glow,
+      dusk,
     },
     vertexShader: `varying vec3 site,abroad;
     void main(){
