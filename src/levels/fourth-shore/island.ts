@@ -9,6 +9,7 @@ import { dreaming, farewell, leaving, light, opening, orbit, tour, unfolded, vie
 import { expanse } from './void'
 import { frame } from './frame'
 import { garden } from './garden'
+import { gestures } from './gestures'
 import { traveller } from './traveller'
 import { edges } from './edges'
 import { hands, ways } from './hands'
@@ -49,89 +50,8 @@ export function makeIsland(create: Library) {
       through: (way, lead) => game.turn(way, lead),
     })
 
-    // Holding the traveller runs the moves back, one after the other.
-    let hold = 0,
-      ran = false
-    const letGo = () => {
-      window.clearTimeout(hold)
-      hold = 0
-    }
-    function back() {
-      if (v.ending || turning.angle > 0) return
-      if (!game.back()) walker.nod()
-      v.world.invalidate(true)
-    }
-    function press() {
-      letGo()
-      ran = false
-      const again = () => {
-        ran = true
-        back()
-        hold = window.setTimeout(again, 90)
-      }
-      hold = window.setTimeout(again, 380)
-    }
-
-    // A lantern somebody points at, with no way to push it: go and stand beside it.
-    function approach(i: number) {
-      const s = game.state
-      const to = s.lanterns[i]
-      if (to === undefined) return
-      const [x, y] = rules.views[s.view]!
-      const sides = [x, y].flatMap((axis) => [1, -1].map((way) => rules.beside(to, axis, way)))
-      const walks = sides.map((c) => rules.route(s, c)).filter((r) => r.length)
-      const best = walks.sort((a, b) => a.length - b.length)[0]
-      if (best && game.walk(best.at(-1)!)) return
-      if (best) return
-      picture.poke(to)
-      walker.nod()
-      audio.play('tap')
-    }
-    // Which way a neighbouring cell lies, as a step in the picture.
-    function towards(c: number) {
-      const s = game.state
-      return Object.values(ways).find(
-        ([across, way]) => rules.beside(s.at, rules.views[s.view]![across], way) === c,
-      )
-    }
-    function touch(c: number) {
-      const s = game.state
-      const lantern = s.lanterns.indexOf(c)
-      const way = towards(c)
-      if (way && (lantern >= 0 || rules.wall(s.act, c))) return game.step(...way)
-      if (lantern >= 0) return approach(lantern)
-      if (game.walk(c)) return
-      picture.poke(c)
-      walker.nod()
-      audio.play('tap')
-    }
-
-    // A finger that moves over the court leads the traveller, cell by cell.
-    let leash: { x: number; z: number; key: string } | undefined
-    function lead(key: string, x: number, z: number, from: Vector3) {
-      leash ??= { x: from.x, z: from.z, key }
-      const dx = x - leash.x,
-        dz = z - leash.z
-      const wide = Math.abs(dx) > Math.abs(dz)
-      if (Math.max(Math.abs(dx), Math.abs(dz)) < 1.15) return
-      const across = wide ? 0 : 1,
-        way = (wide ? dx > 0 : dz < 0) ? 1 : -1
-      if (wide) leash.x += 2 * way
-      else leash.z -= 2 * way
-      // Pulled at a lantern, it first walks around to the far side of it.
-      const s = game.state
-      const lantern = leash.key.startsWith('lantern-') ? s.lanterns[+leash.key.slice(8)] : undefined
-      leash.key = ''
-      if (lantern !== undefined) {
-        const behind = rules.beside(lantern, rules.views[s.view]![across], -way as 1 | -1)
-        if (behind !== s.at && !(behind >= 0 && game.walk(behind))) {
-          picture.poke(lantern)
-          return walker.nod()
-        }
-      }
-      game.step(across, way as 1 | -1)
-    }
-
+    const finger = gestures({ v, audio, game, walker, picture, turning })
+    const noticed = new Vector3()
     // The camera and the sounds of the ending.
     let seen = 0
     function film(now: number) {
@@ -198,8 +118,7 @@ export function makeIsland(create: Library) {
       },
       {
         reset(text) {
-          letGo()
-          leash = undefined
+          finger.letGo()
           turning.reset()
           dream = 0
           game.reset(text)
@@ -228,35 +147,37 @@ export function makeIsland(create: Library) {
             if (!turning.angle) game.turn(id === 'turn-1' ? 1 : 0)
             return
           }
-          if (id === 'back') return back()
-          if (id === 'pangolin') {
-            if (!ran) back()
-            ran = false
-            return
-          }
+          if (id === 'back') return finger.back()
+          if (id === 'pangolin') return finger.tapped()
           if (turning.angle) return
           if (ways[id]) return game.step(...ways[id])
           if (id === 'gravel' || id === 'planter') {
             const c = reach.cellAt(point.x, point.z)
-            if (c >= 0) touch(c)
+            if (c >= 0) finger.touch(c)
           } else if (id.startsWith('lantern-')) {
             const c = game.state.lanterns[+id.slice(8)]
-            if (c !== undefined) touch(c)
+            if (c !== undefined) finger.touch(c)
           } else if (id.startsWith('seal-')) {
             const c = rules.acts[game.state.act]?.seals[+id.slice(5)]
-            if (c !== undefined && reach.visible(c)) touch(c)
+            if (c !== undefined && reach.visible(c)) finger.touch(c)
             else walker.nod()
           }
           if (seen) walker.glance(Math.atan2(point.x - picture.x, point.z - picture.z))
         },
+        // It looks where a pointer rests.
+        notice(_key, point) {
+          if (v.ending || point.distanceTo(noticed) < 1.2) return
+          noticed.copy(point)
+          walker.glance(Math.atan2(point.x - picture.x, point.z - picture.z))
+        },
         normal(key) {
-          if (key === 'pangolin') press()
+          if (key === 'pangolin') finger.press()
           return up
         },
         key(code) {
           const near = { ArrowUp: 0, ArrowRight: 1, ArrowDown: 2, ArrowLeft: 3 }[code]
           if (code === 'KeyZ' || code === 'Backspace') {
-            back()
+            finger.back()
             return true
           }
           if (near === undefined || v.ending) return false
@@ -286,18 +207,17 @@ export function makeIsland(create: Library) {
             v.world.invalidate(true)
             return true
           }
-          if (h.key === 'pangolin') letGo()
+          if (h.key === 'pangolin') finger.still()
           if (!/^(gravel|pangolin|lantern-)/.test(h.key)) return false
-          if (!turning.angle) lead(h.key, x, z, h.point)
+          if (!turning.angle) finger.lead(h.key, x, z, h.point)
           return true
         },
         release() {
-          letGo()
-          leash = undefined
+          finger.letGo()
           turning.release(v.world.still)
         },
         dispose() {
-          letGo()
+          finger.letGo()
           ground.dispose()
           walker.dispose()
           grip.dispose()

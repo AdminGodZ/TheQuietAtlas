@@ -39,8 +39,8 @@ export function stage(cast: {
     lit = '',
     posed = '',
     fitted: rules.Shore | undefined
-  // A planter or a lantern that was touched from afar trembles a little.
   let last: ReturnType<typeof ending> | undefined
+  // A planter or a lantern that was touched from afar trembles a little.
   let poked: { at: Three; power: number } | undefined
   let x = 0,
     z = 0

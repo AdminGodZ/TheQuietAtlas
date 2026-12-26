@@ -78,7 +78,21 @@
     "Wick",
     "Wool"
   ],
-  "fourth-shore": [],
+  "fourth-shore": [
+    "Bark",
+    "Bed",
+    "Brass",
+    "Claw",
+    "Eye",
+    "Granite",
+    "Nacre",
+    "Paper",
+    "Planter",
+    "Rock",
+    "Skin",
+    "Snow",
+    "Wood"
+  ],
   "hare-hill": [],
   "ivory-fjord": [
     "Baleen",
@@ -193,14 +207,7 @@
     "Wick",
     "Wool"
   ],
-  "still-water": [
-    "Inlay",
-    "Iron",
-    "Lacquer",
-    "OldBark",
-    "Reeds",
-    "Wool"
-  ],
+  "still-water": ["Inlay", "Iron", "Lacquer", "OldBark", "Reeds", "Wool"],
   "sunken-crown": [
     "Ballast",
     "Chromatophore",
