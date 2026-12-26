@@ -258,6 +258,7 @@ export function makeStage(sound: Soundscape) {
       grading.shade.value.set(shadows)
       grading.vibrance.value = saturation
     }
+    sun.shadow.normalBias = lighting?.bias ?? 0.014
     Object.assign(sun.shadow.camera, {
       left: -reach,
       right: reach,

@@ -2,6 +2,7 @@ import * as T from 'three'
 import { action } from '../../world/craft'
 import type { Visit } from '../../world/isles/stage'
 import { copies } from './copies'
+import { pad } from './pads'
 import { breath, calls } from './rules'
 
 const { sin, cos, PI } = Math
@@ -28,6 +29,15 @@ export function perch(v: Visit) {
   const blooms = calls.map((_, i) => copies(v.parts, root, 'Bloom' + i, breath))
   for (const mesh of [...birds.meshes, ...heads.meshes, ...folded.meshes, ...blooms.flatMap((b) => b.meshes)])
     action(mesh, 'breath', 'Dead branch')
+  const first = places[0]!,
+    end = places[breath - 1]!
+  const room = pad(root, [0, 0, 0], [0.62, first.distanceTo(end) / 2 + 0.75, 0.5], 'breath', 'Dead branch')
+  room.position
+    .copy(first)
+    .add(end)
+    .multiplyScalar(0.5)
+    .setY((first.y + end.y) / 2 + 0.12)
+  room.quaternion.setFromUnitVectors(Y, end.clone().sub(first).normalize())
   const q = new T.Quaternion(),
     e = new T.Euler(0, 0, 0, 'YXZ')
   const matrix = (at: T.Vector3, x: number, y: number, z: number, size: number) =>

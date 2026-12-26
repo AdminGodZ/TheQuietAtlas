@@ -1,4 +1,4 @@
-import { MathUtils } from 'three'
+import { MathUtils, type Object3D } from 'three'
 import { chapter } from '../../world/isles/stage'
 import { prepare, type Library } from '../../world/isles/finishes'
 import { music } from '../../world/isles/sound'
@@ -17,11 +17,13 @@ import { turtle } from './turtle'
 import { off, down, stamps } from './leap'
 import { scree } from './scree'
 import { finale, span } from './finale'
+import { pad } from './pads'
 import { beats, duration, homeward, type Beat } from './phrase'
 import {
   after,
   calls,
   complete,
+  goatNames,
   home,
   inhale,
   initial,
@@ -50,6 +52,8 @@ export function makeIsland(create: Library) {
     const stones = calls.map((_, i) => action(piece('Stone' + i), 'stone-' + i, `Whistle stone ${i + 1}`))
     stones.forEach((stone, i) => {
       stone.rotation.y = lean[i]!
+      const [height, wide] = bulk[i]!
+      pad(stone, [0, height / 2, 0], [wide, height / 2 + 0.15, 0.7], 'stone-' + i, `Whistle stone ${i + 1}`)
     })
     yield
     const trees = grove(v)
@@ -64,6 +68,8 @@ export function makeIsland(create: Library) {
     home.forEach((_, i) => {
       for (const name of ['Salt', 'Token', 'Tuft', 'Pennant'])
         action(piece(name + i), 'salt-' + i, 'Salt lick')
+      const { x, y, z } = piece('Salt' + i).position
+      pad(v.world.root, [x, y + 0.3, z], [0.42, 0.45, 0.42], 'salt-' + i, 'Salt lick')
     })
     const old = turtle(v)
     piece('Tideline')
@@ -80,22 +86,26 @@ export function makeIsland(create: Library) {
     }
     yield
     const goats = herd(v)
+    goats.goats.forEach(({ root }, i) => {
+      root.traverse((n) => (n.raycast = () => {}))
+      pad(root, [0, 0.55, 0.06], [0.32, 0.56, 0.56], 'goat-' + i, goatNames[i]!)
+    })
     yield
     const flock = gulls(v)
     const branch = perch(v),
       air = wind(v),
       loose = scree(v),
       party = finale(v, goats.cut)
-    const surface = sea(v, [
-      dome,
-      air.root,
-      loose.root,
-      party.root,
-      old.body,
-      cave,
-      piece('GrainTile'),
-      piece('RipplesTile'),
-    ])
+    // These two only carry the grain of the rock into the materials.
+    for (const name of ['GrainTile', 'RipplesTile']) piece(name).visible = false
+    // Too small to be made out in moving water.
+    const trifles: Object3D[] = []
+    v.world.root.traverse((n) => {
+      if (trifle.test(n.name)) trifles.push(n)
+      // Nor would anyone miss the shadow of a bell or of an eye.
+      if (faint.test(n.name)) n.traverse((m) => (m.castShadow = false))
+    })
+    const surface = sea(v, [...trifles, dome, air.root, loose.root, party.root, old.body, cave])
 
     const trip = journey<Breath>(v, { initial, pack, unpack, complete }, duration)
     // Seconds since the last goat came home, 0 before that.
@@ -248,6 +258,12 @@ export function makeIsland(create: Library) {
         hit(key) {
           const [kind, n] = key.split('-')
           const idle = trip.ready()
+          // A goat that is touched has something to say, and it knows its salt.
+          if (kind === 'goat' || kind === 'salt') {
+            const who = Number(n)
+            if (idle && !v.ending) goats.nudge(who, kind === 'salt' ? shelf(home[who]!) : null)
+            audio.play('voice', voices[who]!)
+          }
           const next =
             kind === 'stone'
               ? whistle(trip.state, Number(n))
@@ -267,6 +283,19 @@ export function makeIsland(create: Library) {
     ]
   })
 }
+const trifle =
+  /^(Goat\d(Eye|Hoof|Ear[LR]|Tail|Beard|Bell|Collar|Ribbon)|Dripstone|Knives|Shingle|Tideline|Herbs|Roses|RoseLeaves|Gardens|Blossom|Token\d|Tuft\d|Salt\d|Ropes|Yard|Washing\d)$/
+const faint =
+  /^(Goat\d(Eye|Ear[LR]|Hoof|Tail|Beard|Bell|Collar|Ribbon)|Gull.*|Dripstone|Tideline|Token\d|Tuft\d|Ropes|Yard)$/
+// Height and half the width of each stone, for the finger.
+const bulk = [
+  [2.7, 1.25],
+  [3.1, 0.82],
+  [1.7, 1.35],
+  [2.4, 1.05],
+  [2.2, 1.05],
+  [2.2, 1.15],
+] as const
 // How far each stone is turned towards the beach.
 const lean = [0.3, 0.1, 0.12, 0, -0.15, -0.2]
 // The pitch of each goat's voice.

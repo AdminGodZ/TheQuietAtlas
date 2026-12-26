@@ -51,7 +51,7 @@
   },
   "herd": [
     { "size": 1.42, "lift": 0.05, "horn": "spiral" },
-    { "size": 1.34, "lift": -0.045, "horn": "scimitar" },
-    { "size": 1.22, "lift": 0.03, "horn": "spike" }
+    { "size": 1.39, "lift": -0.045, "horn": "scimitar" },
+    { "size": 1.27, "lift": 0.03, "horn": "spike" }
   ]
 }

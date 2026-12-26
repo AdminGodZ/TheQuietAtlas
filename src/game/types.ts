@@ -54,6 +54,8 @@ export interface Lighting {
   shafts: number
   shadows: number
   saturation: number
+  // How far shadows are moved off a surface. A wide island needs a little more.
+  bias?: number
 }
 
 export interface Island {

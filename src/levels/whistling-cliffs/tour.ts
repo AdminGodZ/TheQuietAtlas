@@ -15,7 +15,7 @@ export const opening: Opening = {
   ],
   playView: { target: [-0.35, 4.2, 2.6], width: 20.6, height: 13.4, yaw: 0.1, pitch: 0.2, distance: 34 },
   // Upright, the stones, the branch and the ledges share the whole width.
-  tallView: { target: [-0.85, 5.0, 4], width: 18.3, height: 21, yaw: -0.03, pitch: 0.24, distance: 25 },
+  tallView: { target: [-0.6, 5.0, 4], width: 18.1, height: 21, yaw: 0.1, pitch: 0.22, distance: 25 },
 }
 export const views: Record<string, Framing> = {
   cliff: { target: [-9.6, 5.6, 0.2], width: 15.5, height: 12.5, yaw: -0.42, pitch: 0.06 },
@@ -37,6 +37,7 @@ export const light: Lighting = {
   shafts: 0x6b7c80,
   shadows: 0xd9ecf6,
   saturation: 1.12,
+  bias: 0.034,
 }
 export const { tour, orbit } = cameras(
   opening,

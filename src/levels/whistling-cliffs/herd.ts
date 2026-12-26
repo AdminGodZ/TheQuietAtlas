@@ -183,12 +183,24 @@ export function herd(v: Visit) {
     return g
   })
   let plan: Beat[] = [],
-    known = ''
+    known = '',
+    now = 0
+  // Someone has touched a goat, or the salt that it is so fond of.
+  const nudges = goats.map(() => ({ since: -9, aim: 0 }))
   return {
     goats,
     cut,
+    nudge(goat: number, salt: T.Vector3 | null) {
+      const { position, rotation } = goats[goat]!.root
+      const way = salt ? salt.clone().sub(position) : new T.Vector3(0, 0, 1)
+      // Straight up or down is not a direction, so then it looks to the front.
+      const course = Math.abs(way.x) > 0.5 ? Math.atan2(way.x, 0.5) : 0
+      const d = course - rotation.y
+      nudges[goat] = { since: now, aim: clamp(Math.atan2(sin(d), Math.cos(d)), -1.15, 1.15) }
+    },
     // "joy" is the time since all three arrived.
     draw(from: string, to: string, t: number, time: number, joy: number) {
+      now = time
       const key = from + '>' + to
       if (key !== known) {
         known = key
@@ -209,6 +221,21 @@ export function herd(v: Visit) {
             tail: 1.6,
           })
           m.pose = blend(m.pose, { ...down, feet: m.pose.feet }, look)
+        }
+        const { since, aim } = nudges[i]!,
+          ago = time - since
+        if (ago < 1.7 && !plan.length && !v.world.still) {
+          const w = smoothstep(ago, 0, 0.16) * (1 - smoothstep(ago, 1.15, 1.7))
+          const cry = max(0, sin(ago * 19)) * (1 - smoothstep(ago, 0.5, 0.75))
+          const answer = stance({
+            neck: 0.42,
+            nod: 0.36 - 0.16 * cry,
+            turn: 0.5 * aim,
+            look: 0.55 * aim,
+            ears: [0.7 - 0.5 * cry, 0.7],
+            tail: 1.5 + 0.4 * sin(ago * 21),
+          })
+          m.pose = blend(m.pose, { ...answer, feet: m.pose.feet }, w)
         }
         g.root.position.copy(m.at)
         g.root.rotation.y = m.yaw

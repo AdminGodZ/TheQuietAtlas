@@ -147,14 +147,19 @@ export function sea(v: Visit, hidden: T.Object3D[]) {
     ahead = new T.Vector3(),
     seenFrom = new T.Matrix4(),
     size = new T.Vector2()
-  let drawn = -1
+  let drawn = -1,
+    shaded = false
+  // Shadows and mirror are the two dear parts of a picture. Not both in one.
+  v.world.root.getObjectByName('Beach')?.traverse((n) => (n.onBeforeShadow = () => (shaded = true)))
   // Draw the island upside down, but only for the player's own view.
   sheet.onBeforeRender = (renderer, scene, camera) => {
     if (camera !== picture.eye || !(camera instanceof T.PerspectiveCamera)) return
     if (v.world.software) return
     const now = shared.clock.value
     const same = seenFrom.equals(camera.matrixWorld)
-    if (same && drawn >= 0 && Math.abs(now - drawn) < 0.09) return
+    const wait = shaded ? 0.16 : 0.09
+    shaded = false
+    if (same && drawn >= 0 && Math.abs(now - drawn) < wait) return
     drawn = now
     seenFrom.copy(camera.matrixWorld)
     const target = renderer.getRenderTarget()

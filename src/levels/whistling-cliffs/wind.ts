@@ -114,6 +114,7 @@ export function wind(v: Visit) {
     mesh.frustumCulled = false
     mesh.raycast = () => {}
     mesh.position.copy(mouth(stone))
+    mesh.name = 'Held' + stone
     mesh.material.uniforms.tint!.value.set(petals[stone]!)
     mesh.visible = false
     mesh.renderOrder = 3
