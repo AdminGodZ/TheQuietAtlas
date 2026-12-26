@@ -165,3 +165,27 @@ The atlas shows a photograph of an island as soon as you pick it. Until it has a
 npm run art:previews
 npm run art:previews -- still-water sunken-crown
 ```
+
+## Chapter V · The Second Voyage
+
+Open `#/atlas/paper-harbour` for the fifth page. The ranks begin again at Easy.
+
+| Level | Island | Rank | Badge | Route ID | Optional model build |
+| --- | --- | --- | --- | --- | --- |
+| 18 | The Paper Harbour | Easy | Mouse of the Margins | `paper-harbour` | `npm run art:paper` |
+| 19 | The Unseen Village | Normal | Warden of the Weather | `unseen-village` | `npm run art:village` |
+| 20 | The Modelmaker’s Isle | Hard | Master of Small Things | `modelmakers-isle` | `npm run art:model` |
+| 21 | The Silent Violin | Very Hard | Virtuoso of Silence | `silent-violin` | `npm run art:violin` |
+| 22 | Hare Hill | Extreme | Herald of Dawn | `hare-hill` | `npm run art:hare` |
+
+## Chapter VI · Where Maps End
+
+Open `#/atlas/whistling-cliffs` for the sixth page.
+
+| Level | Island | Rank | Badge | Route ID | Optional model build |
+| --- | --- | --- | --- | --- | --- |
+| 23 | The Whistling Cliffs | Insane | Friend of the Herd | `whistling-cliffs` | `npm run art:cliffs` |
+| 24 | Arcades of Elsewhere | Nightmare | Citizen of Nowhere | `arcades-of-elsewhere` | `npm run art:arcades` |
+| 25 | The Mantis Court | Hell | The Last Cut | `mantis-court` | `npm run art:mantis` |
+| 26 | The Thousand Lamps | Godlike | Lamplighter of the Summit | `thousand-lamps` | `npm run art:lamps` |
+| 27 | The Fourth Shore | Impossible | Beyond All Compass | `fourth-shore` | `npm run art:shore` |
