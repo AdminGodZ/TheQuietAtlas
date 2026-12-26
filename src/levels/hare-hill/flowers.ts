@@ -1,0 +1,149 @@
+import * as T from 'three'
+import { sequence } from '../../world/random'
+import { skyTime } from '../../world/materials'
+import { ground, slope } from './ground'
+import type { Field } from './field'
+
+const { sin, cos, PI, sqrt } = Math
+// Drifts of poppies: x, z, how far they spread and how many there are.
+const drifts = [
+  [8.7, 8.1, 1.0, 30],
+  [11.6, 5.6, 0.7, 14],
+  [3.4, 10.7, 0.9, 24],
+  [-5.3, 10.6, 1.1, 30],
+  [-10.6, 5.2, 1.0, 22],
+  [-6.4, 8.2, 0.6, 12],
+  [1.7, 8.4, 0.6, 10],
+  [7.2, 9.3, 0.7, 14],
+  [-1.6, 5.0, 0.5, 8],
+  [3.6, 2.2, 0.8, 12],
+  [-12.6, 2.6, 0.9, 14],
+] as const
+const petals = 4,
+  across = 6,
+  up = 6
+
+// Poppies fold their petals at nightfall. They will open when the sun comes.
+export function poppies(root: T.Group, field: Field) {
+  const r = sequence(417)
+  const foot: number[] = [],
+    way: number[] = []
+  for (const [x0, z0, wide, count] of drifts)
+    for (let i = 0; i < count; i++) {
+      const a = r() * 2 * PI,
+        d = wide * sqrt(r()) * (0.6 + 0.9 * r())
+      const x = x0 + d * cos(a),
+        z = z0 + d * sin(a) * 0.8
+      if (field.figure(x, z) > -0.12 || field.path(x, z) > -0.12) continue
+      const [gx, gz] = slope(x, z)
+      foot.push(x, ground(x, z), z, 0.36 + 0.26 * r())
+      way.push(r() * 2 * PI, 0.12 + 0.2 * r(), r(), gx + gz)
+    }
+  const at: number[] = [],
+    kind: number[] = [],
+    index: number[] = []
+  // The stalk is a thin three-sided tube.
+  for (let i = 0; i <= 7; i++)
+    for (let j = 0; j < 3; j++) {
+      at.push(cos((j / 3) * 2 * PI), i / 7, sin((j / 3) * 2 * PI))
+      kind.push(0, 0)
+      if (i) {
+        const q = i * 3 + j,
+          p = i * 3 + ((j + 1) % 3)
+        index.push(q - 3, p - 3, p, q - 3, p, q)
+      }
+    }
+  for (let k = 0; k < petals; k++) {
+    const first = at.length / 3
+    for (let j = 0; j <= up; j++)
+      for (let i = 0; i <= across; i++) {
+        at.push((i / across) * 2 - 1, j / up, k)
+        kind.push(1, k % 2)
+        if (i && j) {
+          const q = first + j * (across + 1) + i
+          index.push(q - across - 2, q - across - 1, q, q - across - 2, q, q - 1)
+        }
+      }
+  }
+  const g = new T.InstancedBufferGeometry()
+  g.setAttribute('position', new T.Float32BufferAttribute(at, 3))
+  g.setAttribute('normal', new T.Float32BufferAttribute(new Float32Array(at.length), 3))
+  g.setAttribute('kind', new T.Float32BufferAttribute(kind, 2))
+  g.setAttribute('foot', new T.InstancedBufferAttribute(new Float32Array(foot), 4))
+  g.setAttribute('way', new T.InstancedBufferAttribute(new Float32Array(way), 4))
+  g.setIndex(index)
+  g.instanceCount = foot.length / 4
+  const open = { value: 0 }
+  const shape = `
+attribute vec2 kind; attribute vec4 foot, way;
+uniform float open, clock;
+varying vec3 tone;
+vec3 petal(vec2 p, float k, float inner, float wake) {
+  float v = p.y, a = k * 1.5708 + p.x * mix(1.05, .92, wake) * (inner > .5 ? .92 : 1.);
+  // Shut, the petals wrap into an egg. Open, they make a wide bowl with a crumpled rim.
+  float shut = .43 * pow(max(0., sin(3.1416 * min(1., .06 + .92 * v))), .72), bowl = .12 + 1.05 * pow(max(0., v), .8);
+  float rad = mix(shut * (1. - .06 * inner), bowl, wake);
+  float high = mix(v * 1.32, .52 * v * v + .05 * sin(p.x * 9. + k) * v, wake);
+  high -= mix(.0, .16, wake) * p.x * p.x * v;
+  return vec3(rad * cos(a), high, rad * sin(a));
+}
+`
+  const bend = `
+  float wake = smoothstep(way.z * .5, .5 + way.z * .5, open);
+  float lean = way.y * (1. - .6 * wake) + .05 * sin(clock * 1.4 + foot.x * 2. + way.z * 6.);
+  vec2 d = vec2(cos(way.x), sin(way.x));
+  // A shut flower nods on its stalk.
+  float t = kind.x > .5 ? 1. : position.y;
+  float nod = (1. - wake) * smoothstep(.62, 1., t);
+  vec3 stalk = foot.xyz + vec3(d.x * lean * t * t * foot.w, (t - .1 * nod) * foot.w, d.y * lean * t * t * foot.w);
+  stalk.xz += d * nod * .07;
+  float tilt_ = lean * 1.4 + (1. - wake) * .75;
+  vec3 axis = vec3(d.x * sin(tilt_), cos(tilt_), d.y * sin(tilt_));
+  vec3 e1 = normalize(cross(axis, vec3(-d.y, 0., d.x))), e2 = cross(axis, e1);
+  float size = .072 * (.8 + .45 * way.z);`
+  const m = new T.MeshStandardMaterial({ side: T.DoubleSide, roughness: 0.75 })
+  m.customProgramCacheKey = () => 'hare-poppies'
+  m.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, { open, clock: skyTime })
+    s.vertexShader =
+      shape +
+      s.vertexShader
+        .replace(
+          '#include <beginnormal_vertex>',
+          `${bend}
+  vec3 objectNormal = vec3(position.x, .2, position.z);
+  vec3 q = vec3(0.);
+  if (kind.x > .5) {
+    q = petal(position.xy, position.z, kind.y, wake);
+    vec3 u = petal(position.xy + vec2(.05, 0.), position.z, kind.y, wake) - q, w = petal(position.xy + vec2(0., .05), position.z, kind.y, wake) - q;
+    vec3 n = normalize(cross(w, u) + 1e-5);
+    objectNormal = e1 * n.x + axis * n.y + e2 * n.z;
+  }`,
+        )
+        .replace(
+          '#include <begin_vertex>',
+          `vec3 transformed = stalk + vec3(position.x, 0., position.z) * .0055;
+  tone = vec3(.055, .10, .065);
+  if (kind.x > .5) {
+    transformed = stalk + (e1 * q.x + axis * q.y + e2 * q.z) * size;
+    tone = mix(vec3(.20, .012, .022), vec3(.62, .05, .045), position.y) * (.8 + .4 * way.z);
+    tone = mix(tone, vec3(.02, .01, .02), wake * smoothstep(.3, .1, position.y));
+  }`,
+        )
+    s.fragmentShader =
+      'varying vec3 tone;\n' +
+      s.fragmentShader
+        .replace('#include <map_fragment>', 'diffuseColor.rgb = tone;')
+        .replace(
+          '#include <opaque_fragment>',
+          'outgoingLight += diffuseColor.rgb * vec3(.34, .3, .36);\n  #include <opaque_fragment>',
+        )
+  }
+  const mesh = new T.Mesh(g, m)
+  mesh.name = 'Poppies'
+  mesh.frustumCulled = false
+  mesh.receiveShadow = true
+  mesh.raycast = () => {}
+  root.add(mesh)
+  return open
+}

@@ -1,0 +1,78 @@
+import * as T from 'three'
+import site from './layout.json' with { type: 'json' }
+import { thread } from './ground'
+
+// Every sign is drawn once, in layout.json, as a few strokes with a width. The stones
+// carry it as a groove, the hedges as bent branches, and both glow along these ribbons.
+export type Stroke = readonly (readonly number[])[]
+export const strokes = site.signs as unknown as Stroke[][]
+export const signCount = strokes.length
+
+export class Ribbons {
+  private at: number[] = []
+  private sign: number[] = []
+  private side: number[] = []
+  private index: number[] = []
+  // "place" puts a point of the drawing into the world.
+  add(sign: number, scale: number, place: (x: number, y: number) => T.Vector3, swell = 1) {
+    for (const stroke of strokes[sign]!) {
+      const line = thread(stroke, 0.055)
+      const first = this.at.length / 3
+      line.forEach(([x, y, w], i) => {
+        const [ax, ay] = line[Math.max(0, i - 1)]!,
+          [bx, by] = line[Math.min(line.length - 1, i + 1)]!
+        const l = Math.hypot(bx! - ax!, by! - ay!) || 1
+        const nx = -(by! - ay!) / l,
+          ny = (bx! - ax!) / l
+        for (const s of [-1, 1]) {
+          this.at.push(
+            ...place((x! + s * w! * swell * nx) * scale, (y! + s * w! * swell * ny) * scale).toArray(),
+          )
+          this.sign.push(sign)
+          this.side.push(s, i / (line.length - 1))
+        }
+        if (i) {
+          const a = first + i * 2
+          this.index.push(a - 2, a - 1, a, a, a - 1, a + 1)
+        }
+      })
+    }
+  }
+  mesh(material: T.Material) {
+    const g = new T.BufferGeometry()
+    g.setAttribute('position', new T.Float32BufferAttribute(this.at, 3))
+    g.setAttribute('sign', new T.Float32BufferAttribute(this.sign, 1))
+    g.setAttribute('side', new T.Float32BufferAttribute(this.side, 2))
+    g.setIndex(this.index)
+    const mesh = new T.Mesh(g, material)
+    mesh.raycast = () => {}
+    return mesh
+  }
+}
+
+// How brightly each sign shines, from 0 to 1. Stones and hedges share the numbers.
+export const lit = { value: new Float32Array(signCount) }
+export function signLight(calm: number, bright: number, soft: number, additive = false) {
+  return new T.ShaderMaterial({
+    uniforms: { lit },
+    side: T.DoubleSide,
+    transparent: true,
+    depthWrite: false,
+    blending: additive ? T.AdditiveBlending : T.NormalBlending,
+    vertexShader: `attribute float sign; attribute vec2 side;
+uniform float lit[${signCount}];
+varying float shine; varying vec2 st;
+void main() {
+  shine = lit[int(sign + .5)];
+  st = side;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
+}`,
+    fragmentShader: `varying float shine; varying vec2 st;
+void main() {
+  float edge = 1. - pow(abs(st.x), ${soft.toFixed(2)});
+  vec3 c = mix(vec3(.62, .66, .74) * ${calm.toFixed(3)}, vec3(1.25, 1.36, 1.5) * ${bright.toFixed(3)}, shine);
+  gl_FragColor = vec4(c, edge);
+  #include <colorspace_fragment>
+}`,
+  })
+}
