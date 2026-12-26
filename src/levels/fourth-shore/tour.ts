@@ -20,6 +20,15 @@ const low: Framing = {
   height: 18.6,
   distance: 50,
 }
+// Every cell can be seen over the planters, and a neighbour on either side.
+const table: Framing = {
+  target: [3.1, 2.4, -1.5],
+  yaw: -0.5,
+  pitch: 0.84,
+  width: 35.5,
+  height: 22,
+  distance: 52,
+}
 const short = () => typeof innerHeight === 'number' && innerHeight < 520
 export const opening: Opening = {
   target: [4.5, 1.95, -2.6],
@@ -33,11 +42,11 @@ export const opening: Opening = {
     [-16, 0.4, -14],
     [16, 12, 12],
   ],
-  // A wide screen has room for the whole procession of mirages. A small one
-  // starts closer to the court.
+  // The atlas shows the whole procession of mirages. Whoever plays looks from higher
+  // up, and closer on a small screen.
   tallView: upright,
   get playView() {
-    return short() ? low : undefined
+    return short() ? low : table
   },
 }
 // Where the traveller stands and looks, and what stands in the way of a camera.

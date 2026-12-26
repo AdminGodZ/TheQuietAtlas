@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { Vector3 } from 'three'
+import { Raycaster, Vector3 } from 'three'
 import { withIsland } from '../art/fourth-shore/assembly.mjs'
 import { expedition } from './horizon.mjs'
 import { board, checkTrip, chromiumStart, screen, useCamera } from './isles.mjs'
@@ -397,12 +397,44 @@ test('seven views, the tour and the orbit stay clear of walls and trees', () => 
   }
 })
 
+const screens = [
+  [390, 844],
+  [844, 390],
+  [1232, 792],
+]
+test('a finger always finds the cell, the lantern or the traveller it points at', () =>
+  story(({ root, scene, run }) => {
+    const picks = []
+    root.traverse((o) => o.name === 'Pick volume' && picks.push(o))
+    const courtsSeen = courts.map((_, i) => nearly(i)).concat({ s: rules.initial(), text: '' })
+    for (const { s, text } of courtsSeen)
+      for (const [width, height] of screens) {
+        Object.assign(globalThis, { innerWidth: width, innerHeight: height })
+        const framing = board(camera.opening, { width, height })
+        scene.open(text)
+        run(0.05)
+        const eye = new Vector3()
+          .setFromSphericalCoords(52, Math.PI / 2 - framing.pitch, framing.yaw)
+          .add(new Vector3(...framing.target))
+        const h = views[s.view][2]
+        for (const c of range(cells).filter((c) => along(c, h) === along(s.at, h) && !acts[s.act].walls[c])) {
+          const lantern = s.lanterns.indexOf(c)
+          const what = c === s.at ? 'pangolin' : lantern < 0 ? 'gravel' : 'lantern-' + lantern
+          const spot = new Vector3(...place(s, c, what === 'gravel' ? 0 : 0.9))
+          const ray = new Raycaster(eye, spot.sub(eye).normalize())
+          const hits = picks.flatMap((o) => {
+            const list = []
+            o.raycast(ray, list)
+            return list
+          })
+          hits.sort((a, b) => a.distance - b.distance)
+          assert.equal(hits[0]?.object.userData.action, what, `cell ${c} of ${text} on ${width}`)
+        }
+      }
+  }))
+
 test('every cell is wide enough for a thumb, on a phone held either way', () => {
-  for (const [width, height] of [
-    [390, 844],
-    [844, 390],
-    [1232, 792],
-  ]) {
+  for (const [width, height] of screens) {
     Object.assign(globalThis, { innerWidth: width, innerHeight: height })
     const size = { width, height },
       view = board(camera.opening, size)
@@ -507,6 +539,7 @@ test('tours change nothing, and the keyboard alone finishes the island, also whi
   const { s: before, text, push } = nearly(3)
   await jump(a, text)
   assert.ok(apply(before, push) !== before)
+  await a.page.locator('#gameplay canvas').focus()
   await a.page.keyboard.press({ r: 'ArrowRight', l: 'ArrowLeft', a: 'ArrowUp', f: 'ArrowDown' }[push])
   assert.equal(await a.state(), rules.pack(apply(before, push)))
   await a.win()

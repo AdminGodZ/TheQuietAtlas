@@ -61,6 +61,10 @@ export function hands(root: T.Object3D) {
   const court = new T.Mesh(small, unseen)
   court.name = 'Pick volume'
   const box = new T.Box3(),
+    ball = new T.Sphere(new T.Vector3(), 1),
+    egg = new T.Matrix4(),
+    round = new T.Matrix4(),
+    seen = new T.Ray(),
     found = new T.Vector3(),
     best = new T.Vector3(),
     flat = new T.Plane(new T.Vector3(0, 1, 0), -drop)
@@ -69,14 +73,24 @@ export function hands(root: T.Object3D) {
     let near = Infinity,
       what: T.Object3D | undefined
     const meet = (c: number, wide: number, high: number, id: string, label: string) => {
-      place(c, 0, box.min)
-      box.max.copy(box.min)
-      box.min.x -= wide
-      box.min.z -= wide
-      box.max.x += wide
-      box.max.z += wide
-      box.max.y += high
-      if (!caster.ray.intersectBox(box, found)) return
+      if (id === 'planter') {
+        place(c, 0, box.min)
+        box.max.copy(box.min)
+        box.min.x -= wide
+        box.min.z -= wide
+        box.max.x += wide
+        box.max.z += wide
+        box.max.y += high
+        if (!caster.ray.intersectBox(box, found)) return
+      } else {
+        // Whatever stands free is as round as an egg. The corners of a box would cover
+        // the cell behind it.
+        place(c, high / 2, found)
+        egg.makeScale(wide, high / 2, wide).setPosition(found)
+        seen.copy(caster.ray).applyMatrix4(round.copy(egg).invert())
+        if (!seen.intersectSphere(ball, found)) return
+        found.applyMatrix4(egg)
+      }
       const d = caster.ray.origin.distanceTo(found)
       if (d >= near) return
       near = d
@@ -90,7 +104,7 @@ export function hands(root: T.Object3D) {
     s.lanterns.forEach((c, i) => {
       if (visible(c)) meet(c, 0.72, tall.lantern, 'lantern-' + i, 'Stone lantern')
     })
-    meet(s.at, 0.62, tall.traveller, 'pangolin', 'Pangolin')
+    meet(s.at, 0.66, tall.traveller, 'pangolin', 'Pangolin')
     if (caster.ray.intersectPlane(flat, found) && Math.max(Math.abs(found.x), Math.abs(found.z)) < half) {
       const d = caster.ray.origin.distanceTo(found)
       if (d < near) {
