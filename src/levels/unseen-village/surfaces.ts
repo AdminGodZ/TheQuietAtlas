@@ -6,6 +6,8 @@ import { shared, heavens } from './air'
 export const roofs = { value: null as T.Texture | null }
 export const bent = { value: null as T.Texture | null }
 export const sunSpace = { value: new T.Matrix4() }
+// Half the depth of that second picture, in metres.
+export const span = 54.5
 // The map of roofs covers this much ground: left, back, width and depth.
 export const ground = [-16, -12, 32, 24] as const
 const reach = `vec4(${ground.map((n) => n.toFixed(1)).join()})`
@@ -27,31 +29,28 @@ float open(vec3 p,float soft){
 export const bending = `
 uniform sampler2D bent;
 uniform mat4 sunSpace;
-// Light that has gone through walls of nothing: a pale shadow with bright
-// seams, softer and more unsteady the further it has come. Returns how much
-// is taken away or added.
-vec3 gathered(vec3 p,float t){
+// The shadow of houses that cannot be seen: how dark it is, the light that has
+// come through a window, and the thin bright line glass draws round a shadow.
+vec3 shadowed(vec3 p,float t){
   vec4 q=sunSpace*vec4(p,1.);
   if(max(abs(q.x),abs(q.y))>.98)return vec3(0.);
   vec2 uv=q.xy*.5+.5;
   float first=1.;
   for(int i=0;i<5;i++){
     vec2 o=i==0?vec2(0.):i==1?vec2(1.,0.):i==2?vec2(-1.,0.):i==3?vec2(0.,1.):vec2(0.,-1.);
-    first=min(first,textureLod(bent,uv+o*.005,0.).a);
+    first=min(first,textureLod(bent,uv+o*.0016,0.).a);
   }
-  float way=(q.z-first)*34.5;
-  float near=smoothstep(.05,.5,way);
+  float way=(q.z-first)*${span.toFixed(1)};
+  float near=smoothstep(.08,.5,way);
   if(near<=0.)return vec3(0.);
-  vec2 sway=(texture2D(grain,p.xz*.045+vec2(.006,.004)*t).rg-.5)*.6
-           +(texture2D(grain,p.xz*.13-vec2(.011,.008)*t).rg-.5)*.1;
-  uv+=sway*(.003+.0008*min(way,14.));
-  float soft=clamp(way*.1,0.,1.3);
-  vec2 split=vec2(.00026,.00018)*(1.+min(way,14.)*.14);
-  vec3 seam=vec3(textureLod(bent,uv+split,.45+soft*.9).g,textureLod(bent,uv,.45+soft*.9).g,textureLod(bent,uv-split,.45+soft*.9).g);
-  float body=textureLod(bent,uv,4.+soft).g;
-  float veil=1.-exp(-.55*body);
-  vec3 ridge=(seam-body)/(body+1.6);
-  return near*veil*(max(ridge,0.)*2.9-.4-.3*max(-ridge,0.));
+  // It breathes a little, the more the further it has come.
+  uv+=(texture2D(grain,p.xz*.06+vec2(.004,.003)*t).rg-.5)*.00022*min(way,26.);
+  float soft=clamp(way*.075,0.,2.1);
+  vec3 here_=textureLod(bent,uv,soft).rgb;
+  float wide=textureLod(bent,uv,soft+1.6).r;
+  float body=smoothstep(.2,.8,here_.r);
+  float rim=smoothstep(.04,.3,wide)*(1.-smoothstep(.1,.5,here_.r));
+  return near*vec3(body*here_.b/max(here_.r,.02),smoothstep(.25,.85,textureLod(bent,uv,soft+.5).g),rim);
 }`
 
 type Style = {
@@ -63,7 +62,9 @@ type Style = {
   soak?: number
   extra?: string
   look?: string
+  // Movement of the thing itself, and what that needs to be declared.
   vertex?: string
+  head?: string
   key: string
   uniforms?: Record<string, T.IUniform>
 }
@@ -72,13 +73,14 @@ export function weathered(m: T.MeshStandardMaterial, style: Style) {
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, shared, { roofs, bent, sunSpace }, style.uniforms)
     s.vertexShader = `varying vec3 site,facing;
+${style.head ?? ''}
 #ifdef DRIFT
 uniform vec4 weather;
 ${overhead}
 #endif
 ${s.vertexShader.replace(
   '#include <project_vertex>',
-  `
+  `${style.vertex ?? ''}
   vec4 place=vec4(transformed,1.);
   #ifdef USE_INSTANCING
   place=instanceMatrix*place;
@@ -150,8 +152,12 @@ ${s.fragmentShader
     `
   vec3 eye=normalize(cameraPosition-site);
   if(weather.x>.001){
-    vec3 line=gathered(site,clock)*(.2+.8*clamp(dot(face,towardsSun)*1.8,0.,1.));
-    outgoingLight*=1.+weather.x*clamp(line,-.5,2.4)*vec3(1.08,.98,.84);
+    vec3 veil=shadowed(site,clock)*weather.x;
+    float dark=veil.x*(1.-.62*veil.y);
+    outgoingLight-=(reflectedLight.directDiffuse+reflectedLight.directSpecular)*dark*.92;
+    // Shade is filled by the blue side of the sky.
+    outgoingLight*=mix(vec3(1.),vec3(.80,.86,1.12),dark);
+    outgoingLight+=reflectedLight.directDiffuse*vec3(1.,.82,.6)*(.35*veil.z+.25*veil.x*veil.y);
   }
   if(damp>0.){
     vec3 r=reflect(-eye,normalize(mix(face,flat_,.6)));
@@ -184,12 +190,11 @@ const stone: Style = {
   float upward=smoothstep(.6,.95,flat_.y);
   vec3 pale=mix(vec3(.38,.29,.36),vec3(.66,.52,.47),smoothstep(.3,.7,bed));
   pale=mix(pale,vec3(.47,.33,.39),.65*smoothstep(.52,.72,fine)*(1.-upward));
-  pale=mix(pale,vec3(.72,.62,.55),.8*upward);
-  float vein=texture2D(grain,site.xz*.041+vec2(.3,site.y*.05)).r;
-  pale*=1.-.16*(1.-smoothstep(0.,.03,abs(vein-.5)));
-  pale*=.9+.22*(speck.r-.5)+.30*(broad.g-.5);
+  // Where people have lived the stone is level, swept and nearly plain.
+  pale=mix(pale,vec3(.80,.70,.63)*(.97+.12*(broad.g-.5)),.92*upward);
+  pale*=.92+mix(.22,.07,upward)*(speck.r-.5)+mix(.30,.06,upward)*(broad.g-.5);
   // Lichen keeps to the dry shoulders.
-  float crust=smoothstep(.62,.7,.62*broad.r+.44*texture2D(grain,site.xz*.47).r)*smoothstep(1.,1.7,site.y)*smoothstep(.3,.8,flat_.y);
+  float crust=smoothstep(.62,.7,.62*broad.r+.44*texture2D(grain,site.xz*.47).r)*smoothstep(1.,1.7,site.y)*smoothstep(.3,.6,flat_.y)*(1.-smoothstep(.8,.97,flat_.y));
   float spots=smoothstep(.5,.62,texture2D(grain,site.xz*1.9+site.y).r);
   pale=mix(pale,mix(vec3(.74,.50,.20),vec3(.55,.60,.44),smoothstep(.42,.58,broad.g)),crust*spots*.8);
   // The sea has drawn its line round every rock.
@@ -197,9 +202,10 @@ const stone: Style = {
   float weed=(1.-smoothstep(.03,.2+.1*speck.g,site.y))*smoothstep(.35,.6,broad.g+.3*(speck.r-.5));
   pale*=mix(vec3(1.),vec3(.42,.40,.47),tide);
   pale=mix(pale,vec3(.10,.12,.05),weed*.85);
-  diffuseColor.rgb=pale;
+  // In fog the bare rock is the dark that everything else stands out from.
+  diffuseColor.rgb=pale*(1.-.3*weather.w);
   roughnessFactor=mix(.72,.3,tide);
-  normal=normalize(normal+(viewMatrix*vec4(speck.r-.5,0.,speck.g-.5,0.)).xyz*.07);`,
+  normal=normalize(normal+(viewMatrix*vec4(speck.r-.5,0.,speck.g-.5,0.)).xyz*mix(.07,.025,upward));`,
 }
 const ordinary = (key: string, soak: number): Style => ({ key, soak, snow: true })
 

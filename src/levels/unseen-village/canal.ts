@@ -1,8 +1,11 @@
 import * as T from 'three'
 import type { Models } from '../../world/models'
 import { action } from '../../world/craft'
+import { clamp } from '../../world/motion'
 import { shared, heavens, water } from './air'
 import { bending, bent, sunSpace, overhead, roofs } from './surfaces'
+import { sailing } from './tracks'
+import { weld } from './weld'
 import site from './layout.json' with { type: 'json' }
 
 // Streams share one material: rain in the gutters and what runs over the weir.
@@ -46,16 +49,57 @@ void main(){
 }
 export const pouring = { value: 0 }
 export const spilling = { value: 0 }
-export function pour(root: T.Object3D, force: T.IUniform<number> = pouring) {
-  root.traverse((o) => {
-    if (!(o instanceof T.Mesh) || o.material.name !== 'Stream') return
-    o.material = stream(o.material, force)
-    o.castShadow = o.receiveShadow = false
-    o.renderOrder = 7
-    o.raycast = () => {}
-  })
-  return root
+export function pour(root: T.Group, streams: T.Object3D[], force: T.IUniform<number>) {
+  const { geometry, runs } = weld(streams, (name) => name === 'Stream', true)
+  const water = new T.Mesh(geometry, stream(runs[0]!.material, force))
+  water.name = 'Running water'
+  water.renderOrder = 7
+  water.raycast = () => {}
+  root.add(water)
+  return () => {
+    water.visible = force.value > 0.004
+  }
 }
+
+// The raft hangs on its rope. With him aboard it sails. Without him it drifts
+// to whichever bank he is nearer to, unless the ice holds it.
+function ferryman(raft: T.Object3D) {
+  let along = 0,
+    aboard = -1,
+    push = 0
+  const at = new T.Vector3(),
+    way = new T.Vector3()
+  const side = (x: number) => (x < -5.3 ? 0 : 1)
+  return {
+    // How far across he is, or less than nothing when he is ashore.
+    ride(across: number) {
+      aboard = across
+    },
+    set(x: number) {
+      along = side(x)
+      aboard = -1
+    },
+    deck: () => raft.position.y + 0.12,
+    tick(dt: number, x: number) {
+      const to = aboard >= 0 ? aboard : side(x)
+      const stuck = aboard < 0 && water.ice.value > 0.3
+      const most = stuck ? 0 : dt * (aboard >= 0 ? 4 : 0.7)
+      const step = clamp(to - along, -most, most)
+      along += step
+      push += (clamp(step / dt, -1, 1) - push) * (1 - Math.exp(-5 * dt))
+      return Math.abs(step) > 1e-5
+    },
+    draw(t: number, still: boolean) {
+      sailing.getPoint(along, at)
+      sailing.getTangent(along, way)
+      const rock = still ? 0 : 1 - water.ice.value
+      at.y = Math.max(0.46, water.level.value + 0.02) + rock * 0.012 * Math.sin(t * 1.1)
+      raft.position.copy(at)
+      raft.rotation.set(rock * 0.014 * Math.sin(t * 0.9 + 1), Math.atan2(-way.z, way.x), 0.05 * push)
+    },
+  }
+}
+export type Ferry = ReturnType<typeof ferryman>
 
 export function canal(root: T.Group, parts: Models) {
   const surface = parts.piece('CanalWater', root)
@@ -100,8 +144,8 @@ void main(){
   float path=depth/max(.25,-ray.y);
   float cover=1.-exp(-path*1.25);
   vec3 col=body*(.55+.75*dot(weather,vec4(1.,.55,.7,.8)));
-  vec3 lines=gathered(here,clock)*weather.x;
-  col*=1.+.8*clamp(lines,-.45,1.8);
+  vec3 veil=shadowed(here,clock)*weather.x;
+  col*=1.-.5*veil.x*(1.-.7*veil.y)+.4*veil.z;
   col=mix(col*cover,heavens(reflect(ray,n)),f)+drop*vec3(.34,.40,.47);
   float a=max(cover,f);
   if(ice>.001){
@@ -131,23 +175,21 @@ void main(){
     o.castShadow = o.receiveShadow = false
     o.renderOrder = 3
   })
-  pour(parts.piece('Overflow', root), spilling)
-  const raft = action(parts.piece('Raft', root), 'raft', 'Raft')
+  const over = pour(root, [parts.piece('Overflow', new T.Group())], spilling)
+  const ferry = ferryman(action(parts.piece('Raft', root), 'raft', 'Raft'))
   parts.piece('FerryLine', root)
   parts.piece('GateFar', root)
   parts.piece('GateNear', root)
   const { low, high } = site.canal
   return {
-    raft,
+    ferry,
     draw(t: number, still: boolean) {
       const y = water.level.value
       surface.position.y = y
       surface.visible = y > 0.32
       spilling.value = Math.max(0, (y - low) / (high - low) - 0.86) * 7 * (1 - water.ice.value)
-      const free = 1 - water.ice.value
-      const rock = still ? 0 : free
-      raft.position.y = Math.max(0.46, y + 0.02) + rock * 0.012 * Math.sin(t * 1.1)
-      raft.rotation.z = rock * 0.014 * Math.sin(t * 0.9 + 1)
+      over()
+      ferry.draw(t, still)
     },
   }
 }

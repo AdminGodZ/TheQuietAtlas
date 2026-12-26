@@ -1,7 +1,8 @@
 import * as T from 'three'
 import type { Veil } from '../../game/types'
 import { shared, heavens } from './air'
-import { gather } from './unseen'
+import { weld } from './weld'
+import { passages } from './passages'
 
 // Fog fills every space that is empty. The solid parts of the village leave
 // clear hollows in it, measured exactly along each line of sight: what the
@@ -24,53 +25,40 @@ float passed(vec3 eye,vec3 ray,float d){
 }
 // The bank lies over the village and the sea behind it. The near shore and the
 // pier stay clear, so that something solid stands in front of it.
+uniform float bank;
 float shore(vec2 p){
   float near=p.y+max(0.,-9.4-p.x)*1.7;
-  return smoothstep(6.6,1.4,near)*(1.-smoothstep(.8,1.45,length(p/vec2(17.5,p.y<0.?19.:11.5))));
+  // It rolls in from the open sea, and draws back the same way.
+  float roll=smoothstep(0.,.42,bank*1.5-.5*clamp((p.y*.8-p.x*.45+14.)/26.,0.,1.)-.08*sin(p.x*.6+p.y*.3));
+  return roll* smoothstep(6.6,1.4,near)*(1.-smoothstep(.8,1.45,length(p/vec2(17.5,p.y<0.?19.:11.5))));
 }`
 
-// How close each corner of an opening is to its threshold, from 0 to 1.
-function low(at: T.BufferAttribute | T.InterleavedBufferAttribute) {
-  const near = new Float32Array(at.count)
-  for (let i = 0; i < at.count; i++) {
-    let floor = Infinity
-    for (let k = 0; k < at.count; k++) {
-      const apart = Math.hypot(at.getX(k) - at.getX(i), at.getZ(k) - at.getZ(i))
-      if (apart < 1.6 && Math.abs(at.getY(k) - at.getY(i)) < 4) floor = Math.min(floor, at.getY(k))
-    }
-    near[i] = Math.max(0, 1 - (at.getY(i) - floor) / 2)
-  }
-  return new T.BufferAttribute(near, 1)
-}
-
-export function fogbank(hulls: T.Object3D, passages: T.Object3D): Veil & { dispose: () => void } {
+export function fogbank(hulls: T.Object3D): Veil & { dispose: () => void } {
   const lens = {
     depth: { value: null as T.Texture | null },
     clip: { value: new T.Vector2() },
     size: { value: new T.Vector2() },
     forward: { value: new T.Vector3() },
+    bank: { value: 0 },
   }
   const bodies = new T.Scene()
-  for (const [i, part] of [hulls, passages].entries()) {
-    const shape = gather([part], new Set())
-    shape.setAttribute('low', low(shape.getAttribute('position')))
-    const mesh = new T.Mesh(
-      shape,
-      new T.ShaderMaterial({
-        uniforms: lens,
-        side: T.DoubleSide,
-        depthTest: false,
-        depthWrite: false,
-        transparent: true,
-        blending: T.CustomBlending,
-        blendSrc: T.OneFactor,
-        blendDst: T.OneFactor,
-        blendSrcAlpha: T.OneFactor,
-        blendDstAlpha: T.OneFactor,
-        blendEquationAlpha: T.MinEquation,
-        vertexShader: `attribute float low;varying vec3 here;varying float near;void main(){here=position;near=low;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}`,
-        fragmentShader: `varying vec3 here;
-varying float near;
+  const shape = weld([hulls], () => true).geometry
+  const mesh = new T.Mesh(
+    shape,
+    new T.ShaderMaterial({
+      uniforms: lens,
+      side: T.DoubleSide,
+      depthTest: false,
+      depthWrite: false,
+      transparent: true,
+      blending: T.CustomBlending,
+      blendSrc: T.OneFactor,
+      blendDst: T.OneFactor,
+      blendSrcAlpha: T.OneFactor,
+      blendDstAlpha: T.OneFactor,
+      blendEquationAlpha: T.MinEquation,
+      vertexShader: `varying vec3 here;void main(){here=position;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}`,
+      fragmentShader: `varying vec3 here;
 uniform vec3 forward;
 ${law}
 void main(){
@@ -82,13 +70,12 @@ void main(){
   // Count from a point near the island, so that small differences survive.
   float from=max(0.,length(cameraPosition)-14.);
   float amount=(passed(cameraPosition,ray,d)-passed(cameraPosition,ray,from))*(gl_FrontFacing?-1.:1.);
-  gl_FragColor=${i ? 'vec4(0.,amount,gl_FrontFacing&&far<solid?near:0.,500.)' : 'vec4(amount*shore(here.xz),0.,0.,far)'};
+  gl_FragColor=vec4(amount*shore(here.xz),0.,0.,far);
 }`,
-      }),
-    )
-    mesh.frustumCulled = false
-    bodies.add(mesh)
-  }
+    }),
+  )
+  mesh.frustumCulled = false
+  bodies.add(mesh)
   const half = { type: T.HalfFloatType, depthBuffer: false }
   const hollow = new T.WebGLRenderTarget(1, 1, half),
     bank = new T.WebGLRenderTarget(1, 1, half)
@@ -110,6 +97,7 @@ uniform vec3 eye,forward;
 uniform float clock;
 ${law}
 ${heavens}
+${passages}
 void main(){
   vec4 f=back*vec4(coord*2.-1.,1.,1.);
   vec3 ray=normalize(f.xyz/f.w-eye);
@@ -117,7 +105,8 @@ void main(){
   float top=crown+fade*3.;
   float start=eye.y>top?(ray.y<-.001?(eye.y-top)/-ray.y:1e4):0.;
   vec4 h=texture2D(hollow,coord);
-  float sum=0.,before=0.;
+  Look open=passage(eye,ray,end,clock);
+  float sum=0.,before=0.,ahead=0.;
   if(start<end){
     const int N=24;
     float step_=(end-start)/float(N);
@@ -137,12 +126,13 @@ void main(){
       float rho=air*mix(.07,1.,shore(p.xz))*(.3+1.35*body)*mix(.16,1.,smoothstep(3.,17.,k));
       sum+=rho;
       before+=rho*clamp((h.a-low)/step_,0.,1.);
+      ahead+=rho*clamp((open.at-low)/step_,0.,1.);
       from=to;
       low+=step_;
       k+=step_;
     }
   }
-  float clear=max(0.,h.r),way=max(0.,h.g);
+  float clear=max(0.,h.r);
   // A house of nothing is a clear room in the fog, seen through what hangs
   // before it, and almost nothing gathers behind.
   float room=1.-exp(-1.5*clear);
@@ -151,12 +141,19 @@ void main(){
   vec3 milk=mix(vec3(.78,.78,1.08),vec3(1.40,1.14,.92),smoothstep(.05,.8,side));
   milk+=vec3(.9,.5,.2)*pow(max(0.,dot(ray,towardsSun)),4.);
   vec3 col=milk*(1.-shine);
-  // Light stands in the open ways.
-  float open=.84*(1.-exp(-4.5*way));
-  col=col*(1.-.6*open)+mix(vec3(1.,.47,.15),vec3(1.34,.80,.31),min(1.,h.b))*open;
-  shine*=1.-.7*open;
+  // The ground before an open way is lit from inside.
+  float pool=end<89.?spilt(eye+ray*end)*smoothstep(.45,1.,weather.w):0.;
+  col+=vec3(1.15,.48,.13)*pool*shine*.85;
+  if(open.mask>0.){
+    // What hangs before a mouth veils it, but never hides it.
+    float free=mix(.42,1.,exp(-thick*ahead));
+    vec3 inner=milk*(1.-free)+open.light*free;
+    float cover=open.mask*open.cover*smoothstep(.45,1.,weather.w);
+    col=mix(col,inner,cover);
+    shine*=1.-cover;
+  }
   gl_FragColor=vec4(col,shine);
-  gl_FragColor=mix(vec4(0.,0.,0.,1.),gl_FragColor,weather.w);
+  gl_FragColor=mix(vec4(0.,0.,0.,1.),gl_FragColor,smoothstep(0.,.45,weather.w));
 }`,
       }),
     ),
@@ -173,6 +170,7 @@ void main(){
       bank.setSize(w, h)
       const c = camera as T.PerspectiveCamera
       lens.depth.value = depth
+      lens.bank.value = shared.weather.value.w
       lens.clip.value.set(c.near, c.far)
       lens.size.value.set(w, h)
       c.getWorldDirection(lens.forward.value)

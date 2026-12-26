@@ -1,7 +1,8 @@
 import * as T from 'three'
 import type { Models } from '../../world/models'
-import { shared, heavens, towardsSun, light } from './air'
-import { roofs, bent, sunSpace, ground } from './surfaces'
+import { shared, heavens, rays, light } from './air'
+import { solid, weld, type Weld } from './weld'
+import { roofs, bent, sunSpace, ground, span } from './surfaces'
 import site from './layout.json' with { type: 'json' }
 
 // Everything nobody can see: nine houses, the lighthouse and the ways between
@@ -14,51 +15,25 @@ export const homes = [...site.houses.map((h) => h.id), 'Tower']
 export const lots = [...homes, ...ways.map((w) => w.name)]
 // Where a house comes back from, and how far it has come. Large means whole.
 export const whole = 99
-export const shown = { value: lots.map(() => new T.Vector4(0, 0, 0, 0)) }
-
-const film = new Set(['Snow', 'Ice', 'Stream'])
-export function gather(roots: T.Object3D[], skip = film) {
-  const parts: { mesh: T.Mesh; lot: number }[] = []
-  let corners = 0,
-    faces = 0
-  roots.forEach((root, lot) => {
-    root.updateWorldMatrix(true, true)
-    root.traverse((o) => {
-      if (!(o instanceof T.Mesh) || skip.has(o.material.name)) return
-      parts.push({ mesh: o, lot })
-      corners += o.geometry.attributes.position.count
-      faces += o.geometry.index!.count
-    })
-  })
-  const at = new Float32Array(corners * 3),
-    up = new Int8Array(corners * 4),
-    index = new Uint32Array(faces)
-  const p = new T.Vector3(),
-    n = new T.Vector3(),
-    turn = new T.Matrix3()
-  let i = 0,
-    k = 0
-  for (const { mesh, lot } of parts) {
-    const { position, normal } = mesh.geometry.attributes as Record<string, T.BufferAttribute>
-    turn.getNormalMatrix(mesh.matrixWorld)
-    const first = i
-    for (let j = 0; j < position!.count; j++, i++) {
-      p.fromBufferAttribute(position!, j)
-        .applyMatrix4(mesh.matrixWorld)
-        .toArray(at, i * 3)
-      n.fromBufferAttribute(normal!, j).applyMatrix3(turn).normalize().multiplyScalar(127)
-      up.set([n.x, n.y, n.z, lot], i * 4)
-    }
-    const { array, count } = mesh.geometry.index!
-    for (let j = 0; j < count; j++) index[k++] = array[j]! + first
-  }
-  const g = new T.BufferGeometry()
-  g.setAttribute('position', new T.BufferAttribute(at, 3))
-  g.setAttribute('face', new T.BufferAttribute(up, 4))
-  g.setIndex(new T.BufferAttribute(index, 1))
-  g.boundingSphere = new T.Sphere(new T.Vector3(0, 4, 0), 22)
-  return g
+const tones: Record<string, number> = {
+  Raspberry: 1,
+  Cobalt: 0.84,
+  Marigold: 0.96,
+  Pistachio: 1,
+  Gatehouse: 0.92,
+  Townhall: 0.7,
+  Coral: 0.6,
+  Mint: 0.52,
+  Sky: 0.78,
+  Tower: 1,
 }
+// The one way he feels for in vain: its points, how strongly it glimmers and
+// how far along it the glimmer has come.
+export const hint = {
+  way: { value: Array.from({ length: 12 }, () => new T.Vector3()) },
+  glow: { value: new T.Vector2() },
+}
+export const shown = { value: lots.map(() => new T.Vector4(0, 0, 0, 0)) }
 
 // A house grows out of its lamp with a ragged edge.
 export const edge = `
@@ -76,15 +51,16 @@ varying vec4 from;
 void main(){
   here=position;
   facing=face.xyz/127.;
-  from=shown[int(face.w+.5)];
+  from=shown[int(mod(face.w+.5,64.))];
   gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);
   if(from.w>90.)gl_Position=vec4(2.,2.,2.,1.);
 }`
 
 export function village(root: T.Group, parts: Models) {
-  const houses = homes.map((id) => parts.piece(id, root))
-  const paths = ways.map(({ name }) => parts.piece(name, root))
-  const geometry = gather([...houses, ...paths])
+  const houses = homes.map((id) => parts.piece(id, new T.Group()))
+  const paths = ways.map(({ name }) => parts.piece(name, new T.Group()))
+  const all = weld([...houses, ...paths], solid, true)
+  const { geometry } = all
   const hidden = new T.Scene()
   const faces = new T.ShaderMaterial({
     uniforms: { shown, grain: shared.grain },
@@ -104,28 +80,18 @@ void main(){
     fragmentShader: `varying float y;void main(){gl_FragColor=vec4(y,0.,0.,1.);}`,
     side: T.DoubleSide,
   })
-  // From the sun, every pane and edge adds to the light it bends.
+  // From the sun: where there is a house at all, where its first face is a
+  // window, how deep its shadow is, and how far away that is. Houses that stand
+  // further back throw paler shadows, like sheets of cut paper, so that every
+  // gable can be told from the one behind it.
+  const depth = { value: lots.map((name) => tones[name] ?? 0.94) }
   const bend = new T.ShaderMaterial({
-    uniforms: { shown, towardsSun: shared.towardsSun },
-    vertexShader: vertex,
-    fragmentShader: `varying vec3 here,facing;
-varying vec4 from;
-uniform vec3 towardsSun;
-void main(){
-  // The more nearly light passes along a pane, the more of it is turned.
-  float a=1.-abs(dot(normalize(facing),towardsSun));
-  gl_FragColor=vec4(0.,1.+3.*pow(clamp(a,0.,1.),5.),0.,gl_FragCoord.z*2.-1.);
-}`,
+    uniforms: { depth },
+    vertexShader: `attribute vec4 face;varying float pane,deep;uniform float depth[${lots.length}];
+void main(){pane=step(64.,face.w);deep=depth[int(mod(face.w+.5,64.))];gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}`,
+    fragmentShader: `varying float pane,deep;
+void main(){gl_FragColor=vec4(1.,step(.5,pane),deep,gl_FragCoord.z*2.-1.);}`,
     side: T.DoubleSide,
-    depthTest: false,
-    depthWrite: false,
-    transparent: true,
-    blending: T.CustomBlending,
-    blendSrc: T.OneFactor,
-    blendDst: T.OneFactor,
-    blendSrcAlpha: T.OneFactor,
-    blendDstAlpha: T.OneFactor,
-    blendEquationAlpha: T.MinEquation,
   })
   const ghost = new T.Mesh(geometry, faces)
   ghost.frustumCulled = false
@@ -161,8 +127,8 @@ void main(){
   over.projectionMatrix.elements[5]! *= -1
   over.projectionMatrixInverse.copy(over.projectionMatrix).invert()
   const reach = light.extent! + 1
-  const lamp = new T.OrthographicCamera(-reach, reach, reach, -reach, 1, 70)
-  lamp.position.copy(towardsSun).multiplyScalar(36)
+  const lamp = new T.OrthographicCamera(-reach, reach, reach, -reach, 1, 1 + 2 * span)
+  lamp.position.copy(rays).multiplyScalar(36)
   lamp.lookAt(0, 0, 0)
   lamp.updateMatrixWorld()
   sunSpace.value.multiplyMatrices(lamp.projectionMatrix, lamp.matrixWorldInverse)
@@ -173,6 +139,8 @@ void main(){
     pixel: { value: new T.Vector2() },
     back: { value: new T.Matrix4() },
     on: { value: 1 },
+    way: hint.way,
+    glow: hint.glow,
   }
   const paint = new T.Mesh(
     new T.PlaneGeometry(2, 2),
@@ -190,6 +158,9 @@ uniform sampler2D guise,grain;
 uniform vec2 pixel;
 uniform mat4 back,projectionMatrix;
 uniform float clock;
+uniform vec4 coming;
+uniform vec3 way[12];
+uniform vec2 glow;
 ${heavens}
 // Water runs down a wall in threads. A heavy drop leads each of them, now and
 // then it stops, and the thread behind it thins out and breaks.
@@ -239,10 +210,13 @@ void main(){
     float pass=smoothstep(.55,.7,wave.r+.25*(wave.g-.5));
     vec3 tint=.5+.5*cos(6.2831*(vec3(0.,.33,.67)+2.2*graze+.33*p.y+1.7*wave.g));
     vec3 col=mix(vec3(1.),tint,.75)*1.25;
-    float a=(line*.56+skin*.40)*pass+line*.07+skin*.035;
+    float a=(line*.42+skin*.34)*pass+line*.05+skin*.03;
     sum+=weather.x*vec4(col*a,a*.72);
   }
-  if(weather.y>.001){
+  // Rain wets the ridge first and the doorstep last. It dries in that order too.
+  float tall=clamp(p.y/12.,0.,1.);
+  float wet_=smoothstep(0.,1.,weather.y*1.7-.7*mix(tall,1.-tall,coming.y));
+  if(wet_>.001){
     float wall=smoothstep(.75,.25,abs(n.y));
     vec3 along=normalize(vec3(-n.z,0.,n.x)+vec3(1e-4,0.,0.));
     vec2 q=vec2(dot(p,along),p.y);
@@ -276,7 +250,10 @@ void main(){
     float cover=clamp(.13+.42*f+.5*body+.45*shade,0.,.9);
     col+=rim*vec3(.30,.34,.43)*mix(.25,1.,broken);
     cover=max(cover,rim*.35);
-    sum+=weather.y*vec4(col*(1.-.55*shade),cover);
+    // The front of the water is a bright bead that runs ahead.
+    float front=wet_*(1.-wet_)*4.*coming.y;
+    col+=front*vec3(.42,.46,.55)*(.3+r.x+sheet*.4);
+    sum+=wet_*vec4(col*(1.-.55*shade),cover);
   }
   if(weather.z>.001){
     float frost=smoothstep(.5,.75,texture2D(grain,p.xy*.9+p.z*.7).g);
@@ -288,6 +265,24 @@ void main(){
     float a=rim*.44*broken*mix(.16,1.,smoothstep(4.2,7.,p.y))+skin*.08;
     sum+=weather.w*vec4(vec3(1.05,.97,.95)*a,a*.8);
   }
+  if(glow.x>.001){
+    float near_=9.,along_=0.,run=0.;
+    for(int i=0;i<11;i++){
+      vec3 a=way[i],b=way[i+1]-a;
+      float l=length(b);
+      if(l<.01)continue;
+      float f=clamp(dot(p-a,b)/(l*l),0.,1.);
+      float d=length((p-a-b*f)*vec3(1.,1.5,1.));
+      if(d<near_){near_=d;along_=run+f*l;}
+      run+=l;
+    }
+    // Something was there, for the length of a breath: gold dust on nothing.
+    float late=along_-glow.y;
+    float band=(1.-smoothstep(.3,.8,near_))*(late>0.?exp(-late*late*5.):exp(late*.55));
+    float dust=smoothstep(.46,.72,.6*texture2D(grain,p.xz*1.7+p.y*1.1).r+.5*texture2D(grain,p.xz*5.3+p.y*3.1+clock*.05).b);
+    float a=glow.x*band*(.12+.9*dust+.8*line);
+    sum+=vec4(vec3(1.75,1.28,.62)*a,min(.8,a));
+  }
   gl_FragColor=sum;
   #include <colorspace_fragment>
 }`,
@@ -297,10 +292,11 @@ void main(){
   paint.frustumCulled = false
   paint.renderOrder = 6
   paint.raycast = () => {}
-  let stale = true,
-    settled = false
-  const solids = new T.Mesh(new T.BufferGeometry(), plan)
+  let settled = false
+  const solids = new T.Mesh<T.BufferGeometry, T.Material>(new T.BufferGeometry(), plan)
   solids.frustumCulled = false
+  const loose = new T.Mesh<T.BufferGeometry, T.Material>(new T.BufferGeometry(), bend)
+  loose.frustumCulled = false
   const clear = new T.Color()
   const size = new T.Vector2()
   function take(gl: T.WebGLRenderer, target: T.WebGLRenderTarget, camera: T.Camera, alpha: number) {
@@ -319,18 +315,18 @@ void main(){
     gl.autoClear = false
     if (!settled) {
       // Snow, rain and the dry patches under the houses all need to know what
-      // lies above. The houses never move, so this is drawn only once.
+      // lies above, and every surface what stands between it and the sun. The
+      // houses never move, so both are drawn only once.
       settled = true
       ghost.material = plan
       hidden.add(solids)
       take(gl, above, over, 0)
       hidden.remove(solids)
-      solids.geometry.dispose()
-    }
-    if (stale) {
-      stale = false
       ghost.material = bend
+      if (loose.geometry.index) hidden.add(loose)
       take(gl, through, lamp, 1)
+      hidden.remove(loose)
+      loose.geometry.dispose()
     }
     ghost.material = faces
     gl.getDrawingBufferSize(size)
@@ -345,13 +341,14 @@ void main(){
   root.add(paint)
   return {
     houses,
-    paths,
+    all,
     // What else the rain and snow fall on.
-    shelter(roots: T.Object3D[]) {
-      solids.geometry = gather(roots, new Set(['Hull', 'Canal', 'Stream', 'Snow', 'Ice']))
+    shelter(others: Weld) {
+      solids.geometry = others.geometry
     },
-    refresh() {
-      stale = true
+    // What hangs in the air for all to see throws its shadow just as far.
+    hang(things: T.Object3D[]) {
+      loose.geometry = weld(things).geometry
     },
     dispose() {
       for (const t of [guise, above, through]) t.dispose()

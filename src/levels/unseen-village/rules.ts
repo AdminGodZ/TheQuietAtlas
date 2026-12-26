@@ -71,7 +71,13 @@ export const { pack, unpack, valid, solved } = records<Night>(
   complete,
 )
 
-const details = objects({})
+const details = objects({
+  cat: 'Cat',
+  gull: 'Gull',
+  hedgehog: 'Hedgehog',
+  washing: 'Washing on the line',
+  well: 'Well',
+})
 const names = ['Sunshine', 'Rain', 'Snow', 'Fog']
 export function controls(text: string): Control[] {
   const s = unpack(text)

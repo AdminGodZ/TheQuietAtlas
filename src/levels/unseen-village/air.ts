@@ -7,22 +7,28 @@ import site from './layout.json' with { type: 'json' }
 // How much of each weather there is at the moment: sun, rain, snow and fog.
 // Every surface of the island reads the same few numbers.
 export const weather = { value: new T.Vector4(1, 0, 0, 0) }
+// One for a weather that is coming, nothing for one that is going. Water runs
+// down a wall when it comes and leaves the top of it first when it goes.
+export const coming = { value: new T.Vector4(1, 1, 1, 1) }
 export const water = {
   level: { value: site.canal.low },
   ice: { value: 0 },
 }
 export const clock = skyTime
 
+// Where the sky glows, and where the light comes from when it is veiled.
 const at = [-13.5, 11.2, 9.4] as const
 export const towardsSun = new T.Vector3(...at).normalize()
-const span = 34 / Math.hypot(...at)
-const sun = at.map((v) => v * span) as [number, number, number]
+// The bare sun stands low behind whoever looks at the island, so that the
+// shadows of the village lie long and upright on the open sea behind it.
+export const rays = new T.Vector3().setFromSphericalCoords(1, Math.PI / 2 - 0.33, -0.2)
+const from = (d: T.Vector3) => d.toArray().map((v) => v * 34) as [number, number, number]
+const sun = from(towardsSun)
 
-// Four mornings. The light always comes from the same side, so that shadows
-// and the patterns on the ground stay where they are.
+// Four mornings.
 const mornings: Lighting[] = [
   {
-    key: [...sun, 5.6, 0xffd9a6],
+    key: [...from(rays), 6.2, 0xffd3a0],
     edge: [9, 8, -13, 1.1, 0xc9bcff],
     fill: [0.3, 0xd9ccff],
     sky: [0xcfd2ff, 0xe8c4c0, 0.92],
@@ -69,6 +75,7 @@ const mornings: Lighting[] = [
 export const light = structuredClone(mornings[0]!)
 light.extent = 18.5
 
+const beam = new T.Vector3()
 const a = new T.Color(),
   b = new T.Color()
 function blend(pick: (l: Lighting) => number, colour = false) {
@@ -79,6 +86,7 @@ function blend(pick: (l: Lighting) => number, colour = false) {
   return a.getHex()
 }
 export function lighting(): Lighting {
+  beam.copy(towardsSun).lerp(rays, weather.value.x).setLength(34).toArray(light.key)
   light.key[3] = blend((l) => l.key[3])
   light.key[4] = blend((l) => l.key[4], true)
   light.edge[3] = blend((l) => l.edge[3])
@@ -120,6 +128,7 @@ vec3 heavens(vec3 d){
 `
 export const shared = {
   weather,
+  coming,
   towardsSun: { value: towardsSun },
   grain: { value: noiseMap },
   clock,
@@ -207,19 +216,20 @@ void main(){
   float drop=close*(rings(p,.25,clock)+rings(p+3.7,.19,clock*1.1));
   col+=weather.y*drop*vec3(.22,.25,.32);
   a=max(a,weather.y*min(1.,drop)*.45);
+  vec3 veil=vec3(0.);
   if(weather.x>.001){
-    // The light of a whole village lies on the water behind it.
-    vec3 lines=gathered(vec3(here.x,.05,here.z),clock)*weather.x;
-    float shade=clamp(-min(lines.r,min(lines.g,lines.b)),0.,1.);
-    col=mix(col,vec3(.34,.40,.70),clamp(shade*2.,0.,.8));
-    a=max(a,clamp(shade*2.2,0.,.8));
-    vec3 bright=max(lines-.2,0.);
-    float much=clamp(max(bright.r,max(bright.g,bright.b)),0.,1.);
-    col+=vec3(1.1,.68,.34)*bright*.8;
-    a=max(a,min(.62,much*.8));
+    // The shadow of a whole village lies on the calm water behind it.
+    veil=shadowed(vec3(here.x,.05,here.z),clock)*weather.x;
   }
   a=mix(a,1.,far);
   col=mix(col,heavens(vec3(-view.x,0.02,-view.z)),far*far);
+  // Without the glare of the sky one looks a little way down into the sea.
+  float dark=veil.x*(1.-.75*veil.y)*mix(.92,.74,smoothstep(18.,46.,length(here.xz)));
+  col=mix(col,mix(vec3(.17,.23,.52),vec3(.30,.31,.60),.5*lane),dark);
+  a=max(a,dark);
+  float warm=.55*veil.x*veil.y+.5*veil.z;
+  col+=vec3(1.,.62,.32)*warm;
+  a=max(a,min(.8,warm));
   gl_FragColor=vec4(col,a);
   #include <colorspace_fragment>
 }`,

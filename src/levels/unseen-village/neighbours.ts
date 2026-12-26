@@ -17,6 +17,7 @@ export function neighbours(v: Visit, houses: T.Object3D[]) {
     animal.scale.setScalar(size)
     return animal
   }
-  coats(v.parts).fur(rest('Cat', 'Raspberry', 0.0, 1.5, 0.1, 0.82, 2.6), 11000, 0.016)
-  rest('Gull', 'Cobalt', 0.0, -0.55, 0.9, 1)
+  const cat = rest('Cat', 'Raspberry', 0.0, 1.5, 0.1, 0.82, 2.6)
+  coats(v.parts).fur(cat, 11000, 0.016)
+  return { cat, gull: rest('Gull', 'Cobalt', 0.0, -0.55, 0.9, 1) }
 }

@@ -10,15 +10,20 @@ import { bending, bent, finish, sunSpace } from './surfaces'
 import { homes, village, ways } from './unseen'
 import { fogbank } from './fogbank'
 import { falling } from './falling'
-import { canal, pour } from './canal'
+import { standing } from './standing'
+import { wings } from './wings'
+import { canal, pour, pouring } from './canal'
 import { settled } from './snow'
 import { returning } from './homes'
 import { stroll } from './stroll'
 import { clockwork } from './clockwork'
 import { lamplighter } from './badger'
 import { neighbours } from './neighbours'
-import { flames } from './flames'
-import { lanterns } from './lanterns'
+import { habits } from './habits'
+import { smoke } from './smoke'
+import { feast, lasting } from './feast'
+import { fires, lanterns } from './lanterns'
+import { bits } from './bits'
 import { places } from './places'
 import asset from '../../assets/unseen-village/village.glb?url'
 
@@ -27,6 +32,18 @@ export const load = keep(async () => {
   return makeIsland(library)
 })
 
+// What jumps out of a lamp when it catches.
+const sparks = {
+  count: 34,
+  up: 1.5,
+  out: 1.3,
+  size: 0.035,
+  life: 0.9,
+  heavy: 5,
+  drag: 2,
+  colours: [0xffd27a, 0xff9a3c],
+  shine: 1,
+}
 const wet = ['Raspberry', 'Cobalt', 'Marigold', 'Pistachio', 'Gatehouse', 'Coral', 'Mint', 'Sky', 'Tower']
 const snowy = [...homes, 'Way3-4', 'Way3-5', 'Way4-7', 'Way8-9', 'Canal', 'Pier', 'WeatherHouse']
 export function makeIsland(create: Library) {
@@ -35,37 +52,55 @@ export function makeIsland(create: Library) {
     const { piece } = v.parts
     const audio = music([0, 3, 0])
     shell(root, bending, { bent, sunSpace })
-    const solid = ['Rocks', 'Canal', 'Ford', 'Thresholds', 'Pier', 'WeatherHouse'].map((name) => piece(name))
-    piece('Thrift')
+    const rocks = piece('Rocks')
+    const built = ['Traces', 'Canal', 'Ford', 'Thresholds', 'Pier', 'WeatherHouse'].map((name) => piece(name))
+    const ground = standing(root, [...built, rocks])
+    const tufts = piece('Thrift')
     yield
     const unseen = village(root, v.parts)
-    unseen.shelter(solid)
+    unseen.shelter(ground.all)
     yield
-    const fog = fogbank(piece('Hulls', new T.Group()), piece('Passages', new T.Group()))
-    const drift = settled(
-      root,
-      snowy.map((n) => n + 'Snow'),
-      piece,
-    )
+    const fog = fogbank(piece('Hulls', new T.Group()))
+    const loose = (names: string[]) => names.map((name) => piece(name, new T.Group()))
+    const drift = settled(root, loose(snowy.map((n) => n + 'Snow')))
     yield
-    for (const id of [...wet, ...ways.map((w) => w.name)]) {
-      if (/^Way(3|4|8)/.test(id)) continue
-      pour(piece(id + 'Stream'))
-    }
+    const gullies = [...wet, ...ways.map((w) => w.name)].filter((id) => !/^Way(3|4|8)/.test(id))
+    const gutters = pour(root, loose(gullies.map((id) => id + 'Stream')), pouring)
     const shower = falling(root)
     const canals = canal(root, v.parts)
     yield
-    const homely = returning(v, unseen.houses, unseen.paths, unseen.refresh)
+    const homely = returning(v, unseen.all)
+    const washing = piece('Laundry')
     lanterns(root, v.parts, places.lampAt)
     piece('GreatLamp')
-    neighbours(v, unseen.houses)
-    piece('Hedgehog')
+    const { cat, gull } = neighbours(v, unseen.houses)
+    unseen.hang([washing, cat, gull])
+    const hedgehog = piece('Hedgehog')
     yield
     const lodgers = clockwork(v)
-    const badger = lamplighter(v)
-    const fires = flames(root, places.lampAt.length + 2)
+    const flying = bits(root)
+    const badger = lamplighter(v, flying)
+    wings(root, {
+      fine: [...built, tufts, homely.fine, cat, gull, hedgehog, lodgers.house, ...badger.fine],
+      plain: [ground.twin, homely.twin, badger.twin],
+      dark: [ground.body, homely.body, badger.shade],
+    })
     yield
-    const game = stroll(v, audio, { light: homely.set, raft: canals.raft, badger, lodgers, fires })
+    const burning = fires(root, places.lampAt)
+    smoke(root)
+    const party = feast(v, audio, flying)
+    const small = habits(v, audio, flying, { cat, gull, hedgehog, washing })
+    yield
+    const game = stroll(v, audio, {
+      light: homely.set,
+      ferry: canals.ferry,
+      badger,
+      lodgers: lodgers.move,
+      fires: burning,
+      dawn: party.dawn,
+      joy: () => party.now,
+      kindled: (lamp) => flying.burst(burning.wick(lamp, new T.Vector3()), sparks),
+    })
     return [
       {
         opening,
@@ -77,6 +112,7 @@ export function makeIsland(create: Library) {
         probe: [0, 5, 6],
         ownHorizon: true,
         clearAir: true,
+        duration: lasting,
         optics: { bloom: 0.75, defocus: 0.22, haze: 0.2, vignette: 0.32, veil: fog },
       },
       {
@@ -84,10 +120,16 @@ export function makeIsland(create: Library) {
         tick: game.tick,
         settle: game.settle,
         after: game.ready,
-        hit: game.hit,
-        draw(t) {
-          game.draw(t)
+        hit(key) {
+          if (!small.hit(key)) game.hit(key)
+        },
+        draw(t, dt) {
+          party.draw()
+          small.draw(t, dt)
+          game.draw(t, dt)
+          flying.tick()
           drift()
+          gutters()
           shower()
           canals.draw(t, v.world.still)
         },

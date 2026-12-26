@@ -29,10 +29,11 @@ export const views: Record<string, Framing> = {
   house: look([-11.9, 2.95, 3.3], 0.02, 0.16, 5.2, 4.7),
   pier: look([-9.2, 2.6, 2.6], -0.42, 0.3, 9.4, 7.2),
   canal: look([1.4, 1.7, 1.4], -0.62, 0.34, 12.4, 7.6),
-  square: look([2.2, 4.3, -3.2], 0.22, 0.36, 12.5, 9.2),
-  roofs: look([-1.2, 7.1, -2.6], -0.5, 0.5, 13.2, 8.8),
-  lamps: look([-10.1, 2.1, 4.9], -0.2, 0.14, 3.6, 2.8),
-  tower: look([12.2, 7.2, -2.6], -0.36, 0.08, 11, 13.4),
+  square: look([2.6, 4.5, -3.5], 0.25, 0.2, 10, 7.4),
+  roofs: look([-1.9, 7.3, -1.2], -0.3, 0.3, 10.4, 8),
+  // This one goes where the lamplighter goes.
+  lamps: { ...look([-10.1, 2.1, 4.9], -0.5, 0.2, 4.2, 3.2), follow: true },
+  tower: look([11.4, 6.1, -8.6], -0.2, 0.34, 16.6, 13.6),
 }
 export const { tour, orbit } = cameras(opening, [
   [-10.4, 2.4, 3.8, 9, 6.5, -0.5, 0.2],

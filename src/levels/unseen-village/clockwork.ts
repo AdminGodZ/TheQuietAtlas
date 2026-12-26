@@ -1,6 +1,7 @@
 import * as T from 'three'
 import type { Visit } from '../../world/isles/stage'
 import { action } from '../../world/craft'
+import { clamp } from '../../world/motion'
 import { weather } from './air'
 import site from './layout.json' with { type: 'json' }
 
@@ -35,11 +36,15 @@ export function clockwork(v: Visit) {
     house.add(door)
     return figure
   })
-  return () =>
+  // At the feast they all come out at once, and dance in their doors.
+  const move = (feast = 0) =>
     figures.forEach((figure, i) => {
-      const k = weather.value.getComponent(i)
+      const out_ = clamp(feast - 3.4 - 0.25 * i, 0, 1)
+      const k = Math.max(weather.value.getComponent(i), out_ * (0.86 + 0.14 * Math.sin(feast * 5 + i * 1.6)))
       figure.position.z = home + (out - home) * k
       // The arm underneath has a little play.
       figure.rotation.z = 0.035 * Math.sin(k * 19) * k * (1 - k)
+      figure.rotation.y = out_ * 0.45 * Math.sin(feast * 2.5 + i * 1.6)
     })
+  return { house, move }
 }
