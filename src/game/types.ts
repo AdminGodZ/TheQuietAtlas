@@ -66,7 +66,8 @@ export interface Island {
   ownWeather?: boolean
   submerged?: boolean
   ownHorizon?: boolean
-  optics?: { bloom: number; defocus: number; haze: number }
+  // Without motes, no golden dust drifts through the picture.
+  optics?: { bloom: number; defocus: number; haze: number; vignette?: number; motes?: boolean }
   dragNormal?: (key: string) => Vector3
   constrainCamera?: (eye: Vector3, target: Vector3) => void
   overview?: () => void

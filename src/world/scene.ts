@@ -470,7 +470,7 @@ export function makeStage(sound: Soundscape) {
       mode === 'title',
       !island.ownWeather,
       island.light === 'twilight',
-      island.light === 'autumn',
+      island.light === 'autumn' || island.optics?.motes === false,
     )
     wind *= Math.exp(-dt * 1.02)
     island.animate(t, dt)

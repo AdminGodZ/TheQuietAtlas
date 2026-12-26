@@ -184,7 +184,7 @@ uniform sampler2D image,light,weatherNoise,exterior,bloom,defocus;
 uniform float exteriorWeight;
 uniform bool miniature;
 uniform float footprint;
-uniform vec3 optics;
+uniform vec4 optics;
 uniform float afternoon,twilight,polarLight,autumn,sunset,morning,animatedWater,terrain,vibrance,seaLevel;
 uniform vec3 shafts,shade;
 uniform mat4 inverseCamera;
@@ -307,7 +307,7 @@ void main(){
     color+=optics.x*glow*mix(vec3(1.,.93,.808),vec3(1.208,.898,.674),twilight)*mix(.36,.769,smoothstep(5.,22.,focus));
  }else color+=halo*(.009-.0021*afternoon);
  vec2 off=coord-.5;
- color*=1.0-1.1*dot(off,off);
+ color*=1.0-1.1*optics.w*dot(off,off);
  vec3 mist=(texture2D(light,coord).rgb*2.+texture2D(light,coord+pixel*1.6).rgb+
    texture2D(light,coord-pixel*1.6).rgb+texture2D(light,coord+pixel*vec2(-1.6,1.6)).rgb+
    texture2D(light,coord+pixel*vec2(1.6,-1.6)).rgb)/6.;
@@ -407,7 +407,7 @@ export function finish(
     focus: { value: 20 },
     miniature: { value: false },
     footprint: { value: 1 },
-    optics: { value: new T.Vector3(1, 1, 1) },
+    optics: { value: new T.Vector4(1, 1, 1, 1) },
   }
   const flat = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1)
   // What the light in the air was last drawn for.
@@ -475,7 +475,12 @@ export function finish(
       renderer.setRenderTarget(target)
     },
     begin(range: number, preview: boolean, width?: number, optics?: Island['optics']) {
-      uniforms.optics.value.set(optics?.bloom ?? 1, optics?.defocus ?? 1, optics?.haze ?? 1)
+      uniforms.optics.value.set(
+        optics?.bloom ?? 1,
+        optics?.defocus ?? 1,
+        optics?.haze ?? 1,
+        optics?.vignette ?? 1,
+      )
       uniforms.exteriorWeight.value = 0
       uniforms.footprint.value = width ? width / 17.5 : 1
       uniforms.miniature.value = preview
