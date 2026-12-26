@@ -2,7 +2,7 @@ import * as T from 'three'
 import { chapter } from '../../world/isles/stage'
 import { prepare, type Library } from '../../world/isles/finishes'
 import { music } from '../../world/isles/sound'
-import { beats, complete, hares as hareCount, over, type Nights } from './rules'
+import { beat, beats, complete, hares as hareCount, over, type Nights } from './rules'
 import { survey } from './field'
 import { air, turf } from './turf'
 import { grass } from './grass'
@@ -22,6 +22,7 @@ import { night } from './night'
 import { places, touch } from './touch'
 import { voice } from './voice'
 import { heaven, lightFrom } from './heaven'
+import { path } from './path'
 import { dawn, daylight } from './day'
 import { leap } from './leap'
 import * as ending from './finale'
@@ -43,7 +44,8 @@ export function makeIsland(create: Library) {
     yield
     grass(root, field, software)
     yield
-    const sky = heaven(root, software)
+    const sky = heaven(root, software),
+      course = path(root)
     yield
     for (const name of ['Cliffs', 'Rubble', 'Den', 'Flints', 'Nests', 'Roots']) v.parts.piece(name)
     const arch = v.parts.piece('Arch')
@@ -115,6 +117,7 @@ export function makeIsland(create: Library) {
         sky.draw(late, rush)
         stones.draw(late, day)
       }
+      course(hour, beat(now.s), won ? 0 : play.watch.path)
       // The night is over. If no hare is left to wake up, the moon asks to be turned back.
       const waits = !won && over(now.s) && now.hour >= beats && (still || now.s.length >= hareCount)
       sky.uniforms.hail.value = waits ? (still ? 0.8 : 0.55 - 0.45 * Math.cos(play.waited() * 2.6)) : 0
@@ -180,7 +183,8 @@ export function makeIsland(create: Library) {
           if (grip.key !== 'moon') return answer.slide()
           if (!play.ready()) return true
           if (play.watch.held === undefined) {
-            play.quiet()
+            // A hand that comes back to the moon goes on from the hour it was left at.
+            play.quiet(true)
             play.watch.grab(grip.point)
           }
           if (grip.target) play.watch.turn(grip.target)

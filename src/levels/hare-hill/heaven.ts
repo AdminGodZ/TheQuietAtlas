@@ -24,7 +24,7 @@ float above(vec3 d) {
   return d.y / max(.05, dot(d.xz, ahead)) + cameraPosition.y / ${brink.toFixed(1)};
 }
 `
-const shoreless = `${horizon}float clearOf(vec3 d) { float up = above(d), fine = fwidth(up); return smoothstep(-fine, fine, up); }
+export const shoreless = `${horizon}float clearOf(vec3 d) { float up = above(d), fine = fwidth(up); return smoothstep(-fine, fine, up); }
 `
 // How far the stars turn from dusk to dawn.
 const sweep = 0.92
@@ -53,14 +53,17 @@ export const breadth = `
 float breadth() { return min(.205, .27 * projectionMatrix[1][1] / projectionMatrix[0][0]); }
 `
 // Everything in the sky only knows directions, never a place.
-const away = `
+export const away = `
 vec4 aloft(vec3 d) { vec4 p = projectionMatrix * vec4(mat3(viewMatrix) * d, 1.); return p.xyww; }
 ${breadth}`
-// A place to point at, that keeps in front of the moon wherever the camera goes.
+// A place to point at, that keeps in front of the moon wherever the camera goes, or beside it:
+// "aside" counts in half moons.
 class Aloft extends T.LOD {
+  private readonly right = new T.Vector3()
   constructor(
     private readonly what: T.Mesh,
     private readonly way: T.Vector3,
+    private readonly aside = 0,
   ) {
     super()
     this.add(what)
@@ -69,7 +72,11 @@ class Aloft extends T.LOD {
     if (picture.eye && camera !== picture.eye) return
     const e = camera.projectionMatrix.elements
     this.what.position.setFromMatrixPosition(camera.matrixWorld).addScaledVector(this.way, 60)
-    this.what.scale.setScalar((60 * Math.min(0.205, (0.27 * e[5]!) / e[0]!)) / e[5]!)
+    const half = (60 * Math.min(0.205, (0.27 * e[5]!) / e[0]!)) / e[5]!
+    this.right.setFromMatrixColumn(camera.matrixWorld, 0)
+    this.what.position.addScaledVector(this.right, this.aside * half)
+    this.what.quaternion.setFromRotationMatrix(camera.matrixWorld)
+    this.what.scale.setScalar(half)
     this.what.updateMatrixWorld()
   }
 }
@@ -276,16 +283,21 @@ void main() {
     'Moon',
     -1,
   )
-  const hold = action(
-    new T.Mesh(
-      new T.SphereGeometry(1.1, 16, 12),
-      new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false }),
-    ),
-    'moon',
-    'Moon',
-  )
+  const unseen = new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false })
+  const hold = action(new T.Mesh(new T.SphereGeometry(1.1, 16, 12), unseen), 'moon', 'Moon')
   hold.name = 'Moon to hold'
-  root.add(new Aloft(hold, uniforms.moon.value))
+  const lofts = [new Aloft(hold, uniforms.moon.value)]
+  // A touch beside the moon moves it on by one beat, to that side.
+  const beside = new T.PlaneGeometry(1.7, 2.4)
+  for (const [id, name, side] of [
+    ['earlier', 'One beat earlier', -1],
+    ['later', 'One beat later', 1],
+  ] as const) {
+    const o = action(new T.Mesh(beside, unseen), id, name)
+    o.name = 'Sky beside the moon'
+    lofts.push(new Aloft(o, uniforms.moon.value, side * 1.9))
+  }
+  root.add(...lofts)
   return {
     uniforms,
     moon: uniforms.moon.value,
@@ -293,6 +305,8 @@ void main() {
     // The hour can lie between two beats. A trail is the time that has just rushed by.
     draw(hour: number, trail = 0) {
       moonAt(hour, uniforms.moon.value)
+      // The mark for the keyboard is set before the picture is drawn, and follows these.
+      if (picture.eye) for (const loft of lofts) loft.update(picture.eye as T.PerspectiveCamera)
       uniforms.turned.value = (-hour / 11) * sweep
       uniforms.trail.value = (-trail / 11) * sweep
       uniforms.tall.value = picture.height

@@ -167,6 +167,19 @@ test('The moon turns the hour back, a touch calls hares home, and a resting fing
   await resume(a, r.beats + 1 + 5)
   await drag(5, 9)
   assert.equal(await a.state(), r.pack(s), 'looking ahead changes nothing')
+  // The moon stays where it was left. From there the hand can go anywhere, still only looking.
+  await drag(9, 2)
+  assert.equal(await a.state(), r.pack(s), 'looking back changes nothing either')
+  // A touch beside the moon moves it by one beat, and so do the two buttons.
+  await a.tap(moon(2 + 1.75))
+  await a.tap(moon(3 + 1.75))
+  await a.tap(moon(4 - 1.75))
+  await a.press('Look one beat later')
+  await a.press('Look one beat later')
+  await a.press('Look one beat later')
+  await a.press('Look one beat earlier')
+  assert.equal(await a.state(), r.pack(s), 'stepping changes nothing')
+  // Now it is back at the real hour. Only from there it turns back time.
   await drag(5, 2)
   assert.equal(await a.state(), r.pack([s[0], s[1].slice(0, 3)]))
   await drag(2, 0)
@@ -236,7 +249,7 @@ test('A visit by keyboard with everything in motion, and a reload while the sun 
     assert.equal(await a.state(), r.pack(s))
   }
   for (const to of leaps.slice(from, from + 6)) await step(to)
-  await a.press('One beat back')
+  await a.press('Take back one beat')
   assert.equal(await a.state(), r.pack(r.back(s)))
   await resume(a, leaps.length - 2)
   s = after(leaps.length - 2)

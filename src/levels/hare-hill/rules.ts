@@ -113,6 +113,21 @@ function story(r: readonly number[]) {
   }
   return parts.join(', ') + '.'
 }
+// When the ghosts hold the gates of each sign open.
+function plan(s: Nights) {
+  const parts = stones.flatMap((place, sign) => {
+    const spans: string[] = []
+    for (let t = 0, from = -1; t <= beats + 1; t++) {
+      const here = t <= beats && ghosts(s, t).includes(place)
+      if (here && from < 0) from = t
+      if (here || from < 0) continue
+      spans.push(from === t - 1 ? `at beat ${from}` : `from beat ${from} to ${t - 1}`)
+      from = -1
+    }
+    return spans.length ? [`${signs[sign]} gates are open ${spans.join(' and ')}.`] : []
+  })
+  return parts.join(' ') || 'No ghost holds a gate open tonight.'
+}
 // Everything that can be seen on the hill, in words, for whoever plays without looking.
 export function controls(text: string): Control[] {
   const s = unpack(text),
@@ -153,7 +168,7 @@ export function controls(text: string): Control[] {
           },
         ]
       : []),
-    { id: 'back', label: 'One beat back' },
+    { id: 'back', label: 'Take back one beat' },
     ...(over(s)
       ? [
           {
@@ -168,6 +183,12 @@ export function controls(text: string): Control[] {
       label: 'Watch the night go by',
       description: 'Shows the rest of the night. Nothing is lost.',
     },
+    {
+      id: 'later',
+      label: 'Look one beat later',
+      description: `Shows where everybody will be, and plays nothing. ${plan(s)}`,
+    },
+    { id: 'earlier', label: 'Look one beat earlier', description: 'Takes nothing back.' },
     ...s.map((r, i) => ({
       id: 'recall-' + i,
       label: `Call back hare ${i + 1}${later(i)}`,
