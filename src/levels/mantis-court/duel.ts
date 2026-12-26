@@ -119,7 +119,7 @@ export function duel(
     const bed = beds.beds[s.court]!
     later(there + 0.45, () => {
       actor.perform('yield')
-      audio.play('bow')
+      audio.play('curtsy')
     })
     all(x.between).forEach((i, k) => later(there + 0.95 + 0.11 * k, () => bed.drop(1 << i)))
     if (complete(x.next)) {
@@ -169,7 +169,7 @@ export function duel(
     if (polite)
       later(0.34, () => {
         actor.perform('condole')
-        audio.play('bow')
+        audio.play('curtsy')
       })
     later(polite ? 0.45 : 0, () => actors.water())
     later(start, () => {

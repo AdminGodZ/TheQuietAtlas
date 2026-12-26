@@ -21,6 +21,7 @@ interface Settings {
   duration?: number
   submerged?: boolean
   ownHorizon?: boolean
+  clearAir?: boolean
   optics?: Island['optics']
 }
 export interface Visit {
@@ -42,6 +43,7 @@ export interface Performance {
   draw(time: number, dt: number): void
   hit: Island['hit']
   drag?: Island['drag']
+  press?: Island['press']
   release?: Island['release']
   normal?: Island['dragNormal']
   notice?: Island['notice']
@@ -152,6 +154,7 @@ export function chapter(library: Library, make: (v: Visit) => Act | Steps<Act>):
         return s.submerged
       },
       ownHorizon: s.ownHorizon,
+      clearAir: s.clearAir,
       optics: s.optics,
       maxDelta: 0.25,
       cutaway,
@@ -201,6 +204,7 @@ export function chapter(library: Library, make: (v: Visit) => Act | Steps<Act>):
       drag(hit, dx, dy) {
         return play.drag?.(hit, dx, dy) ?? false
       },
+      press: play.press,
       release: play.release,
       animate(t, dt) {
         cutaway.weight = world.still ? 0 : clamp(cutaway.weight - 1.847 * dt, 0, 1)

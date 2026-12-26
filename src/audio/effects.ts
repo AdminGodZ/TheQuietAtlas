@@ -46,13 +46,17 @@ export type Cue =
   | 'plunge'
   | 'leap'
   | 'land'
-  | 'bow'
+  | 'curtsy'
   | 'gate'
   | 'grow'
   | 'slip'
   | 'lay'
   | 'heal'
   | 'flutter'
+  | 'bow'
+  | 'overtone'
+  | 'snap'
+  | 'sand'
 
 export type MenuCue =
   'open' | 'close' | 'page' | 'medal' | 'press' | 'reset' | 'travel' | 'focus' | 'preview'
@@ -121,6 +125,13 @@ function call(p: Players, place: Place, f: number, t: number, x: number) {
       p.clip('roll', t, 0.23, x, 0.86)
       chirp(0.021, f, 1.57, 0.1, [0.64, 1, 1.55, 1.94, 1.81, 1.73, 0.86])
       chirp(0.31, f * 1.498, 1.17, 0.063, [0.97, 1.61, 1.88, 1.76, 1.51])
+      break
+    case 'silent-violin':
+      // A crab has no voice. It drums with its claw on the wood.
+      for (const at of [0, 0.075, 0.15, 0.31, 0.385]) {
+        p.clip('oak', t + at, 0.12, x, 2.1 + Math.random() * 0.2, 0.09)
+        p.tone(t + at, 412 - 130 * at, 0.05, 0.09, x, 0.002, [1.2, 0.9])
+      }
       break
     case 'mooncap-hollow':
     case 'ember-archive':
@@ -255,7 +266,7 @@ export function effect(
         break
       }
       hit(
-        place === 'saffron-sphinx'
+        place === 'saffron-sphinx' || place === 'silent-violin'
           ? 'sand'
           : place === 'ivory-fjord'
             ? 'snow'
@@ -404,7 +415,7 @@ export function effect(
       hit('felt', 0.19, 0.93)
       hit('splash', 0.075, 0.8, 0.03)
       break
-    case 'bow':
+    case 'curtsy':
       hit('fabric', 0.1, 1.12)
       hit('hinge', 0.026, 1.9, 0.12, 0.3)
       ring(1175, 0.027, 0.8, [1, 2.02, 3.1], 0.3)
@@ -472,6 +483,32 @@ export function effect(
           0.09,
           x * (1 - i / 5),
         )
+      break
+    // A long stroke on the violin, the ghost of one, and a note that breaks.
+    case 'bow':
+      p.play(
+        place === 'silent-violin' ? 'solo' : 'horn',
+        midi(value),
+        t + 0.03,
+        2.9,
+        0.2,
+        x * 0.5,
+        true,
+      )
+      p.air(t, 2600, 1900, 0.9, 0.022, x, 0.2)
+      break
+    case 'overtone':
+      p.play(place === 'silent-violin' ? 'violin' : 'horn', midi(value), t, 2, 0.105, x * 0.5, true)
+      p.tone(t, value * 2, 0.016, 1.9, x, 0.5, [0.998, 1, 1.003, 1])
+      break
+    case 'snap':
+      hit('hinge', 0.1, 1.7, 0, 0.22)
+      p.air(t, 3100, 700, 0.34, 0.09, x, 0.012)
+      for (const [i, r] of [1, 2.01, 3.02].entries())
+        p.tone(t, value * r, 0.052 / (1 + i), 0.62, x, 0.012, [1, 1.05, 0.97, 0.8, 0.62])
+      break
+    case 'sand':
+      hit('sand', 0.11 + 0.14 * value, 0.9, 0, 1.1)
       break
     case 'thunder':
       hit('felt', 0.167, 0.43)
