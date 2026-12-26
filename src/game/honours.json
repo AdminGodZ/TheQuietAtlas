@@ -162,12 +162,12 @@
       "title": "Lamplighter of the Summit",
       "rank": 8
     },
-    "mantis-court": {
-      "title": "The Last Cut",
-      "rank": 9
-    },
     "fourth-shore": {
       "title": "Beyond All Compass",
+      "rank": 9
+    },
+    "mantis-court": {
+      "title": "The Last Cut",
       "rank": 10
     }
   }

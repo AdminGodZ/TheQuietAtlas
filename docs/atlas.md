@@ -113,7 +113,7 @@ The mask beside each name is its rank. There are ten, from Easy to Impossible, a
 <p align="center">
   <picture>
     <source media="(max-width: 600px)" srcset="readme/where-maps-end-phone.webp">
-    <img src="readme/where-maps-end.webp" width="100%" alt="A night sea chart with Hare Hill, The Whistling Cliffs, The Thousand Lamps, The Mantis Court and The Fourth Shore, joined by a dotted route.">
+    <img src="readme/where-maps-end.webp" width="100%" alt="A night sea chart with Hare Hill, The Whistling Cliffs, A Thousand Lamps, The Fourth Shore and The Mantis Court, joined by a dotted route.">
   </picture>
 </p>
 
@@ -121,11 +121,11 @@ The mask beside each name is its rank. There are ten, from Easy to Impossible, a
 
 <img src="../src/assets/ranks/rank-7.svg" width="24" height="24" align="absmiddle" alt="Nightmare" title="Nightmare">&ensp;**The Whistling Cliffs.** White cliffs, dragon trees and three goats who know what the wind is saying.
 
-<img src="../src/assets/ranks/rank-8.svg" width="24" height="24" align="absmiddle" alt="Hell" title="Hell">&ensp;**The Thousand Lamps.** A monastery above the clouds, strung with flags, waiting for its evening light.
+<img src="../src/assets/ranks/rank-8.svg" width="24" height="24" align="absmiddle" alt="Hell" title="Hell">&ensp;**A Thousand Lamps.** A monastery above the clouds, strung with flags, waiting for its evening light.
 
-<img src="../src/assets/ranks/rank-9.svg" width="24" height="24" align="absmiddle" alt="Godlike" title="Godlike">&ensp;**The Mantis Court.** A flooded glasshouse, and a mantis with impeccable manners.
+<img src="../src/assets/ranks/rank-9.svg" width="24" height="24" align="absmiddle" alt="Godlike" title="Godlike">&ensp;**The Fourth Shore.** A stone garden in a pearl-coloured sea. The map shows only three of its shores.
 
-<img src="../src/assets/ranks/rank-10.svg" width="24" height="24" align="absmiddle" alt="Impossible" title="Impossible">&ensp;**The Fourth Shore.** A stone garden in a pearl-coloured sea. The map shows only three of its shores.
+<img src="../src/assets/ranks/rank-10.svg" width="24" height="24" align="absmiddle" alt="Impossible" title="Impossible">&ensp;**The Mantis Court.** A flooded glasshouse, and a mantis with impeccable manners.
 
 ## Medals
 
@@ -156,7 +156,7 @@ Finish an island for the first time and you earn its medal, designed after the i
   <img src="../src/assets/badges/arcades-of-elsewhere.svg" width="74" alt="Citizen of Nowhere" title="Citizen of Nowhere, Arcades of Elsewhere">
   <img src="../src/assets/badges/hare-hill.svg" width="74" alt="Herald of Dawn" title="Herald of Dawn, Hare Hill">
   <img src="../src/assets/badges/whistling-cliffs.svg" width="74" alt="Friend of the Herd" title="Friend of the Herd, The Whistling Cliffs">
-  <img src="../src/assets/badges/thousand-lamps.svg" width="74" alt="Lamplighter of the Summit" title="Lamplighter of the Summit, The Thousand Lamps">
-  <img src="../src/assets/badges/mantis-court.svg" width="74" alt="The Last Cut" title="The Last Cut, The Mantis Court">
+  <img src="../src/assets/badges/thousand-lamps.svg" width="74" alt="Lamplighter of the Summit" title="Lamplighter of the Summit, A Thousand Lamps">
   <img src="../src/assets/badges/fourth-shore.svg" width="74" alt="Beyond All Compass" title="Beyond All Compass, The Fourth Shore">
+  <img src="../src/assets/badges/mantis-court.svg" width="74" alt="The Last Cut" title="The Last Cut, The Mantis Court">
 </p>
