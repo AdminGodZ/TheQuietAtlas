@@ -85,7 +85,9 @@ const thin = `${look}
    vec3 bent=refract(-wl,wn,.66);
    float swirl=sin(vSpot.x*3.1+2.*sin(vSpot.z*2.3))*.5;
    vec3 deep=mix(around(-wl),through(n.xy*vec2(.12,.2)-vec2(0.,.03*swirl)),seen);
-   vec3 inside=mix(deep,around(vec3(bent.x,-bent.y,bent.z)),.3)*mix(vec3(.84,.97,.93),vec3(.34,.62,.56),thick);
+   // From above one looks straight through it, and hardly any sky gets in the way.
+   float upturned=mix(.3,.05,smoothstep(.4,.95,wl.y));
+   vec3 inside=mix(deep,around(vec3(bent.x,-bent.y,bent.z)),upturned)*mix(vec3(.84,.97,.93),vec3(.34,.62,.56),thick);
    inside+=pow(max(0.,sin(bent.x*13.+bent.z*9.+5.*bent.y+2.*swirl)),14.)*vec3(.34,.42,.38);
    body=mix(body,inside,foot);
    vec3 c=body+mirrored*(.03+.75*pow(grazing,4.))+lines*outer*vec3(.62,.64,.62)+shine*.55;
