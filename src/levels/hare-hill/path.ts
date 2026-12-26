@@ -6,7 +6,8 @@ import { beats } from './rules'
 // the stones. It appears while somebody turns the moon or looks at another hour. An empty
 // ring keeps the place of the real hour, so that nobody takes the one for the other.
 const wide = 0.34,
-  bits = 12
+  bits = 12,
+  tail = 4
 export function path(root: T.Group) {
   const uniforms = {
     clear: { value: 0 },
@@ -27,7 +28,7 @@ export function path(root: T.Group) {
       p = moonAt(end)
     return end === h ? p : p.lerp(moonAt(end === 0 ? 0.1 : beats - 0.1), -Math.abs(h - end) / 0.1)
   }
-  for (let i = -3; i <= beats * bits + 3; i++) {
+  for (let i = -tail; i <= beats * bits + tail; i++) {
     const h = i / bits
     for (const s of [-1, 1]) {
       at.push(h, s, 0)
@@ -69,8 +70,11 @@ void main() {
   float d = length(vec2((st.x - h) * beat_, st.y));
   // Beats that have been played are small. The ones to come are pearls.
   float to_come = step(real + .5, h), big = max(mix(.05, .085, to_come), pixel * 1.8);
-  float pearl = smoothstep(big + pixel, big - pixel, d), halo = exp(-max(0., d - big) * 16.) * .3 * to_come;
-  float thin = max(.011, pixel * .7), thread = smoothstep(thin + pixel, thin - pixel, abs(st.y)) * .4;
+  float pearl = smoothstep(big + pixel, big - pixel, d);
+  // The glow is gone before the ribbon ends, and so is the thread behind the outer pearls.
+  float edge = min(${wide}, ${tail / bits} * beat_), over = max(-st.x, st.x - ${beats}.);
+  float halo = exp(-max(0., d - big) * 16.) * .3 * to_come * smoothstep(edge, edge * .4, d);
+  float thin = max(.011, pixel * .7), thread = smoothstep(thin + pixel, thin - pixel, abs(st.y)) * .4 * smoothstep(${tail / bits}, 0., over);
   float cover = max(max(pearl * mix(.62, 1., to_come), halo), thread) * clear * clearOf(dir);
   gl_FragColor = vec4(mix(vec3(.62, .72, .9), vec3(.98, 1.02, 1.08), pearl * to_come), cover);
   #include <colorspace_fragment>
