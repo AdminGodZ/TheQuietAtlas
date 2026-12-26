@@ -185,16 +185,24 @@ def pump():
     spout = arc([(x, y + 1.18, z + 0.1), (x, y + 1.24, z + 0.32), (x, y + 1.22, z + 0.55), (x, y + 1.08, z + 0.7), (x, y + 0.98, z + 0.72)], 16)
     h.tube(spout, [0.075] * 3 + [0.066] * 9 + [0.062, 0.062, 0.07, 0.074], rgb(blue), "Paint", 16)
     h.turn("Night", spout[-1] - Y * 0.001, [(0.06, 0), (0.001, 0.0004)], (1, 1, 1), Z.rotation_difference(-Y), 16)
-    # The long curved handle and its link.
+    # The bolt that carries the handle.
     h.rod((x - 0.1, y + 1.62, z - 0.02), (x + 0.1, y + 1.62, z - 0.02), 0.026, rgb(BRASS), "Brass", n=12)
-    lever = arc([(x, y + 1.72, z + 0.13), (x, y + 1.66, z - 0.02), (x, y + 1.56, z - 0.3), (x, y + 1.2, z - 0.55), (x, y + 0.82, z - 0.66), (x, y + 0.7, z - 0.8)], 26)
-    h.tube(lever, [0.03] * 8 + [0.026] * 12 + [0.025, 0.028, 0.034, 0.036, 0.034, 0.02], rgb(0x274F5B), "Paint", 12)
-    h.rod((x, y + 1.72, z + 0.12), (x, y + 1.44, z + 0.03), 0.017, rgb(0xC9C2B4), "Steel", n=8)
     # A trough hollowed from one stone, with a grating to stand things on.
     trough(h, (x, y, z + 0.76), 0.92, 0.5, 0.62)
     for i in range(5):
         u = x - 0.22 + 0.11 * i
         h.board((u, y + 0.47, z + 0.5), (u, y + 0.47, z + 1.02), 0.06, 0.03, vary(SILVER, 0.08), "Oak", Y, 0.006)
+    h.finish()
+
+
+def handle():
+    """The long curved handle of the pump and its link, turning on the bolt."""
+    x, y, z = layout["pump"]
+    at = (x, y + 1.62, z - 0.02)
+    h = Make("PumpHandle", at)
+    lever = arc([(0, 0.1, 0.15), (0, 0.04, 0), (0, -0.06, -0.28), (0, -0.42, -0.53), (0, -0.8, -0.64), (0, -0.92, -0.78)], 26)
+    h.tube(lever, [0.03] * 8 + [0.026] * 12 + [0.025, 0.028, 0.034, 0.036, 0.034, 0.02], rgb(0x274F5B), "Paint", 12)
+    h.rod((0, 0.1, 0.14), (0, -0.18, 0.05), 0.017, rgb(0xC9C2B4), "Steel", n=8)
     h.finish()
 
 
@@ -350,6 +358,7 @@ def build():
     well()
     hose()
     pump()
+    handle()
     garden()
     harbour()
     boat()

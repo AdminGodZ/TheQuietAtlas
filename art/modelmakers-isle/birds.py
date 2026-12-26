@@ -122,7 +122,7 @@ def head():
     c.press(tuple(np.array([0, 0.48, 0.17]) - base), tuple(np.array([0, 0.55, 0.203]) - base), 0.12, 0.098, soft=0.07)
     c.press((0, -0.02, -0.012), (0, 0.16, 0.035), 0.099, 0.072, soft=0.04)
     # It dives into the breast with a slant, or a ring would show round the neck.
-    c.d -= (0.0045 * step(-0.05, 0.05, c.p[..., 1] - 0.12 * c.p[..., 2]) - 0.0028).astype(np.float32)
+    c.d -= (0.0165 * step(-0.09, 0.05, c.p[..., 1] - 0.12 * c.p[..., 2]) - 0.015).astype(np.float32)
     c.cut(c.p[..., 1] + 0.07 - 0.12 * c.p[..., 2], 0.004)
     c.press((0, 0.2, 0.055), (0.073, 0.074, 0.095), soft=0.045)
     c.press((0, 0.185, 0.115), (0.046, 0.045, 0.07), soft=0.04)
@@ -131,10 +131,11 @@ def head():
         c.carve((0.074 * s, 0.206, 0.085), (0.016, 0.017, 0.017), soft=0.012)
 
     def paint(p, n, hollow, ridge):
-        t = blend(WHITE, 0xDDE0E2, 0.5 * step(0.2, -0.8, n[:, 1]))
+        # Below the throat it wears the paint of the breast.
+        t = blend(WHITE, 0xD3DAE0, 0.75 * step(0.2, -0.9, n[:, 1]))
         d = np.hypot(p[:, 1] - 0.206, p[:, 2] - 0.085)
         t = blend(t, 0x6B6660, 0.55 * step(0.034, 0.018, d) * step(0.03, 0.05, np.abs(p[:, 0])))
-        streak = step(0.35, 0.7, noise(p * np.array([1, 0.35, 1]), 0.016, 4)) * step(0.13, 0.05, p[:, 1])
+        streak = step(0.35, 0.7, noise(p * np.array([1, 0.35, 1]), 0.016, 4)) * step(0.13, 0.05, p[:, 1]) * step(-0.05, 0.02, p[:, 1])
         return blend(t, 0xB9B2A6, 0.25 * streak)
 
     cast(h, c, 5200, "Paint", paint)

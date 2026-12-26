@@ -1,5 +1,6 @@
 """Model and export the Modelmaker's Isle."""
 
+import subprocess
 import sys
 from pathlib import Path
 
@@ -28,3 +29,5 @@ if __name__ == "__main__":
         fixed=["Island"], moving=[], groups={}, setup={}, extras=extras, texture_bits=16,
         unshaded=("Glass", "Clouds"),
     )
+    model = here.parents[1] / "src/assets" / here.name / "isle.glb"
+    subprocess.run(["node", str(here / "lean.mjs"), str(model)], cwd=here.parents[1], check=True)

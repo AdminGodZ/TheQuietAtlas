@@ -504,6 +504,12 @@ GAZE = unit(np.array([0.56, 0.02, 0.83]))
 BALL = 0.07
 
 
+def smile(z):
+    """The height of the mouth along the head: a small hook in front, turned up at the corners."""
+    front = 0.012 * np.cos((z - 0.3) * 13) * step(0.5, 0.36, z) - 0.014 * step(0.44, 0.48, z)
+    return -0.056 + front + 0.03 * step(0.4, 0.26, z) + 0.066 * step(0.235, 0.12, z)
+
+
 def face(root):
     h = Make("MakerHead", tuple(neck), Q(Y, 0.12) @ Q(X, 0.3), root)
     c = Clay((-0.29, -0.29, -0.24), (0.29, 0.27, 0.54), 0.0062)
@@ -517,7 +523,10 @@ def face(root):
     for s in (-1, 1):
         c.press((0.122 * s, -0.035, 0.12), (0.075, 0.09, 0.12), soft=0.05)
         # Brow, cheekbone and the bag under the eye.
-        c.press((0.11 * s, 0.155, 0.25), (0.058, 0.024, 0.085), soft=0.035, rot=Q(Y, 0.7 * s))
+        # The inner end of the brow stands higher, which makes the whole face kind.
+        c.press((0.11 * s, 0.16, 0.25), (0.058, 0.021, 0.085), soft=0.035, rot=Q(Y, 0.7 * s) @ Q(Z, -0.34 * s))
+        # A full cheek above the corner of the mouth.
+        c.press((0.128 * s, -0.028, 0.196), (0.034, 0.03, 0.045), soft=0.03)
         c.press((0.142 * s, 0.018, 0.262), (0.034, 0.018, 0.062), soft=0.02, rot=Q(Y, 0.75 * s))
         eye = EYE * np.array([s, 1, 1])
         c.carve(tuple(eye + GAZE * np.array([s, 1, 1]) * 0.012), (BALL + 0.006,) * 3, soft=0.014)
@@ -526,7 +535,7 @@ def face(root):
     q = c.p
     # The mouth runs back from the beak and ends in the hint of a smile.
     x, y, z = q[..., 0], q[..., 1], q[..., 2]
-    line = -0.052 + 0.02 * np.cos((z - 0.3) * 13) * step(0.5, 0.36, z) + 0.075 * step(0.24, 0.11, z) - 0.022 * step(0.43, 0.48, z)
+    line = smile(z)
     slit = np.abs(y - line) - 0.0048
     slit = np.maximum(slit, 0.125 - z)
     slit = np.maximum(slit, -(c.d + 0.028))
@@ -560,7 +569,7 @@ def face(root):
         beak = 0.94 * step(0.36, 0.4, z + 0.3 * np.maximum(0, -y - 0.01) - 0.25 * np.maximum(0, y - 0.05) + 0.012 * noise(p, 0.05, 4))
         horn = blend(0xD9BC84, 0xA88452, 0.75 * step(-0.1, 0.9, 0.5 * noise(p * np.array([1, 0.22, 1]), 0.02, 6) + 0.8 * step(0.03, -0.06, y)))
         c_ = blend(c_, horn, beak)
-        lip = np.exp(-(((y - (-0.052 + 0.02 * np.cos((z - 0.3) * 13) * step(0.5, 0.36, z) + 0.075 * step(0.24, 0.11, z) - 0.022 * step(0.43, 0.48, z))) / 0.0085) ** 2)) * step(0.11, 0.14, z)
+        lip = np.exp(-(((y - smile(z)) / 0.0085) ** 2)) * step(0.11, 0.14, z)
         c_ = blend(c_, 0x3A2A20, 0.85 * lip * step(0.05, 0.5, hollow + 0.3))
         d = np.sqrt(((np.stack((np.abs(x), y, z), 1) - EYE) ** 2).sum(1))
         c_ = blend(c_, 0x6B5740, 0.6 * step(0.09, 0.07, d))
@@ -576,7 +585,9 @@ def face(root):
 def eyeball(root, s, name):
     at = EYE * np.array([s, 1, 1])
     way = V(GAZE * np.array([s, 1, 1]))
-    h = Make(f"MakerEye{name}", tuple(at), Z.rotation_difference(way), root)
+    # Both eyes look at the same thing, a little more forward than their sockets.
+    look = V(unit(np.array([0.4 * s, 0.02, 0.9])))
+    h = Make(f"MakerEye{name}", tuple(at), Z.rotation_difference(look), root)
     n, k = 36, 30
     rows, tones = [], []
     for j in range(k):
@@ -586,13 +597,13 @@ def eyeball(root, s, name):
         for i in range(n):
             a = tau * i / n
             fibre = 0.5 + 0.5 * float(noise(np.array([cos(a) * 3, sin(a) * 3, t * 1.5]), 0.22, 3))
-            c = blend(0x8E5218, 0xF0AE48, (0.35 + 0.65 * fibre) * float(step(0.3, 0.66, t)))
-            c = blend(c, 0x0E0806, float(step(0.37, 0.31, t)))
-            c = blend(c, 0x2A1A10, 0.85 * float(np.exp(-(((t - 0.81) / 0.06) ** 2))))
+            c = blend(0xA4611C, 0xFFC765, (0.35 + 0.65 * fibre) * float(step(0.34, 0.68, t)))
+            c = blend(c, 0x0E0806, float(step(0.43, 0.37, t)))
+            c = blend(c, 0x3A2214, 0.8 * float(np.exp(-(((t - 0.81) / 0.06) ** 2))))
             line.append(blend(c, blend(0xF6EDD6, 0xC9AC88, float(step(1.05, 1.6, t))), float(step(0.8, 0.9, t))))
         tones.append(line)
     h.grid("Gloss", rows, colors=np.array(tones), wrap=True, face="out")
-    for x, y, r in ((0.019, 0.025, 0.0095), (-0.014, -0.014, 0.0042)):
+    for x, y, r in ((0.019, 0.026, 0.0115), (-0.015, -0.016, 0.0052)):
         z = (BALL**2 - x * x - y * y) ** 0.5 + 0.0045
         h.ball((x, y, z), (r, r, 0.0016), rgb(0xFFFFFF), "Glow", n=12, k=5)
     h.finish()
@@ -608,10 +619,11 @@ def eyeball(root, s, name):
                 f = j / 8
                 # From the edge of the lid back into the socket.
                 if upper:
-                    t = 0.52 + 0.14 * abs(cos(a)) ** 2 + 1.2 * f
+                    t = 0.58 + 0.08 * abs(cos(a)) ** 2 + 1.2 * f
                     y, x = sin(a), cos(a)
                 else:
-                    t = 0.98 + 0.1 * abs(cos(a)) ** 2 + 0.8 * f
+                    # It is pushed up in the middle, as in somebody who smiles.
+                    t = 0.76 + 0.22 * abs(cos(a)) ** 2 + 0.8 * f
                     y, x = -sin(a), cos(a)
                 r = r0 + 0.0075 * sin(pi * min(1, f * 3)) * (f < 0.34) + 0.002 * sin(f * 26)
                 # The two halves meet at the corners of the eye.
