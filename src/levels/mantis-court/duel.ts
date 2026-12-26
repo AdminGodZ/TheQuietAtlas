@@ -71,6 +71,7 @@ export function duel(
     if (!x) return refuse(stem)
     const bed = beds.beds[s.court]!
     bed.show(-1, v.world.still)
+    shown = ''
     if (v.world.still) {
       busy = 0
       play.change(x.next)
@@ -209,11 +210,10 @@ export function duel(
       else if (from.court !== to.court) look()
       return
     }
-    if (lost(to)) return replant(true)
-    if (wish) {
-      wish = false
-      replant(false)
-    }
+    const asked = wish
+    wish = false
+    if (lost(to)) replant(true)
+    else if (asked) replant(false)
   }
   return {
     reset(text) {
@@ -267,7 +267,7 @@ export function duel(
       const s = play.state
       if (complete(s)) return
       const stem = id.startsWith('stem-') ? Number(id.slice(5)) : -1
-      if (held && stem >= 0) pressed = performance.now()
+      pressed = held && stem >= 0 ? performance.now() : 0
       const now = s.court + ':' + stem
       if (now === shown && !v.world.still) return
       shown = now
@@ -298,6 +298,13 @@ export function duel(
     },
     place(id) {
       if (id === 'mantis' && !v.world.still && !actor.aloft && play.ready()) actor.perform('greet')
+    },
+    // On the scenic tour its hosts show themselves, if they are not busy.
+    cue(passed) {
+      if (complete(play.state) || !play.ready()) return
+      if (passed(4.2) && !actor.aloft) actor.perform('greet')
+      if (passed(14)) bird.play()
+      if (passed(27)) audio.play('leaf')
     },
     after: () => end.ready(),
     finale: () => end.heal(),

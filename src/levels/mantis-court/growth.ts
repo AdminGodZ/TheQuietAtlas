@@ -357,7 +357,7 @@ export function growth(models: Models) {
       mesh.onBeforeRender = (_r, _s, camera) =>
         g.setDrawRange(plain![0], camera === picture.eye ? plain![1] : 0)
       root.add(mesh)
-    } else root.add(sized(mesh, [middle], 9, 21))
+    } else root.add(sized(mesh, [middle], 7.5, 19))
     return {
       put(i: number, { curve, aim, drop, grown, glow, phase, lying }: Pose) {
         slots[0]!.setXYZW(i, curve[0]!.x, curve[0]!.y, curve[0]!.z, grown)
@@ -396,7 +396,7 @@ export function growth(models: Models) {
     mesh.raycast = () => {}
     mesh.name = 'Knots'
     mesh.count = 0
-    root.add(sized(mesh, [middle], 9, 21))
+    root.add(sized(mesh, [middle], 7.5, 19))
     return mesh
   }
   // Whole plants, by the dozen.
@@ -408,7 +408,7 @@ export function growth(models: Models) {
   function sown(root: T.Object3D, name: string, places: T.Matrix4[], tints?: T.Color[]) {
     let shape = still.get(name)
     if (!shape) still.set(name, (shape = string([{ part: name, t: 0, turn: 0, size: 1 }])))
-    const share = slight.test(name) ? 0 : name.startsWith('Ivy') ? 0.45 : 1
+    const share = slight.test(name) ? 0 : name.startsWith('Ivy') ? 0.36 : 1
     const bed = flock(shape, nodding, places, tints, { shadow: share, mirror: share })
     for (const m of bed.meshes) {
       m.name = name

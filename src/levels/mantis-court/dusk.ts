@@ -139,7 +139,7 @@ export function heavens(root: T.Object3D) {
   sky.renderOrder = -5
   // A film over the lake. Near by it only takes light away, as peat does, so that
   // the water is a black mirror. Far out it is the mirror.
-  const grid = new T.PlaneGeometry(108, 108, 120, 120).rotateX(-Math.PI / 2)
+  const grid = new T.PlaneGeometry(108, 108, 104, 104).rotateX(-Math.PI / 2)
   const at = grid.getAttribute('position')
   const spread = (x: number) => 12.5 * (x / 54) + 41.5 * (x / 54) ** 7
   for (let i = 0; i < at.count; i++) at.setXYZ(i, spread(at.getX(i)), 0, spread(at.getZ(i)))
