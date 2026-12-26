@@ -9,6 +9,7 @@ import site from './layout.json' with { type: 'json' }
 const sides = ['L', 'R'] as const
 
 // Lenses and claws: from far away they are smaller than a dot and only cost time.
+const dot = 36
 const tiny = (o: T.Object3D) => {
   if (o instanceof T.Mesh && o.material.name === 'Lacquer' && /Arm/.test(o.parent?.name ?? '')) return true
   for (let n: T.Object3D | null = o; n; n = n.parent) if (n.name.includes('Iris')) return true
@@ -37,7 +38,7 @@ function crowd(
   proto.updateWorldMatrix(true, true)
   const nodes: T.Object3D[] = []
   // A coat comes in two versions, and each marmot wears the one that fits its distance.
-  type Wear = 'always' | 'near' | 'far'
+  type Wear = 'always' | 'near' | 'far' | 'seen'
   const meshes: { mesh: T.InstancedMesh; bone: number; local: T.Matrix4; wear: Wear }[] = []
   // Only named pieces move. Everything below them is stiff.
   const jointed = /^Novice(Head|Tail|Arm[LR])?$/
@@ -63,7 +64,7 @@ function crowd(
       mesh,
       bone,
       local,
-      wear: tiny(o) ? 'near' : !lod ? 'always' : lod.children[0] === o ? 'near' : 'far',
+      wear: tiny(o) ? 'seen' : !lod ? 'always' : lod.children[0] === o ? 'near' : 'far',
     })
   })
   const rigs = Array.from({ length: count }, () => {
@@ -80,6 +81,7 @@ function crowd(
   })
   const pose = new T.Matrix4()
   const close = rigs.map(() => false),
+    seen = rigs.map(() => false),
     apart = rigs.map(() => false)
   return {
     rigs,
@@ -88,13 +90,16 @@ function crowd(
       rigs.forEach((rig, i) => {
         rig[0]!.updateMatrixWorld(true)
         // Heads are half as wide as a marmot is tall.
-        close[i] = size(rig[0]!) > (close[i] ? 92 : 100)
+        const large = size(rig[0]!)
+        close[i] = large > (close[i] ? 92 : 100)
+        seen[i] = large > dot
         apart[i] = own(i, close[i]!)
       })
       for (const { mesh, bone, local, wear } of meshes) {
         let n = 0
         rigs.forEach((rig, i) => {
-          if (apart[i] || (wear !== 'always' && close[i] !== (wear === 'near'))) return
+          if (apart[i] || (wear === 'seen' && !seen[i])) return
+          if ((wear === 'near' && !close[i]) || (wear === 'far' && close[i])) return
           pose.copy(rig[0]!.matrix)
           if (bone) pose.multiply(rig[bone]!.matrix)
           mesh.setMatrixAt(n++, pose.multiply(local))
@@ -234,7 +239,7 @@ export function folk(root: T.Group, parts: Models) {
     mallet,
     draw(_t: number) {
       for (const { who, small } of large) {
-        const seen = size(who) > 60
+        const seen = size(who) > dot
         small.forEach((o) => (o.visible = seen))
       }
       if (!many) gather()
