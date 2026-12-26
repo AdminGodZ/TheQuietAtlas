@@ -1,0 +1,84 @@
+import type { Framing, Lighting, Opening } from '../../game/types'
+import { cameras } from '../../world/isles/camera.ts'
+
+export const tall = () => typeof innerWidth === 'number' && innerWidth < innerHeight
+const wide: Framing = { target: [1.2, 3.2, -1.2], yaw: -0.5, pitch: 0.74, width: 25, height: 16.4 }
+export const upright: Framing = {
+  target: [1.45, 2.2, -3.6],
+  yaw: -0.22,
+  pitch: 1.07,
+  width: 20,
+  height: 40,
+  distance: 52,
+}
+// A phone held sideways has little height: the court comes closer.
+const low: Framing = {
+  target: [1.8, 3.6, -1.3],
+  yaw: -0.4,
+  pitch: 0.8,
+  width: 30,
+  height: 15.8,
+  distance: 50,
+}
+const short = () => typeof innerHeight === 'number' && innerHeight < 520
+export const opening: Opening = {
+  target: [3.4, 2.6, -2.8],
+  yaw: -0.5,
+  pitch: 0.42,
+  width: 39,
+  height: 24.4,
+  distance: 52,
+  flyover: 12,
+  panBounds: [
+    [-16, 0.4, -14],
+    [16, 12, 12],
+  ],
+  // A wide screen has room for the whole procession of mirages. A small one
+  // starts closer to the court.
+  get playView() {
+    return tall() ? upright : short() ? low : undefined
+  },
+}
+export const spot: [number, number] = [0, 0]
+// Whether another garden lies to the right. The picture from above makes room for it.
+export const beside = { right: true }
+export const views: Record<string, Framing> = {
+  get court() {
+    return tall() ? upright : short() ? low : wide
+  },
+  across: { target: [0.6, 3.6, 0], yaw: -1.36, pitch: 0.3, width: 25, height: 13.5, distance: 40 },
+  get above(): Framing {
+    return {
+      target: [beside.right ? 4.6 : 0.8, 3.4, 0],
+      yaw: 0,
+      pitch: 1.44,
+      width: 34,
+      height: 18.5,
+      distance: 44,
+    }
+  },
+  // Through the round gate one sees another garden.
+  gate: { target: [0.1, 4.44, -6.4], yaw: -0.66, pitch: 0.055, width: 7.4, height: 4.6, distance: 11 },
+  garden: { target: [4.3, 5.5, -4.8], yaw: -0.72, pitch: 0.17, width: 10.5, height: 6.6, distance: 14 },
+  shore: { target: [-1.6, 1.45, 7], yaw: -0.42, pitch: 0.12, width: 12, height: 7.2, distance: 17 },
+  // It goes where the traveller goes.
+  get traveller(): Framing {
+    const [x, z] = spot
+    return { target: [x, 4.12, z], yaw: -0.42, pitch: 0.24, width: 4.2, height: 2.6, distance: 14 }
+  },
+}
+export const light: Lighting = {
+  extent: 14.5,
+  key: [-16, 19, 9.5, 3.9, 0xffedd8],
+  edge: [-13, 7, -15, 0.7, 0xdccfff],
+  fill: [0.25, 0xe9f1f2],
+  sky: [0xe4ecf6, 0xb9a890, 0.95],
+  fog: [0xf0ece8, 0.0],
+  sea: [0xcfd8d6, 0xe6e2dd, 0x201c18],
+  shadows: 0xe9eef2,
+  shafts: 0x0c0a08,
+  saturation: 1.06,
+}
+export const { tour, orbit } = cameras(opening, [
+  [...opening.target, 34, 20, opening.yaw + 0.1, 0.4] as never,
+])

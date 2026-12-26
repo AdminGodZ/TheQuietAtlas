@@ -1,0 +1,50 @@
+import { drop } from './frame'
+import type { Station } from './body'
+import { opening, tall, upright } from './tour'
+
+// The parallel slices stand in the haze on a wide bow, each smaller and further off:
+// to the right and back as the camera sees it, their size and their veil. The first
+// lie to the right, the ones on the other side of the hidden direction to the left.
+type Place = readonly [number, number, number, number]
+const wide: Record<1 | -1, readonly Place[]> = {
+  1: [
+    [15, 5, 0.56, 0.24],
+    [20.5, 23, 0.46, 0.38],
+    [18, 41, 0.38, 0.46],
+    [6, 56, 0.31, 0.5],
+    [2, 60, 0.26, 1],
+  ],
+  [-1]: [
+    [-15.5, 17, 0.5, 0.26],
+    [-12, 38, 0.4, 0.4],
+    [-5, 54, 0.33, 0.52],
+    [3, 62, 0.28, 0.62],
+    [8, 70, 0.24, 1],
+  ],
+}
+// On a phone held upright they rise above the court, left and right in turns.
+const high: Record<1 | -1, readonly Place[]> = {
+  1: [
+    [5.5, 20.5, 0.4, 0.24],
+    [-4, 25, 0.36, 0.38],
+    [4.5, 30, 0.3, 0.5],
+    [-4, 33.5, 0.25, 0.6],
+    [0, 40, 0.2, 1],
+  ],
+  [-1]: [
+    [-4, 20.5, 0.4, 0.24],
+    [5.5, 25, 0.36, 0.38],
+    [-3, 30, 0.3, 0.5],
+    [5.5, 33.5, 0.25, 0.6],
+    [0, 40, 0.2, 1],
+  ],
+}
+export function station(n: number): Station {
+  if (!n) return { at: [0, drop, 0], size: 1, veil: 0 }
+  const upwards = tall()
+  const [side, back, size, veil] = (upwards ? high : wide)[n > 0 ? 1 : -1][Math.abs(n) - 1]!
+  const { yaw } = upwards ? upright : opening
+  const c = Math.cos(yaw),
+    k = Math.sin(yaw)
+  return { at: [side * c - back * k, drop * size, -side * k - back * c], size, veil }
+}
