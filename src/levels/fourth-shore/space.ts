@@ -29,9 +29,10 @@ export interface Slice {
 // The hidden direction therefore points the other way in every second view.
 const parity = (v: readonly number[]) => ((v[1]! - v[0]! + 3) % 3 === 1 ? 1 : -1)
 
-export function sliceAt(s: Pick<Shore, 'at' | 'view'>, turning: 0 | 1 = 0, angle = 0): Slice {
-  const [x, y, h] = views[s.view]!
-  const pivot = [0, 1, 2].map((axis) => along(s.at, axis) + 0.5) as Three
+export const sliceAt = (s: Pick<Shore, 'at' | 'view'>, turning: 0 | 1 = 0, angle = 0) =>
+  slice([0, 1, 2].map((axis) => along(s.at, axis) + 0.5) as Three, s.view, turning, angle)
+export function slice(pivot: Three, view: number, turning: 0 | 1 = 0, angle = 0): Slice {
+  const [x, y, h] = views[view]!
   const c = angle === 0 ? 1 : Math.cos(angle),
     k = angle === 0 ? 0 : Math.sin(angle)
   const sign = parity([x, y, h])
@@ -98,6 +99,26 @@ export function layers(s: Slice) {
       })
   }
   return found
+}
+
+// At the end the other courts lie on the four sides of the first one. These slices
+// are measured from the middle of the body, so all four are always there.
+export function petals(s: Slice): Layer[] {
+  const low: Three = [0, 0, 0],
+    high: Three = [size, size, size],
+    middle: Three = [size / 2, size / 2, size / 2]
+  return [1, -1, 2, -2].flatMap((n) => {
+    const from = mix(middle, 1, s.hidden, n)
+    const u = chord(from, s.across, s.into, low, high),
+      w = chord(from, s.into, s.across, low, high)
+    if (!u || !w) return []
+    return {
+      n,
+      from,
+      middle: [(u[0] + u[1]) / 2, (w[0] + w[1]) / 2] as [number, number],
+      half: [(u[1] - u[0]) / 2, (w[1] - w[0]) / 2] as [number, number],
+    }
+  })
 }
 
 // What a slice shows of a box: its middle and half its size, across and into

@@ -51,6 +51,31 @@ function beholding(): [number, number] {
 }
 // Whether another garden lies to the right. The picture from above makes room for it.
 export const beside = { right: true }
+// The ending needs room on all sides, and then looks towards the door.
+export const unfolded: Framing = {
+  target: [0, 1.5, 0],
+  yaw: -0.5,
+  pitch: 0.72,
+  width: 50,
+  height: 33,
+  distance: 60,
+}
+export const leaving: Framing = {
+  target: [-7.2, 4.3, -1.2],
+  yaw: 0.14,
+  pitch: 0.34,
+  width: 33,
+  height: 20.5,
+  distance: 50,
+}
+export const farewell: Framing = {
+  target: [-16.2, 5.2, -6.6],
+  yaw: 0.5,
+  pitch: 0.13,
+  width: 14.5,
+  height: 9,
+  distance: 30,
+}
 export const views: Record<string, Framing> = {
   get court() {
     return tall() ? upright : short() ? low : wide

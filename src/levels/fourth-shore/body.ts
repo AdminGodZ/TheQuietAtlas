@@ -13,7 +13,7 @@ const most = 2 * farthest + 1
 // looks down on it.
 export const image = farthest + 1
 // The traveller's own light comes first, then the lanterns of a court.
-const lights = 1 + Math.max(...acts.map((a) => a.lanterns.length))
+export const lights = 1 + Math.max(...acts.map((a) => a.lanterns.length))
 const places = most + 1
 const vectors = (n: number) => Array.from({ length: n }, () => new T.Vector3())
 export const space = {
@@ -27,6 +27,13 @@ export const space = {
   // Where a slice stands in the picture, its size, and how much haze lies before it.
   spot: { value: Array.from({ length: places }, () => new T.Vector4(0, 0, 0, 0)) },
   veils: { value: Array.from({ length: places }, () => 1) },
+  // How far the court has sunk into the gravel, and where that began.
+  sunk: { value: 0 },
+  hub: { value: new T.Vector3() },
+  // At the end the lanterns stay when everything else goes.
+  keep: { value: 0 },
+  // The cell somebody ran against, and how much it still trembles.
+  struck: { value: new T.Vector4() },
   // How steeply somebody looks down, between nothing and one.
   steep: { value: 0 },
   // Half the size of the whole island on the water, in metres.
@@ -45,6 +52,9 @@ uniform vec3 from[SLICES];
 uniform vec2 middle[SLICES];
 uniform vec4 spot[SLICES];
 uniform float veils[SLICES];
+uniform vec3 hub;
+uniform vec4 struck;
+uniform float sunk,keep,time;
 `
 const layout = `
 ${knobs}
@@ -93,6 +103,14 @@ void lay(){
     p.y=p.y*mark.z+place.w;
     uw=place.xy+vec2(p.x,-p.z)/${cell.toFixed(1)};
   #endif
+  // Between two courts everything inside goes down into the gravel, in a wave.
+  vec3 q=abs(home.xyz-2.5);
+  if(sunk>0.&&max(q.x,max(q.y,q.z))<2.6&&keep*glow<.5){
+    float gone=smoothstep(0.,.5,sunk*1.5-distance(home.xyz,hub)*.17);
+    p.y=p.y*(1.-.55*gone)-1.65*gone;
+  }
+  float shake=struck.w*step(distance(home.xyz,struck.xyz),.3);
+  if(shake>0.)uw+=.016*shake*vec2(sin(time*71.),cos(time*83.))*smoothstep(-.1,.9,p.y);
   here=vec4(from[l]+across*uw.x+into*uw.y,p.y);
   nature=mark;glowing=glow;veil=veils[l];slice=home.w-${farthest.toFixed(1)};
   uw-=middle[l];
@@ -137,7 +155,7 @@ void lay(){
 // in "here": three directions in cells, and the height in metres.
 export const tools = `
 uniform sampler2D grain;
-uniform float time,stir;
+uniform float stir;
 uniform vec4 lamps[${lights}];
 ${pearl}
 // Noise in all four directions, so that a vein runs on when the island turns.
@@ -190,6 +208,9 @@ const dressing = `
   float dusk=dark(here.z);
   outgoingLight=(outgoingLight-LAMP)*hour(here.z)+LAMP*(1.+.9*dusk);
   outgoingLight+=diffuseColor.rgb*warmth(inverseTransformDirection(normal,viewMatrix))*(1.+1.2*dusk);
+  // What somebody ran against answers with light. Beyond the edge it is the rim.
+  float met=struck.w*(1.-smoothstep(.28,.62,distance(length(core)>0.?core:here.xyz,struck.xyz)));
+  outgoingLight+=(diffuseColor.rgb*.75+.10)*vec3(1.,.72,.42)*met;
   // A mirage keeps its colours and loses its weight. Its foot dissolves first.
   float mist=veil;
   if(abs(slice)>.5){
@@ -356,20 +377,26 @@ export const dim = () => {
   space.veils.value[slot(image)] = 1 - 0.5 * space.steep.value
 }
 // Hands the current slice to every shader of the island.
-export function settle(s: Slice, station: (n: number, share: number) => Station): Layer[] {
+// Mirages near the end of the body fade while the slice slides through it.
+export function settle(
+  s: Slice,
+  station: (n: number, l: Layer) => Station,
+  sliding = false,
+  all = layers(s),
+): Layer[] {
   space.across.value.set(...s.across)
   space.into.value.set(...s.into)
   space.away.value.set(...s.hidden)
   space.stir.value = Math.sin(2 * s.angle)
-  const all = layers(s)
   space.veils.value.fill(1)
   for (const l of all) {
     const i = slot(l.n)
-    const { at, size, veil } = station(l.n, 1)
+    const { at, size, veil } = station(l.n, l)
+    const deep = sliding && l.n ? Math.min(...l.from.map((v) => Math.min(v, 5 - v))) : 1
     space.from.value[i]!.set(...l.from)
     space.middle.value[i]!.set(...l.middle)
     space.spot.value[i]!.set(...at, size)
-    space.veils.value[i] = veil
+    space.veils.value[i] = 1 - (1 - veil) * Math.min(1, Math.max(0, deep * 2.6))
   }
   const own = all.find((l) => !l.n)!
   space.shore.value.set(own.half[0] * cell + 2.7, own.half[1] * cell + 2.7)

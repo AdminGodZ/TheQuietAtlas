@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { acts, along, size } from './rules'
-import { material, space, slot, type Look } from './body'
+import { lights, material, space, slot, type Look } from './body'
 import { agate, stones } from './stone'
 import { farthest, type Layer } from './space'
 import { bore, hollowed, hollows } from './hollows'
@@ -345,7 +345,15 @@ export function frame(root: T.Object3D) {
     {
       frame: true,
       head: `uniform highp sampler3D field;
-      float rake(vec3 q){return texture(field,q/${size.toFixed(1)}).r;}
+      // At the end nothing is left but the lanterns, and the rings lie around them.
+      float rake(vec3 q){
+        if(keep*sunk<.68)return texture(field,q/${size.toFixed(1)}).r;
+        vec3 edge=min(q,${size.toFixed(1)}-q);
+        float d=min(edge.x,min(edge.y,edge.z));
+        for(int i=1;i<${lights};i++)if(lamps[i].w>0.)d=min(d,abs(distance(q,lamps[i].xyz)-.38));
+        return d*.55;
+      }
+      float drawn(){return 1.-smoothstep(.4,.66,sunk)+keep*smoothstep(.7,1.,sunk);}
       ${stones}`,
       uniforms: { field },
       body: `
@@ -353,7 +361,7 @@ export function frame(root: T.Object3D) {
         float d=rake(q);
         float t=d*${(1 / 0.1).toFixed(1)}*6.28318;
         float wide=fwidth(d)*62.;
-        float clear=1.-smoothstep(1.2,3.6,wide);
+        float clear=(1.-smoothstep(1.2,3.6,wide))*drawn();
         float ridge=cos(t);
         vec4 p4=vec4(q*2.,0.);
         vec4 a=grit(p4,.31),b=grit(p4,1.9),c=grit(p4,3.7);
@@ -379,7 +387,7 @@ export function frame(root: T.Object3D) {
         vec2 g=vec2(rake(q+across*e)-rake(q-across*e),rake(q+into*e)-rake(q-into*e))/(2.*e);
         float d=rake(q);
         float wide=fwidth(d)*62.;
-        float k=sin(d*62.8318)*.85*(1.-smoothstep(1.2,3.6,wide));
+        float k=sin(d*62.8318)*.85*(1.-smoothstep(1.2,3.6,wide))*drawn();
         vec3 up=normalize(vec3(g.x*k,1.,-g.y*k));
         normal=normalize((viewMatrix*vec4(up,0.)).xyz);
         normal=bump(normal,lift,1.);`,

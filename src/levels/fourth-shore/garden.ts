@@ -3,10 +3,11 @@ import { skinOf } from '../../world/pelt'
 import type { Models } from '../../world/models'
 import { crowd, image, slot, space, type Crowd, type Look } from './body'
 import { finish } from './finishes'
+import { middle } from './play'
+import { acts } from './rules'
 import { halos } from './halo'
 import { grown, lit, type Thing } from './places'
 import { cell, chord, cut, pass, type Layer, type Slice, type Three } from './space'
-import { acts, type Shore } from './rules'
 
 // The three ways a thing meets the slice: a box shows its share, something round
 // grows and shrinks, and a ring in a wall keeps its thickness while it closes.
@@ -39,7 +40,7 @@ export function garden(root: T.Object3D, piece: Models['piece']) {
     if (known) return known
     const box = boxOf(name)
     const way: Way = box ? 'box' : thing.wall !== undefined ? 'inset' : 'round'
-    const model = piece(name, new T.Group())
+    const model = piece(name === 'Step' ? 'PaverA' : name, new T.Group())
     model.updateMatrixWorld(true)
     const crowds: Crowd[] = []
     let wide = 0
@@ -68,7 +69,17 @@ export function garden(root: T.Object3D, piece: Models['piece']) {
 
   let still: Thing[] = []
   let shown = -1
-  let moving: Thing[] = []
+  // At the end every side of the island shows a court of its own.
+  const others = new Map<number, Thing[]>()
+  let apart = false
+  const actOf = (n: number) => (apart && n ? Math.min(acts.length - 1, [3, 1, 0, 0, 2][n + 2]!) : shown)
+  function standing(n: number) {
+    const act = actOf(n)
+    if (act === shown) return still
+    if (!others.has(act)) others.set(act, grown(act))
+    return others.get(act)!
+  }
+  const movers = /^(Lantern|Seal|Step)/
   // What nobody could make out in the haze.
   const small = /^(Tide|Bowl|Crag)/
   // What stands high enough to leave an image on the water.
@@ -146,26 +157,38 @@ export function garden(root: T.Object3D, piece: Models['piece']) {
   const longest = (r: Three) => r.indexOf(Math.max(...r))
 
   return {
-    fill(s: Shore) {
-      if (s.act !== shown && acts[s.act]) {
-        still = grown(s.act)
-        shown = s.act
-      }
-      moving = lit(s)
+    fill(act: number) {
+      if (act === shown) return
+      still = grown(act)
+      shown = act
     },
-    draw(s: Slice, all: Layer[]) {
+    // Only the lanterns and the seals, which change while everything else rests.
+    move(s: Slice, all: Layer[], lanterns: readonly Three[], steps: readonly Thing[] = []) {
+      const moving = lit(shown, lanterns)
       glow.clear()
-      for (const k of kinds.values()) for (const c of k.crowds) c.clear()
+      const mine = [...kinds].flatMap(([name, k]) => (movers.test(name) ? k.crowds : []))
+      for (const c of mine) c.clear()
+      for (const l of [...all].sort((a, b) => Math.abs(a.n) - Math.abs(b.n)))
+        if (space.veils.value[slot(l.n)]! < 1) {
+          const act = actOf(l.n)
+          const list = act === shown ? moving : lit(act, acts[act]!.seals.map(middle))
+          for (const t of list) put(s, l, t)
+          if (!l.n) for (const t of steps) put(s, l, t)
+        }
+      for (const [name, k] of kinds) if (movers.test(name)) for (const c of k.crowds) c.flush()
+      glow.flush()
+    },
+    draw(s: Slice, all: Layer[], unfolded = false) {
+      apart = unfolded
+      for (const [name, k] of kinds) if (!movers.test(name)) for (const c of k.crowds) c.clear()
       // The slice itself comes first: only that throws shadows.
       for (const l of [...all].sort((a, b) => Math.abs(a.n) - Math.abs(b.n))) {
         if (space.veils.value[slot(l.n)]! >= 1) continue
-        for (const t of still) if (!l.n || !small.test(t.name)) put(s, l, t)
-        for (const t of moving) put(s, l, t)
+        for (const t of standing(l.n)) if (!l.n || !small.test(t.name)) put(s, l, t)
       }
       const own = all.find((l) => !l.n)!
       if (space.steep.value > 0) for (const t of still) if (high.test(t.name)) put(s, { ...own, n: image }, t)
-      for (const k of kinds.values()) for (const c of k.crowds) c.flush()
-      glow.flush()
+      for (const [name, k] of kinds) if (!movers.test(name)) for (const c of k.crowds) c.flush()
     },
     dispose: glow.dispose,
   }

@@ -44,6 +44,7 @@ export interface Performance {
   hit: Island['hit']
   drag?: Island['drag']
   release?: Island['release']
+  key?: Island['key']
   normal?: Island['dragNormal']
   guard?: (eye: Vector3, target: Vector3, view: string) => void
   place?: (id: string) => void
@@ -199,6 +200,7 @@ export function chapter(library: Library, make: (v: Visit) => Act | Steps<Act>):
         return play.drag?.(hit, dx, dy) ?? false
       },
       release: play.release,
+      key: play.key,
       animate(t, dt) {
         cutaway.weight = world.still ? 0 : clamp(cutaway.weight - 1.847 * dt, 0, 1)
         if (world.still) {

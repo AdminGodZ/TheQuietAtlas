@@ -205,6 +205,23 @@ export class Players {
     osc.stop(t + length)
   }
 
+  // A held voice that glides from one pitch to another and swells on the way.
+  slide(t: number, from: number, to: number, volume: number, length: number, pan: number) {
+    const osc = this.ctx.createOscillator()
+    const { level, pan: side } = this.start(osc, pan)
+    osc.frequency.setValueAtTime(from, t)
+    osc.frequency.setValueAtTime(from, t + length * 0.14)
+    osc.frequency.exponentialRampToValueAtTime(to, t + length * 0.64)
+    level.setValueAtTime(0, t)
+    level.linearRampToValueAtTime(volume, t + length * 0.17)
+    level.setValueAtTime(volume, t + length * 0.66)
+    level.exponentialRampToValueAtTime(0.00001, t + length)
+    side.setValueAtTime(pan, t + length * 0.14)
+    side.linearRampToValueAtTime(-pan, t + length * 0.64)
+    osc.start(t)
+    osc.stop(t + length)
+  }
+
   air(
     t: number,
     freq: number,

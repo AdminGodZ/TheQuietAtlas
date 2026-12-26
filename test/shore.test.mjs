@@ -65,7 +65,7 @@ test('every wall of the puzzle is a planter, and nothing tall hides an open cell
     // A seal shines once a lantern stands on it.
     const [first, ...rest] = act.seals
     const lanterns = [first, ...act.lanterns.filter((c) => !act.seals.includes(c)).slice(1)]
-    const moving = lit({ act: i, at: act.start, lanterns, view: 0 })
+    const moving = lit(i, lanterns.map(middle))
     assert.deepEqual(moving.filter((t) => t.name === 'Lantern').map(at), lanterns)
     assert.deepEqual(
       moving.filter((t) => t.name === 'Seal').map((t) => [at(t), t.glow]),
@@ -78,20 +78,26 @@ test('a turn can be held half way and falls to the nearer side', () => {
   for (const [pulled, swaps] of [
     [3, 0],
     [6, 1],
-  ]) {
-    let through = 0
-    const s = swing(
-      () => {},
-      () => through++,
-    )
-    s.pull(0, 0)
-    s.pull(pulled, 1)
-    const held = s.angle
-    for (let i = 0; i < 60; i++) s.tick(1 / 60)
-    assert.equal(s.angle, held, 'a held island does not move')
-    s.release(false)
-    for (let i = 0; i < 300; i++) s.tick(1 / 60)
-    assert.equal(s.angle, 0)
-    assert.equal(through, swaps)
-  }
+  ])
+    for (const [x, z, way] of [
+      [pulled, 1, 0],
+      [1, -pulled, 1],
+    ]) {
+      const through = []
+      const s = swing({ moved() {}, through: (...turn) => through.push(turn) })
+      s.pull(0, 0)
+      s.pull(x, z)
+      const held = s.angle
+      for (let i = 0; i < 60; i++) s.tick(1 / 60)
+      assert.equal(s.angle, held, 'a held island does not move')
+      s.release(false)
+      for (let i = 0; i < 300; i++) s.tick(1 / 60)
+      assert.equal(s.angle, 0)
+      assert.deepEqual(
+        through.map(([side]) => side),
+        swaps ? [way] : [],
+      )
+      // The rest of the turn starts where the hand left it.
+      if (swaps) near(through[0][1], held / (Math.PI / 2), 'lead')
+    }
 })

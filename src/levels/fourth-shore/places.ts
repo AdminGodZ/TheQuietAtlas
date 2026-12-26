@@ -1,4 +1,4 @@
-import { acts, along, beside, size, type Shore } from './rules.ts'
+import { acts, along, beside, size } from './rules.ts'
 import type { Three } from './space.ts'
 
 // Where everything stands in the body of the island. Lengths in cells, heights in
@@ -22,7 +22,7 @@ export interface Thing {
 export const seasons = ['Winter', 'Spring', 'Summer', 'Gold', 'Autumn'] as const
 const centre = (c: number): Three => [along(c, 0) + 0.5, along(c, 1) + 0.5, along(c, 2) + 0.5]
 const step = (x: number) => Math.max(0, Math.min(size - 1, Math.floor(x)))
-const thing = (name: string, at: Three, more: Partial<Thing> = {}): Thing => ({
+export const thing = (name: string, at: Three, more: Partial<Thing> = {}): Thing => ({
   name,
   at,
   season: step(at[0]),
@@ -209,10 +209,15 @@ export function grown(act: number) {
   })
   return [...around, ...list]
 }
-// What moves, and the seals, which shine once they carry what they wait for.
-export const lit = (s: Shore) => [
-  ...s.lanterns.map((c) => thing('Lantern', centre(c), { glow: acts[s.act]?.seals.includes(c) ? 1 : 0.8 })),
-  ...(acts[s.act]?.seals ?? []).map((c) =>
-    thing('Seal', centre(c), { glow: s.lanterns.includes(c) ? 1 : 0 }),
-  ),
-]
+// What moves, and the seals, which shine once they carry what they wait for. A
+// lantern on its way is somewhere between two cells.
+export function lit(act: number, lanterns: readonly Three[]) {
+  const seals = acts[act]!.seals.map(centre)
+  const near = (a: Three, b: Three) => Math.max(...a.map((v, i) => Math.abs(v - b[i]!)))
+  const home = (a: Three, list: readonly Three[]) =>
+    list.reduce((most, b) => Math.max(most, 1 - 2.5 * near(a, b)), 0)
+  return [
+    ...lanterns.map((at) => thing('Lantern', at, { glow: 0.8 + 0.2 * home(at, seals) })),
+    ...seals.map((at) => thing('Seal', at, { glow: home(at, lanterns) })),
+  ]
+}

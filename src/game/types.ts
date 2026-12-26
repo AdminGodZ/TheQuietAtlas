@@ -81,6 +81,8 @@ export interface Island {
   drag: (hit: Hit, dx: number, dy: number) => boolean
   release?: (over?: () => Hit | undefined) => void
   focus?: (key: string, visible: boolean) => void
+  // An island may answer to a key before the camera does.
+  key?: (code: string) => boolean
 }
 
 // Work that hands control back between its steps, so that the page can draw a

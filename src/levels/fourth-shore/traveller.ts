@@ -3,6 +3,7 @@ import type { Models } from '../../world/models'
 import { skinOf } from '../../world/pelt'
 import { knobs, space, tools } from './body'
 import { starChart } from './chart'
+import { clamp } from '../../world/motion'
 import { drop } from './frame'
 import { halos } from './halo'
 import { stones } from './stone'
@@ -215,42 +216,124 @@ export function traveller(root: T.Object3D, piece: Models['piece']) {
     const j = joints[name]!
     j.o.quaternion.copy(j.rest).multiply(turn.setFromEuler(angle.set(x, y, z)))
   }
-  let shut = 0
+  // Everything that lies inside the ball while it is rolled up.
+  const inside = model.children.filter((o) => !['Ball', 'Stick', 'Lamp'].includes(o.name))
+  const luggage = ['Stick', 'Lamp'].map((name) => ({ o: part(name), at: part(name).position.clone() }))
+  let facing = 0.75,
+    aim = 0.75,
+    dream = 0,
+    walked = 0,
+    speed = 0,
+    glance = 0,
+    wants = 0,
+    nod = 0
+  let now = { walked: 0, effort: 0, curl: 0, spin: 0, bow: 0 }
+  const near = (a: number) => Math.atan2(Math.sin(a), Math.cos(a))
   return {
     body,
-    // Its cell in the body, where that lies in the picture, and where it looks.
-    stand(at: readonly [number, number, number], x: number, z: number, facing: number) {
+    get facing() {
+      return aim
+    },
+    // Its cell in the body, and where that lies in the picture.
+    stand(at: readonly [number, number, number], x: number, z: number) {
       place.value.set(...at)
       foot.value.set(x, drop, z)
       body.position.copy(foot.value)
       space.lamps.value[0]!.set(...at, 0.8)
-      body.rotation.y = facing
+    },
+    face(a: number, still: boolean) {
+      aim = a
+      if (still) facing = a
     },
     // It keeps its eyes closed while the island turns.
     dream(much: number) {
-      shut = much
+      dream = much
+    },
+    act(pose: typeof now) {
+      now = pose
+    },
+    // Something catches its eye.
+    glance(a: number) {
+      glance = clamp(near(a - aim), -0.9, 0.9)
+      wants = 1.6
+    },
+    // Hello, or no.
+    nod() {
+      nod = 1
+    },
+    tick(dt: number) {
+      facing += near(aim - facing) * (1 - Math.exp(-dt * 26))
+      const pace = Math.abs(now.walked - walked) / Math.max(dt, 1e-3)
+      walked = now.walked
+      speed += (Math.min(1, pace / 3.5) - speed) * (1 - Math.exp(-dt * 14))
+      wants = Math.max(0, wants - dt)
+      nod = Math.max(0, nod - dt / 0.8)
     },
     draw(t: number, still: boolean) {
       const wave = still ? 0 : 1
+      const { effort, curl, spin, bow } = now
+      const tuck = clamp(curl * 2, 0, 1),
+        round = curl >= 0.5
       const breath = Math.sin(t * 1.5) * wave
-      model.scale.set(big * (1 + breath * 0.004), big * (1 + breath * 0.007), big * (1 + breath * 0.006))
+      const step = now.walked * Math.PI * 2.5,
+        gait = still ? 0 : speed
+      body.rotation.y = facing
+      model.scale.set(
+        big * (1 + breath * 0.004 + 0.1 * tuck),
+        big * (1 + breath * 0.007 - 0.42 * tuck),
+        big * (1 + breath * 0.006),
+      )
+      model.position.y = Math.abs(Math.sin(step)) * 0.045 * gait
+      model.rotation.set(0.06 * gait + 0.24 * effort + 0.2 * bow, 0, Math.sin(step) * 0.05 * gait)
+      for (const o of inside) o.visible = !round
+      ball.visible = round
+      if (round) {
+        const k = 0.8 + 0.2 * clamp((curl - 0.5) * 2, 0, 1)
+        model.scale.set(big, big, big)
+        model.rotation.set(0, 0, 0)
+        ball.scale.setScalar(k)
+        ball.rotation.x = spin * Math.PI * 2
+      }
+      for (const { o, at } of luggage) o.position.copy(at).setY(at.y - 0.16 * tuck)
+      const no = Math.sin(nod * Math.PI * 3) * nod
+      const look = glance * Math.min(1, wants * 3) * Math.min(1, (1.6 - wants) * 6 + 0.2)
       bend(
         'Head',
-        breath * 0.018 + shut * 0.16,
-        Math.sin(t * 0.37) * 0.12 * wave * (1 - shut),
+        breath * 0.018 + dream * 0.16 + 0.62 * effort + 0.35 * bow + 0.5 * tuck + 0.22 * Math.abs(no),
+        (Math.sin(t * 0.37) * 0.12 * wave + look) * (1 - dream) * (1 - effort),
         Math.sin(t * 0.53) * 0.03 * wave,
       )
+      // Its paws go out in front of it, against the stone.
+      for (const [name, side] of [
+        ['ArmLeft', 1],
+        ['ArmRight', -1],
+      ] as const)
+        bend(
+          name,
+          -0.72 * effort + Math.sin(step + (side > 0 ? 0 : Math.PI)) * 0.1 * gait,
+          0.1 * side * effort,
+        )
+      for (const [name, side] of [
+        ['LegLeft', 1],
+        ['LegRight', -1],
+      ] as const)
+        bend(name, Math.sin(step) * side * 0.42 * gait - 0.2 * effort)
       const beat = t % 5.3
       const blink = still ? 0 : Math.max(0, 1 - Math.abs(beat - 0.12) / 0.12)
-      const lid = Math.max(shut, blink) * 1.95
+      const lid = Math.max(dream, blink, bow) * 1.95
       bend('LidLeft', lid)
       bend('LidRight', lid)
-      bend('Lamp', Math.sin(t * 1.1) * 0.05 * wave, 0, Math.sin(t * 0.83 + 1) * 0.07 * wave)
+      bend(
+        'Lamp',
+        Math.sin(t * 1.1) * 0.05 * wave - 0.35 * gait,
+        0,
+        Math.sin(t * 0.83 + 1) * 0.07 * wave + Math.sin(step) * 0.12 * gait,
+      )
       // The paper lantern lights the air around it.
       joints.Lamp!.o.updateWorldMatrix(true, false)
       joints.Lamp!.o.localToWorld(flame.set(0, -0.15, 0))
       glow.clear()
-      glow.put(flame.x, flame.y, flame.z, 1.15, 0.95)
+      if (body.visible) glow.put(flame.x, flame.y, flame.z, 1.15, 0.95)
       glow.flush()
     },
     dispose() {
