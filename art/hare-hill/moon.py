@@ -19,7 +19,7 @@ def build():
     low = noise(p, 0.62, 5) + 0.55 * noise(p, 0.29, 6) + 0.22 * noise(p, 0.12, 7)
     side = p @ unit(rows((-0.25, 0.3, 0.92)))
     sea = ramp(0.02, 0.36, low + 0.28 * side)
-    high = 0.006 * noise(p, 0.11, 8) + 0.0035 * noise(p, 0.045, 9)
+    high = 0.003 * noise(p, 0.11, 8) + 0.0022 * noise(p, 0.045, 9)
     lift = high * (1 - 0.75 * sea) - 0.007 * sea
     tone = np.zeros(len(p))
     count = 420
@@ -36,7 +36,7 @@ def build():
         bowl = np.where(q < 1, np.maximum(q * q - 1, -0.62), 0)
         rim = 0.36 * np.exp(-(((q - 1.03) / 0.17) ** 2)) + 0.1 * np.exp(-((q - 1) ** 2) / 0.5) * (q > 1)
         peak = 0.3 * np.exp(-((q / 0.16) ** 2)) * (s > 0.085)
-        lift[near] += fresh * 0.17 * s**0.86 * (0.62 * bowl + rim + peak)
+        lift[near] += fresh * 0.115 * s**0.86 * (0.62 * bowl + rim + peak)
         tone[near] += fresh * (0.12 * np.exp(-((q - 1) ** 2) / 0.05) - 0.06 * (q < 0.8))
     # Three young ones still wear their rays.
     for c, s in (((0.32, -0.71, 0.62), 0.075), ((-0.52, 0.12, 0.85), 0.05), ((0.6, 0.42, -0.68), 0.06)):

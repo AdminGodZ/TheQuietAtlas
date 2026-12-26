@@ -244,14 +244,17 @@ def skull():
         low = ramp(-0.018, -0.036, y + 0.006 * fine) * ramp(-0.02, 0.05, z)
         coat.lay(cream, 0.92 * low)
         coat.lay(buff, 0.6 * ramp(0.2, 0.235, z) * ramp(0.012, -0.008, y))
-        coat.lay(rose, 0.85 * ramp(0.246, 0.252, z) * ramp(0.004, 0.012, y))
+        # Only the tip of the nose is bare.
+        pad = ramp(0.246, 0.252, z) * ramp(0.004, 0.012, y) * ramp(0.024, 0.016, a) * ramp(0.03, 0.022, y)
+        coat.lay(rose, 0.85 * pad)
         lip = ramp(0.007, 0.003, np.abs(y + 0.032)) * ramp(0.2, 0.225, z) * ramp(0.026, 0.02, a)
         coat.lay(umber, 0.6 * lip)
         coat.dim(1 + 0.1 * fine + 0.08 * broad)
         flow = np.stack((x * 2.2, 0.35 * (y - 0.03) + 0.05, -0.5 + 0 * z), 1)
         length = 0.0075 + 0.011 * ramp(0.17, 0.02, z) + 0.014 * ramp(0.02, -0.08, z)
         length = length * (0.3 + 0.7 * ramp(0.034, 0.05, eye))
-        length = np.where((z > 0.243) & (y > -0.004), 0, length)
+        length = np.where((z > 0.243) & (y > -0.004), 0.0045, length)
+        length = np.where(pad > 0.3, 0, length)
         return coat.c, length, flow
 
     points, faces, normals = c.skin(9500, 1)

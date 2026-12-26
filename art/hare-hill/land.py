@@ -30,25 +30,10 @@ def weather(p, n, top):
     return lay(c, turf, 0.8 * ledge) * (1 + 0.05 * fine)[:, None]
 
 
-def cliffs():
-    top = dims["hill"]["foot"]
-    # More columns in front, where the player looks.
-    a = np.linspace(0, tau, 1240, endpoint=False)
-    a = a - 0.42 * np.sin(a)
-    r = edge(a)
-    x0, z0 = r * np.sin(a), r * np.cos(a)
-    step = np.hypot(np.roll(x0, -1) - x0, np.roll(z0, -1) - z0)
-    u = np.r_[0, np.cumsum(step)[:-1]]
-    around = step.sum()
-    # Stretch the length a little so that every pattern closes.
-    u = u * round(around) / around
-    rows_ = np.linspace(0, 1, 44) ** 0.94
-    U, T = np.meshgrid(u, rows_)
-    A = np.broadcast_to(a, U.shape)
-    y = top + 0.03 + (-0.75 - top) * T
-    out = 0.16 * T + 0.62 * ramp(0.66, 1.04, T) ** 1.5
+def relief(U, T, y):
+    """How far the face of the cliff stands out, at a length along it and a height."""
     ribs = 1 - np.abs(wave(U / 1.7 + 0.06 * y, 11, 2)) * 2.1
-    out += 0.3 * np.clip(ribs, -0.6, 1) * ramp(0, 0.3, T)
+    out = 0.3 * np.clip(ribs, -0.6, 1) * ramp(0, 0.3, T)
     out += 0.42 * wave(U / 5.2, 12, 1) * ramp(0, 0.25, T)
     out += 0.07 * wave(U / 0.37 + 0.35 * y, 13, 2)
     # Chalk breaks along upright joints. Each block leans its own way.
@@ -59,6 +44,28 @@ def cliffs():
     # Beds of harder chalk stand out between the flints.
     bed = (y / 0.41 + 0.18 * wave(U / 3.1, 15, 1)) % 1
     out += 0.045 * (ramp(0, 0.18, bed) * ramp(1, 0.55, bed) - 0.5) * ramp(0, 0.1, T)
+    return out
+
+
+def cliffs():
+    top = dims["hill"]["foot"]
+    # More columns in front, where the player looks.
+    a = np.linspace(0, tau, 1240, endpoint=False)
+    a = a - 0.42 * np.sin(a)
+    r = edge(a)
+    x0, z0 = r * np.sin(a), r * np.cos(a)
+    step = np.hypot(np.roll(x0, -1) - x0, np.roll(z0, -1) - z0)
+    u = np.r_[0, np.cumsum(step)[:-1]]
+    around = step.sum()
+    # The joint of the patterns lies behind the hill, where they melt into each other.
+    u = (u - u[len(u) // 2]) % around
+    rows_ = np.linspace(0, 1, 44) ** 0.94
+    U, T = np.meshgrid(u, rows_)
+    A = np.broadcast_to(a, U.shape)
+    y = top - 0.05 + (-0.7 - top) * T
+    melt = ramp(around - 4, around, U)
+    out = 0.16 * T + 0.62 * ramp(0.66, 1.04, T) ** 1.5
+    out = out + relief(U, T, y) * (1 - melt) + relief(U - around, T, y) * melt
     R = np.broadcast_to(r, U.shape) - 0.1 + out
     hill = dims["hill"]["at"]
     P = np.stack((R * np.sin(A) + hill[0], y, R * np.cos(A) + hill[1]), axis=-1)
