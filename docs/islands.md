@@ -170,6 +170,8 @@ npm run art:previews -- still-water sunken-crown
 
 Open `#/atlas/paper-harbour` for the fifth page. The ranks begin again at Easy.
 
+The Paper Harbour is a pop-up book the size of an island, lying open on a bright morning sea. A paper mouse in a striped jumper lives between its pages, among a folded town, a card ship on its quay and a lighthouse that has gone dark. Everything on it is cut, creased and glued, and the whole book really closes.
+
 | Level | Island | Rank | Badge | Route ID | Optional model build |
 | --- | --- | --- | --- | --- | --- |
 | 18 | The Paper Harbour | Easy | Mouse of the Margins | `paper-harbour` | `npm run art:paper` |
