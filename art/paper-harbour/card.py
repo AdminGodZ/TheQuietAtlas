@@ -24,9 +24,11 @@ from paint import linear
 from draw import area, bounds, holds, stock
 
 here = Path(__file__).resolve().parent
-cards, plates = [], {}
+cards = []
 sheets = []
-DENSITY = 204
+DENSITY = 178
+# The camera comes close to these, so they get a finer print.
+FINE = {"Mouse": 1.7, "Crane": 1.5, "Wing": 1.3, "Tip": 1.3, "Tower": 1.2, "Lantern": 1.3, "Gate": 1.22, "Door": 1.3, "Rows": 1.16, "Beacon": 1.4}
 STRIKE = 0.13
 
 
@@ -71,6 +73,7 @@ def fine(loop, step):
 class Card:
     def __init__(self, name):
         self.name = name
+        self.fine = max([k for start, k in FINE.items() if name.startswith(start)] or [1.0])
         self.parts = []
         cards.append(self)
 
@@ -86,7 +89,7 @@ class Card:
             outline=wind(outline), holes=[wind(h, -1) for h in holes], z=z, t=t, wash=list(wash),
             key=list(key), tone=colour(tone), mat=mat, bend=bend or flat, grid=grid,
             back=colour(back or tone), strike=STRIKE, edge=colour(edge), bevel=min(bevel, t * 0.4),
-            place=place, dense=dense, plate=plate, reverse=reverse,
+            place=place, dense=dense * self.fine, plate=plate, reverse=reverse,
         )
         s["printed"] = bool(wash or key or plate)
         s["card"] = self.name

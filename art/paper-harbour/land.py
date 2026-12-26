@@ -11,12 +11,12 @@ from card import Card, pressed, shoot
 from book import at, star
 import studio
 from draw import (
-    arc, blush, brick, capsule, cream, d, disc, dot, f, fill, fills, gold, hatch, indigo, inside, lattice,
-    leaf, line, linen, merge, mint, moss, mustard, pale, pencil, rect, red, rose, rough, sand, slate, slim,
-    stock, straw, trace,
+    arc, blush, brick, capsule, cream, d, disc, dot, f, fill, fills, gold, hatch, haze, indigo, inside,
+    lattice, leaf, line, linen, merge, mint, moss, mustard, pale, pencil, rect, red, rose, rough, sand, slate, slim,
+    spline, stock, straw, trace,
 )
 
-K = 270
+K = 280
 
 
 def layout():
@@ -53,6 +53,14 @@ def roads(x, y, right, mirror=False):
             p = places[i]
             out = merge(out, np.hypot(x - s * p[0], y - p[1]) - PLAZA, 0.22)
     return out
+
+
+def doorway(x, y, right):
+    """The last steps, from the end of the way to the stairs of the lighthouse."""
+    if right:
+        return np.full(x.shape, 9.0)
+    a, b = layout()[1][studio.dims["goal"]], studio.dims["steps"]
+    return capsule(x, y, a, (b[0], -b[1]), 0.24)
 
 
 def tube(x, y, points, r):
@@ -214,6 +222,28 @@ def cobbles(field, x, y, right, seed):
     return out
 
 
+def tongue(x, y, k):
+    """The outline of a flame, k high."""
+    shape = [(0, 0), (0.17, 0.05), (0.235, 0.2), (0.17, 0.36), (0.1, 0.45), (0.075, 0.64), (-0.03, 0.47), (-0.07, 0.37), (-0.16, 0.44), (-0.2, 0.27), (-0.215, 0.16), (-0.15, 0.04)]
+    return [(x + a * k, y + (b - 0.29) * k) for a, b in spline(shape, 6, True)]
+
+
+def medal(x, y, lit):
+    """The place where the flame burns, and the one that waits for it."""
+    n = 24
+    out = [dot(x, y, 0.36, indigo)]
+    for i in range(n):
+        a = tau * i / n
+        out.append(line([(x + 0.315 * cos(a), y + 0.315 * sin(a)), (x + 0.345 * cos(a), y + 0.345 * sin(a))], 0.018, mustard if lit else haze, 0.95))
+    out.append(line(disc(x, y, 0.29, 40), 0.014, mustard if lit else haze, 1, True))
+    if lit:
+        out += [fill(tongue(x, y, 0.72), red), fill(tongue(x, y - 0.045, 0.5), mustard), fill(tongue(x, y - 0.08, 0.27), stock)]
+    else:
+        # Only the outline is printed. Something is missing here.
+        out.append(line(tongue(x, y, 0.72), 0.022, stock, 1, True, [0.045, 0.038]))
+    return out
+
+
 def rosette(x, y, ends):
     """The round place where a path stops or turns."""
     out = [dot(x, y, 0.385, stock)]
@@ -294,7 +324,7 @@ def print_page(right):
     x, y = grid(right)
     water = sea(x, y, right)
     page = sheet(x, y, right)
-    road = roads(x, y, right)
+    road = merge(roads(x, y, right), doorway(x, y, right), 0.16)
     torn = page + 0.3 + 0.05 * rough(x, y, 0.5, 3)
     land = np.maximum(np.maximum(torn, -water + 0.05), -road + 0.045)
     everywhere = np.maximum(torn, -water + 0.05)
@@ -385,6 +415,8 @@ def print_page(right):
     for i in sorted(linked):
         if (i >= 20) == right:
             top_key += rosette(*places[i], 0)
+            if i in (d_["lamp"], d_["goal"]):
+                top_key += medal(*places[i], i == d_["lamp"])
     if not right:
         key += compass(-1.42, 1.95, 0.62)
     key += frame(right)
@@ -448,15 +480,17 @@ def build():
         name = "PageRight" if right else "PageLeft"
         x, y = grid(right)
         c = Card(name)
+        # The right page bends when it is swung, so it needs points on its way.
+        grid_ = 0.9 if right else None
         uv = plate(right)
         top = np.maximum(sheet(x, y, right), -sea(x, y, right))
         for loop in trace(top, x, y):
             if len(loop) > 60:
-                c.sheet(slim(loop, 0.004), z=0, t=0.055, mat=name, plate=uv, place=at(0), bevel=0.012)
+                c.sheet(slim(loop, 0.004), z=0, t=0.055, mat=name, plate=uv, place=at(0), bevel=0.012, grid=grid_)
         under = np.maximum(sheet(x, y, right) + 0.02, sea(x, y, right) - 0.3)
         for loop in trace(under, x, y):
             if len(loop) > 60:
-                c.sheet(slim(loop, 0.006), z=-0.075, t=0.012, mat=name, plate=uv, place=at(0), bevel=0.003)
-        road = roads(x, y, right)
+                c.sheet(slim(loop, 0.006), z=-0.075, t=0.012, mat=name, plate=uv, place=at(0), bevel=0.003, grid=grid_)
+        road = merge(roads(x, y, right), doorway(x, y, right), 0.16)
         for loop in trace(road, x, y):
-            c.sheet(slim(loop, 0.004), z=0.026, t=0.026, mat=name, plate=uv, place=at(0), bevel=0.01)
+            c.sheet(slim(loop, 0.004), z=0.026, t=0.026, mat=name, plate=uv, place=at(0), bevel=0.01, grid=grid_)

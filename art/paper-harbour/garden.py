@@ -84,7 +84,7 @@ def flame(card, x=0, y=0, k=1.0):
     for s, z, tone in ((1.0, 0, "#f0643c"), (0.72, 0.045, "#ffb13d"), (0.42, 0.085, "#fff0b8")):
         for f in (1, -1) if s < 1 else (1,):
             q = [(x + a * s * k, y + 0.03 * k + b * s * k) for a, b in spline(shape, 5, True)]
-            card.sheet(q, z=f * z * k + (0.006 if f > 0 else 0.0), t=0.012, tone=tone, mat="Tissue", bevel=0.002)
+            card.sheet(q, z=f * z * k + (0.006 if f > 0 else 0.0), t=0.012, tone=tone, mat="Fire", bevel=0.002)
 
 
 def beacon():
@@ -121,17 +121,26 @@ def tabs():
             foot = [(a - t, y - 0.005), (a - t * 0.82, y - d), (a + t * 0.82, y - d), (a + t, y - 0.005)]
             low = float(sea(np.array([[a]]), np.array([[y - d]]), x > 0)[0, 0]) < 0
             c.sheet(foot, z=-0.055 if low else 0.022, t=0.016, wash=[fill(foot, stock)], key=[line([(a - t, y - 0.02), (a + t, y - 0.02)], 0.01, slate, 0.8, dash=[0.04, 0.03]), line(foot, 0.01, slate, 0.6, True)], place=at(0), bevel=0.004)
-        if name.startswith(("Sail", "Boat")):
-            slit = rounded(rect(x - 0.72 if x < 5 else x - 0.42, -z + 0.03, 1.1 if x < 5 else 0.84, 0.035), 0.016, 3)
-            c.sheet(slit, z=0.004, t=0.004, tone="#31496f", place=at(0), bevel=0.001)
-    # The tab that works the crane sticks out of the front edge.
-    x = studio.dims["flags"]["Crane"]["at"][0]
+    # The little ships run in slits, with a hem of card around each.
+    for name, (near, far) in studio.dims["sliders"].items():
+        x, z = studio.dims["flags"][name]["at"]
+        slit = rounded(rect(x - 0.022, -z - far - 0.08, 0.044, far - near + 0.16), 0.021, 4)
+        hem = rounded(rect(x - 0.06, -z - far - 0.12, 0.12, far - near + 0.24), 0.05, 4)
+        right.sheet(hem, z=-0.063, t=0.01, wash=[fill(hem, stock)], key=[line(hem, 0.01, slate, 0.7, True)], place=at(0), bevel=0.002)
+        right.sheet(slit, z=-0.06, t=0.004, tone="#31496f", place=at(0), bevel=0.001)
+    # The tab that works the crane sticks out of the front edge. Its strip runs
+    # back under two bridges to the foot of the stand.
+    x, z = studio.dims["flags"]["Crane"]["at"]
     e = studio.dims["book"]["deep"] / 2
+    pull = Card("Pull")
+    strip = [(x - 0.075, -e + 0.2), (x + 0.075, -e + 0.2), (x + 0.075, -z - 0.05), (x - 0.075, -z - 0.05)]
+    pull.sheet(strip, z=0.02, t=0.014, wash=[fill(strip, cream)], key=[line(strip, 0.012, slate, 0.9, True), line([(x, -e + 0.3), (x, -z - 0.2)], 0.012, red, 0.9, dash=[0.05, 0.05])], place=at(0), bevel=0.003)
     q = rounded([(x - 0.27, -e + 0.32), (x - 0.27, -e - 0.3), (x + 0.27, -e - 0.3), (x + 0.27, -e + 0.32)], 0.12, 5)
     arrow = [(x - 0.035, -e + 0.05), (x + 0.035, -e + 0.05), (x + 0.035, -e - 0.08), (x + 0.12, -e - 0.08), (x, -e - 0.22), (x - 0.12, -e - 0.08), (x - 0.035, -e - 0.08)]
-    right.sheet(q, z=0.03, t=0.024, wash=[fill(q, mustard)], key=[line(q, 0.016, indigo, 1, True), fill(arrow, indigo)], place=at(0))
-    for i, y in enumerate((-e + 0.42,)):
-        right.sheet(rounded(rect(x - 0.36, y - 0.05, 0.72, 0.12), 0.02), z=0.045, t=0.018, tone=stock, place=at(0))
+    pull.sheet(q, z=0.034, t=0.024, wash=[fill(q, mustard)], key=[line(q, 0.016, indigo, 1, True), fill(arrow, indigo)], place=at(0))
+    for y in (-e + 0.62, -z - 0.62):
+        bridge = rounded(rect(x - 0.3, y - 0.05, 0.6, 0.12), 0.02)
+        right.sheet(bridge, z=0.05, t=0.016, wash=[fill(bridge, stock)], key=[line([(x + s * 0.11, y - 0.05), (x + s * 0.11, y + 0.07)], 0.009, slate, 0.8, dash=[0.03, 0.02]) for s in (-1, 1)] + [line(bridge, 0.009, slate, 0.6, True)], place=at(0), bevel=0.004)
     # A tab to take hold of the page, with the way it turns printed on it.
     wide_ = studio.dims["book"]["wide"]
     y = studio.dims["handle"]

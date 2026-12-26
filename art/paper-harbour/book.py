@@ -4,7 +4,7 @@ from math import atan2, cos, hypot, pi, sin, tau
 from random import Random
 import numpy as np
 from mathutils import Matrix as M, Vector as V
-from card import Card
+from card import Card, fine
 from draw import arc, disc, drift, rect, rounded, spline
 import studio
 
@@ -42,8 +42,10 @@ def stamping(card, w, h, z, side):
     # The outside faces down, so the drawing is laid mirrored on the lower face.
     under = M.Translation((side * w / 2, z, 0)) @ M(((side, 0, 0, 0), (0, 0, -1, 0), (0, -side, 0, 0), (0, 0, 0, 1)))
 
-    def foil(outline, holes=()):
-        card.sheet(outline, holes, z=0.012, t=0.016, mat="Foil", place=under, bevel=0.005)
+    def foil(outline, holes=(), long=False):
+        # Long lines need points on their way to follow a bending cover.
+        fit = [fine(q, 0.8) for q in holes] if long else holes
+        card.sheet(outline, fit, z=0.012, t=0.016, mat="Foil", place=under, bevel=0.005, grid=0.8 if long else None)
 
     # Every stamp is drawn upright in a frame w across and h high.
     a, b = w / 2, h / 2
@@ -52,6 +54,7 @@ def stamping(card, w, h, z, side):
         foil(
             rounded(rect(-a + inset, -b + inset, w - 2 * inset, h - 2 * inset), r, 9),
             [rounded(rect(-a + inset + thick, -b + inset + thick, w - 2 * inset - 2 * thick, h - 2 * inset - 2 * thick), r - thick, 9)],
+            long=True,
         )
     for sx in (-1, 1):
         for sy in (-1, 1):
@@ -143,7 +146,7 @@ def board(name, side):
     c.sheet(outline, z=0, t=thick, place=LAY, bevel=0.045, **cloth)
     # The cloth is turned in over the board, and a printed sheet hides its edge.
     paste = rounded(rect(min(side * 0.02, side * (w - 0.17)), -h / 2 + 0.17, w - 0.19, h - 0.34), 0.05, 3)
-    c.sheet(paste, z=0.012, t=0.012, tone="#e9d7ae", place=LAY)
+    c.sheet(paste, z=0.012, t=0.012, tone="#e9d7ae", place=LAY, grid=1.1)
     for sy in (-1, 1):
         corner(c, side * w, sy * h / 2, side, sy, 0, thick)
     stamping(c, w, h, -thick, side)
@@ -232,7 +235,7 @@ def block(name, side):
         c.solid(verts, faces, tone, mat="Stock")
     # A dark core, so that no light falls through between the sheets.
     e = 0.045
-    c.sheet(rect(min(0, side * (wide - e)), -deep / 2 + e, wide - e, deep - 2 * e), z=-0.09, t=high - 0.1, tone="#cbb68d", edge="#7d6746", mat="Stock", place=LAY, bevel=0.002)
+    c.sheet(rect(min(0, side * (wide - e)), -deep / 2 + e, wide - e, deep - 2 * e), z=-0.09, t=high - 0.1, tone="#cbb68d", edge="#7d6746", mat="Stock", place=LAY, bevel=0.002, grid=1.1)
     # Headbands: silk wound over a cord, red and white.
     for sy in (-1, 1):
         for k in range(17):

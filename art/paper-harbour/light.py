@@ -92,7 +92,7 @@ def tower(i):
     key += [line(wall, 0.02, indigo, 0.95, True)]
     card.sheet(wall, holes, z=0, t=0.032, wash=wash, key=key, bevel=0.006)
     for x, y, w in panes:
-        card.sheet(rect(x - w / 2 - 0.02, y - 0.02, w + 0.04, 0.38), z=-0.04, t=0.006, tone="#ffe2a0", mat="Tissue", bevel=0.001)
+        card.sheet(rect(x - w / 2 - 0.02, y - 0.02, w + 0.04, 0.38), z=-0.04, t=0.006, tone="#4c5d7d", mat="Pane", bevel=0.001)
     if i == 0:
         x, y = side(c, 0)
         ring = arch(x - 0.25, y, 0.5, 0.88)
@@ -120,7 +120,7 @@ def lantern(i):
         for h0, h1 in ((0.17, 0.42), (0.47, 0.72)):
             holes.append([side(c, h0, u0), side(c, h0, u1), side(c, h1, u1), side(c, h1, u0)])
     card.sheet(wall, holes, z=0, t=0.034, wash=[fill(wall, red)], key=[line(wall, 0.02, indigo, 1, True)], bevel=0.006)
-    card.sheet(strip(c, 0.13, 0.76, -0.06), z=-0.04, t=0.006, tone="#8fa9bd", mat="Lens", bevel=0.001)
+    card.sheet(strip(c, 0.13, 0.76, -0.06), z=-0.04, t=0.006, tone="#3f5272", mat="Lens", bevel=0.001)
     card.sheet(strip(c, 0, 0.1, 0.03), z=0.026, t=0.026, tone=stock)
 
 

@@ -6,6 +6,7 @@ Each part turns about its own origin. It stands on y = 0 and looks towards the r
 from math import cos, pi, sin, tau
 from random import Random
 import numpy as np
+import studio
 from card import Card
 from garden import flame
 from town import _ball
@@ -71,11 +72,13 @@ def head():
         c.sheet(disc(ex, ey, 0.06, 26), z=0.009, t=0.009, tone="#141a30", mat="Enamel", bend=skull(s), grid=0.03, bevel=0.004)
         c.sheet(disc(ex + 0.018, ey + 0.024, 0.02, 12), z=0.0135, t=0.005, tone="#ffffff", bend=skull(s), bevel=0.001)
         c.sheet(disc(ex - 0.022, ey - 0.02, 0.0095, 9), z=0.0135, t=0.005, tone="#ffffff", bend=skull(s), bevel=0.001)
-        # Whiskers of thread.
+        # Whiskers of thread, knotted in where they tremble.
+        w = Card("MouseWhiskers" + ("Left" if s < 0 else "Right"))
+        x, y, z = studio.dims["whiskers"]
         for k, (rise, out) in enumerate(((0.12, 0.4), (0.015, 0.44), (-0.1, 0.38))):
             u = 0.855
-            a = np.array(skull(s)(np.array([-s * u * LONG]), np.array([-(0.5 + 0.07 * k) * HIGH])))[:, 0]
-            c.tube([(a[0] + s * out * t, a[1] + rise * t - 0.1 * t * t, a[2] - 0.07 * t + 0.05 * t * t) for t in np.linspace(0, 1, 9)], 0.0055, "#fdf6e6", n=5)
+            a = np.array(skull(s)(np.array([-s * u * LONG]), np.array([-(0.5 + 0.07 * k) * HIGH])))[:, 0] - (s * x, y, z)
+            w.tube([(a[0] + s * out * t, a[1] + rise * t - 0.1 * t * t, a[2] - 0.07 * t + 0.05 * t * t) for t in np.linspace(0, 1, 9)], 0.0055, "#fdf6e6", n=5)
     nose = BACK + LONG
     c.solid(*_ball(0, -0.03, nose + 0.005, 0.047, 16, 10), tone=red, mat="Enamel")
 
@@ -204,13 +207,23 @@ def lamp():
 
 
 def prints():
-    """Two wet feet, as they are left behind on the other page."""
+    """Two wet feet in a splash of ink, as a shut page takes them off."""
     c = Card("Prints")
+    r = Random(12)
+    flat = dict(t=0.003, mat="Ink", place=((1, 0, 0, 0), (0, 0, 1, 0), (0, -1, 0, 0), (0, 0, 0, 1)), bevel=0.001)
+    # The soles are a little uneven, as ink creeps along the fibres.
+    creep = lambda q, seed: [(x + 0.012 * sin(9 * i + seed), y + 0.012 * cos(7 * i + seed)) for i, (x, y) in enumerate(q)]
     for s in (-1, 1):
-        q = disc(s * 0.13, 0.02 + 0.05 * s, 0.075, 20, 0.115)
-        toes = [disc(s * 0.13 + 0.05 * k, 0.17 + 0.05 * s - 0.012 * k * k * 2, 0.022, 10) for k in (-1, 0, 1)]
-        for p in [q, *toes]:
-            c.sheet(p, z=0.0045, t=0.004, tone="#3b5590", place=((1, 0, 0, 0), (0, 0, 1, 0), (0, -1, 0, 0), (0, 0, 0, 1)), bevel=0.001)
+        x, y = s * 0.2, 0.045 * s - 0.05
+        for q in [disc(x, y, 0.118, 26, 0.17)] + [disc(x + 0.085 * k, y + 0.255 - 0.03 * abs(k), 0.043, 14) for k in (-1, 0, 1)]:
+            c.sheet(creep(q, s), z=0.004, tone="#1f3a78", **flat)
+    # What was squeezed out runs into a broken ring.
+    for k in range(17):
+        a = tau * (k + r.uniform(-0.25, 0.25)) / 17
+        d, size = r.uniform(0.47, 0.56), r.uniform(0.018, 0.05)
+        long = size * r.uniform(1.0, 2.1)
+        q = [(d * cos(a) + long * cos(t) * cos(a) - size * sin(t) * sin(a), d * sin(a) + long * cos(t) * sin(a) + size * sin(t) * cos(a)) for t in [tau * i / 12 for i in range(12)]]
+        c.sheet(creep(q, k), z=0.004, tone="#2a4a90", **flat)
 
 
 def build():

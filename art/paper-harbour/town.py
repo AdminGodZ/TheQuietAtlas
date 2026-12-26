@@ -575,7 +575,7 @@ def wheel():
         key.append(dot(q * cos(a), q * sin(a), rnd.uniform(0.006, 0.014), stock))
     ring = disc(0, 0, r, 120)
     c.sheet(ring, holes, z=0, t=0.03, wash=wash, key=key + [line(disc(0, 0, r - 0.04, 120), 0.014, indigo, 0.8, True), line([(-r, 0), (r, 0)], 0.02, indigo)], back="#f2e8d2")
-    c.sheet(rect(-1.75, -1.86, 3.5, 1.72), z=-0.045, t=0.006, tone="#ffe7a6", mat="Tissue", bevel=0.001)
+    c.sheet(arc(0, -0.12, r - 0.14, pi, tau, 40, r - 0.24), z=-0.045, t=0.006, tone="#ffe7a6", mat="Tissue", bevel=0.001)
     # Two clouds and the sun in gold foil, with a smile pressed into it.
     for x, y, k, flip in ((-1.02, 0.92, 0.74, 1), (1.06, 1.12, 0.6, -1)):
         cloud = spline([(-0.52, 0), (-0.58, 0.13), (-0.38, 0.22), (-0.28, 0.37), (-0.05, 0.38), (0.06, 0.29), (0.24, 0.34), (0.38, 0.2), (0.56, 0.15), (0.54, 0.0)], 6, True)

@@ -11,7 +11,7 @@ sys.path[:0] = [str(here), str(here.parent / "common")]
 import bpy
 import studio, pack
 from paint import create_palette, image
-import card, check, book, land, town, light, harbour, garden, mouse, sea
+import card, check, book, land, town, light, harbour, garden, mouse, sea, theatre
 
 
 def main():
@@ -34,7 +34,10 @@ def main():
         ("Silk", 0xFFFFFF, 0, 0.46),
         ("Thread", 0xFFFFFF, 0, 0.9),
         ("Tissue", 0xFFE9B8, 0, 0.85),
+        ("Fire", 0xFFE9B8, 0, 0.85),
+        ("Pane", 0xFFFFFF, 0, 0.5),
         ("Lens", 0xFFFFFF, 0, 0.5),
+        ("Ink", 0xFFFFFF, 0, 0.12),
         ("Enamel", 0xFFFFFF, 0, 0.16),
     ]:
         surface(name, colour, metal, rough)
@@ -47,6 +50,14 @@ def main():
     garden.build()
     mouse.build()
     sea.build()
+    theatre.build()
+    if opt.check:
+        # Nothing has to be printed to see whether it folds.
+        for s in card.sheets:
+            s["spot"] = (0, 0, 1, 1, 1)
+        for c in card.cards:
+            c.build()
+        return check.run()
     plates = {
         "PageLeft": (land.print_page(False), land.K),
         "PageRight": (land.print_page(True), land.K),
@@ -54,8 +65,6 @@ def main():
     }
     for c in card.cards:
         c.build()
-    if opt.check:
-        return check.run()
     if not opt.draft:
         card.shade(plates)
     for name, (picture, _) in plates.items():

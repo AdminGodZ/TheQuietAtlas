@@ -6,9 +6,10 @@ import numpy as np
 from card import Card
 from book import band, star
 from town import _ball
+import studio
 from draw import (
     arc, arch, blush, brick, cream, disc, dot, fill, hatch, indigo, inside, line, linen, mint, mustard, night,
-    rect, red, sand, slate, spline, stock, straw, tinted,
+    rect, red, rounded, sand, slate, spline, stock, straw, tinted,
 )
 
 wood, bark = "#dba468", "#9a6238"
@@ -221,40 +222,74 @@ def boat(name, tone, sail_tone, scale, mark, flip=1):
 
 
 def crane():
-    """Folded from one square. The wings turn about its back when the tab is pulled."""
+    """Folded from one square. Pulling the tab draws the strip down through its
+    slot, and the wings go up."""
     c = Card("Crane")
-    # Standing on a strip of card in its slit.
-    c.sheet(rect(-0.05, 0, 0.1, 0.62), z=-0.012, t=0.02, tone=stock)
-    body = [(-0.34, 0.86), (0.0, 0.55), (0.36, 0.84), (0.05, 0.98)]
-    neck = [(0.16, 0.72), (0.36, 0.84), (0.62, 1.42), (0.52, 1.36)]
-    head = [(0.52, 1.36), (0.62, 1.42), (0.86, 1.22), (0.6, 1.28)]
-    tail = [(-0.14, 0.7), (-0.36, 0.86), (-0.86, 1.3), (-0.5, 0.86)]
     flowers = Random(5)
 
-    def printed(q, tone, seed):
+    def printed(q, tone, creases=(), size=1.0):
         x0, y0 = min(p[0] for p in q), min(p[1] for p in q)
         x1, y1 = max(p[0] for p in q), max(p[1] for p in q)
         dots = []
-        for _ in range(int(40 * (x1 - x0) * (y1 - y0)) + 3):
+        for _ in range(int(60 * (x1 - x0) * (y1 - y0)) + 3):
             x, y = flowers.uniform(x0, x1), flowers.uniform(y0, y1)
             for k in range(5):
                 a = tau * k / 5
-                dots.append(dot(x + 0.026 * cos(a), y + 0.026 * sin(a), 0.017, stock))
-            dots.append(dot(x, y, 0.012, mustard))
-        return dict(wash=[fill(q, tone), inside(q, dots)], key=[line(q, 0.014, brick, 1, True)])
+                dots.append(dot(x + 0.021 * size * cos(a), y + 0.021 * size * sin(a), 0.014 * size, stock))
+            dots.append(dot(x, y, 0.01 * size, mustard))
+        folds = [line(f, 0.008, brick, 0.75) for f in creases]
+        return dict(wash=[fill(q, tone), inside(q, dots)], key=[line(q, 0.011, brick, 1, True), *folds])
 
-    c.sheet(tail, z=0.0, t=0.014, bevel=0.003, **printed(tail, red, 1))
-    c.sheet(neck, z=0.004, t=0.014, bevel=0.003, **printed(neck, red, 2))
-    c.sheet(head, z=0.012, t=0.014, tone=mustard, bevel=0.003)
-    c.sheet(body, z=0.05, t=0.012, bevel=0.003, **printed(body, red, 3))
-    c.sheet([(-0.34, 0.86), (0.0, 0.55), (0.36, 0.84), (0.05, 0.98)], z=-0.03, t=0.012, tone=brick, bevel=0.003)
-    c.sheet(disc(0.63, 1.335, 0.018, 10), z=0.018, t=0.006, tone=night, bevel=0.001)
-    for s, name in ((1, "WingFront"), (-1, "WingBack")):
-        w = Card(name)
-        near = [(-0.24, 0), (0.27, 0), (0.04, 0.5)]
-        far = [(-0.24, 0), (0.04, 0.5), (-0.3, 0.98)]
-        w.sheet(near, z=0.004, t=0.012, bevel=0.003, **printed(near, "#e2553c", 4))
-        w.sheet([(-0.24, 0), (0.04, 0.5), (-0.02, 0.56), (-0.36, 1.02)], z=-0.004, t=0.012, bevel=0.003, **printed([(-0.24, 0), (0.04, 0.5), (-0.02, 0.56), (-0.36, 1.02)], red, 6))
+    # The stand: a post with a slot, a glued foot, and the strip that runs in it.
+    post = [(-0.17, 0), (0.17, 0), (0.085, 0.075), (0.075, 0.62), (0.05, 0.68), (-0.05, 0.68), (-0.075, 0.62), (-0.085, 0.075)]
+    slot = rounded(rect(-0.02, 0.16, 0.04, 0.34), 0.019, 4)
+    c.sheet(post, [slot], z=-0.022, t=0.022, wash=[fill(post, stock)], key=[line(post, 0.012, slate, 1, True), line(rounded(rect(-0.04, 0.14, 0.08, 0.38), 0.035, 4), 0.008, slate, 0.7, True), line([(-0.13, 0.05), (0.13, 0.05)], 0.008, slate, 0.8, dash=[0.03, 0.025])], bevel=0.004)
+    strip = rounded(rect(-0.034, 0.03, 0.068, 0.6), 0.02, 3)
+    c.sheet(strip, z=-0.048, t=0.014, wash=[fill(strip, mustard)], key=[line(strip, 0.009, indigo, 0.9, True)], bevel=0.003)
+    c.pin(0, 0.34, -0.024, 0.032)
+
+    # Every limb is a sheet folded over on itself: two sides that meet along
+    # the spine and stand a little open below it.
+    def folded(q, spine, open_, tone, creases=(), t=0.011, crease=None):
+        (ax, ay), (bx, by) = spine
+        n = ((bx - ax) ** 2 + (by - ay) ** 2) ** 0.5
+        for s in (1, -1):
+            away = lambda x, y, s=s: (x, y, s * (0.004 + open_ * np.abs((x - ax) * (by - ay) - (y - ay) * (bx - ax)) / n))
+            c.sheet(q, z=0.004 if s > 0 else 0.007, t=t, bend=away, grid=0.09, back=stock, bevel=0.002, **printed(q, tone, creases, 0.85))
+
+    # Neck and beak are one sheet, turned over at the head.
+    neck = [(0.10, 0.70), (0.30, 0.80), (0.555, 1.27), (0.70, 1.475), (0.655, 1.525), (0.49, 1.36), (0.05, 0.93)]
+    folded(neck, ((0.05, 0.93), (0.655, 1.525)), 0.2, red, [[(0.12, 0.8), (0.60, 1.43)], [(0.2, 0.75), (0.63, 1.44)]])
+    beak = [(0.655, 1.525), (0.705, 1.485), (0.975, 1.255), (0.70, 1.36), (0.56, 1.375)]
+    folded(beak, ((0.655, 1.525), (0.975, 1.255)), 0.24, red, [[(0.60, 1.42), (0.93, 1.285)]])
+    tip = [(0.83, 1.378), (0.978, 1.253), (0.815, 1.312)]
+    folded(tip, ((0.655, 1.525), (0.975, 1.255)), 0.3, mustard, t=0.02)
+    tail = [(-0.06, 0.70), (-0.30, 0.80), (-0.82, 1.25), (-0.785, 1.27), (-0.38, 1.06), (-0.02, 0.93)]
+    folded(tail, ((-0.02, 0.93), (-0.785, 1.27)), 0.2, red, [[(-0.1, 0.8), (-0.77, 1.24)], [(-0.2, 0.77), (-0.65, 1.1)]])
+    # The body bulges on both sides, and its back stands up in a small peak.
+    for s in (1, -1):
+        full = lambda x, y, s=s: (x, y, s * 0.10 * np.clip(1 - np.abs(x) / 0.42, 0, 1) * np.clip(1.6 - 2.2 * np.abs(y - 0.76) / 0.3, 0, 1))
+        belly = [(-0.38, 0.86), (0.0, 0.54), (0.38, 0.84), (0.12, 0.93), (0.02, 1.05), (-0.1, 0.94)]
+        c.sheet(belly, z=0.012, t=0.011, bend=full, grid=0.07, back=stock, bevel=0.002, **printed(belly, red if s > 0 else brick, [[(-0.38, 0.86), (0.38, 0.84)], [(0, 0.54), (0.02, 1.05)], [(-0.19, 0.7), (0.1, 0.92)], [(0.19, 0.7), (-0.1, 0.92)]]))
+    for s in (1, -1):
+        c.sheet(disc(0.69, 1.435, 0.015, 12), z=0.022 if s > 0 else -0.012, t=0.006, tone=night, bevel=0.001)
+    c.pin(0, 0.72, 0.115, 0.036)
+    # A wing bends once more on its way out. Its rear edge is folded back.
+    long, end = studio.dims["wings"]["long"], 0.84
+    edge = lambda y: -0.30 - 0.12 * y
+    front = lambda y: 0.30 - 0.42 * y
+    for name in ("Front", "Back"):
+        w = Card("Wing" + name)
+        near = [(edge(0), 0), (front(0), 0), (front(long), long), (edge(long), long)]
+        rays = [[(0.0, 0), (edge(end) + 0.02, end)], [(0.18, 0), (edge(end), end)], [(-0.16, 0), (edge(end), end)]]
+        w.sheet(near, z=0.004, t=0.011, back="#f0a08c", bevel=0.002, **printed(near, "#e2553c", rays))
+        hem = [(edge(0), 0), (edge(0) + 0.11, 0), (edge(long) + 0.075, long), (edge(long), long)]
+        w.sheet(hem, z=0.018, t=0.012, bevel=0.002, **printed(hem, red))
+        o = Card("Tip" + name)
+        far = [(edge(long), 0), (front(long), 0), (edge(end) + 0.05, end - long), (edge(end), end + 0.01 - long)]
+        o.sheet(far, z=0.004, t=0.011, back="#f0a08c", bevel=0.002, **printed(far, "#e2553c", [[(x, y - long) for x, y in f] for f in rays]))
+        hem = [(edge(long), 0), (edge(long) + 0.075, 0), (edge(end) + 0.02, end - 0.02 - long), (edge(end), end - long)]
+        o.sheet(hem, z=0.018, t=0.012, bevel=0.002, **printed(hem, red))
 
 
 def build():
