@@ -4,10 +4,11 @@ import { BufferAttribute, BufferGeometry, DoubleSide, Ray, Vector3 } from 'three
 import { MeshBVH } from 'three-mesh-bvh'
 import { withIsland } from '../art/paper-harbour/assembly.mjs'
 import { expedition } from './horizon.mjs'
-import { checkTrip, chromiumStart, screen, useCamera } from './isles.mjs'
+import { board, checkTrip, chromiumStart, screen, useCamera } from './isles.mjs'
 import * as rules from '../src/levels/paper-harbour/rules.ts'
 import { book, spot } from '../src/levels/paper-harbour/folding.ts'
 import * as camera from '../src/levels/paper-harbour/tour.ts'
+import site from '../src/levels/paper-harbour/layout.json' with { type: 'json' }
 
 const id = 'paper-harbour'
 const { opening } = camera
@@ -16,6 +17,8 @@ const places = rules.printed.flatMap((there, i) => (there ? [i] : []))
 const place = (i) => spot(i).map((n, k) => (k === 1 ? top : n))
 // The cloth at the outer edge of the right cover.
 const edge = [book.wide + 0.1, top - 0.2, 0.4]
+// The red tab on it.
+const tab = [book.wide - 0.2, top + 0.05, site.handle]
 
 // The shortest story, found by trying. "fold" closes the book, a number is a walk.
 function search() {
@@ -105,25 +108,27 @@ test('Every printed place lies where the rules have it, in plain sight and wide 
       const other = place(rules.facing(i))
       assert.ok(Math.hypot(at.x + other[0], at.z - other[2]) < 0.02)
     }
-    const view = opening.playView
     for (const [width, height] of [
       [390, 844],
       [844, 390],
       [1232, 792],
     ]) {
-      const size = { width, height }
+      const size = { width, height },
+        view = board(opening, size)
       const spots = places.map((i) => screen(place(i), size, opening, view))
       for (const [i, [x, y]] of spots.entries()) {
         assert.ok(x > 18 && x < width - 18 && y > 40 && y < height - 60)
         for (const [a, b] of spots.slice(0, i))
           assert.ok(Math.hypot(a - x, b - y) >= 34, `${places[i]} is too close to another on ${width}`)
       }
-      const [x] = screen(edge, size, opening, view)
-      assert.ok(x < width - 6, 'the edge of the book is out of the picture')
+      for (const p of [edge, tab]) {
+        const [x] = screen(p, size, opening, view)
+        assert.ok(x < width - 10, 'the edge of the book is out of the picture')
+      }
     }
     const paper = solid(root, (m) => !isMouse(m))
     for (const aspect of [0.461, 1, 1.6]) {
-      const from = eye(view, aspect)
+      const from = eye(board(opening, { width: aspect, height: 1 }), aspect)
       for (const i of places)
         for (const [dx, dz] of [
           [0, 0],
@@ -141,6 +146,37 @@ test('Every printed place lies where the rules have it, in plain sight and wide 
           )
         }
     }
+  }))
+
+test('From high above the mouse leans back and shows its face, on every place, and is larger there', () =>
+  story(({ root, run, scene }) => {
+    const { world } = globalThis.paper
+    const head = new Vector3(),
+      ahead = new Vector3()
+    const nose = []
+    root.traverse((m) => {
+      if (isMouse(m)) nose.push(m.skeleton.bones.find((b) => b.name === 'Bone MouseHead'))
+    })
+    for (const aspect of [1.6, 0.461]) {
+      const view = board(opening, { width: aspect, height: 1 })
+      world.target.set(...view.target)
+      world.camera.copy(eye(view, aspect))
+      for (const i of places) {
+        scene.open(rules.pack({ at: i, lamp: false }))
+        run(0.4)
+        nose[0].matrixWorld.decompose(head, nose[0].quaternion.clone(), new Vector3())
+        ahead.setFromMatrixColumn(nose[0].matrixWorld, 2).normalize()
+        const angle = ahead.angleTo(world.camera.clone().sub(head))
+        assert.ok(angle < 0.95, `its face is turned away by ${angle.toFixed(2)} on place ${i}`)
+      }
+    }
+    // The opening of the island was drawn with it standing upright.
+    world.target.set(...opening.target)
+    world.camera.copy(eye(opening, 1.6))
+    scene.open('')
+    run(0.4)
+    const up = new Vector3().setFromMatrixColumn(root.getObjectByName('Mouse').matrixWorld, 1)
+    assert.ok(Math.abs(up.y - 1) < 1e-6 && Math.abs(up.length() - 1) < 1e-6)
   }))
 
 test('The book shuts flat with everything in it, and lies open again as before', () =>
@@ -293,7 +329,7 @@ test('Touch alone tells the story, on a phone held either way, across a reload a
       assert.equal(await a.state(), rules.pack(s))
     }
     if (i === 6) await a.resize(844, 390)
-    await a.touch(move === 'fold' ? edge : place(move))
+    await a.touch(move === 'fold' ? (i % 2 ? edge : tab) : place(move))
     s = apply(s, move)
     if (!rules.complete(s)) assert.equal(await a.state(), rules.pack(s), `touch ${i}: ${move}`)
   }

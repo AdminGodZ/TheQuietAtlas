@@ -20,6 +20,9 @@ export interface Framing {
 export interface Opening extends Framing {
   // A closer home for play when the full island dwarfs its puzzle.
   playView?: Framing
+  // The same for a phone held upright, where a wide board leaves much of the
+  // height to fill.
+  tallView?: Framing
 }
 
 export interface WorldContext {

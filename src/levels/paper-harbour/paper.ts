@@ -176,25 +176,46 @@ function metal(m: T.MeshStandardMaterial) {
       )
   }
 }
-// The plates are cut for a large screen and a camera close by. On a phone half
-// of that is still finer than its pixels, for a quarter of the memory.
-// Several sheets share one plate, which is cut down only once.
-const trimmed = new WeakSet<object>()
-function trim(map: T.Texture) {
+// A plate has only one colour, so one byte holds a pixel of it. They are cut
+// for a large screen and a camera close by. On a phone half of that is still
+// finer than its pixels.
+function plate(map: T.Texture) {
+  map.colorSpace = T.NoColorSpace
+  map.format = T.RedFormat
   const full = map.image as ImageBitmap | undefined
-  if (!full?.width || trimmed.has(map.source) || Math.min(screen.width, screen.height) > 600) return
-  trimmed.add(map.source)
-  const small = document.createElement('canvas')
-  small.width = full.width >> 1
-  small.height = full.height >> 1
-  const pen = small.getContext('2d')
-  if (!pen) return
-  pen.imageSmoothingQuality = 'high'
-  pen.drawImage(full, 0, 0, small.width, small.height)
-  map.image = small
+  if (full?.width && Math.min(screen.width, screen.height) <= 600) {
+    const small = document.createElement('canvas')
+    small.width = full.width >> 1
+    small.height = full.height >> 1
+    const pen = small.getContext('2d')
+    if (pen) {
+      pen.imageSmoothingQuality = 'high'
+      pen.drawImage(full, 0, 0, small.width, small.height)
+      map.image = small
+    }
+  }
   map.needsUpdate = true
 }
+// How bright the print is, and its two colour differences side by side. The
+// model carries the second picture where a lamp would have its glow.
+const print = `
+uniform sampler2D tints;
+vec3 printed(vec2 uv){
+  float ink=texture2D(map,uv).r;
+  // From close by, the edges of the ink are drawn a little sharper than the picture has them.
+  float grain=length(fwidth(uv*vec2(textureSize(map,0))));
+  ink=clamp(ink+.85*smoothstep(1.1,.35,grain)*(ink-textureLod(map,uv,1.7).r),0.,1.);
+  float light=pow(ink,.5682);
+  float x=clamp(uv.x,.0008,.9992)*.5;
+  float blue=texture2D(tints,vec2(x,uv.y)).r-.5,red=texture2D(tints,vec2(x+.5,uv.y)).r-.5;
+  vec3 c=clamp(vec3(light+1.402*red,light-.344136*blue-.714136*red,light+1.772*blue),0.,1.);
+  return mix(c/12.92,pow((c+.055)/1.055,vec3(2.4)),step(.04045,c));
+}
+`
+const finished = new WeakSet<T.Material>()
 export function finish(m: T.MeshStandardMaterial) {
+  if (finished.has(m)) return
+  finished.add(m)
   const kind = m.name
   if (kind === 'Foil' || kind === 'Brass') {
     m.envMapIntensity = 1.5
@@ -222,13 +243,18 @@ export function finish(m: T.MeshStandardMaterial) {
   if (leaf) press.trace.value ??= chart()
   const cloth = kind === 'Linen',
     printed = !!m.map
-  if (m.map) {
-    m.map.anisotropy = 8
-    trim(m.map)
+  const tints = m.emissiveMap
+  if (m.map && tints) {
+    plate(m.map)
+    plate(tints)
+    // They come and go together.
+    m.map.addEventListener('dispose', () => tints.dispose())
+    m.emissiveMap = null
+    m.emissive.set(0)
   }
   m.customProgramCacheKey = () => 'paper-' + (cloth ? 'cloth' : printed ? 'print' : 'plain') + through[kind]
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, press, { pulp: { value: noiseMap }, clock: skyTime })
+    Object.assign(s.uniforms, press, { pulp: { value: noiseMap }, tints: { value: tints }, clock: skyTime })
     s.vertexShader =
       'uniform float ruffle,clock;varying vec3 vPaper;varying vec3 vSide;\n' +
       s.vertexShader.replace(
@@ -242,15 +268,14 @@ export function finish(m: T.MeshStandardMaterial) {
       )
     let f = s.fragmentShader.replace(
       'void main() {',
-      fibres + 'uniform sampler2D trace;uniform float fresh,dusk,climb,lens,wave,ember;\nvoid main() {',
+      fibres +
+        (printed ? print : '') +
+        'uniform sampler2D trace;uniform float fresh,dusk,climb,lens,wave,ember;\nvoid main() {',
     )
     if (printed)
       f = f.replace(
         '#include <map_fragment>',
-        `vec3 inked=texture2D(map,vMapUv).rgb;
-         // From close by, the edges of the ink are drawn a little sharper than the picture has them.
-         float grain=length(fwidth(vMapUv*vec2(textureSize(map,0))));
-         inked=clamp(inked+.85*smoothstep(1.1,.35,grain)*(inked-textureLod(map,vMapUv,1.7).rgb),0.,1.);
+        `vec3 inked=printed(vMapUv);
          float load=texture2D(pulp,vMapUv*vec2(7.3,9.1)).g;
          inked=pow(mix(inked,vec3(1.),.075*smoothstep(.42,.78,load)),vec3(1.55));
          diffuseColor.rgb*=mix(vec3(1.),inked,clamp(vColor.a,0.,1.));${leaf ? offset(kind === 'PageLeft') : ''}`,

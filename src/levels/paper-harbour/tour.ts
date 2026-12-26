@@ -10,9 +10,11 @@ export const opening: Opening = {
   distance: 40,
   flyover: 9,
   // Steep enough that no pop-up stands in front of a place.
-  playView: { target: [0, 0.6, -0.2], width: 21.2, height: 15.8, yaw: 0, pitch: 1.22 },
+  playView: { target: [0, 1.3, -0.6], width: 21, height: 15.6, yaw: 0, pitch: 0.92 },
+  // Upright, the book lies in the lower half and the paper horizon above it.
+  tallView: { target: [0.45, 0.6, -12], width: 26, height: 15.6, yaw: 0, pitch: 0.92 },
   panBounds: [
-    [-12, 0.1, -9],
+    [-12, 0.1, -12],
     [12, 9, 10],
   ],
 }
