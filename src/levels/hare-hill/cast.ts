@@ -11,7 +11,7 @@ import { run, sit, sleep, type Mood } from './poses'
 import { hares, stones, type Nights } from './rules'
 import { stance, type Stance } from './stride'
 import { followers } from './followers'
-import type { Moment } from './night'
+import type { Moment } from './turns'
 
 const { sin, cos, PI } = Math
 const { lerp, smoothstep } = T.MathUtils

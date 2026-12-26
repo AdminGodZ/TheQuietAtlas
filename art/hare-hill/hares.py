@@ -38,6 +38,18 @@ def ticked(p, base, seed):
     return coat, fine, broad
 
 
+def ruffle(p, flow, seed, much=1.0):
+    """No coat lies quite straight: tufts part, cross and stand up a little."""
+    wide = np.stack([noise(p, 0.075, seed + k) for k in range(3)], 1)
+    small = np.stack([noise(p, 0.026, seed + 3 + k) for k in range(3)], 1)
+    return flow + (0.42 * wide + 0.34 * small) * np.broadcast_to(much, len(p))[:, None]
+
+
+def tufts(p, seed):
+    """Longer and shorter hair side by side, in locks."""
+    return 1 + 0.5 * noise(p, 0.03, seed) + 0.28 * noise(p, 0.011, seed + 1)
+
+
 def toes(c, at, turn, size=1.0, spread=0.021):
     for j in range(4):
         s = j - 1.5
@@ -103,16 +115,21 @@ def sitting():
         tail = ramp(0.066, 0.046, scut) * ramp(-0.38, -0.4, z)
         coat.lay(cream, tail).lay(soot, tail * ramp(0.026, 0.014, a))
         coat.dim(1 + 0.12 * fine + 0.1 * broad)
-        length = 0.027 + 0.006 * broad + 0.012 * breast * ramp(0.34, 0.45, y) + 0.008 * back
-        length = length + 0.02 * tail
+        # Long guard hairs along the back, a deep ruff on the breast, close velvet on the legs.
+        ruff = breast * ramp(0.32, 0.44, y) * ramp(0.72, 0.62, y)
+        length = 0.02 + 0.004 * broad + 0.03 * ruff + 0.017 * back + 0.01 * nape
+        length = length * tufts(p, 25) + 0.02 * tail
         short = np.maximum(leg, foot)
-        length = length * (1 - short) + 0.012 * short
+        length = length * (1 - short) + 0.0075 * short
         length = np.where(y < 0.028, 0.006, length)
         # Down the back, round the thigh, straight down the breast and legs.
         flow = np.stack((x * 0.5, -0.8 + 0 * y, -0.8 * ramp(0.1, -0.04, z)), 1)
         around = np.cross(np.stack((np.sign(x), 0 * x, 0 * x), 1), p - rows((0, 0.2, -0.14)))
         haunch = side * ramp(0.06, -0.04, z)
         flow = flow + unit(around) * (0.7 * haunch)[:, None]
+        # The two halves of the ruff meet in a crest.
+        flow = flow + rows((-0.7, 0, 0.25)) * (np.sign(x) * ruff * ramp(0.06, 0.02, a))[:, None]
+        flow = ruffle(p, flow, 26, 1 - 0.75 * short)
         flow = flow * (1 - foot[:, None]) + rows((0, -0.1, 1)) * foot[:, None]
         flow = flow * (1 - tail[:, None]) + rows((0, 0.9, -0.5)) * tail[:, None]
         return coat.c, length, flow
@@ -161,10 +178,12 @@ def standing():
         tail = ramp(0.066, 0.046, scut) * ramp(-0.42, -0.44, z)
         coat.lay(cream, tail).lay(soot, tail * ramp(0.2, 0.5, n[:, 1] - 0.4 * n[:, 2]))
         coat.dim(1 + 0.12 * fine + 0.1 * broad)
-        length = 0.024 + 0.005 * broad + 0.012 * ramp(0.22, 0.28, z) * ramp(0.4, 0.5, y) + 0.018 * tail
-        length = length * (1 - limb) + 0.012 * limb
+        ruff = ramp(0.2, 0.28, z) * ramp(0.4, 0.5, y)
+        length = (0.019 + 0.004 * broad + 0.024 * ruff + 0.014 * back) * tufts(p, 35) + 0.018 * tail
+        length = length * (1 - limb) + 0.0075 * limb
         length = np.where(y < 0.026, 0.006, length)
         flow = np.stack((0 * x, -0.32 - 0.6 * limb, -1 + 0.95 * limb), 1)
+        flow = ruffle(p, flow, 36, 1 - 0.75 * limb)
         flow = flow * (1 - tail[:, None]) + rows((0, 0.4, -0.9)) * tail[:, None]
         return coat.c, length, flow
 
@@ -205,8 +224,8 @@ def sleeping():
         tail = ramp(0.07, 0.05, scut) * ramp(-0.36, -0.38, z)
         coat.lay(cream, tail).lay(soot, tail * ramp(0.026, 0.014, a))
         coat.dim(1 + 0.12 * fine + 0.1 * broad)
-        length = (0.031 + 0.006 * broad) * (1 - foot) + 0.01 * foot
-        flow = np.stack((x * 1.2, -0.42 + 0 * y, -0.9 + 0 * z), 1)
+        length = (0.024 + 0.005 * broad + 0.014 * back) * tufts(p, 45) * (1 - foot) + 0.008 * foot
+        flow = ruffle(p, np.stack((x * 1.2, -0.42 + 0 * y, -0.9 + 0 * z), 1), 46, 1 - 0.75 * foot)
         flow = flow * (1 - foot[:, None]) + rows((0, 0, 1)) * foot[:, None]
         return coat.c, length, flow
 
@@ -268,7 +287,11 @@ def skull():
         coat.lay(umber, 0.6 * lip)
         coat.dim(1 + 0.1 * fine + 0.08 * broad)
         flow = np.stack((x * 2.2, 0.35 * (y - 0.03) + 0.05, -0.5 + 0 * z), 1)
-        length = 0.006 + 0.008 * ramp(0.19, 0.02, z) + 0.013 * ramp(0.0, -0.08, z)
+        # Velvet on the nose, fuller on the brow, and a beard of soft hair behind the cheek.
+        cheek = ramp(0.03, 0.055, a) * ramp(0.05, -0.02, y) * ramp(0.12, 0.02, z)
+        length = 0.0042 + 0.006 * ramp(0.17, 0.04, z) + 0.016 * ramp(0.02, -0.07, z) + 0.009 * cheek
+        length = length * (1 + (tufts(p, 55) - 1) * ramp(0.16, 0.06, z))
+        flow = ruffle(p, flow, 56, 0.55 * ramp(0.2, 0.06, z))
         length = length * (0.3 + 0.7 * ramp(0.035, 0.05, eye))
         length = np.where((z > 0.277) & (y > 0.004), 0.004, length)
         length = np.where(pad > 0.3, 0, length)
@@ -375,7 +398,8 @@ def face():
             h.tube(path, [0.0012 * (1 - 0.86 * i / 8) for i in range(9)], 0xE9DFCB if j % 4 else 0x2A1D18, "Lacquer", 4)
     h.finish()
     h = Model("HareEye")
-    iris(h, (0, 0, 0), 0.0382, 0xE09A2C, pupil=0.56, depth=1)
+    # Dark brown, and almost all pupil at night.
+    iris(h, (0, 0, 0), 0.0382, 0x8A5520, pupil=0.7, depth=1, shine=0.62)
     h.finish()
 
 

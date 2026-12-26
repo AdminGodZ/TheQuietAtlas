@@ -74,7 +74,7 @@ def menhir(name, size, seed, triangles=15000, lean=0.0, point=0.4, voxel=0.015):
     """A standing slab, split from its bed and never dressed. Its foot is in the ground."""
     w, h, d = size
     r = Random(seed)
-    c = Clay((-w * 0.75 - 0.1, -0.6, -d * 0.75 - 0.12), (w * 0.75 + 0.1, h + 0.12, d * 0.75 + 0.12), voxel)
+    c = Clay((-w * 0.75 - 0.1, -0.6, -d * 0.75 - 0.12), (w * 0.75 + 0.1, h + 0.5, d * 0.75 + 0.12), voxel)
     c.d = slab(c.p, w, h, d, r, lean).astype(np.float32)
     chisel(c, (point, 1, 0.12), h * 0.94, 0.16)
     chisel(c, (-1.4 * point, 1, -0.2), h * 0.98, 0.14)

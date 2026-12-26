@@ -7,7 +7,7 @@ here = Path(__file__).resolve().parent
 sys.dont_write_bytecode = True
 sys.path[:0] = [str(here), str(here.parent / "common")]
 from chapter import build
-import burrow, gate, hares, land, owl, stones
+import burrow, gate, hares, land, landing, owl, stones
 
 
 def extras(surface):
@@ -23,10 +23,10 @@ if __name__ == "__main__":
     build(
         here,
         "hill",
-        [land, stones, gate, burrow, hares, owl],
+        [land, landing, stones, gate, burrow, hares, owl],
         combed=hares.groomed,
-        fixed=["Cliffs", "Rubble", "Den", "Flints", "Nests", "Roots"],
-        moving=["Seat", "Elder", "Hour", "Needle", "Gate", "Trunks", "Arch", "Stack", "Whiskers", "HareEye", "Owl"],
+        fixed=["Cliffs", "Stair", "Rail", "Rubble", "Den", "Flints", "Nests", "Roots"],
+        moving=["Seat", "Elder", "Hour", "Needle", "Gate", "Trunks", "Arch", "Stack", "Boat", "Whiskers", "HareEye", "Owl"],
         groups={},
         setup={},
         extras=extras,
