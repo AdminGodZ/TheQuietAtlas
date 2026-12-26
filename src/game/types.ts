@@ -15,6 +15,8 @@ export interface Framing {
   panBounds?: [[number, number, number], [number, number, number]]
   width: number
   height: number
+  // The camera stays with this target after it has arrived, wherever it moves.
+  follow?: boolean
 }
 
 export interface Opening extends Framing {
