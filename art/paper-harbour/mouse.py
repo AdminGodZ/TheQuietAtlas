@@ -79,6 +79,17 @@ def head():
             u = 0.855
             a = np.array(skull(s)(np.array([-s * u * LONG]), np.array([-(0.5 + 0.07 * k) * HIGH])))[:, 0] - (s * x, y, z)
             w.tube([(a[0] + s * out * t, a[1] + rise * t - 0.1 * t * t, a[2] - 0.07 * t + 0.05 * t * t) for t in np.linspace(0, 1, 9)], 0.0055, "#fdf6e6", n=5)
+    # A flap with a seam closes the head where the two sheets end.
+    t = np.linspace(0, 1, 15)
+    full = 1 - np.abs(2 * t - 1) ** 2.1
+    ys, xs = top(0) + (low(0) - top(0)) * t, (wide(0) + 0.008) * full
+    q = [(-x, y) for x, y in zip(xs, ys)] + [(x, y) for x, y in zip(xs[-2:0:-1], ys[-2:0:-1])]
+    key = [line(q, 0.009, umber, 0.8, True)]
+    key += [line([(-0.017, y), (0.017, y - 0.006)], 0.008, umber) for y in np.linspace(top(0) - 0.045, low(0) + 0.045, 6)]
+    key += [line([(s * x, y), (s * (x + 0.012), y - 0.03)], 0.0065, umber, 0.6) for s in (-1, 1) for x, y in ((0.045, 0.1), (0.06, 0.035), (0.04, -0.01))]
+    puff = lambda x, y: (x, y, 0.045 * np.maximum(0, 1 - (x / 0.108) ** 2 - ((y - 0.035) / 0.138) ** 2))
+    c.sheet(q, z=0, t=0.012, wash=[fill(q, kraft)], key=key, bend=puff, grid=0.035, back=kraft, edge="#ead2b0", bevel=0.003,
+            place=((-1, 0, 0, 0), (0, 1, 0, 0), (0, 0, -1, BACK + 0.004), (0, 0, 0, 1)))
     nose = BACK + LONG
     c.solid(*_ball(0, -0.03, nose + 0.005, 0.047, 16, 10), tone=red, mat="Enamel")
 

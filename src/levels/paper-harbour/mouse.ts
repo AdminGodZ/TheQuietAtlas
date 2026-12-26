@@ -137,6 +137,8 @@ export function mouse(v: Visit, pages: T.Object3D) {
   body.position.y = 0.85
   turned.add(body)
   const glow = lamp(bones.MouseLamp, [0, 0.42, 0.06], 0xff9a44, 0, 5.6)
+  // Softer than a real flame, or the paw that holds it would burn out.
+  glow.decay = 1.3
   // A second light draws a warm pool on the page. It waits at the brazier and
   // comes along with the flame.
   const pool = lamp(pages, [0, 0, 0], 0xffa04a, 0, 4.2)
@@ -244,7 +246,7 @@ export function mouse(v: Visit, pages: T.Object3D) {
     stance = s
     const flicker = 1 + 0.07 * sin(17 * t) + 0.05 * sin(29.3 * t + 1)
     const seen = carrying * (book.angle > 2.4 ? 0.25 : 1) * flicker
-    glow.intensity = 4.5 * seen
+    glow.intensity = 3.6 * seen
     pool.position
       .set(at.x + 0.62 * sin(turn + 0.5), 0.62 + s.hop, at.z + 0.62 * cos(turn + 0.5))
       .lerp(brazier, 1 - carrying)
