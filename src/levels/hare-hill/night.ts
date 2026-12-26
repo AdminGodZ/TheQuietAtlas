@@ -68,8 +68,8 @@ export function night(v: Visit, voice: Voice) {
   // The place that nobody can reach from here, since when.
   const lost = { age: 9 }
 
-  function quiet() {
-    watch.leave()
+  function quiet(looking = false) {
+    if (!looking) watch.leave()
     mark.hare = study.hare = study.over = -1
     lost.age = 9
     running = -1
@@ -139,6 +139,8 @@ export function night(v: Visit, voice: Voice) {
         blink: v.world.still ? mark.hare >= 0 : mark.age % 1 > 0.5,
       }
     }
+    // Whoever plays while looking at another hour sees the moon come back first.
+    if (watch.returning) return { ...between(from, to, 0), hour: watch.now(beat(from)).hour, chosen }
     return { ...between(from, to, progress), chosen }
   }
   return {
@@ -176,7 +178,9 @@ export function night(v: Visit, voice: Voice) {
       // The first beat passes in peace, so that a slow touch is still a single one.
       const wanted = running >= 0 ? Math.min(gallop, 1.5 + 2.6 * running) : queued ? hurry : 1
       pace += (Math.min(slow ? 1.7 : 9, wanted) - pace) * Math.min(1, dt * 12)
-      trip.tick(dt * pace)
+      const returning = watch.returning
+      watch.tick(dt)
+      if (!returning) trip.tick(dt * pace)
       const down = (list: Float32Array, speed: number) => {
         for (let i = 0; i < list.length; i++) list[i] = Math.max(0, list[i]! - dt * speed)
       }
@@ -187,7 +191,6 @@ export function night(v: Visit, voice: Voice) {
       study.age += dt
       if (study.age > patience) study.hare = -1
       if (trip.ready()) {
-        watch.tick(dt)
         const s = trip.state
         if (running >= 0 && !watch.busy && !over(s) && !onward()) running = -1
         // It ends with the night, unless the next hare knows its way as well.

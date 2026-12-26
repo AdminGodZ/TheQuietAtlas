@@ -40,9 +40,13 @@ export function touch(v: Visit, play: Night, { hares: crowd, voice, startle, rip
   let gripped = -1,
     escaped = false
 
+  // The beat that is on the screen. It is another one while somebody looks ahead.
+  const seen = () => Math.round(play.watch.now(beat(play.state)).hour)
+  // At nightfall the ghosts can be sent home.
+  const home = () => beat(play.state) === 0 && seen() === 0
   function hare(place: number, point: T.Vector3) {
     const s = play.state,
-      hour = beat(s)
+      hour = seen()
     ray.origin.copy(v.world.camera)
     ray.direction.copy(point).sub(ray.origin).normalize()
     const here = s.flatMap((r, i) => (placeAt(r, hour) === place ? [i] : []))
@@ -61,7 +65,7 @@ export function touch(v: Visit, play: Night, { hares: crowd, voice, startle, rip
       [what, number] = split(key)
     if (what === 'nest') return v.view === 'burrow' && number < s.length ? number : -1
     if (what === 'place') return hare(number, point)
-    if (what === 'hare' || what === 'ghost') return hare(placeAt(s[number] ?? [burrow], beat(s)), point)
+    if (what === 'hare' || what === 'ghost') return hare(placeAt(s[number] ?? [burrow], seen()), point)
     return -1
   }
   // Whoever moves on has seen enough of what was shown.
@@ -73,7 +77,7 @@ export function touch(v: Visit, play: Night, { hares: crowd, voice, startle, rip
     const s = play.state
     if (i === s.length - 1) go(run(s).at(-1)!)
     // At nightfall a touch calls it back. Later in the night it shows what lies ahead.
-    else if (beat(s) === 0) play.call(i)
+    else if (home()) play.call(i)
     else play.study(i)
   }
   function place(n: number, point: T.Vector3) {
@@ -93,7 +97,7 @@ export function touch(v: Visit, play: Night, { hares: crowd, voice, startle, rip
     const s = play.state,
       [what, number] = split(key)
     // Ghosts and the moon decide for themselves what to end.
-    if (!['place', 'hare', 'ghost', 'nest', 'moon'].includes(what)) play.quiet()
+    if (!['place', 'hare', 'ghost', 'nest', 'moon', 'earlier', 'later', 'hours'].includes(what)) play.quiet()
     // Nobody has to wait for the next night. Only the last hare asks the moon for another one.
     if (over(s) && s.length < hares && /^(place|hare|gate|wait)/.test(what)) return play.again()
     switch (what) {
@@ -132,6 +136,9 @@ export function touch(v: Visit, play: Night, { hares: crowd, voice, startle, rip
         return play.again()
       case 'moon':
         return over(s) ? play.again() : play.watch.pass()
+      case 'earlier':
+      case 'later':
+        return play.ready() ? play.watch.step(what === 'later' ? 1 : -1) : undefined
       case 'hours': {
         // Each white stone stands for an hour.
         let near = 0
@@ -176,7 +183,7 @@ export function touch(v: Visit, play: Night, { hares: crowd, voice, startle, rip
         play.start()
         return true
       }
-      if (who < 0 || (what !== 'nest' && beat(s) > 0)) return false
+      if (who < 0 || (what !== 'nest' && !home())) return false
       play.quiet()
       play.warn((gripped = who))
       voice.mark()
@@ -200,13 +207,14 @@ export function touch(v: Visit, play: Night, { hares: crowd, voice, startle, rip
     // A mouse shows the night of a ghost, and at nightfall who would go home with it.
     notice(key: string, point: T.Vector3) {
       if (v.ending || !play.ready() || gripped >= 0) return
+      const lit = play.watch.hover(['moon', 'earlier', 'later'].includes(key))
       const s = play.state,
         who = whom(key, point),
         ghost = who < s.length - 1 ? who : -1
-      const home = beat(s) === 0 || key.startsWith('nest')
-      const warned = play.warn(home ? ghost : -1),
-        seen = play.over(home ? -1 : ghost)
-      if (warned || seen) v.world.invalidate(true)
+      const goes = home() || key.startsWith('nest')
+      const warned = play.warn(goes ? ghost : -1),
+        drawn = play.over(goes ? -1 : ghost)
+      if (warned || drawn || lit) v.world.invalidate(true)
     },
   }
 }
