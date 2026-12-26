@@ -6,8 +6,8 @@ import { deeper, times } from './heart.ts'
 
 export const opening: Opening = {
   target: [1.8, 3.6, -1.4],
-  width: 35,
-  height: 20.5,
+  width: 34.2,
+  height: 22,
   yaw: -0.3,
   pitch: 0.36,
   distance: 42,
