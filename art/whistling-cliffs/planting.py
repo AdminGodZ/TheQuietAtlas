@@ -7,17 +7,11 @@ import numpy as np
 import flowers
 import ground
 import studio
-from cliff import sand, shelves, site
+from cliff import sand, shelves, site, wood
 from herder import boulder
 from plants import Sheaf, aloe, cushion, dragon, grass, rose, vine
 from rock import ramp
 from studio import Model, Q, V, X, Y, Z, frame, scale
-
-# x, z, kind, size and turn of the trees that make the crown of the cliff.
-wood = [
-    (-7.1, -2.5, 0, 1.12, 0.0), (-5.0, -4.3, 1, 1.0, 0.7), (-4.1, -1.9, 2, 0.95, 0.3), (0.5, -3.4, 1, 0.98, 2.6),
-    (2.0, -2.0, 2, 0.8, 1.4), (3.7, -4.0, 0, 0.72, 2.2), (-11.0, -1.75, 2, 0.74, 0.5), (5.5, -2.9, 2, 0.6, 2.9),
-]
 
 
 def trees():
@@ -35,7 +29,7 @@ def trees():
 def free(p):
     """No plant may stand where a goat has to."""
     for x, y, z in shelves:
-        if abs(p[0] - x) < 1.2 and -0.35 < p[1] - y < 1.9 and p[2] > z - 1.0:
+        if abs(p[0] - x) < 1.4 and -0.35 < p[1] - y < 1.9 and p[2] > z - 1.0:
             return False
     return True
 
@@ -102,18 +96,29 @@ def herbs():
     s.finish()
     print("Herbs:", counts, len(s.f), "faces")
 
-    # Desert roses: at the foot of the cliff, by the hut and on the brow.
+    # Desert roses: at the foot of the cliff, by the hut and on the brow. Each
+    # takes root on the best level spot near the place it was meant for.
     h, s = Model("Roses"), Sheaf("RoseLeaves")
-    for k, (x, z, high, size) in enumerate((
-        (-1.75, 3.75, 2.6, 1.1), (4.15, 3.75, 2.6, 0.92), (8.15, 3.55, 2.4, 1.25), (7.08, -1.2, 8.4, 0.72),
-        (1.28, -0.6, 15, 0.9), (4.1, -0.8, 15, 0.78), (-4.2, 0.1, 15, 0.8), (-8.6, -0.7, 15, 0.7), (9.42, -1.15, 9, 0.56),
+    spots, _ = flat(whole, 9000, 31)
+    spots = np.array([a for a in spots if free(a)])
+    for k, (at, size) in enumerate((
+        ((-1.75, 0.6, 3.75), 1.1), ((4.15, 0.6, 3.75), 0.92), ((8.15, 0.9, 3.55), 1.25), ((7.08, 7.6, -1.2), 0.72),
+        ((1.3, 9.9, -0.6), 0.9), ((4.1, 10.6, -0.8), 0.78), ((-4.2, 10.6, -0.6), 0.8), ((-8.6, 11.4, -0.7), 0.7), ((9.42, 6.9, -1.15), 0.56),
+        ((-7.6, 4.8, 1.8), 0.62), ((6.95, 4.4, 2.2), 0.6),
     )):
-        # The whole foot has to find ground, not only its middle.
-        d = 0.17 * size
-        feet = [whole.ground(x + a, z + b, high) for a, b in ((0, 0), (d, 0), (-d, 0), (0, d), (0, -d))]
-        y = None if None in feet else max(min(feet), feet[0] - 0.25 * size)
-        if y is not None and free((x, y, z)):
-            rose(h, s, (x, y - 0.05, z), size, 30 + k)
+        if at[1] < 1:
+            # On the beach there is ground everywhere.
+            rose(h, s, (at[0], whole.ground(at[0], at[2], 2.4) - 0.05, at[2]), size, 30 + k)
+            continue
+        far = np.linalg.norm((spots - np.array(at)) * (1, 0.8, 1), axis=1)
+        for j in np.argsort(far)[:40]:
+            x, y, z = (float(q) for q in spots[j])
+            # The whole foot has to find ground, not only its middle.
+            d = 0.2 * size
+            feet = [whole.ground(x + a, z + b, y + 0.6) for a, b in ((d, 0), (-d, 0), (0, d), (0, -d))]
+            if None not in feet and max(abs(q - y) for q in feet) < 0.35 * size:
+                rose(h, s, (x, min(feet) - 0.04, z), size, 30 + k)
+                break
     h.finish()
     s.finish()
 

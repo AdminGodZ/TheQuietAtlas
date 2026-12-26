@@ -77,7 +77,26 @@ def flame(s, at, up, k):
 heads = [poppy, squill, daisy, thistle, bells, flame]
 
 
+def blossom():
+    """The dragon trees only flower when the wind has been good: a tall loose
+    plume of small stars that stands on the crown."""
+    s, r = Sheaf("Blossom"), Random(4)
+    stalk(s, V((0, -0.1, 0)), V((0, 0.62, 0)), 0.016, 0xD9B27A)
+    for j in range(20):
+        f = j / 20
+        a = j * 2.399963
+        out = V((cos(a), 0.75, sin(a))).normalized()
+        root = V((0, 0.1 + 0.5 * f, 0))
+        tip = root + out * 0.34 * (1 - f) ** 0.7
+        stalk(s, root, tip, 0.007, 0xD9A56C)
+        for k in range(3):
+            p = root.lerp(tip, 0.5 + 0.25 * k) + V((r.uniform(-1, 1), r.uniform(-0.5, 1), r.uniform(-1, 1))) * 0.02
+            petals(s, p, (out + Y * 0.5 + V((r.uniform(-0.4, 0.4), 0, 0.35))).normalized(), 5, 0.062, 0.03, 0xF05A5A, 0xFFF3E2, 0.25, a + k)
+    s.finish()
+
+
 def build():
+    blossom()
     # One head of each kind for the branch, about as large as a bird's body.
     for i, head in enumerate(heads):
         s = Sheaf(f"Bloom{i}")

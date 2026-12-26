@@ -225,7 +225,7 @@ class Rock:
         # Face outwards, whichever way the library wound them.
         c = co[tri]
         face = np.cross(c[:, 1] - c[:, 0], c[:, 2] - c[:, 0])
-        n = self.slope(co)
+        n = self.slope(co, 0.6 * self.voxel)
         if (face * n[tri[:, 0]]).sum() < 0:
             tri = tri[:, ::-1]
         return co, tri, n

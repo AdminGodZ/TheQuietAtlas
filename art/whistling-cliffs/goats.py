@@ -34,9 +34,9 @@ class Kind:
         return (x, y * (1 + self.lift / 0.42) if y < 0.42 else y + self.lift, z)
 
 
-proud = Kind(0, belly=1.0, chest=1.04, neck=1.06, bone=1.0, rump=1.0, face=1.0)
-greedy = Kind(1, belly=1.36, chest=1.1, neck=1.16, bone=1.12, rump=1.13, face=1.06)
-nervous = Kind(2, belly=0.84, chest=0.9, neck=0.9, bone=0.9, rump=0.9, face=0.94)
+proud = Kind(0, belly=1.12, chest=1.16, neck=1.24, bone=1.22, rump=1.08, face=1.04)
+greedy = Kind(1, belly=1.36, chest=1.1, neck=1.22, bone=1.2, rump=1.13, face=1.06)
+nervous = Kind(2, belly=0.84, chest=0.98, neck=1.0, bone=1.0, rump=0.94, face=0.94)
 kinds = [proud, greedy, nervous]
 
 
@@ -57,7 +57,8 @@ def torso(g, voxel=0.0095):
     # Shoulder blade and upper arm, breast bone between them.
     c.press(u((0.098, 0.65, 0.2)), (0.052, 0.142, 0.092), soft=0.045, rot=Q(X, -0.22), both=True)
     c.press(u((0.103, 0.52, 0.262)), (0.05, 0.088, 0.07), soft=0.05, rot=Q(X, 0.35), both=True)
-    c.press(u((0, 0.53, 0.32)), (0.075 * k, 0.1 * k, 0.085), soft=0.07)
+    c.press(u((0, 0.5, 0.31)), (0.085 * k, 0.125 * k, 0.1), soft=0.08)
+    c.press(u((0, 0.47, 0.12)), (0.09 * k, 0.09 * k, 0.2), soft=0.09)
     # Neck: deep where it leaves the chest, slender behind the jaw.
     a, d = V(u(bones["neck"])), V(u(bones["poll"]))
     c.press(a + V((0, -0.05, -0.03)), a.lerp(d, 0.55) + V((0, 0, 0.004)), 0.116 * n, 0.073 * n, soft=0.09)
@@ -86,7 +87,7 @@ def torso(g, voxel=0.0095):
     c.carve(u((0.19 + 0.03 * (b - 1), 0.7, -0.17)), (0.05, 0.05, 0.055), soft=0.1, both=True)
     if g is greedy:
         # Two tassels of skin at the throat.
-        c.press(d + V((0.022, -0.15, 0.052)), d + V((0.028, -0.215, 0.068)), 0.009, 0.012, soft=0.02, both=True)
+        c.press(d + V((0.02, -0.095, 0.03)), d + V((0.027, -0.185, 0.052)), 0.01, 0.0125, soft=0.02, both=True)
     return c
 
 
@@ -140,6 +141,9 @@ def hide(g, p, n):
     fine, broad = noise(p, 0.02, 5 + g.i), noise(p, 0.1, 8 + g.i)
     leg = ramp(0.45, 0.33, h + 0.012 * fine) * ramp(0.2, 0.1, np.minimum(np.abs(z - 0.23), np.abs(z + 0.33)))
     leg = np.maximum(leg, ramp(0.36, 0.3, h))
+    if g is proud:
+        # Hairy trousers down to the knee and the hock.
+        leg = ramp(0.31, 0.24, h + 0.02 * fine)
     throat, up = collar_line(g)
     along = (p - rows(throat)) @ rows(up)
     neck = ramp(-0.13, -0.02, along) * ramp(0.12, 0.28, z)
@@ -147,11 +151,15 @@ def hide(g, p, n):
     under = ramp(0.55, 0.47, h) * (1 - leg)
     thigh = bell(z, -0.33, 0.13) * ramp(0.4, 0.5, h) * ramp(0.76, 0.66, h) * ramp(0.04, 0.09, side)
     if g is proud:
-        coat = Coat(len(p), 0xF7F0E1)
-        coat.lay(0xE9D9BC, 0.5 * ramp(0.62, 0.48, h + 0.05 * broad)).lay(0xFFFDF6, 0.8 * ramp(0.1, 0.02, side))
-        coat.lay(0xCDB896, 0.55 * leg * ramp(0.2, 0.04, h)).lay(0xDCC8A6, 0.4 * thigh * ramp(-0.2, 0.5, fine))
-        length = 0.075 + 0.055 * ramp(0.03, 0.12, side) + 0.03 * under + 0.02 * thigh + 0.012 * broad
-        length = length + 0.035 * neck * ramp(0.3, 0.44, z)
+        # White in the sun, warm cream wherever it is turned away from it.
+        coat = Coat(len(p), 0xFBF5E8)
+        shade = ramp(0.35, -0.55, n[:, 1] + 0.1 * broad)
+        coat.lay(0xE6C795, 0.62 * shade).lay(0xE3C08C, 0.4 * ramp(0.6, 0.42, h + 0.05 * broad)).lay(0xFFFDF6, 0.8 * ramp(0.1, 0.02, side))
+        coat.lay(0xB98F5E, 0.75 * leg * ramp(0.24, 0.04, h)).lay(0xD9B682, 0.45 * thigh * ramp(-0.2, 0.5, fine))
+        # Short on the back, a long skirt along the belly, a mane down the throat.
+        mane = neck * ramp(-0.1, 0.5, n[:, 2])
+        skirt = ramp(0.62, 0.5, h)
+        length = 0.036 + 0.05 * ramp(0.04, 0.13, side) + 0.07 * skirt + 0.012 * broad + 0.075 * mane + 0.03 * ridge
     elif g is greedy:
         coat = Coat(len(p), 0xA9562A)
         coat.lay(0xC97A3E, 0.55 * ramp(-0.3, 0.5, broad) * ramp(0.76, 0.6, h)).lay(0x84401F, 0.7 * ramp(0.66, 0.76, h))
@@ -161,7 +169,7 @@ def hide(g, p, n):
         front = ramp(0.1, 0.7, n[:, 2])
         coat.lay(0xE8CFA4, 0.85 * leg * (1 - front)).lay(0x2A1713, 0.95 * leg * front)
         coat.lay(0x2A1713, 0.8 * neck * ramp(0.02, 0.0, side) * ramp(0.3, 0.8, -n[:, 2]))
-        length = 0.042 + 0.012 * broad + 0.022 * under + 0.028 * thigh + 0.05 * ridge * ramp(0.05, 0.25, z)
+        length = 0.038 + 0.012 * broad + 0.03 * under + 0.034 * thigh + 0.05 * ridge * ramp(0.05, 0.25, z)
     else:
         coat = Coat(len(p), 0x1C191D)
         coat.lay(0x3A3034, 0.6 * ramp(-0.2, 0.6, broad)).lay(0x5A4336, 0.55 * thigh * ramp(-0.4, 0.5, fine))
@@ -208,12 +216,12 @@ def face(g, p, n):
         coat.lay(0xB5A99C, 0.85 * muzzle).lay(0x2A2326, 0.8 * ramp(0.24, 0.258, z))
         rim, lid = 0x0D0A0C, 0.95
     coat.lay(rim, lid * ramp(0.031, 0.0225, orbit)).dim(1 + 0.1 * fine)
-    long = 0.026 if g is proud else 0.019
+    long = 0.02 if g is proud else 0.019
     length = 0.01 + (long - 0.01) * ramp(0.13, 0.0, z) + 0.02 * ramp(0.02, -0.06, z)
     length = length * (1 - 0.72 * muzzle) * ramp(0.021, 0.034, orbit)
     # A forelock falls between the horns.
     lock = bell(x, 0, 0.026) * bell(z, 0.055, 0.03) * ramp(0.03, 0.055, y)
-    length = length + (0.062, 0.028, 0.04)[g.i] * lock
+    length = length + (0.034, 0.028, 0.04)[g.i] * lock
     length = length + (0.05, 0.02, 0.028)[g.i] * ramp(-0.035, -0.08, y) * ramp(0.09, 0.0, z)
     length = length * (1 - ramp(0.252, 0.262, z))
     flow = np.stack((1.3 * x / 0.06, 0.35 * y / 0.06 - 0.35 * ramp(0.02, -0.05, y), -1 + 0 * z), 1)
@@ -222,7 +230,7 @@ def face(g, p, n):
 
 
 def beard(g):
-    long, wide = ((0.2, 0.021), (0.1, 0.026), (0.1, 0.012))[g.i]
+    long, wide = ((0.25, 0.03), (0.12, 0.028), (0.12, 0.014))[g.i]
     c = Clay((-0.06, -long - 0.05, -0.08), (0.06, 0.04, 0.06), 0.004)
     c.press((0, 0.006, 0), (0, -long * 0.72, -0.014), wide, 0.005)
 
@@ -330,7 +338,7 @@ def horn(g):
     from wild import blend
 
     h = Model(f"Goat{g.i}Horns")
-    root, tip = ((0x8F7655, 0x3A2D22), (0x5D4632, 0x1E1613), (0x4A3D36, 0x14100F))[g.i]
+    root, tip = ((0x8A6A44, 0x2E2119), (0x5D4632, 0x1E1613), (0x4A3D36, 0x14100F))[g.i]
     for s in (-1, 1):
         base = V((s * horn_at[0], horn_at[1] - 0.03, horn_at[2]))
         n = 150
@@ -338,11 +346,11 @@ def horn(g):
         for i in range(n + 1):
             t = i / n
             if g is proud:
-                # Two corkscrews, standing straight up like candles.
-                w = 0.017 * ramp(0, 0.2, t) * (1 - 0.5 * t)
-                a = s * (tau * 2.6 * t + 0.4)
-                p = base + V((s * (0.05 * t + 0.02 * t * t) + w * sin(a), 0.46 * t, -0.03 * t - 0.07 * t * t + w * cos(a)))
-                k = 0.0235 * (1 - t**1.7) + 0.0025
+                # Two great corkscrews that part like the arms of a lyre.
+                w = 0.024 * ramp(0, 0.2, t) * (1 - 0.5 * t)
+                a = s * (tau * 2.1 * t + 0.4)
+                p = base + V((s * (0.17 * t + 0.05 * t * t) + w * sin(a), 0.46 * t, -0.1 * t - 0.12 * t * t + w * cos(a)))
+                k = 0.031 * (1 - t**1.8) + 0.003
             elif g is greedy:
                 # Great sabres that sweep over the back.
                 a = 0.25 + 2.55 * t
@@ -357,7 +365,7 @@ def horn(g):
 
         def section(t, a, k):
             if g is proud:
-                twist = s * tau * 2.6 * t
+                twist = s * tau * 2.1 * t
                 flat = 1 + 0.36 * cos(2 * (a - twist)) + 0.12 * cos(4 * (a - twist))
                 ring = 0.045 * sin(tau * 46 * t) * (1 - t)
                 tone = blend(root, tip, t**0.8)
@@ -381,7 +389,7 @@ def hooves():
     for g in kinds:
         h = Model(f"Goat{g.i}Hoof")
         dark, pale = ((0x5A4636, 0x9A8262), (0x2E211B, 0x5E4636), (0x17130F, 0x3A302A))[g.i]
-        w = g.bone
+        w = 1.16 * g.bone
         for s in (-1, 1):
             pts, faces, tones = [], [], []
             m = 16

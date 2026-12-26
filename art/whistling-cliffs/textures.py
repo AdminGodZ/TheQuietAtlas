@@ -6,34 +6,40 @@ from studio import Model
 
 
 def grain():
-    """Pitted chalk. The pigment holds only light and dark, the rock has the colour."""
+    """Bedded limestone. The pigment holds only light and dark, the rock has the colour."""
     n = 1024
     x, y, f, dot = field(n, n)
-    warp = 0.012 * f(9) + 0.005 * f(31)
+    warp = 0.012 * f(5) + 0.004 * f(17)
     big = 0.5 * f(7, 7) + 0.3 * f(17, 19) + 0.2 * f(41)
     fine = 0.42 * f(83) + 0.3 * f(167) + 0.2 * f(331) + 0.08 * dot
-    # Round pits where shells and salt came out, crowded in some places.
+    # Thin beds lie on each other. Each has broken off along an edge of its own.
+    beds = np.zeros((n, n))
+    for rows, share in ((17, 0.55), (39, 0.3), (83, 0.15)):
+        line = f(4, rows, y=y + warp) + 0.35 * f(23, rows, y=y + warp)
+        beds += share * np.round(line * 2.2) / 2.2 * 0.65 + share * 0.35 * line
+    partings = np.exp(-900 * f(5, 29, y=y + warp) ** 2) * threshold(-0.1, 0.5, f(9, 13))
+    # A few pits where shells fell out, in rows along the beds.
     pits, r, k = np.zeros((n, n)), np.random.default_rng(4), 0
-    crowd = f(6, 7) + 0.5 * f(15)
-    while k < 1500:
+    crowd = f(4, 15) + 0.4 * f(15)
+    while k < 420:
         i, j = r.integers(0, n, 2)
-        if crowd[j, i] < r.uniform(-0.5, 0.7):
+        if crowd[j, i] < r.uniform(0, 0.8):
             continue
-        size = r.uniform(2.2, 5) if r.random() < 0.8 else r.uniform(5, 13)
-        m = int(size * 1.6) + 2
+        size = r.uniform(1.6, 3.6) if r.random() < 0.86 else r.uniform(4, 8)
+        m = int(size * 2) + 2
         v, u = np.mgrid[-m : m + 1, -m : m + 1]
-        d = np.hypot(u * r.uniform(0.75, 1.3), v) / size + 0.12 * np.sin(3 * np.arctan2(v, u) + r.uniform(0, 6))
-        hole = np.clip(1.15 - d, 0, 1) ** 0.6 * min(1, size / 6)
+        d = np.hypot(u * r.uniform(0.5, 0.9), v) / size + 0.2 * np.sin(3 * np.arctan2(v, u) + r.uniform(0, 6))
+        hole = np.clip(1.1 - d, 0, 1) ** 0.5 * min(1, size / 5)
         rows, cols = (j + v) % n, (i + u) % n
         pits[rows, cols] = np.maximum(pits[rows, cols], hole)
         k += 1
-    crack = np.exp(-2600 * (f(6, 5, x=x + 3 * warp, y=y + 2 * warp) + 0.1 * f(37)) ** 2)
-    crack += 0.6 * np.exp(-2200 * (f(13, 11, y=y + 2 * warp) + 0.08 * f(57)) ** 2)
-    crack = crack * threshold(-0.2, 0.5, f(5) + 0.4 * f(19))
-    height = 0.42 * big + 0.2 * fine - 1.0 * pits - 0.4 * crack
-    tone = 0.88 + 0.045 * big + 0.05 * fine - 0.16 * pits - 0.13 * crack
+    # Cracks run straight, then turn.
+    crack = np.exp(-5200 * (f(9, 3, x=x + 1.5 * warp) + 0.06 * f(37)) ** 2) * threshold(0, 0.4, f(6))
+    crack += 0.7 * np.exp(-3600 * (f(7, 9, x=x + 2 * warp) + 0.05 * f(57)) ** 2) * threshold(0.1, 0.5, f(5) + 0.3 * f(19))
+    height = 0.3 * big + 0.62 * beds + 0.16 * fine - 0.8 * pits - 0.55 * crack - 0.3 * partings
+    tone = 0.88 + 0.05 * big + 0.06 * beds + 0.05 * fine - 0.14 * pits - 0.2 * crack - 0.1 * partings
     return maps(
-        "Chalk grain",
+        "Bedded limestone",
         np.repeat(np.clip(tone, 0, 1)[..., None], 3, axis=2),
         1.9 * height,
         0.8 + 0.12 * fine,

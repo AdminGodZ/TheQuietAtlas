@@ -6,7 +6,7 @@ much of the sky a point can see, which only the light from the sky may dim.
 
 import numpy as np
 import studio
-from cliff import crest, sand, shape, shelves, value
+from cliff import beds, crest, dice, joints, sand, shape, shelves, strata, value, wood
 from rock import Rock, bell, egg, meet, ramp
 from studio import frame
 
@@ -117,13 +117,7 @@ def limestone(p, n, r, base=chalk, sea=0.0, drips=None, seed=0):
     # Orange lichen likes the bright shoulders above the spray.
     gold = ramp(0.52, 0.8, cloud(p, 0.34, 48) + 0.45 * cloud(p, 2.2, 49)) * ramp(0.2, 0.7, up) * ramp(0.9, 1.6, y)
     c = mix(c, (0.83, 0.36, 0.06), 0.75 * gold)
-    # Barnacles, then weed, then the pink crust that lives under water.
-    wash = y + 0.13 * cloud(p, 0.5, 50) + 0.05 * cloud(p, 0.16, 51)
-    c = mix(c, (0.42, 0.36, 0.24), 0.6 * ramp(0.85, 0.5, wash))
-    c = mix(c, (0.80, 0.76, 0.66), 0.8 * bell(wash, 0.42, 0.09))
-    c = mix(c, (0.13, 0.15, 0.06), 0.86 * ramp(0.36, 0.2, wash))
-    under = mix(np.repeat(np.array([[0.40, 0.37, 0.24]]), len(p), axis=0), (0.62, 0.25, 0.33), ramp(0.0, 0.5, cloud(p, 0.7, 52)))
-    c = np.where((wash < 0.02)[:, None], under, c)
+    c = shore(c, p, y)
     # Edges are rubbed white, hollows keep their dirt.
     f = relief(r, p, n, max(0.16, 1.6 * r.voxel))
     c = mix(c, (0.96, 0.935, 0.88), 0.62 * ramp(0.12, 0.5, f) * ramp(0.5, 0.9, y))
@@ -131,38 +125,86 @@ def limestone(p, n, r, base=chalk, sea=0.0, drips=None, seed=0):
     return c
 
 
-def tears(p):
-    """Where water gathers and runs: under the ledges and under the cornice."""
+# From the sea to the top: what each kind of bed is made of.
+stone = np.array([(0.90, 0.87, 0.80), (0.83, 0.70, 0.51), (0.76, 0.52, 0.29), (0.70, 0.70, 0.67), (0.86, 0.80, 0.70)])
+
+
+def paint(p, n, r):
+    """Limestone in beds of different colour, with rust, lichen and weed on it."""
     x, y, z = p.T
-    out = 0.95 * ramp(-4.4, -0.9, y - crest(x, z)) * ramp(0.2, -0.6, y - crest(x, z))
+    up, side = n[:, 1], np.abs(n[:, 1])
+    s = strata(x, y) + 0.035 * cloud(p, 0.9, 41)
+    bed = np.clip(np.searchsorted(beds, s, side="right") - 1, 0, len(beds) - 2)
+    kind = np.searchsorted((0.42, 0.62, 0.74, 0.86), dice(bed, 61))
+    c = stone[kind] * (0.94 + 0.1 * dice(bed, 63))[:, None]
+    # Thin lines within a bed, and blocks that have kept a tone of their own.
+    fine = np.interp(s, np.arange(-8, 18, 0.045), np.random.default_rng(6).uniform(-1, 1, len(np.arange(-8, 18, 0.045))))
+    c = c * (1 + ramp(0.7, 0.4, side) * (0.045 * fine) + 0.05 * cloud(p, (1.6, 0.5, 1.6), 43))[:, None]
+    wall = ramp(0.72, 0.4, side)
+    above = ramp(0.9, 1.6, y)
+    # The cliff is chalky where the sun bleaches it and golden where it is young.
+    c = mix(c, (0.80, 0.55, 0.30), 0.55 * wall * above * ramp(0.15, 0.75, cloud(p, (2.4, 1.1, 2.4), 45)))
+
+    # Behind each ledge lies young rock: ochre and iron, much darker than its floor.
+    lost, floor, under = (np.zeros(len(p)) for _ in range(3))
     for i, (cx, cy, cz) in enumerate(shelves):
-        out = np.maximum(out, 0.9 * bell(x, cx, 1.0) * ramp(cy - 2.5, cy - 0.5, y) * ramp(cy + 0.02, cy - 0.12, y))
-    return out
+        near = ramp(1.42, 1.18, np.abs(x - cx + 0.07 * cloud(p, 0.5, 71)))
+        high = y - cy
+        lost = np.maximum(lost, near * ramp(-0.01, 0.05, high) * ramp(1.95, 1.7, high) * ramp(cz + 0.35, cz - 0.1, z) * ramp(0.8, 0.45, up))
+        floor = np.maximum(floor, near * ramp(0.12, 0.05, np.abs(high)) * ramp(0.6, 0.85, up) * ramp(cz - 1.0, cz - 0.7, z))
+        # Rust runs out below the lip and down the face.
+        fall = ramp(-0.12, -0.3, high) * ramp(-1.75, -0.5, high)
+        under = np.maximum(under, ramp(1.35, 1.0, np.abs(x - cx)) * fall * ramp(cz - 1.3, cz - 0.9, z))
+    run = 0.9 * cloud(p, (0.15, 3.4, 0.3), 46) + 0.6 * cloud(p, (0.33, 5, 0.5), 47)
+    ochre = mix(np.repeat(np.array([[0.50, 0.30, 0.17]]), len(p), axis=0), (0.33, 0.165, 0.10), ramp(-0.2, 0.7, run))
+    ochre = mix(ochre, (0.58, 0.40, 0.24), ramp(0.3, 0.9, cloud(p, (1.1, 0.3, 1.1), 48)))
+    # The highest ledge in the west lies deep in the shade. Its wall is paler, or
+    # nobody would find a black goat there.
+    ochre = ochre * (1 + 0.95 * ramp(joints[1], joints[1] - 0.3, x) * ramp(8.4, 8.8, y))[:, None]
+    c = mix(c, ochre, 0.94 * lost)
+    c = mix(c, (0.63, 0.31, 0.12), 0.85 * under * wall * ramp(-0.35, 0.55, run))
+    c = mix(c, (0.40, 0.17, 0.075), 0.7 * under * wall * ramp(0.35, 0.9, run))
+    c = mix(c, np.array((0.70, 0.575, 0.41)) * (1 + 0.12 * cloud(p, 0.35, 55))[:, None], 0.92 * floor)
+    # The sun stands high. What lies flat is dusty and kept a tone darker, or it
+    # would look like snow.
+    c = mix(c, np.array((0.66, 0.55, 0.40)) * (1 + 0.1 * cloud(p, 0.5, 56))[:, None], 0.8 * ramp(0.35, 0.8, up) * above * (1 - floor))
+    # Black lichen follows the water that comes down from the top.
+    edge = ramp(-5.5, -0.6, y - crest(x, z))
+    ink = 1.0 * cloud(p, (0.17, 4.4, 0.3), 49) + 0.7 * cloud(p, (0.42, 6, 0.6), 50) + 0.5 * cloud(p, 2.2, 51)
+    c = mix(c, (0.13, 0.135, 0.15), 0.84 * wall * above * (1 - 0.8 * lost) * ramp(0.42, 0.85, ink + 0.5 * edge - 0.1))
+    # The top is old and grey. Orange lichen likes its shoulders.
+    c = mix(c, (0.50, 0.475, 0.42), 0.6 * ramp(0.45, 0.85, up) * ramp(9.6, 10.4, y) * (1 - floor))
+    gold = ramp(0.55, 0.8, cloud(p, 0.3, 52) + 0.5 * cloud(p, 2.0, 53)) * ramp(0.1, 0.6, up) * above * (1 - 0.7 * floor)
+    c = mix(c, (0.84, 0.40, 0.05), 0.8 * gold)
+    # Broken edges are fresh and white, corners keep their dirt.
+    f = relief(r, p, n, max(0.15, 1.6 * r.voxel))
+    c = mix(c, (0.95, 0.90, 0.80), 0.3 * ramp(0.2, 0.6, f) * above * (1 - 0.6 * lost) * ramp(0.75, 0.35, up))
+    c = mix(c, c * np.array((0.5, 0.42, 0.37)), 0.9 * ramp(0.05, 0.5, -f) * (1 - 0.5 * floor))
+    return shore(c, p, y)
+
+
+def shore(c, p, y):
+    """Barnacles, then weed, then the pink crust that lives under water."""
+    wash = y + 0.13 * cloud(p, 0.5, 50) + 0.05 * cloud(p, 0.16, 51)
+    c = mix(c, (0.42, 0.36, 0.24), 0.6 * ramp(0.85, 0.5, wash))
+    c = mix(c, (0.80, 0.76, 0.66), 0.8 * bell(wash, 0.42, 0.09))
+    c = mix(c, (0.13, 0.15, 0.06), 0.86 * ramp(0.36, 0.2, wash))
+    crust = mix(np.repeat(np.array([[0.40, 0.37, 0.24]]), len(p), axis=0), (0.62, 0.25, 0.33), ramp(0.0, 0.5, cloud(p, 0.7, 52)))
+    return np.where((wash < 0.02)[:, None], crust, c)
 
 
 def cliff(draft):
     r, whole = rock(draft)
-    p, f, n = r.skin(110000 if draft else 430000)
+    p, f, n = r.skin(130000 if draft else 500000)
     x, y, z = p.T
     low = sand(x, z)
     keep = ((y > low - 0.3) & (y > -4.4))[f].any(axis=1)
     used, f = trim(p, f, keep)
     p, n = p[used], n[used]
-    c = limestone(p, n, r, drips=tears(p))
+    c = paint(p, n, r)
     # Weed needs the sun. Deep in the cave the rock is clean down to the water.
     dark = np.exp(-(((x[used] + 5.6) / 2.4) ** 2) - ((z[used] + 0.6) / 2.5) ** 2) * ramp(0.75, 0.3, y[used])
     c = mix(c, (0.62, 0.58, 0.52), ramp(0.1, 0.5, dark))
-    # Each row of ledges is a hard white bed. Softer rock with colour lies below it.
-    bed = y[used] + 0.16 * cloud(p, 2.6, 81) + 0.05 * cloud(p, 0.5, 82)
-    for row, tint in ((3.35, (0.80, 0.47, 0.39)), (5.85, (0.82, 0.57, 0.34)), (8.45, (0.80, 0.50, 0.42)), (11.2, (0.83, 0.62, 0.38))):
-        w = ramp(row - 1.75, row - 1.25, bed) * ramp(row - 0.22, row - 0.5, bed)
-        c = mix(c, tint, w * (0.36 + 0.3 * cloud(p, (1.6, 0.16, 1.6), 83)) * ramp(0.8, 0.4, np.abs(n[:, 1])))
-    # Iron has bled out of the walls behind the ledges. A white goat stands out there.
-    for i, (cx, cy, cz) in enumerate(shelves):
-        q = p + 0.3 * np.stack([cloud(p, 0.8, 84 + k) for k in range(3)], axis=1)
-        w = ramp(1.35, 0.7, np.abs(q[:, 0] - cx)) * ramp(0.0, 0.25, q[:, 1] - cy) * ramp(1.95, 1.15, q[:, 1] - cy)
-        w = w * ramp(0.75, 0.35, n[:, 1]) * ramp(cz + 0.6, cz - 0.1, z[used])
-        c = mix(c, np.array((0.50, 0.27, 0.17)) * (0.85 + 0.5 * cloud(p, (0.25, 2.2, 0.25), 87))[:, None], 0.78 * w)
     small = whole.sky(p, n, 0.62, 16, 5)
     big = whole.sky(p, n, 5.5, 26, 8)
     c = c * (0.42 + 0.58 * ramp(0.2, 0.95, small))[:, None]
@@ -177,20 +219,27 @@ def dripstone():
     n, rings = 16, 26
     a = np.arange(n) * 2 * np.pi / n
     points, colours, faces, count = [], [], [], 0
-    while count < 74:
+    while count < 54:
         # They follow the cracks in the roof, from which the water drips.
         x = lot.uniform(-7.5, -3.8)
-        z = -0.35 * x - 2.9 + lot.integers(0, 5) * 0.72 + lot.normal(0, 0.1)
+        z = -0.35 * x - 5.0 + lot.integers(0, 8) * 0.72 + lot.normal(0, 0.1)
         d = r.at(np.stack((np.full_like(up, x), up, np.full_like(up, z)), axis=1))
         roof = np.argmax(d < 0)
+        # None hangs before the old painting or among the bats.
+        if -7.2 < x < -4.3 and z < 0.7:
+            continue
         # Only where thick rock carries them.
         if d[0] < 0.2 or roof == 0 or up[roof] < 0.95 or d[roof : roof + 22].min() > -0.2:
             continue
-        top = up[roof] + 0.1
-        rim = 0.2 * np.stack((np.cos(a), np.zeros(n), np.sin(a)), axis=1)
-        if r.at(np.array((x, top + 0.05, z), dtype=np.float32) + rim.astype(np.float32)).max() > -0.02:
+        around = np.arange(12) * np.pi / 6
+        ring = np.stack((x + 0.2 * np.cos(around), np.full(12, up[roof] + 0.16), z + 0.2 * np.sin(around)), axis=1)
+        if r.at(ring).max() > -0.03:
             continue
+        top = up[roof] + 0.05
         long = min(lot.uniform(0.2, 0.62) + 0.75 * lot.random() ** 4, top - 0.42)
+        if -7.3 < x < -4.2:
+            # At the mouth they stay short, so that one can look in.
+            long *= 0.36
         thick = 0.035 + 0.085 * long + lot.uniform(0, 0.02)
         t = np.linspace(0, 1, rings)
         phase = lot.uniform(0, 6)
@@ -205,6 +254,12 @@ def dripstone():
         wet = np.repeat(0.5 + 0.5 * np.sin(13 * t * long + phase), n)[:, None]
         c = np.array((0.86, 0.79, 0.67)) * (1 - 0.34 * wet) + np.array((0.62, 0.36, 0.2)) * 0.34 * wet
         c = c * np.repeat(0.55 + 0.45 * np.clip(t * 5, 0, 1), n)[:, None]
+        # Each stone spreads out along the roof it hangs from.
+        q = p.reshape(rings, n, 3)
+        col = np.repeat(q[0][:, None], 60, axis=1).astype(np.float32)
+        col[:, :, 1] = top - 0.35 + 0.02 * np.arange(60)
+        touch = col[np.arange(n), np.argmax(r.at(col) < -0.03, axis=1), 1]
+        q[:, :, 1] += (touch - top)[None] * np.clip(1 - t * 3.2, 0, 1)[:, None] ** 1.4
         base = count * n * rings
         j, i = np.meshgrid(np.arange(rings - 1), np.arange(n), indexing="ij")
         one, two = base + j * n + i, base + j * n + (i + 1) % n
@@ -213,6 +268,69 @@ def dripstone():
         colours.append(np.column_stack((c, np.full(len(p), 0.3))))
         count += 1
     sheet("Dripstone", "Chalk", np.concatenate(points), np.concatenate(faces), np.concatenate(colours))
+
+
+def knives(draft):
+    """Rain dissolves bare limestone into blades. They crowd the clifftop, all combed one way."""
+    _, whole = rock(draft)
+    lot = np.random.default_rng(8)
+    m, points, colours, faces, normals, count = 11, [], [], [], [], 0
+    levels_ = np.array((0.0, 0.34, 0.68, 0.9, 1.0))
+    for _ in range(2600):
+        if count >= (110 if draft else 250):
+            break
+        x, z = lot.uniform(-12.3, 6.6), lot.uniform(-5.6, 0.4)
+        field = value(np.array((x, z)), 1.5, 91) + 0.4 * value(np.array((x, z)), 0.6, 92)
+        if field < 0.3 + 0.35 * lot.random() or min(np.hypot(x - q[0], z - q[1]) - 0.5 * q[3] for q in wood) < 0.12:
+            continue
+        y = whole.ground(x, z, 15.2)
+        if y is None or y < 9.7 or (x < -4.4 and z > -0.9):
+            continue
+        # Only on broad ground, never on a sill or at the brink.
+        around = [whole.ground(x + a, z + b, 15.2) or 0 for a, b in ((0.45, 0), (-0.45, 0), (0, 0.5), (0, -0.5))]
+        if max(around) - min(around) > 0.55 or min(around) < y - 0.4:
+            continue
+        # Low at the brow and high in the middle of the field.
+        high = (0.1 + 0.62 * max(field - 0.12, 0.05) * lot.uniform(0.35, 1.3)) * (0.7 if x < -9.5 else 1) * float(ramp(0.9, -1.2, z) * 0.6 + 0.4)
+        long, thick = high * lot.uniform(0.7, 1.5) + 0.12, 0.035 + 0.11 * high
+        turn = -0.32 + 0.17 * lot.normal()
+        u = np.linspace(-1, 1, m)
+        teeth = np.interp(u, np.sort(lot.uniform(-1, 1, 5)), lot.uniform(0.45, 1, 5))
+        crest_ = (1 - np.abs(u - lot.uniform(-0.3, 0.3)) ** 1.8 * 0.8) * teeth * (0.86 + 0.14 * (np.arange(m) % 2))
+        crest_[[0, -1]] = 0.06
+        lean = lot.normal(0, 0.1, 2) + (0.12, 0)
+        out = np.sqrt(np.clip(1 - u**2, 0, 1)) * (0.72 + 0.28 * (np.arange(m) % 2)) + 0.03
+        shell = []
+        for side in (1, -1):
+            for v in levels_:
+                h = v * high * crest_ - 0.22 * (1 - v)
+                w = side * thick * out * (1 - v) ** 0.72
+                a = u * long * (1 - 0.35 * v)
+                shell.append(np.stack((a + lean[0] * v * high, h, w + lean[1] * v * high), axis=1))
+        q = np.array(shell).reshape(2, len(levels_), m, 3)
+        c, s_ = np.cos(turn), np.sin(turn)
+        q = np.stack((q[..., 0] * c + q[..., 2] * s_ + x, q[..., 1] + y, -q[..., 0] * s_ + q[..., 2] * c + z), axis=-1)
+        for side in range(2):
+            j, i = np.meshgrid(np.arange(len(levels_) - 1), np.arange(m - 1), indexing="ij")
+            grid = np.arange(len(levels_) * m).reshape(len(levels_), m)
+            quad = np.stack((grid[j, i], grid[j, i + 1], grid[j + 1, i + 1], grid[j + 1, i]), axis=-1).reshape(-1, 4)
+            if side:
+                quad = quad[:, ::-1]
+            p = q[side].reshape(-1, 3)
+            # Broad facets, sharp where the two sides meet.
+            across = np.gradient(q[side], axis=1), np.gradient(q[side], axis=0)
+            n = np.cross(across[0], across[1]).reshape(-1, 3) * (-1 if side else 1)
+            n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-9)
+            v = np.repeat(levels_, m)
+            t = np.array((0.60, 0.55, 0.46)) * (1 - v[:, None]) + np.array((0.88, 0.85, 0.78)) * v[:, None]
+            t = t * (0.78 + 0.3 * np.tile(np.arange(m) % 2, len(levels_)))[:, None]
+            faces.append(quad + sum(len(k) for k in points))
+            points.append(p)
+            normals.append(n)
+            colours.append(np.column_stack((t * (0.55 + 0.45 * v[:, None] ** 0.7), 0.55 + 0.45 * v)))
+        count += 1
+    print("Knives:", count)
+    sheet("Knives", "Chalk", np.concatenate(points), np.concatenate(faces), np.concatenate(colours), np.concatenate(normals))
 
 
 def lattice(xs, zs):
@@ -266,6 +384,8 @@ def beach(draft):
     c = np.repeat(np.array([[0.90, 0.77, 0.63]]), len(p), axis=0)
     c = mix(c, (0.88, 0.60, 0.52), 0.32 * ramp(-0.1, 0.8, value(flat, 1.7, 69)))
     c = c * (1 + 0.06 * value(flat, 0.5, 70) + 0.05 * value(flat, 0.17, 71))[:, None]
+    # The little beach in the cave is paler, combed by the drip from the roof.
+    c = mix(c, (0.97, 0.84, 0.66), ramp(-0.9, -1.5, z) * ramp(3.0, 2.4, np.abs(x + 5.7)) * ramp(-0.2, 0.1, y))
     # Damp up to the reach of the last waves, with a line of shell grit.
     edge = y + 0.035 * value(flat, 1.3, 72)
     c = mix(c, c * np.array((0.66, 0.58, 0.5)), ramp(0.17, 0.07, edge))
@@ -342,6 +462,7 @@ draft = False
 def build():
     cliff(draft)
     dripstone()
+    knives(draft)
     beach(draft)
     sea(draft)
     stacks(draft)
