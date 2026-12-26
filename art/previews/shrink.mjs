@@ -14,8 +14,8 @@ const width = 480
 export async function shrink(browser, chosen = []) {
   const page = await browser.newPage()
   for (const name of await readdir(folder)) {
-    const [, id, layout] = name.match(/^(.+)-(wide|tall)\.webp$/) ?? []
-    if (!id || id.endsWith('-small') || (chosen.length && !chosen.includes(id))) continue
+    const id = name.replace('.webp', '')
+    if (id.endsWith('-small') || (chosen.length && !chosen.includes(id))) continue
     const photograph = (await readFile(new URL(name, folder))).toString('base64')
     const small = await page.evaluate(
       async ([photograph, width]) => {
@@ -33,7 +33,7 @@ export async function shrink(browser, chosen = []) {
     )
     const [type, bytes] = small.split(',')
     if (!type.includes('image/webp')) throw new Error('This browser cannot write WebP.')
-    await writeFile(new URL(`${id}-small-${layout}.webp`, folder), Buffer.from(bytes, 'base64'))
+    await writeFile(new URL(`${id}-small.webp`, folder), Buffer.from(bytes, 'base64'))
   }
   await page.close()
 }

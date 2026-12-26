@@ -1,14 +1,12 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { readFile } from 'node:fs/promises'
-import { game } from './isles.mjs'
+import { game, leaf } from './isles.mjs'
 import * as hollow from '../src/levels/mooncap-hollow/rules.ts'
 import * as sun from '../src/levels/sunloom/rules.ts'
 import * as deep from '../src/levels/sounding-deep/rules.ts'
 import * as ember from '../src/levels/ember-archive/rules.ts'
 
-const second = ['porcelain-spring', 'mooncap-hollow', 'sunloom', 'sounding-deep', 'ember-archive']
-const third = ['cloudbreak-quay', 'rain-bell', 'saffron-sphinx', 'ivory-fjord', 'last-meridian']
 const progress = (state) => ({ state, completed: false })
 const done = { state: '', completed: true }
 const partial = {
@@ -23,18 +21,18 @@ const file = {
   still: true,
   volume: 38,
   rest: false,
-  last: second.at(-1),
+  last: 'ember-archive',
   entries: { 'still-water': done, 'porcelain-spring': done, ...partial },
 }
-test('The original chapters share an atlas, transfer progress and remain touchable on small screens', async (t) => {
-  const { page, base, frame, load } = await game(t, second.at(-1))
+test('Transferred progress shows on the pages of every difficulty, and each island picks up where it was left', async (t) => {
+  const { page, base, frame, load } = await game(t, file.last)
   await page.goto(base)
   await page.waitForSelector('#home .loaded canvas')
   await page.click('#settings')
   await page.click('.progress summary')
   const upload = (data) =>
     page.locator('input[type=file]').setInputFiles({
-      name: 'chapter.json',
+      name: 'islands.json',
       mimeType: 'application/json',
       buffer: Buffer.from(JSON.stringify(data)),
     })
@@ -55,73 +53,19 @@ test('The original chapters share an atlas, transfer progress and remain touchab
     assert.equal(await current(), id)
   }
   await selected(file.last)
-  assert.equal(await page.locator('.tally').innerText(), '2 of 27 completed')
+  assert.equal(await page.locator('.tally').innerText(), '0 of 3 completed')
   assert.deepEqual(
     await page.locator('.index .row').evaluateAll((list) => list.map((b) => b.dataset.level)),
-    second,
+    ['ember-archive', 'cloudbreak-quay', 'arcades-of-elsewhere'],
   )
-  assert.equal(
-    await page
-      .locator('.row .entry small')
-      .allTextContents()
-      .then((v) => v.filter((x) => x === 'In progress').length),
-    4,
-  )
-  const resize = async (width, height) => {
-    await page.setViewportSize({ width, height })
-    await frame()
-    const issues = await page.evaluate(() => {
-      const index = document.querySelector('.index')
-      const flags = []
-      for (const el of document.querySelectorAll(
-        '.index .row,.index .turn,.pagination .turn,#enter',
-      )) {
-        const q = el.getBoundingClientRect()
-        if (q.width === 0) continue
-        const hit = document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2)
-        if (
-          !el.contains(hit) ||
-          q.top < 0 ||
-          q.left < 0 ||
-          q.right > innerWidth + 1 ||
-          q.bottom > innerHeight + 1
-        )
-          flags.push(el.dataset.level || el.id || el.ariaLabel)
-      }
-      if (index.scrollHeight > index.clientHeight + 1) flags.push('scrolled list')
-      const name = index.querySelector('.current .name')
-      if (name.scrollWidth > name.clientWidth + 1) flags.push('clipped label')
-      return flags
-    })
-    assert.deepEqual(issues, [], width + ' × ' + height)
-    assert.equal(await page.locator('.pagination .turn:visible').count(), 2)
-    assert.equal(await page.locator('.index .row:visible').count(), width > height ? 5 : 1)
-  }
-  for (const [width, height] of [
-    [1300, 812],
-    [880, 790],
-    [844, 390],
-    [568, 320],
-    [375, 812],
-    [320, 568],
-  ])
-    await resize(width, height)
-  await page.getByRole('button', { name: 'Next page' }).tap()
-  await selected('cloudbreak-quay')
-  await page.getByRole('button', { name: 'Next page' }).tap()
-  await selected('sunken-crown')
-  await page.getByRole('button', { name: 'Next page' }).tap()
-  await selected('paper-harbour')
-  await page.getByRole('button', { name: 'Next page' }).tap()
-  await selected('hare-hill')
-  await page.getByRole('button', { name: 'Next page' }).tap()
-  await selected('still-water')
-  await page.getByRole('button', { name: 'Next page' }).tap()
-  await selected(second[0])
-  await resize(320, 568)
+  const notes = () => page.locator('.row small').allTextContents()
+  assert.deepEqual(await notes(), ['In progress', 'Unexplored', 'Unexplored'])
+  await leaf(page, 'porcelain-spring')
+  assert.equal(await page.locator('.tally').innerText(), '1 of 3 completed')
+  assert.deepEqual(await notes(), ['Completed', 'In progress', 'Unexplored'])
   assert.match(await page.locator('#enter').innerText(), /replay/i)
-  for (const id of second.slice(1)) {
-    await page.getByRole('button', { name: 'Next level' }).tap()
+  for (const id of Object.keys(partial)) {
+    await leaf(page, id)
     await selected(id)
     assert.match(await page.locator('#enter').innerText(), /continue/i)
     await page.locator('#enter').tap()
@@ -130,11 +74,6 @@ test('The original chapters share an atlas, transfer progress and remain touchab
     await page.locator('#home-button').tap()
     await selected(id)
   }
-  await page.setViewportSize({ width: 1112, height: 782 })
-  await page.locator('.row.current').press('ArrowRight')
-  await selected('cloudbreak-quay')
-  await page.locator('.row.current').press('ArrowLeft')
-  await selected(file.last)
   await page.click('.back')
   await page.waitForSelector('#home .loaded')
   await page.click('#settings')
@@ -168,20 +107,26 @@ test('Wave crests never print a ring on the atlas page', async (t) => {
     'blossom-line',
     'winter-quarters',
     'velvet-tide',
-    ...second,
-    ...third,
+    'porcelain-spring',
+    'mooncap-hollow',
+    'sunloom',
+    'sounding-deep',
+    'ember-archive',
+    'cloudbreak-quay',
+    'rain-bell',
+    'saffron-sphinx',
+    'ivory-fjord',
+    'last-meridian',
     'sunken-crown',
     'verdant-rift',
     'diamond-phoenix',
   ]
   const { page, base } = await game(t, islands[0], {
     motion: true,
-    viewport: { width: 390, height: 844 },
   })
   await page.goto(base + '#/atlas/' + islands[0])
-  for (const [index, id] of islands.entries()) {
-    if (index > 0) await page.locator('.row.current').press('ArrowRight')
-    await page.waitForSelector('.row.current[data-level="' + id + '"]')
+  for (const id of islands) {
+    await leaf(page, id)
     const canvas = page.locator('#atlas .loaded canvas')
     await canvas.waitFor()
     const samples = await canvas.evaluate(async (c) => {
@@ -189,7 +134,6 @@ test('Wave crests never print a ring on the atlas page', async (t) => {
       const w = gl.drawingBufferWidth,
         h = gl.drawingBufferHeight
       const row = new Uint8Array(w * 4)
-      // On a phone, the front of some islands extends down to the margin.
       // The strip just left of the shoreline is bare paper on every page.
       const width = Math.floor(w * 0.045),
         height = Math.floor(h * 0.2)

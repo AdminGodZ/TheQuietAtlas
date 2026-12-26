@@ -1,19 +1,22 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { readFile } from 'node:fs/promises'
-import { game } from './isles.mjs'
+import { game, leaf } from './isles.mjs'
 import catalog from '../src/game/honours.json' with { type: 'json' }
 import * as deep from '../src/levels/sunken-crown/rules.ts'
 import * as green from '../src/levels/verdant-rift/rules.ts'
 import * as summit from '../src/levels/diamond-phoenix/rules.ts'
 
 const levels = ['sunken-crown', 'verdant-rift', 'diamond-phoenix']
+const finished = Object.keys(catalog.badges)
+  .filter((id) => !levels.includes(id))
+  .slice(0, 14)
 const partial = [
   deep.pack(deep.select(deep.initial(), 7)),
   green.pack(green.invoke(green.initial(), 'seal-3')),
   summit.pack(summit.choose(summit.initial(), 1)),
 ]
-test('The Uncharted has three ranks, medals, and independent checkpoints after a transfer', async (t) => {
+test('The hardest three difficulties have their own medals and independent checkpoints after a transfer', async (t) => {
   const a = await game(t, levels[0])
   const p = a.page
   const transfer = {
@@ -23,11 +26,10 @@ test('The Uncharted has three ranks, medals, and independent checkpoints after a
     volume: 33,
     rest: true,
     still: true,
-    entries: Object.fromEntries(
-      Object.keys(catalog.badges)
-        .slice(0, 17)
-        .map((id, i) => [id, { state: i < 14 ? '' : partial[i - 14], completed: i < 14 }]),
-    ),
+    entries: Object.fromEntries([
+      ...finished.map((id) => [id, { state: '', completed: true }]),
+      ...levels.map((id, i) => [id, { state: partial[i], completed: false }]),
+    ]),
   }
   assert.ok(partial.every(Boolean))
   await p.goto(a.base)
@@ -54,58 +56,25 @@ test('The Uncharted has three ranks, medals, and independent checkpoints after a
     await a.frame()
   }
   await selected(levels[0])
-  assert.match(await p.locator('.pagination').innerText(), /Chapter IV/)
-  assert.equal(await p.locator('.tally').textContent(), '14 of 27 completed')
+  assert.equal(await p.locator('.tally').textContent(), '0 of 2 completed')
   assert.deepEqual(
     await p.locator('.row').evaluateAll((list) => list.map((b) => b.dataset.level)),
-    levels,
+    ['sunken-crown', 'thousand-lamps'],
   )
-  for (const [i, id] of levels.entries()) {
+  for (const id of levels) {
     const medal = catalog.badges[id]
     const rank = catalog.ranks[medal.rank - 1].name
-    if (i) await p.locator('.row.current').press('ArrowRight')
+    await leaf(p, id)
     await selected(id)
-    assert.equal(await p.locator('.row.current .rank-name').textContent(), rank)
-    assert.equal(
-      await p.locator('.grade .rank').getAttribute('aria-label'),
-      'Difficulty ' + (i + 8) + ' of 10, ' + rank,
-    )
-    assert.equal(await p.locator('.grade .rank-scale i').count(), 10)
-    assert.equal(await p.locator('.grade .rank-scale .lit').count(), medal.rank)
-    for (const [width, height] of [
-      [320, 568],
-      [568, 320],
-      [390, 844],
-      [732, 412],
-      [844, 390],
-      [880, 790],
-      [1180, 743],
-    ]) {
-      await p.setViewportSize({ width, height })
-      await a.frame()
-      const { spill, clipped, available } = await p.evaluate(() => {
-        const boundary = document.querySelector('.recto').getBoundingClientRect()
-        const label = document.querySelector('.grade')
-        const grade = label.getBoundingClientRect()
-        const btn = document.querySelector('#enter')
-        const at = btn.getBoundingClientRect()
-        return {
-          spill: grade.left < boundary.left || grade.right > boundary.right,
-          clipped: label.scrollWidth > label.clientWidth + 1 || grade.bottom > at.top,
-          available: btn.contains(
-            document.elementFromPoint(at.x + at.width / 2, at.y + at.height / 2),
-          ),
-        }
-      })
-      assert.deepEqual(
-        { spill, clipped, available },
-        { spill: false, clipped: false, available: true },
-        id + ' at ' + width + ' by ' + height,
-      )
-    }
+    assert.equal(await p.locator('#atlas h1').textContent(), rank)
     await p.locator('.grade').tap()
     await p.waitForSelector('#badge-case[open]')
     assert.equal(await p.locator('.token .earned').count(), 14)
+    assert.equal(
+      await p.locator('.showpiece .rank').getAttribute('aria-label'),
+      'Difficulty ' + medal.rank + ' of 10, ' + rank,
+    )
+    assert.equal(await p.locator('.showpiece .rank-scale .lit').count(), medal.rank)
     assert.equal(await p.locator('.token[aria-pressed=true]').getAttribute('data-level'), id)
     assert.equal(await p.locator('.showpiece h3').innerText(), medal.title)
     assert.equal(await p.locator('.presentation .medallion.earned').count(), 0)

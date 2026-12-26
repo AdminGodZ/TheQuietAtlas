@@ -4,7 +4,7 @@ import type { View, World } from '../game/types'
 import { stage, standing, sound, panel } from '../game/session'
 import { profile } from '../game/progress'
 import { startIsland } from './islandFiles'
-import { fetchPictures, frugal, tallBook, type Preview } from './previews'
+import { fetchPictures, frugal, type Preview } from './previews'
 import { settled } from './settled'
 
 const props = defineProps<{ world: World; view: View; initial?: string; preview?: Preview }>()
@@ -54,9 +54,7 @@ defineExpose({ wake: () => wake() })
 // The island whose photograph is on the page.
 const pictured = ref('')
 const small = computed(() => {
-  if (!props.preview || frugal()) return
-  const { wide, tall } = props.preview.small
-  return { '--wide': `url("${wide}")`, '--tall': `url("${tall}")` }
+  if (props.preview && !frugal()) return { '--small': `url("${props.preview.small}")` }
 })
 function show() {
   pictured.value = props.world.id
@@ -132,16 +130,15 @@ watch(
     @pointerdown="wake()"
     v-on="near"
   >
-    <picture
+    <div
       v-if="preview && !error"
       :key="world.id"
       class="photograph"
       :class="{ coming: pictured !== world.id }"
       :style="small"
     >
-      <source :media="tallBook" :srcset="preview.tall" />
-      <img :src="preview.wide" alt="" decoding="sync" :draggable="false" @load="show" />
-    </picture>
+      <img :src="preview.full" alt="" decoding="sync" :draggable="false" @load="show" />
+    </div>
     <div ref="host" class="mount"></div>
     <div class="waiting" v-if="!preview && !loaded && !error" role="status" aria-label="Loading island">
       <svg viewBox="0 0 180 100"><use href="#crest" /></svg>
@@ -179,12 +176,7 @@ watch(
 }
 /* A small copy stands in for a photograph that is still on its way. */
 .coming img {
-  background: var(--wide) center / contain no-repeat;
-}
-@media (max-aspect-ratio: 1/1) {
-  .coming img {
-    background-image: var(--tall);
-  }
+  background: var(--small) center / contain no-repeat;
 }
 /* Fade the live island in over its photograph, then take the photograph away. */
 .photograph ~ .mount {
@@ -231,7 +223,7 @@ watch(
   border-bottom: 1px solid currentColor;
 }
 .atlas :is(.waiting, .unavailable) {
-  color: #473219;
+  color: var(--ink);
 }
 @keyframes blink {
   50% {

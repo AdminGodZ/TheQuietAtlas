@@ -2,7 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { award, difficulty, ranks } from '../game/honours'
-import { levels, chapters, numberOf, findLevel } from '../game/atlas'
+import { levels, pages, numberOf, findLevel } from '../game/atlas'
 import { completed, profile } from '../game/progress'
 import { panel, featured, sound } from '../game/session'
 import type { Level } from '../game/types'
@@ -15,8 +15,8 @@ const dialog = ref<HTMLDialogElement>()
 const route = useRoute(),
   router = useRouter()
 const selected = computed(() => findLevel(featured.value) ?? levels[0]!)
-const medals = computed(() => levels.filter((l) => profile.entries[l.id]?.completed))
-const earned = computed(() => !!profile.entries[selected.value.id]?.completed)
+const won = (level: Level) => !!profile.entries[level.id]?.completed
+const earned = computed(() => won(selected.value))
 const detail = ref(false)
 const current = computed(() => numberOf(selected.value))
 const picked = computed(() => award(selected.value))
@@ -34,11 +34,7 @@ function handle(e: PointerEvent) {
     '--shine': '1',
   }
 }
-const levelsAt = (rank: number) => {
-  const list = levels.filter((item) => award(item).rank === rank).map(numberOf)
-  return (list.length > 1 ? 'Levels ' : 'Level ') + list.join(', ')
-}
-const chapterCount = (group: readonly Level[]) => medals.value.filter((l) => group.includes(l)).length
+const levelsAt = (rank: number) => 'Levels ' + pages[rank - 1]!.levels.map(numberOf).join(', ')
 const close = () => {
   panel.value = null
 }
@@ -146,23 +142,20 @@ function outside(e: MouseEvent) {
           <button :aria-pressed="detail" @click="switchTab(true)">Difficulty ranks</button>
         </nav>
         <div v-if="!detail" class="counters">
-          <section class="tray" v-for="c in chapters" :key="c.numeral">
+          <section class="tray" v-for="page in pages" :key="page.rank">
             <h3>
-              <span class="roman">{{ c.numeral }}</span>{{ c.title }}<span class="divider"></span
-              ><span class="number">{{ chapterCount(c.levels) }} / {{ c.levels.length }}</span>
+              <RankMask :rank="page.rank" />{{ page.name
+              }}<span class="number">{{ page.levels.filter(won).length }} / {{ page.levels.length }}</span>
             </h3>
             <div class="pins">
               <button
-                v-for="item in c.levels"
+                v-for="item in page.levels"
                 :key="item.id"
                 class="token"
                 :data-level="item.id"
                 :aria-pressed="selected === item"
                 :aria-label="
-                  item.name +
-                  ', ' +
-                  difficulty(item) +
-                  (profile.entries[item.id]?.completed ? ', badge earned' : ', badge not earned')
+                  item.name + ', ' + difficulty(item) + (won(item) ? ', badge earned' : ', badge not earned')
                 "
                 @click="inspect(item)"
                 :title="award(item).title"
@@ -377,30 +370,23 @@ header .round {
   margin-inline: auto;
 }
 .counters {
-  /* Six chapters fill the height below the tabs. */
-  --pin: clamp(56px, calc((var(--tall) - 167px) / 6 - 36px), 84px);
+  /* Two columns of five difficulties fill the height below the tabs. */
+  --pin: clamp(48px, calc((var(--tall) - 167px) / 5 - 46px), 74px);
   flex: 1;
   display: grid;
-  grid-auto-rows: minmax(auto, 1fr);
-  align-content: space-evenly;
-  row-gap: 8px;
+  grid-template: repeat(5, minmax(auto, 1fr)) / repeat(2, minmax(0, 1fr));
+  gap: 6px clamp(16px, 2.8vw, 32px);
 }
 .tray h3 {
   display: flex;
   align-items: center;
-  gap: 0.67em;
+  gap: 0.5em;
   margin: 0;
   font-weight: 400;
   font-size: clamp(14px, 1.649vw, 18px);
 }
-.roman {
-  font-size: 0.9em;
-  color: var(--ribbon);
-}
-.divider {
-  flex: 1;
-  height: 1px;
-  background: linear-gradient(90deg, #a97b3e88, #a97b3e11);
+.tray .number {
+  margin-left: auto;
 }
 .number {
   font-size: 0.84em;
@@ -408,10 +394,9 @@ header .round {
 }
 .pins {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 2.26%;
-  margin-top: 4px;
-  max-height: calc(100% - 25px);
+  grid-template-columns: repeat(3, minmax(0, var(--pin)));
+  gap: 8px;
+  margin-top: 6px;
 }
 .token {
   display: grid;
@@ -421,7 +406,6 @@ header .round {
   min-width: 0;
   border-radius: 50%;
   width: 100%;
-  max-width: var(--pin);
 }
 .token::before {
   content: '';
@@ -554,9 +538,7 @@ header .round {
     justify-content: center;
   }
   .counters {
-    --pin: min(17vw, 8.3dvh, 78px);
-    row-gap: 5px;
-    grid-auto-rows: minmax(63px, 1fr);
+    --pin: min(13vw, 8.3dvh, 72px);
   }
 }
 @media (max-height: 465px) and (orientation: landscape) {
@@ -605,8 +587,7 @@ header .round {
     padding: 0 16px 11px;
   }
   .counters {
-    --pin: 60px;
-    grid-auto-rows: 85px;
+    --pin: 52px;
   }
 }
 @media (min-width: 721px) and (orientation: landscape) and (max-height: 640px) {

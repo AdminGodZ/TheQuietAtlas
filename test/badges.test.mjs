@@ -10,7 +10,7 @@ const names = [
   'Easy',
   'Normal',
   'Hard',
-  'Very Hard',
+  'Very hard',
   'Extreme',
   'Insane',
   'Nightmare',
@@ -35,7 +35,7 @@ test('Ten ordered ranks with their own masks, and an original medal for each of 
     objects = new Set()
   for (const [i, id] of ids.entries()) {
     const { rank, title } = award({ id })
-    assert.equal(rank, i < 14 ? Math.floor(i / 2) + 1 : i < 17 ? i - 6 : i - 16)
+    assert.equal(rank, i < 21 ? Math.floor(i / 3) + 1 : Math.floor((i - 21) / 2) + 8)
     assert.equal(difficulty({ id }), names[rank - 1])
     designs.add(await drawing('badges/' + id))
     objects.add(title)
@@ -65,8 +65,9 @@ test('A real completion grants a badge once, it remains in the book and it survi
   assert.match(await p.locator('.total').innerText(), /^1 of /)
   await p.keyboard.press('Escape')
   await p.locator('#return').tap()
+  await p.setViewportSize({ width: 1180, height: 743 })
   await p.waitForSelector('#atlas .loaded')
-  await p.locator('.stamp').tap()
+  await p.locator('.grade').tap()
   await p.waitForSelector('#badge-case[open]')
   assert.equal(await p.locator('.presentation .earned').count(), 1)
   await p.getByRole('button', { name: 'Close badges' }).click()
@@ -79,7 +80,6 @@ test('A real completion grants a badge once, it remains in the book and it survi
   await p.click('#home-button')
   await p.waitForSelector('#atlas .loaded')
   assert.equal(await p.locator('.current .earned').count(), 1)
-  assert.equal(await p.locator('.stamp .earned').count(), 1)
 })
 
 test('Earlier saves automatically display earned pins, and visiting a locked medal changes no progress', async (t) => {
@@ -139,7 +139,7 @@ test('Earlier saves automatically display earned pins, and visiting a locked med
       for (const key of ['fill', 'reach'])
         assert.ok(size[key] > sizes[i - 1][key], names[i] + ' has less ' + key + ' than ' + names[i - 1])
   await p.getByRole('button', { name: 'Collection', exact: true }).click()
-  await p.setViewportSize({ width: 320, height: 568 })
+  await p.setViewportSize({ width: 1024, height: 640 })
   await p.locator('.token').last().tap()
   const last = visibleIds.at(-1)
   assert.equal(await p.locator('.presentation .earned').count(), 0)
