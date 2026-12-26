@@ -36,6 +36,8 @@ export interface Pose {
   // What it looks at, in the violin's frame, and how much it cares.
   gaze: readonly [number, number]
   heed: number
+  // On the way home with everything it has looked for, it hops.
+  merry: number
   time: number
 }
 
@@ -183,7 +185,8 @@ export function fiddler(v: Visit, home: T.Group, dress: (o: T.Object3D) => T.Obj
     const middle = Math.max((west + east + front + rear) / 4, under(0, 0) - 0.07)
     const t = p.time,
       busy = Math.min(1, Math.abs(p.pace) / 2)
-    root.position.set(p.x, middle, p.z)
+    const hop = p.merry * (busy * Math.abs(Math.sin(p.walked * 2.6)) ** 1.4 * 0.19)
+    root.position.set(p.x, middle + hop, p.z)
     root.rotation.set(0, p.yaw, 0)
     const breath = Math.sin(t * 2.1) * 0.006 - 0.035 * p.scrabble - 0.012 * p.strain
     const jolt = p.shaken * Math.sin(t * 61) * 0.02
@@ -218,7 +221,7 @@ export function fiddler(v: Visit, home: T.Group, dress: (o: T.Object3D) => T.Obj
         glance * (1 - p.polish) - 0.45 * p.polish + p.heed * aim_ + 0.4 * busy * Math.sign(p.pace),
         -side * (0.13 + 0.03 * Math.sin(t * 0.83 + 2 * i)) -
           0.16 * busy * Math.sign(p.pace) -
-          0.22 * p.heed * Math.sin(aim_),
+          0.42 * p.heed * Math.sin(aim_),
       )
     })
     // The great claw answers the player's hand. Otherwise it goes up now and
@@ -231,7 +234,8 @@ export function fiddler(v: Visit, home: T.Group, dress: (o: T.Object3D) => T.Obj
     const shudder = p.strain * Math.sin(t * 57) * 0.05
     // Drumming, it nods along with the claw.
     const nod = p.drum * Math.max(0, Math.sin(t * 7.4)) ** 2
-    const lift = p.lift + swell * (1 - p.polish) + 0.24 * p.polish + 0.13 * nod + shudder
+    const cheer = p.merry * (0.35 + 0.4 * busy * (0.5 + 0.5 * Math.sin(p.walked * 5.2)))
+    const lift = p.lift + swell * (1 - p.polish) + 0.24 * p.polish + 0.13 * nod + shudder + cheer
     const over = Math.max(0, lift),
       under_ = Math.max(0, -lift)
     point(shoulder, -0.55 + 0.08 * over, 0.12 + 0.75 * over - 0.2 * under_, 0.8 - 0.25 * over)
@@ -250,7 +254,8 @@ export function fiddler(v: Visit, home: T.Group, dress: (o: T.Object3D) => T.Obj
       0.12 * p.strain +
       0.16 * nod -
       0.12 * p.polish +
-      0.05 * Math.max(0, Math.sin(t * 0.71)) ** 6
+      0.05 * Math.max(0, Math.sin(t * 0.71)) ** 6 +
+      0.3 * p.merry * busy * Math.max(0, Math.sin(p.walked * 5.2))
     // The small one picks at the sand and brings it to the mouth, or reaches over
     // and rubs the big claw until it shines.
     const bite =

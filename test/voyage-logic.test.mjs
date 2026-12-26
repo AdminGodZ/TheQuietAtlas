@@ -136,8 +136,29 @@ test('The Silent Violin takes about thirty changes of note', () => {
     line,
     (s) => s.got === violin.all && violin.reach(s.at).includes(violin.start),
   )
-  assert.equal(r.moves, 30)
+  assert.equal(r.moves, 32)
   for (const p of violin.places) assert.equal(violin.lineAt(p.note, p.x, p.z), p.piece)
+  // What looks like a crossing is one, and a part can be taken from every line it lies on.
+  const joined = new Set(
+    violin.places.flatMap((p) =>
+      p.to === undefined ? [] : [`${p.note}.${p.piece}.${violin.places[p.to].piece}`],
+    ),
+  )
+  for (const n of range(violin.notes - 1))
+    violin.sand[n].forEach((line, row) =>
+      Array.from(line).forEach((a, i) => {
+        const b = violin.sand[n + 1][row][i]
+        if (a !== '0' && b !== '0') assert.ok(joined.has(`${n}.${a}.${b}`), `${n}: ${a} meets ${b}`)
+      }),
+    )
+  for (const [k, i] of violin.things.entries()) {
+    const { x, z } = violin.places[i]
+    for (const n of range(violin.notes)) {
+      const piece = violin.lineAt(n, x, z)
+      const here = violin.places.findIndex((p) => p.note === n && p.x === x && p.z === z)
+      if (piece) assert.equal(violin.part(here), k)
+    }
+  }
 })
 
 test('The Hare on the Hill needs all five hares and almost the whole night', () => {

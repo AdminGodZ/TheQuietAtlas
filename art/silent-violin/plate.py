@@ -9,6 +9,8 @@ finds a place for every single grain from these piles.
 
 Writes src/assets/silent-violin/plate.bin. The lines themselves are part of the
 puzzle. They were computed once, are kept in layout.json, and are only compared.
+A few tips were shortened there by hand, where a line ended so close to one of
+the next note that the two seemed to meet. The sand keeps away from those spots.
 """
 
 import gzip
@@ -28,6 +30,8 @@ h = layout["step"]
 sand = np.array([[[int(c) for c in row] for row in n] for n in layout["sand"]])
 xs = layout["left"] + h * np.arange(sand.shape[2])
 zs = layout["far"] + h * np.arange(sand.shape[1])
+# Where the puzzle was changed by hand: the note, the spot, and how far around it.
+BY_HAND = [(2, -1.6, 2.8, 0.15), (2, -2.0, -9.4, 0.15), (4, 0.8, 1.6, 1.1), (6, -1.3, 1.2, 0.8), (6, 1.2, 1.9, 0.5)]
 FINE = 0.05
 REACH = (7.2, 11.6)
 fx = np.linspace(-REACH[0], REACH[0], 289)
@@ -98,9 +102,48 @@ def enlarge(u, mask, order=3):
     return nd.map_coordinates(full, [Z, X], order=order, mode="nearest")
 
 
-def ridge(u, mask, pieces, open_plate):
+def by_hand(note):
+    X, Z = np.meshgrid(xs, zs)
+    return sum((np.hypot(X - x, Z - z) < r for n, x, z, r in BY_HAND if n == note), np.zeros(X.shape, bool))
+
+
+def crossings(note):
+    return [p for p in layout["places"] if p["note"] == note and "to" in p]
+
+
+def strangers(note, piece):
+    """The lines of the notes above and below that this one has no crossing with."""
+    joined = {(q["note"], q["piece"]) for p in crossings(note) if p["piece"] == piece for q in [layout["places"][p["to"]]]}
+    out = np.zeros(sand[0].shape, bool)
+    for n in (note - 1, note + 1):
+        if 0 <= n < len(sand):
+            for k in range(1, sand[n].max() + 1):
+                if (n, k) not in joined:
+                    out |= sand[n] == k
+    return out
+
+
+def reach(pile, room, spot, X, Z):
+    """A trickle from the end of a ridge to a spot that it does not quite touch,
+    so that every crossing can also be seen."""
+    from_here = np.where(pile > 0.045, np.hypot(X - spot["x"], Z - spot["z"]), 99)
+    k = np.unravel_index(from_here.argmin(), pile.shape)
+    if from_here[k] < 0.08 or from_here[k] > 1:
+        return pile
+    ax, az = X[k], Z[k]
+    dx, dz = spot["x"] - ax, spot["z"] - az
+    t = np.clip(((X - ax) * dx + (Z - az) * dz) / (dx * dx + dz * dz), 0, 1)
+    # A straight line would look ruled, so it sways a little.
+    sway = 0.05 * np.sin(np.pi * t) * np.sign(dx + 0.01)
+    long = np.hypot(dx, dz)
+    off = np.hypot(X - ax - t * dx - sway * dz / long, Z - az - t * dz + sway * dx / long)
+    return np.maximum(pile, 0.085 * np.exp(-((off / 0.13) ** 2)) * room)
+
+
+def ridge(u, mask, note, open_plate):
     """Height of the piled sand in metres. It lies at one slope everywhere, so
     a wide stretch is also a high one. Worked out on a grid twice as fine."""
+    pieces, spots = sand[note], crossings(note)
     big = nd.zoom(enlarge(u, mask), 2, order=1)[:-1, :-1]
     room = nd.zoom(open_plate.astype(float), 2, order=1)[:-1, :-1] > 0.5
     slope = np.hypot(*np.gradient(big, FINE / 2))
@@ -133,6 +176,15 @@ def ridge(u, mask, pieces, open_plate):
         # A thin fringe of grains lies along the foot of every ridge.
         fringe = 0.0125 * (1 - form.ramp(0.2, 0.46, away)) * form.ramp(0.1, 0.24, soft) * ~other * room
         pile = np.maximum(pile, trail) + fringe
+        # The tip of a line ends well before another one that it does not cross.
+        aside = nd.distance_transform_edt(nd.map_coordinates(strangers(note, k).astype(float), [Z, X], order=0) < 0.5) * FINE / 2
+        keep = form.ramp(0.2, 0.55, aside)
+        own = [spot for spot in spots if spot["piece"] == k]
+        for spot in own:
+            keep = np.maximum(keep, 1 - form.ramp(0.35, 0.6, np.hypot(X * h + xs[0] - spot["x"], Z * h + zs[0] - spot["z"])))
+        pile = pile * keep
+        for spot in own:
+            pile = reach(pile, room, spot, X * h + xs[0], Z * h + zs[0])
         out = np.maximum(out, pile)
     # Two lines that belong to different pieces never seem to touch.
     out = nd.gaussian_filter(out, 1) * form.ramp(0.05, 0.17, second - first)
@@ -177,9 +229,9 @@ def main(write=True):
     open_plate = ((plate > 0.4) | (waist & (plate >= 0))) & ~nd.binary_dilation(holes, iterations=1)
     heights = []
     for i in range(len(u)):
-        same = (lines(u[i], mask) == (sand[i] > 0)).mean()
+        same = ((lines(u[i], mask) == (sand[i] > 0)) | by_hand(i)).mean()
         assert same > 0.9999, f"Note {i} no longer agrees with the puzzle ({same})"
-        heights.append(ridge(u[i], mask, sand[i], open_plate))
+        heights.append(ridge(u[i], mask, i, open_plate))
     heights = np.array(heights)
     if not write:
         return u, mask, heights, open_plate

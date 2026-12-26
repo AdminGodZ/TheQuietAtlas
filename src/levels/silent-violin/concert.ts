@@ -10,22 +10,24 @@ import { answers } from './answers'
 import { berths } from './berths'
 import type { Pose } from './crab'
 import { smooth } from './ease'
+import { amber } from './treasures'
 import { finale, type Ending } from './finale'
 import type { Instrument } from './instrument'
 import { scale } from './melody'
 import type { Plate } from './plate'
 import {
+  all,
   complete,
   footing,
   initial,
   lineAt,
   note,
   pack,
+  part,
   places,
   reach,
   start,
   step,
-  things,
   tune,
   underfoot,
   unpack,
@@ -36,9 +38,14 @@ import { sounding } from './score'
 import { follower } from './follow'
 import { tuning } from './tuning'
 
-const settling = 1.7
-const hurry = 7.5 // metres a second
+// With everything in its claws the crab hurries home, and the sand with it.
+const glad = (s: Air) => s.got === all
+const settling = (s: Air) => (glad(s) ? 1.2 : 1.7)
+const hurry = (s: Air) => (glad(s) ? 12 : 7.5) // metres a second
 
+// Rises and falls again between two moments.
+const swells = (t: number, from: number, to: number) =>
+  smooth(t, from, from + 0.6) * (1 - smooth(t, to - 0.6, to))
 // Half a turn makes no difference to a crab that walks sideways.
 const nearest = (angle: number, to: number, round: number) => angle + Math.round((to - angle) / round) * round
 // Everything a hand can pull at to change the note, and which way a tap goes.
@@ -69,9 +76,13 @@ export function performance(
   const trip = journey<Air>(
     v,
     { initial, pack, unpack, complete },
-    (from, to) => (note(from) === note(to) ? Math.min(2.4, 0.3 + way(from, to).length / hurry) : settling),
+    (from, to) =>
+      note(from) === note(to)
+        ? Math.min(glad(from) ? 1.6 : 2.4, 0.3 + way(from, to).length / hurry(from))
+        : settling(from),
     (from, to) => {
       if (note(from) !== note(to) || from.got === to.got) return
+      if (glad(to)) spin = 0
       play('wood')
       play('answer', hz(scale[note(to)]! + 12))
     },
@@ -101,6 +112,7 @@ export function performance(
     drum: 0,
     gaze: [0, 0],
     heed: 0,
+    merry: 0,
     time: 0,
   }
   let phase = 0,
@@ -110,7 +122,9 @@ export function performance(
     idle = 0,
     heed = 0,
     since = 0,
-    shown = -1
+    spin = 9,
+    shown = -1,
+    touched: readonly [number, number] = amber
   const point = new T.Vector3(),
     palm = new T.Vector3()
 
@@ -147,7 +161,7 @@ export function performance(
   }
   const firm = (x: number, z: number) => plate.firm(x, z, 0.07)
   function look(x: number, z: number) {
-    pose.gaze = [x, z]
+    touched = [x, z]
     heed = 1
     idle = 0
   }
@@ -223,7 +237,7 @@ export function performance(
       least = Math.min(20, Math.hypot(cx - x, Math.abs(cy - y) - 14))
     for (const i of reach(trip.state.at)) {
       const p = places[i]!
-      const lure = i === start || things.includes(i)
+      const lure = i === start || part(i) >= 0
       if (i === trip.state.at || (!lure && Math.hypot(p.x - here.x, p.z - here.z) < underfoot)) continue
       const [px, py] = flat(violin.localToWorld(top(i, point)).project(picture.eye))
       const d = Math.hypot(px - x, py - y)
@@ -323,6 +337,7 @@ export function performance(
       figure.set(-1, -1, -1)
       began = -100
       idle = heed = stepped = 0
+      spin = 9
       shown = -1
       sounding.pitch = scale[note(trip.state)]!
       stand()
@@ -332,6 +347,7 @@ export function performance(
       trip.settle()
       lever.settle()
       heed = 0
+      spin = 9
       stand()
     },
     tick(dt) {
@@ -341,6 +357,7 @@ export function performance(
       phase += dt
       since += dt
       idle += dt
+      spin += dt
       heed = Math.max(0, heed - dt / 3.4)
     },
     after: () => trip.ready() && !lever.busy,
@@ -360,7 +377,7 @@ export function performance(
       const from = film ? film.from : note(trip.from),
         to = film ? film.to : note(trip.to)
       const u = film ? film.u : trip.progress,
-        span = film ? film.span : settling
+        span = film ? film.span : settling(trip.from)
       const moving = from !== to && !still && u < 1
       const hand = lever.look()
       const w = film ? 0 : hand.level,
@@ -392,7 +409,7 @@ export function performance(
         pose.z = z
         goal = nearest(Math.atan2(az - bz, bx - ax), pose.yaw, Math.PI)
         const ahead = (bx - ax) * Math.cos(pose.yaw) - (bz - az) * Math.sin(pose.yaw)
-        speed = Math.sign(ahead) * 6 * u * (1 - u) * hurry
+        speed = Math.sign(ahead) * 6 * u * (1 - u) * hurry(trip.from)
       } else if (film) {
         const [x, z] = berth(trip.state.at)
         const turn = goal
@@ -410,7 +427,7 @@ export function performance(
         if (h < 1) {
           goal = pose.yaw
           const ahead = (bx - ax) * Math.cos(pose.yaw) - (bz - az) * Math.sin(pose.yaw)
-          speed = (Math.sign(ahead) * Math.hypot(bx - ax, bz - az) * 6 * h * (1 - h)) / (0.34 * settling)
+          speed = (Math.sign(ahead) * Math.hypot(bx - ax, bz - az) * 6 * h * (1 - h)) / (0.34 * span)
         }
       }
       goal = nearest(goal, pose.yaw, 2 * Math.PI)
@@ -422,6 +439,7 @@ export function performance(
         stepped = 0
         play('foot')
       }
+      const passed = since
       since = 0
       pose.walked = walked
       pose.pace = speed
@@ -434,7 +452,22 @@ export function performance(
       const calm = lever.busy ? 0 : 1
       pose.polish = calm * smooth(rest, 2, 2.6) * (1 - smooth(rest, 6.2, 6.9))
       pose.drum = calm * smooth(rest, 10.5, 10.9) * (1 - smooth(rest, 14.6, 15))
-      pose.heed = still ? 0 : smooth(heed, 0, 0.35)
+      // One thing it has always before its eyes, and cannot get at.
+      const longing =
+        film || trip.state.got & 4 || moving || lever.busy
+          ? 0
+          : still
+            ? 1
+            : 1 - smooth(rest, 1.4, 2) + swells(rest, 7, 10.4) + swells(rest, 15.1, 19)
+      const mind = still ? 0 : smooth(heed, 0, 0.35)
+      pose.heed = Math.max(mind, longing * (1 - mind))
+      const [ex, ez] = longing * (1 - mind) > mind ? amber : touched
+      const quick = still ? 1 : 1 - Math.exp(-7 * passed)
+      pose.gaze = [pose.gaze[0] + (ex - pose.gaze[0]) * quick, pose.gaze[1] + (ez - pose.gaze[1]) * quick]
+      pose.lift += 0.3 * longing * (1 - mind) * (still ? 1 : 0.5 + 0.5 * Math.sin(time * 1.9))
+      // A turn on the spot when the last of the three is found.
+      const twirl = still ? 0 : 2 * Math.PI * smooth(spin, 0, 1)
+      pose.merry = !film && !still && glad(trip.from) ? 1 : 0
       pose.time = still ? 0.6 : time
       const under = film ? (u < 0.5 ? from : to) : u < 0.5 ? from : to
       const heaved = (x: number, z: number) => {
@@ -444,7 +477,7 @@ export function performance(
       }
       // Its body never hangs over a hole or over the edge.
       const [sx, sz] = plate.firm(pose.x, pose.z, 0.62)
-      crab.pose({ ...pose, x: sx, z: sz }, heaved, firm)
+      crab.pose({ ...pose, x: sx, z: sz, yaw: pose.yaw + twirl }, heaved, firm)
       if (picture.eye) crab.hold(picture.eye as T.PerspectiveCamera, innerHeight)
       follow.draw(violin, sx, plate.floor(sx, sz) + 0.4, sz)
       if (!film) parts.show(trip.progress < 0.92 ? trip.from.got : trip.to.got)
@@ -455,7 +488,7 @@ export function performance(
       })
       if (film) end.tie(time)
       else wood.strings.draw(time, slack, reply.quiver)
-      if (!still && (moving || lever.busy || film?.busy || speed)) v.world.invalidate(true)
+      if (!still && (moving || lever.busy || film?.busy || speed || spin < 1)) v.world.invalidate(true)
     },
     hit(key, at) {
       const seen = at.lengthSq() > 0
@@ -467,8 +500,12 @@ export function performance(
       } else if (key === 'listen-up' || key === 'listen-down') {
         if (!v.ending) lever.listen(key === 'listen-up' ? 1 : -1)
       } else if (p && (key === 'sand' || (key === 'crack' && meant(p.x, p.z) >= 0))) tap(p.x, p.z)
-      else if (key.startsWith('sand-')) go(Number(key.slice(5)))
-      else if (reply.hit(key, p) && p) look(p.x, p.z)
+      else if (key.startsWith('sand-')) {
+        // A part can lie on lines of several notes. The one in the sand counts.
+        const i = Number(key.slice(5)),
+          k = part(i)
+        go(reach(trip.state.at).find((j) => j === i || (k >= 0 && part(j) === k)) ?? i)
+      } else if (reply.hit(key, p) && p) look(p.x, p.z)
       v.world.invalidate(true)
     },
   }

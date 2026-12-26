@@ -14,11 +14,13 @@ import {
   note,
   notes,
   pack,
+  part,
   places,
   reach,
   solved,
   start,
   step,
+  things,
   tune,
   underfoot,
   unpack,
@@ -60,9 +62,16 @@ const label = (s, key) => controls(pack(s)).find((c) => c.id === key).label
 
 test('Every control has its own name, and a note only changes where both lines run', () => {
   assert.ok(plan.length > 50)
+  // The parts lie on different lines, so no two of them can share a name either.
+  for (const [at] of places.entries())
+    for (const got of [0, 7]) {
+      const text = pack({ at, got })
+      if (!valid(text)) continue
+      const names = controls(text).map((c) => c.label)
+      assert.equal(new Set(names).size, names.length, text + ' ' + names.join(', '))
+    }
   for (const { before, key, to } of plan) {
     const names = controls(pack(before)).map((c) => c.label)
-    assert.equal(new Set(names).size, names.length, names.join(', '))
     assert.ok(names.includes(label(before, key)))
     if (key.startsWith('peg')) assert.ok(lineAt(note(to), places[to.at].x, places[to.at].z))
   }
@@ -125,6 +134,39 @@ test('The sand on the belly lies where the rules say, and the crab keeps to it',
           }
         assert.ok(most > 0.04, `a ridge at ${p.x} ${p.z} on note ${p.note}, ${most}`)
         assert.ok(least < 0.04, `the wood swings at ${p.x} ${p.z}, ${least}`)
+        // What is a crossing also looks like one, from both notes.
+        const near = [-2, -1, 0, 1, 2].flatMap((a) => [-2, -1, 0, 1, 2].map((b) => [a * step, b * step]))
+        const seen = Math.max(...near.map(([dx, dz]) => plate.drift(p.note, p.x + dx, p.z + dz)))
+        if (p.to !== undefined) assert.ok(seen > 0.03, `no sand at ${p.x} ${p.z} on note ${p.note}, ${seen}`)
+      }
+      // A part only touches the sand of lines on which it can be taken along.
+      root.updateMatrixWorld(true)
+      for (const [k, name] of [
+        [0, 'Bridge'],
+        [1, 'Soundpost'],
+        [2, 'Rosin'],
+        [2, 'Velvet'],
+      ]) {
+        const under = []
+        root.traverseVisible((o) => {
+          if (o.name !== name) return
+          o.traverse((m) => {
+            for (let i = 0; i < (m.geometry?.attributes.position.count ?? 0); i++)
+              under.push(
+                root
+                  .getObjectByName('Violin')
+                  .worldToLocal(m.getVertexPosition(i, new Vector3()).applyMatrix4(m.matrixWorld)),
+              )
+          })
+        })
+        assert.ok(under.length > 50, name)
+        const { x, z } = places[things[k]]
+        for (let n = 0; n < notes; n++) {
+          const high = Math.max(...under.map((v) => plate.drift(n, v.x, v.z)))
+          const mine = places.some((p, i) => part(i) === k && p.note === n)
+          assert.equal(mine, !!lineAt(n, x, z), `${name} on note ${n}`)
+          assert.ok(mine ? high > 0.03 : high < 0.03, `${name} on note ${n}, ${high}`)
+        }
       }
       // On a phone held upright every place lies on the screen, clear of the buttons.
       for (const [w, h] of [
@@ -345,13 +387,15 @@ test('The whole violin is mended by touch, on a wide screen, a phone and a phone
   await turned(sizes[0])
   // Nothing happens to a claw that is let go where it was, and nothing at all
   // on the first note, whose neighbour does not cross here.
-  await pull(place(spots[0].claw), 0, -12)
-  await pull(place(spots[0].claw), 0, -60)
+  const [cx, cy] = place(spots[0].claw)
+  await pull([cx, cy - 15], 0, -9)
+  await pull([cx, cy], 0, -60)
   assert.equal(await a.state(), '')
+  const third = Math.ceil(plan.length / sizes.length)
   let tunings = 0,
-    aside = false
+    aside
   for (const [i, { key, to: next, before }] of plan.entries()) {
-    if (i % 22 === 0) await turned(sizes[i / 22])
+    if (i % third === 0) await turned(sizes[i / third])
     if (i === 30) {
       await a.reload()
       assert.equal(await a.state(), pack(before))
@@ -363,32 +407,35 @@ test('The whole violin is mended by touch, on a wide screen, a phone and a phone
         b = places[next.at]
       if (Math.hypot(a.x - b.x, a.z - b.z) < underfoot) {
         assert.equal(footing(before, after === 'peg-up' ? 1 : -1), next.at)
-        aside = true
+        aside = before.at
         continue
       }
     }
     if (key.startsWith('sand')) {
       // Where the claw hides a place on a small screen, a finger goes for the
-      // side of it that can be seen.
+      // side of it that can best be told from the two halves of the claw.
       const [x, y] = place(spots[i].at),
         [cx, cy] = place(spots[i].claw)
-      const d = Math.hypot(x - cx, y - cy),
-        off = d < 20 ? 9 / d : 0
-      await a.tap([x + (x - cx) * off, y + (y - cy) * off])
-      // Two notes can cross the line in one and the same spot. Then either of
-      // the two places is right, because the claw finds the other by itself.
+      const d = Math.hypot(x - cx, y - cy) || 1
+      const clear = (off) =>
+        Math.hypot(x + ((x - cx) / d) * off - cx, Math.abs(y + ((y - cy) / d) * off - cy) - 14) - off
+      const off = d < 24 && clear(9) > clear(0) ? 9 : 0
+      await a.tap([x + ((x - cx) / d) * off, y + ((y - cy) / d) * off])
+      // Several notes can cross the line close together. Then any place near by
+      // will do, because the claw finds the right one of them by itself.
       const got = unpack(await a.state())
       if (got.at !== next.at) {
-        const [p, q] = [places[got.at], places[next.at]]
-        assert.ok(p.x === q.x && p.z === q.z && p.note === q.note, `step ${i}, ${key}, not ${got.at}`)
+        assert.equal(footing(got, after === 'peg-up' ? 1 : -1), next.at, `step ${i}, ${key}, not ${got.at}`)
         assert.equal(got.got, next.got)
+        aside = got.at
         continue
       }
     } else {
       const up = key === 'peg-up' ? 1 : -1,
-        claw = place(spots[aside ? i - 1 : i].claw)
-      aside = false
-      if (i < 22 && tunings % 3 === 2) {
+        near = aside !== undefined,
+        claw = place(spots[near && aside === plan[i - 1].before.at ? i - 1 : i].claw)
+      aside = undefined
+      if (i < third && tunings % 3 === 2) {
         // A quarter turn of the wheel on the tailpiece.
         const [x, y, z] = spots[i].wheel
         const rim = (a) => place([x + 0.62 * Math.cos(a), y + 0.7, z + 0.62 * Math.sin(a)])
@@ -400,7 +447,7 @@ test('The whole violin is mended by touch, on a wide screen, a phone and a phone
         continue
       }
       const [x, y] = claw
-      if (tunings++ % 2) await pull([x, y], 0, -52 * up)
+      if (tunings++ % 2 || near) await pull([x, y], 0, -52 * up)
       else await a.tap([x, y - 15 * up])
     }
     if (i < plan.length - 1) assert.equal(await a.state(), pack(next), `step ${i}, ${key}`)

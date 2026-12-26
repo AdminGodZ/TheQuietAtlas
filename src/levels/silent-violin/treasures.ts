@@ -3,11 +3,14 @@ import { action } from '../../world/craft'
 import type { Visit } from '../../world/isles/stage'
 import type { Plate } from './plate'
 import type { Fiddler } from './crab'
+import { bed, drape } from './cloth'
 import { thingNames, things } from './rules'
 
 type Dress = (o: T.Object3D) => T.Object3D
 type Triple = [number, number, number]
 const up = new T.Vector3(0, 1, 0)
+// The rosin lies on the brink of the lagoon, right above the nest of the crab.
+export const amber = [1.63, -0.56] as const
 
 // Bridge, soundpost and rosin. They lie where they were lost until the crab
 // takes them along. After that it wears and carries whatever it has found, and
@@ -33,25 +36,36 @@ export function treasures(v: Visit, violin: T.Group, plate: Plate, crab: Fiddler
     host.add(g)
     return g
   }
-  function trio(i: number, name: string, size: number, lies: T.Group, carried: T.Group, flat = 0) {
+  function trio(
+    i: number,
+    name: string,
+    size: number,
+    lies: T.Group,
+    carried: T.Group,
+    flat = 0,
+    large = size,
+  ) {
     const free = new T.Group()
     violin.add(free)
     for (const host of [lies, carried, free]) {
       const o = dress(v.parts.piece(name, host))
-      if (host !== free) o.scale.setScalar(size)
+      if (host !== free) o.scale.setScalar(host === lies ? large : size)
       if (host === lies) o.rotation.x = flat
     }
     action(lies, 'sand-' + things[i], thingNames[i]!)
     for (const host of [carried, free]) action(host, 'crab', 'Fiddler crab')
     free.visible = false
-    return { lies, carried, free, size }
+    return { lies, carried, free, size, large }
   }
+  // It leans on its bunched up cloth, with its face to the player and the sun.
+  const leaning = new T.Vector3(-0.77, 0, 0.64)
+  const low = bed(plate, amber[0] + 0.2 * leaning.x, amber[1] + 0.2 * leaning.z, 0.2)
   const lost = [
     trio(
       0,
       'Bridge',
       0.78,
-      resting(0.55, 7.35, 0.1, 0.5),
+      resting(1.12, 6.45, 0.1, 1.26),
       held(crab.body, [0, 0.118, -0.12], [-0.13, 0, 0]),
       -Math.PI / 2,
     ),
@@ -59,13 +73,29 @@ export function treasures(v: Visit, violin: T.Group, plate: Plate, crab: Fiddler
       1,
       'Soundpost',
       0.8,
-      resting(-1.95, -9.5, 0.08, 0.62),
+      resting(-1.8, -9.4, 0.08, 1.26),
       held(crab.body, [0.06, 0.222, 0.1], [0, 0.1, 0.03]),
     ),
-    trio(2, 'Rosin', 0.7, resting(-2.98, 1.35, 0.03, 0.4), held(crab.wrist, [0.74, -0.028, 0], [0, 0.6, 0])),
+    trio(
+      2,
+      'Rosin',
+      0.7,
+      resting(...amber, 0.13 + low, 0.4),
+      held(crab.wrist, [0.74, -0.028, 0], [0, 0.6, 0]),
+      0,
+      0.86,
+    ),
   ]
-  const cloth = dress(v.parts.piece('Velvet', resting(-2.98, 1.35, 0.004, 0.4)))
-  cloth.scale.setScalar(0.82)
+  lost[2]!.lies.quaternion.premultiply(
+    new T.Quaternion().setFromAxisAngle(new T.Vector3().crossVectors(up, leaning).normalize(), 0.5),
+  )
+  const cloth = dress(v.parts.piece('Velvet', violin))
+  cloth.position.set(amber[0], 0, amber[1])
+  cloth.rotation.y = 0.75
+  cloth.scale.multiplyScalar(0.8)
+  action(cloth, 'sand', 'Velvet cloth')
+  const bunch = { x: amber[0] + 0.13, z: amber[1] - 0.11, high: 0.19 + low }
+  drape(cloth, violin, plate, amber, bunch)
   const back = new T.Matrix4(),
     pose = new T.Matrix4()
   return {
@@ -93,6 +123,9 @@ export function treasures(v: Visit, violin: T.Group, plate: Plate, crab: Fiddler
       free.visible = true
       return free
     },
-    rest: (i: number) => lost[i]!.lies,
+    rest(i: number) {
+      const { lies, large } = lost[i]!
+      return { position: lies.position, quaternion: lies.quaternion, large }
+    },
   }
 }

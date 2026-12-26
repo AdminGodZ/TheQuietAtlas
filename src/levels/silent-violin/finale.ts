@@ -152,11 +152,11 @@ export function finale(
         back = smooth(t, m.rosin[1] - 0.6, m.rosin[1])
       const cake = fly(2, away, glide(t, goal).clone(), facedown, 1, 0.4)
       if (back) {
-        const { position, quaternion } = parts.rest(2)
+        const { position, quaternion, large } = parts.rest(2)
         cake.position.lerp(position, back)
         cake.position.y += 0.7 * sin(PI * back)
         cake.quaternion.slerp(quaternion, back)
-        cake.scale.lerp(goal.setScalar(0.7), back)
+        cake.scale.lerp(goal.setScalar(large), back)
       }
       if (r < 0) parts.grip(2, cake.position, cake.quaternion, cake.scale)
       dust.draw(v.world.still ? -1 : t, picture.height)
