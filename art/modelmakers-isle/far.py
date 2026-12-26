@@ -6,6 +6,7 @@ They need the right colours and outlines, and very few triangles.
 
 import bpy
 import numpy as np
+import openvdb
 import studio
 from kit import *
 import garden
@@ -65,26 +66,31 @@ def gather(names):
     return np.concatenate(verts), faces, np.clip(np.concatenate(colours), 0, 1)
 
 
-def cast(points, faces, cell, triangles):
-    """Pour one solid around all the small parts, then thin it out. Tiles and
-    planks grow together, so no roof falls apart into splinters."""
+def cast(points, faces, cell, triangles, coat=0.85):
+    """Dip all the small parts in thick paint, then thin the skin out. Tiles and
+    planks grow together, so no roof falls apart into splinters, and an open
+    sheet such as the meadow becomes a slab instead of falling through."""
+    tris = np.array([(t[0], t[i], t[i + 1]) for t in faces for i in range(1, len(t) - 1)], np.uint32)
+    grid = openvdb.FloatGrid.createLevelSetFromPolygons(
+        points.astype(np.float32), triangles=tris, transform=openvdb.createLinearTransform(voxelSize=cell), halfWidth=3.0
+    )
+    p, quads = grid.convertToQuads(isovalue=coat * cell)
+    # OpenVDB winds its quads the other way round.
+    quads = quads[:, ::-1]
+    # Nobody looks at the island from below.
+    n = np.cross(p[quads[:, 2]] - p[quads[:, 0]], p[quads[:, 3]] - p[quads[:, 1]])
+    n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-9)
+    quads = quads[n[:, 2] > -0.75]
     mesh = bpy.data.meshes.new("Cast")
-    mesh.from_pydata(points, [], faces)
+    mesh.from_pydata(p, [], quads)
+    mesh.update()
     obj = bpy.data.objects.new("Cast", mesh)
     bpy.context.collection.objects.link(obj)
-    m = obj.modifiers.new("Pour", "REMESH")
-    m.mode = "VOXEL"
-    m.voxel_size = cell
-    m.adaptivity = 0.0
-    view = bpy.context.evaluated_depsgraph_get
-    poured = bpy.data.meshes.new_from_object(obj.evaluated_get(view()))
-    obj.modifiers.clear()
-    obj.data = poured
-    count = sum(len(f.vertices) - 2 for f in poured.polygons)
+    count = 2 * len(quads)
     m = obj.modifiers.new("Thin", "DECIMATE")
     m.ratio = min(1, triangles / max(1, count))
     m.use_collapse_triangulate = True
-    done = bpy.data.meshes.new_from_object(obj.evaluated_get(view()))
+    done = bpy.data.meshes.new_from_object(obj.evaluated_get(bpy.context.evaluated_depsgraph_get()))
     bpy.data.objects.remove(obj, do_unlink=True)
     q = np.empty(len(done.vertices) * 3, np.float32)
     done.vertices.foreach_get("co", q)
@@ -96,7 +102,8 @@ def copy(groups, target, cell):
     base = 0
     for names, triangles in groups:
         p, f, c = gather(names)
-        q, g, count = cast(p, f, cell, triangles)
+        # The tiles need a thicker coat, or the boards below them show through.
+        q, g, count = cast(p, f, cell, triangles, 1.7 if names == ["Roof"] else 0.85)
         tree = KDTree(len(p))
         for i, v in enumerate(p):
             tree.insert(v, i)
@@ -158,7 +165,7 @@ def build():
     garden.trees(True)
     bpy.context.view_layer.update()
     groups = [
-        (["Land"], 9000), (["Roof"], 3200), (["Workshop"], 2600), (["Terrace", "Yard"], 2300), (["Table", "Bench", "Perch"], 2600),
+        (["Land", "Ledges"], 12000), (["Roof"], 3200), (["Workshop"], 2600), (["Terrace", "Yard"], 2300), (["Table", "Bench", "Perch"], 2600),
         (["Inside", "Cabinet", "Stove"], 2200), (["Well", "Pump"], 2400), (["Garden"], 4200), (["Harbour", "Pier", "Bridge", "Quay"], 4600),
         (["Tower"], 2600), (["Bushes"], 2400), (["Maker"], 1800),
     ]
