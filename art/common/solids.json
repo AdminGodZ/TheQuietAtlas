@@ -230,7 +230,15 @@
     "Stone"
   ],
   "thousand-lamps": [],
-  "unseen-village": [],
+  "unseen-village": [
+    "Brass",
+    "Fur",
+    "Glow",
+    "Lacquer",
+    "Rock",
+    "Rope",
+    "Wrought"
+  ],
   "velvet-tide": [
     "Cornea",
     "Glass",
