@@ -151,7 +151,7 @@ export function play(v: Visit, { places, brush, shade, bird, gems, litter, audio
     // It bows a little under every arch, and deeply under a low one.
     const low = rules.arches[w.arch]!.low
     const off = Math.abs(s - w.gate)
-    legs.own.duck = low ? smooth(off, 1.9, 0.85) : 0.16 * smooth(off, 1.6, 0.4)
+    legs.own.duck = low ? smooth(off, 2.5, 1.35) : 0.16 * smooth(off, 1.6, 0.4)
     bird.appear((1 << from.world) | (s > w.gate - 1.7 ? 1 << to.world : 0))
     legs.glance(0, 0.02)
     legs.tick(dt, spot.x, spot.y, face, 0.2)
@@ -170,25 +170,27 @@ export function play(v: Visit, { places, brush, shade, bird, gems, litter, audio
     let face = turn
     const own = legs.own
     if (a.kind === 'low') {
-      // Up to the arch, down with the head, and the light knocks on the stone.
+      // Down with the head where everybody can still see it, up to the arch, and
+      // the light knocks on the stone.
       way ??= path(a.arch, s.at, legs.at)
       const reach = way.gate - 0.5
-      const go = u < 0.4 ? stride(u / 0.4) : u < 0.62 ? 1 : 1 - glide((u - 0.62) / 0.38)
+      const go = u < 0.44 ? stride(clamp((u - 0.1) / 0.34, 0, 1)) : u < 0.62 ? 1 : 1 - glide((u - 0.62) / 0.38)
       way.place(reach * go, spot)
       const out = outward(a.arch, s.at)
       face = u > 0.86 ? turn : atan2(-out.x, -out.y)
-      if (go > 0.02 && go < 0.8 && u < 0.4) {
+      if (go < 0.8 && u < 0.44) {
         way.place(min(reach, reach * go + 0.35), ahead)
         face = atan2(ahead.x - spot.x, ahead.y - spot.y)
       }
-      own.duck = smooth(u, 0.3, 0.44) * (1 - smooth(u, 0.6, 0.72))
+      // It steps back before it looks up, or the neck would go through the wall.
+      own.duck = smooth(u, 0, 0.15) * (1 - smooth(u, 0.8, 0.96))
       bird.appear((1 << s.world) | (1 << max(0, rules.behind(a.arch, s.at, s.world))))
-      if (!knocked && u > 0.46) {
+      if (!knocked && u > 0.47) {
         knocked = true
         audio.play('knock', 1)
         v.gust(0.3)
       }
-      shared.clash.value.set(a.arch, knocked ? exp(-9 * max(0, u - 0.46)) : 0)
+      shared.clash.value.set(a.arch, knocked ? exp(-9 * max(0, u - 0.47)) : 0)
       legs.glance(u > 0.62 ? 0.5 : 0, 0)
     } else if (a.kind === 'look') legs.look(aim.x, aim.y, aim.z)
     else if (a.kind === 'wall') {

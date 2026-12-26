@@ -15,29 +15,58 @@ from mason import *
 
 # Everything below is modelled for a bird of 1.2 and then enlarged.
 BIG = 1.95
-NECK = [(0, 0.63, 0.155), (0, 0.735, 0.262), (0, 0.86, 0.288), (0, 0.975, 0.262), (0, 1.062, 0.272), (0, 1.1, 0.325)]
+NECK = [(0, 0.63, 0.155), (0, 0.735, 0.262), (0, 0.86, 0.297), (0, 0.98, 0.264), (0, 1.072, 0.254), (0, 1.116, 0.302)]
+# The head was drawn around a point of its own and then set on the neck, a little larger.
+DRAWN, WORN, GROWN = np.array((0, 1.1, 0.318)), np.array((0, 1.123, 0.313)), 1.18
+EYE = (0.0207, 1.1075, 0.3435)
 HIP, KNEE, HOCK, FOOT = (0.066, 0.5, 0.0), (0.082, 0.36, 0.055), (0.078, 0.275, -0.045), (0.078, 0.03, 0.012)
 
 
+def head(x, y, z):
+    return tuple(WORN + (np.array((x, y, z)) - DRAWN) * GROWN)
+
+
+def bare(p):
+    """Skin without feathers: around the eye, a patch on the cheek, a stripe over
+    the brow and a narrow rim at the root of the bill."""
+    x, y, z = (DRAWN + (p - WORN) / GROWN).T
+    x = np.abs(x)
+    # Feathers point backwards, so the ones before the eye would hang over it.
+    ring = ((y - EYE[1]) / 0.0135) ** 2 + ((z - EYE[2] - 0.006) / 0.0215) ** 2 < 1
+    cheek = ((y - 1.0915 + 0.12 * (z - 0.34)) / 0.0115) ** 2 + ((z - 0.336) / 0.0285) ** 2 < 1
+    brow = ((y - 1.1215 + 0.1 * (z - 0.34)) / 0.006) ** 2 + ((z - 0.336) / 0.027) ** 2 < 1
+    return ((ring | cheek | brow) & (x > 0.0095) & (z > 0.3)) | ((z > 0.3745) & (y > 1.084))
+
+
 def clay():
-    c = Clay((-0.26, 0.2, -0.46), (0.26, 1.24, 0.5), 0.0062)
+    c = Clay((-0.26, 0.2, -0.46), (0.26, 1.24, 0.5), 0.005)
     tilt = Q((1, 0, 0), 0.3)
     c.press((0, 0.555, -0.02), (0.128, 0.142, 0.25), soft=0.05, rot=tilt)
     # Breast, deep and round, carried in front of the legs.
     c.press((0, 0.575, 0.12), (0.122, 0.142, 0.145), soft=0.08, rot=tilt)
     c.press((0, 0.52, -0.2), (0.088, 0.075, 0.17), soft=0.08, rot=Q((1, 0, 0), 0.12))
-    path = curve([(*p, r) for p, r in zip(NECK, (0.118, 0.079, 0.054, 0.041, 0.036, 0.036))], 22)
-    for a, b in zip(path, path[1:]):
-        c.press(tuple(a[:3]), tuple(b[:3]), a[3], b[3], soft=0.03)
-    # Head: a flat brow, full cheeks and a narrow face.
-    c.press((0, 1.104, 0.318), (0.036, 0.037, 0.056), soft=0.02, rot=Q((1, 0, 0), 0.12))
-    c.press((0, 1.093, 0.348), (0.026, 0.026, 0.045), soft=0.015)
-    c.press((0.016, 1.088, 0.318), (0.022, 0.024, 0.033), soft=0.015, both=True)
-    c.carve((0.047, 1.108, 0.343), (0.02, 0.014, 0.019), soft=0.012, both=True)
+    # Wide where it leaves the breast, and thinnest right under the head.
+    path = curve([(*p, r) for p, r in zip(NECK, (0.118, 0.072, 0.042, 0.028, 0.0212, 0.0225))], 26)
+    for i, (a, b) in enumerate(zip(path, path[1:])):
+        # A soft joint adds to the girth, so only the root of the neck has one.
+        c.press(tuple(a[:3]), tuple(b[:3]), a[3], b[3], soft=0.026 if i < 5 else 0.005)
+
+    def add(at, r, soft, both=False, turn=0.0, cut=False):
+        r = tuple(q * GROWN for q in r)
+        (c.carve if cut else c.press)(head(*at), r, soft=soft, both=both, rot=Q((1, 0, 0), turn))
+
+    # Head: a rounded crown that falls to a narrow face, full cheeks, a chin.
+    add((0, 1.109, 0.309), (0.0315, 0.034, 0.049), 0.012, turn=0.14)
+    add((0, 1.096, 0.35), (0.0195, 0.0215, 0.036), 0.018, turn=0.12)
+    add((0.0135, 1.0895, 0.322), (0.0178, 0.0195, 0.031), 0.014, True)
+    add((0, 1.079, 0.332), (0.0165, 0.0135, 0.031), 0.014)
+    # The eye lies in a hollow, under the edge of the brow.
+    add((0.0352, 1.1075, 0.3455), (0.0125, 0.0098, 0.0145), 0.008, True, cut=True)
+    add((0.0175, 1.1205, 0.341), (0.0095, 0.0055, 0.022), 0.007, True, turn=0.1)
     # Thighs, feathered down to the heel.
     c.press(HIP, KNEE, 0.072, 0.036, soft=0.05, both=True)
     c.press(KNEE, HOCK, 0.034, 0.0165, soft=0.02, both=True)
-    return c.skin(24000, smooth=2)
+    return c.skin(30000, smooth=2)
 
 
 def neck_share(p):
@@ -63,15 +92,12 @@ def rig(shape, joint, weight=1.0):
 def lengths(p):
     x, y, z = p.T
     share = neck_share(p)
-    long = np.interp(share, (0, 0.4, 1, 2, 2.7, 3), (0.062, 0.05, 0.036, 0.027, 0.02, 0.013))
+    long = np.interp(share, (0, 0.4, 1, 1.5, 2, 2.6, 3), (0.062, 0.05, 0.035, 0.0265, 0.0195, 0.0145, 0.0115))
     back = ramp(0.08, -0.25, z) * (share < 0.3)
     long = long + 0.034 * back
     thigh = (y < 0.47) & (share < 0.1)
     long = np.where(thigh, np.interp(y, (0.27, 0.36, 0.47), (0.014, 0.024, 0.05)), long)
-    # Bare: the face around the eye and everything the wings hide.
-    face = (np.linalg.norm((p - (0, 1.1, 0.352)) * (0.4, 1.1, 0.72), axis=1) < 0.0235) & (share > 2.4)
-    face |= z > 0.381
-    return np.where(face, 0, long)
+    return np.where(bare(p), 0, long)
 
 
 def combing(p, n):
@@ -234,48 +260,56 @@ def wing():
 
 
 def crown():
-    """A fan of bare shafts, each with a little plume at its end."""
+    """A crest of bare shafts, each with a little plume at its end. They stand
+    in a shallow bowl: a wide fan from the side, a slender one from the front."""
     parts = []
     r = Random(3)
-    for layer, (count, spread, high) in enumerate(((11, 0.95, 0.15), (10, 0.82, 0.135))):
-        for i in range(count):
-            t = i / (count - 1) * 2 - 1
-            a = -0.18 + t * spread
-            x = (0.012 if layer else -0.012) + r.uniform(-0.006, 0.006)
-            l = high * (1 - 0.12 * t * t) * r.uniform(0.95, 1.05)
-            base = np.array((x * 0.35, 1.137, 0.306 + 0.016 * t))
-            way = np.array((x * 1.9, cos(a), sin(a)))
-            end = base + way * l
-            bow = np.array((0, 0, 0.012 * t))
-            path = [base + (end - base) * q + bow * sin(pi * q) for q in np.linspace(0, 1, 7)]
-            parts.append(tube(path, np.linspace(0.0021, 0.0012, 7), 6, "quill", 0.7, caps=False))
-            d = unit(path[-1] - path[-2])
-            # The plume: a small round fan of fine barbs.
-            across = unit(np.cross(d, (1, 0, 0)))
-            for side in (1, -1):
-                for k in range(15):
-                    b = (k / 14 * 2 - 1) * 1.3
-                    w = d * cos(b) + across * sin(b)
-                    m = 0.031 * (1 - 0.3 * (b / 1.3) ** 2) * r.uniform(0.92, 1.06)
-                    p0 = end - d * 0.007
-                    s = np.cross(w, (1, 0, 0)) * 0.0017
-                    pts = []
-                    for u, wide in ((0, 0.6), (0.35, 1.0), (0.7, 0.85), (1, 0.15)):
-                        c = p0 + w * m * u + d * 0.004 * u * u * abs(b)
-                        c = c + np.array((side * (0.0012 + 0.0055 * u * u) + (0.002 if x > 0 else -0.002) * u, 0, 0))
-                        pts.append((c - s * wide, c + s * wide))
-                    nn = np.broadcast_to(unit(np.array((side * 1.0, 0.45, 0.1))), (4, 2, 3))
-                    g = grid(np.array(pts), nn, "feather", 0.62)
-                    g.v += np.repeat((-0.25, -0.05, 0.12, 0.25), 2)
-                    parts.append(g)
-    return join(parts)
+    count = 25
+    for i in range(count):
+        far, turn = ((i + 0.5) / count) ** 0.5, i * 2.39996
+        a = -0.2 + 0.92 * far * cos(turn) + r.uniform(-0.03, 0.03)
+        b = 0.56 * far * sin(turn) + r.uniform(-0.03, 0.03)
+        base = np.array((0.011 * far * sin(turn), 1.137 - 0.003 * far, 0.305 + 0.017 * far * cos(turn)))
+        way = unit((sin(b), cos(a) * cos(b), sin(a) * cos(b)))
+        end = base + way * 0.142 * r.uniform(0.95, 1.05)
+        # They bow outwards a little under their plumes.
+        bow = np.array((0.012 * b, 0, 0.012 * (a + 0.2)))
+        path = [base + (end - base) * q - bow * sin(pi * q) for q in np.linspace(0, 1, 7)]
+        parts.append(tube(path, np.linspace(0.002, 0.0011, 7), 6, "quill", 0.7, caps=False))
+        d = unit(path[-1] - path[-2])
+        # The plume: a small round fan that faces outwards like the outside of a
+        # bowl, and a finer one across it, so that no side looks thin.
+        out = np.array((sin(b), 0, sin(a + 0.2)))
+        out = unit(out - d * (out @ d))
+        side = np.cross(d, out)
+        for across, face_, fine, long, wide_ in ((side, out, 19, 0.034, 0.0029), (out, side, 11, 0.029, 0.0026)):
+            for k in range(fine):
+                lean = (k / (fine - 1) * 2 - 1) * 1.2
+                w = d * cos(lean) + across * sin(lean)
+                m = long * (1 - 0.26 * (lean / 1.2) ** 2) * r.uniform(0.94, 1.05)
+                e = np.cross(w, face_) * wide_
+                pts = []
+                for u, wide in ((0, 0.35), (0.4, 0.85), (0.8, 1.0), (1, 0.25)):
+                    q = end - d * 0.008 + w * m * u + face_ * (0.0045 * u * u * (1 - 1.6 * sin(lean) ** 2))
+                    pts.append((q - e * wide, q + e * wide))
+                nn = np.array([[unit(face_ * 0.75 + w * 0.5 * u + (0, 0.35, 0))] * 2 for u in (0, 0.4, 0.8, 1)])
+                g = grid(np.array(pts), nn, "feather", 0.74)
+                g.v += np.repeat((-0.22, -0.04, 0.12, 0.26), 2)
+                parts.append(g)
+    return seat(join(parts))
+
+
+def seat(shape):
+    """Bring something that was drawn with the head to where the head is worn."""
+    return shape.move(-DRAWN).move(WORN, None, GROWN)
 
 
 def face():
-    parts = []
+    whole = []
     for s in (-1, 1):
-        eye = np.array((s * 0.0305, 1.1075, 0.3435))
-        out = unit((s * 1.0, 0.1, 0.32))
+        parts = []
+        eye = np.array((s * EYE[0], EYE[1], EYE[2]))
+        out = unit((s * 1.0, 0.08, 0.36))
         turned = aim(out)
         # Ball, iris and pupil are three domes, one inside the other.
         parts.append(ball(0.0118, 28, 18, "eye", 0.5).move(eye))
@@ -293,19 +327,27 @@ def face():
         parts.append(lid.move(eye, turned))
         edge = [(0.0112 * sin(b), 0.0061 + 0.0112 * abs(sin(b)) * 0.1, 0.0112 * cos(b)) for b in np.linspace(-1.0, 1.0, 15)]
         parts.append(tube(np.array(edge) @ turned.T + eye, 0.0009, 6, "cheek", 0.45))
-    # Bill: arched above, closed by a slim lower half, with a dark line between.
+        whole.append(join(parts).move(-eye).move(eye, None, 0.86))
+    parts = whole
+    # Bill: fine and gently arched, closed by a slim lower half that ends a
+    # little earlier, with a dark line between.
     n = 12
+
+    def ridge(z):
+        t = (z - 0.366) / 0.054
+        return 1.0945 + 0.0022 * sin(pi * min(1, max(0, t))) - 0.0105 * max(0, t) ** 3
+
     for upper in (True, False):
         P, N = np.zeros((n + 1, 13, 3)), np.zeros((n + 1, 13, 3))
         for i in range(n + 1):
             t = i / n
+            z = 0.366 + 0.054 * t if upper else 0.364 + 0.049 * t
+            mid = np.array((0, ridge(z) - (0 if upper else 0.0002), z))
             if upper:
-                mid = np.array((0, 1.0925 + 0.004 * sin(pi * t) - 0.018 * t**2.8, 0.368 + 0.06 * t))
-                w, h = 0.0165 * (1 - t) ** 0.62 + 0.0009, 0.0178 * (1 - t**1.4) + 0.0013
+                w, h = 0.0122 * (1 - t) ** 0.7 + 0.0008, 0.0142 * (1 - t**1.6) + 0.0012
                 a = np.linspace(-0.12, pi + 0.12, 13)
             else:
-                mid = np.array((0, 1.0915 - 0.0085 * t**2, 0.366 + 0.054 * t))
-                w, h = 0.0142 * (1 - t) ** 0.6 + 0.0006, 0.0105 * (1 - t**1.4) + 0.0008
+                w, h = 0.0112 * (1 - t) ** 0.68 + 0.0005, 0.0085 * (1 - t**1.5) + 0.0006
                 a = np.linspace(pi - 0.1, tau + 0.1, 13)
             P[i] = mid + np.stack((w * np.cos(a), h * np.sin(a), 0 * a), 1)
             N[i] = unit(np.stack((np.cos(a) / w, np.sin(a) / h, 0.4 * t / 0.01 + 0 * a), 1))
@@ -313,8 +355,8 @@ def face():
         g.v += np.repeat(np.linspace(0.12, -0.3, n + 1), 13)
         parts.append(g)
     for s in (-1, 1):
-        parts.append(ball((0.0012, 0.0014, 0.0042), 10, 6, "eye", 0.2).move((s * 0.0122, 1.1025, 0.388)))
-    return join(parts)
+        parts.append(ball((0.0012, 0.0014, 0.0042), 10, 6, "eye", 0.2).move((s * 0.0082, 1.1035, 0.3885)))
+    return seat(join(parts))
 
 
 def leg(s):
@@ -498,10 +540,10 @@ def build(dims):
         return j, np.where(down > 0, down, 1.0)
 
     skin = Shape(points, normals, tri, "feather", 0.3)
-    bare = np.linalg.norm((points - (0, 1.1, 0.352)) * (0.4, 1.1, 0.72), axis=1) < 0.026
+    naked = bare(points)
     # One paint for every triangle. Halfway between two paints lies a third one.
     f = skin.f
-    some, mixed = bare[f].any(1), bare[f].any(1) & ~bare[f].all(1)
+    some = naked[f].any(1)
     base = len(skin.p)
     extra = f[some].ravel()
     skin.f = np.vstack((f[~some], base + np.arange(len(extra)).reshape(-1, 3)))
@@ -517,9 +559,12 @@ def build(dims):
     left = wing()
     right = left.copy().mirror(0)
     right.barb = left.barb
-    parts = [skin, coat, rig(left, 0), rig(right, 0), rig(tail(), 0), rig(crown(), 3), rig(face(), 3)]
+    crest = rig(crown(), 3)
+    parts = [skin, coat, rig(left, 0), rig(right, 0), rig(tail(), 0), crest, rig(face(), 3)]
     parts += leg(1) + leg(-1)
     shade(parts)
+    # Light falls through the open plumes from all sides.
+    crest.light[:, 0] = 0.62 + 0.38 * crest.light[:, 0]
     for s in parts:
         s.move((0, 0, 0), None, BIG)
         put(s, "Feather", node="Peacock")
