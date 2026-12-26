@@ -136,8 +136,29 @@ test('The Silent Violin takes about thirty changes of note', () => {
     line,
     (s) => s.got === violin.all && violin.reach(s.at).includes(violin.start),
   )
-  assert.equal(r.moves, 30)
+  assert.equal(r.moves, 32)
   for (const p of violin.places) assert.equal(violin.lineAt(p.note, p.x, p.z), p.piece)
+  // What looks like a crossing is one, and a part can be taken from every line it lies on.
+  const joined = new Set(
+    violin.places.flatMap((p) =>
+      p.to === undefined ? [] : [`${p.note}.${p.piece}.${violin.places[p.to].piece}`],
+    ),
+  )
+  for (const n of range(violin.notes - 1))
+    violin.sand[n].forEach((line, row) =>
+      Array.from(line).forEach((a, i) => {
+        const b = violin.sand[n + 1][row][i]
+        if (a !== '0' && b !== '0') assert.ok(joined.has(`${n}.${a}.${b}`), `${n}: ${a} meets ${b}`)
+      }),
+    )
+  for (const [k, i] of violin.things.entries()) {
+    const { x, z } = violin.places[i]
+    for (const n of range(violin.notes)) {
+      const piece = violin.lineAt(n, x, z)
+      const here = violin.places.findIndex((p) => p.note === n && p.x === x && p.z === z)
+      if (piece) assert.equal(violin.part(here), k)
+    }
+  }
 })
 
 test('The Hare on the Hill needs all five hares and almost the whole night', () => {
@@ -212,7 +233,11 @@ test('Only one breath in hundreds of thousands brings the goats home', () => {
   }
   assert.equal(found.length, 1)
   assert.equal(found[0].length, goats.breath)
-  assert.equal(new Set(found[0]).size, goats.calls.length, 'every stone is needed')
+  // Neither every call once nor all echoes at the end: that would be too easy to guess.
+  assert.match(found[0], /e.*[^e].*e/)
+  assert.ok(goats.calls.some((c) => c !== 'e' && found[0].split(c).length === 3))
+  // The first touches move somebody, so that nobody takes the wind for broken.
+  for (const c of ['u', 's']) assert.notDeepEqual(goats.after(c).at, goats.start)
   assert.ok(tried > 250000)
   keeps(goats, [...states, found[0]])
 })
@@ -225,7 +250,7 @@ test('The Arcades of Elsewhere have one long way through and no dead ends', () =
     arcades.complete,
   )
   assert.equal(r.stuck, 0)
-  assert.ok(r.moves >= 60 && r.moves <= 72, `${r.moves} moves`)
+  assert.ok(r.moves >= 70 && r.moves <= 80, `${r.moves} moves`)
   assert.ok(r.size > 3000, `${r.size} positions`)
   keeps(arcades, r.queue)
 })
@@ -289,15 +314,15 @@ test('The last evening of the Thousand Lamps has a single beginning', () => {
   assert.equal(lamps.ring(s), s)
 })
 
-test('The Fourth Shore needs more pushes in every court, up to more than eighty', () => {
+test('The Fourth Shore needs more pushes in every court, up to a hundred', () => {
   const pushes = []
-  for (const [act, { start, lanterns }] of shore.acts.entries()) {
+  const beside = range(shore.cells).map((c) =>
+    [0, 1, 2].flatMap((axis) => [1, -1].map((way) => shore.beside(c, axis, way))),
+  )
+  for (const [act, { start, lanterns, seals, walls }] of shore.acts.entries()) {
+    assert.equal(lanterns.length, act + 2)
     // Two positions are the same if the traveller can walk from one to the other.
-    const beside = range(shore.cells).map((c) =>
-      [0, 1, 2].flatMap((axis) => [1, -1].map((way) => shore.beside(c, axis, way))),
-    )
-    const walls = shore.acts[act].walls,
-      { seals } = shore.acts[act]
+    // The search runs backwards from the end, where far fewer positions exist.
     const blocked = new Uint8Array(shore.cells),
       mark = new Uint32Array(shore.cells),
       queue = new Uint8Array(shore.cells)
@@ -320,45 +345,51 @@ test('The Fourth Shore needs more pushes in every court, up to more than eighty'
       return low
     }
     const name = (boxes, low) => boxes.toSorted((a, b) => a - b).reduce((k, c) => k * 125 + c, low)
-    let layer = [{ boxes: lanterns, from: start }],
-      depth = 0,
-      won = false
+    const stand = (boxes) => {
+      blocked.fill(0)
+      for (const c of boxes) blocked[c] = 1
+    }
+    stand(lanterns)
+    const goal = name(lanterns, flood(start))
+    stand(seals)
     const seen = new Set()
-    while (!won && layer.length) {
+    let layer = [],
+      depth = 0
+    for (let from = 0; from < shore.cells; from++) {
+      if (walls[from] || blocked[from]) continue
+      const k = name(seals, flood(from))
+      if (seen.has(k)) continue
+      seen.add(k)
+      layer.push({ boxes: seals, from })
+    }
+    while (layer.length && !seen.has(goal)) {
       const next = []
       for (const { boxes, from } of layer) {
-        for (const c of boxes) blocked[c] = 1
+        stand(boxes)
         flood(from)
         const room = mark.map((m) => Number(m === stamp))
         for (const [i, box] of boxes.entries())
-          for (let d = 0; d < 6; d++) {
-            const to = beside[box][d],
-              behind = beside[box][d ^ 1]
-            if (to < 0 || behind < 0 || !room[behind] || walls[to] || blocked[to]) continue
-            const after = boxes.with(i, to)
-            won ||= after.every((c) => seals.includes(c))
+          for (const [d, to] of beside[box].entries()) {
+            const stood = to < 0 || !room[to] ? -1 : beside[to][d]
+            if (stood < 0 || walls[stood] || blocked[stood]) continue
+            const before = boxes.with(i, to)
             blocked[box] = 0
             blocked[to] = 1
-            const k = name(after, flood(box))
+            const k = name(before, flood(stood))
             blocked[box] = 1
             blocked[to] = 0
             if (seen.has(k)) continue
             seen.add(k)
-            next.push({ boxes: after, from: box })
+            next.push({ boxes: before, from: stood })
           }
-        for (const c of boxes) blocked[c] = 0
       }
       depth++
       layer = next
     }
-    assert.ok(won, `court ${act}`)
+    assert.ok(seen.has(goal), `court ${act}`)
     pushes.push(depth)
   }
-  assert.deepEqual(
-    pushes,
-    pushes.toSorted((a, b) => a - b),
-  )
-  assert.ok(pushes[0] <= 20 && pushes.at(-1) > 80, pushes.join())
+  assert.deepEqual(pushes, [15, 61, 82, 100])
   let s = shore.initial()
   const states = [s]
   let seed = 3

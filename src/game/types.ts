@@ -20,6 +20,9 @@ export interface Framing {
 export interface Opening extends Framing {
   // A closer home for play when the full island dwarfs its puzzle.
   playView?: Framing
+  // The same for a phone held upright, where a wide board leaves much of the
+  // height to fill.
+  tallView?: Framing
 }
 
 export interface WorldContext {
@@ -66,7 +69,7 @@ export interface Island {
   ownWeather?: boolean
   submerged?: boolean
   ownHorizon?: boolean
-  optics?: { bloom: number; defocus: number; haze: number }
+  optics?: { bloom: number; defocus: number; haze: number; vignette?: number }
   dragNormal?: (key: string) => Vector3
   constrainCamera?: (eye: Vector3, target: Vector3) => void
   overview?: () => void
@@ -79,6 +82,8 @@ export interface Island {
   drag: (hit: Hit, dx: number, dy: number) => boolean
   release?: (over?: () => Hit | undefined) => void
   focus?: (key: string, visible: boolean) => void
+  // A mouse pointer rests on something without touching it.
+  notice?: (key: string, point: Vector3) => void
 }
 
 // Work that hands control back between its steps, so that the page can draw a

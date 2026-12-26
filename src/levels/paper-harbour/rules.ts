@@ -56,29 +56,67 @@ export const { pack, unpack, valid, solved } = records<Tale>(
   complete,
 )
 
-const details = objects({})
+// Everything else on the pages and around them that answers to a touch.
+export const things = {
+  hero: 'Paper mouse',
+  flame: 'Brazier',
+  tower: 'Lighthouse',
+  gate: 'Town gate',
+  houses: 'Paper town',
+  awnings: 'Market awnings',
+  mill: 'Windmill',
+  sun: 'Sun wheel',
+  ship: 'Tall ship',
+  crane: 'Paper crane on a pull tab',
+  BoatA: 'Blue boat on the canal',
+  BoatB: 'Red boat on the canal',
+  SailA: 'Little ship with a yellow sail',
+  SailB: 'Little ship with a white sail',
+  SailC: 'Little ship with a green sail',
+  cottage: 'Two cottages',
+  trees: 'Slotted trees',
+  ribbon: 'Silk ribbon',
+  skiff: 'Folded boats on the sea',
+}
+export type Thing = keyof typeof things
+const details = objects(things)
 const side = (spot: number) => (page(spot) ? 'right' : 'left')
 export const where = (spot: number) =>
   `${side(spot)} page, row ${row(spot) + 1}, ${column(spot) + 1} from the fold`
+// Where the printed way goes on, for somebody who can't see it.
+function ways(spot: number) {
+  const on = next[spot]!.map((n) =>
+    row(n) > row(spot)
+      ? 'up the page'
+      : row(n) < row(spot)
+        ? 'down the page'
+        : column(n) < column(spot)
+          ? 'towards the fold'
+          : 'away from the fold',
+  )
+  return `The path goes on ${on.join(' and ')}.`
+}
 export function controls(text: string): Control[] {
   const s = unpack(text)
+  const sight = (i: number) =>
+    i === s.at
+      ? 'The mouse stands here. '
+      : i === lamp && !s.lamp
+        ? 'A flame burns here. '
+        : i === goal
+          ? `The ${complete(s) ? 'lighthouse shines' : 'dark lighthouse stands'} here. `
+          : ''
   return [
-    ...details,
     {
-      id: 'book',
+      id: 'book-edge',
       label: 'Close the book',
-      description: `The mouse stands on the ${where(s.at)}${s.lamp ? ', carrying a flame' : ''}.`,
+      description: `The mouse stands on the ${where(s.at)}${s.lamp && !complete(s) ? ', carrying a flame' : ''}.`,
     },
     ...next.flatMap((_, i) =>
       printed[i]
-        ? [
-            {
-              id: 'spot-' + i,
-              label: 'Path on the ' + where(i),
-              description: i === lamp ? 'A flame burns here.' : i === goal ? 'The dark lighthouse.' : '',
-            },
-          ]
+        ? [{ id: 'spot-' + i, label: 'Path on the ' + where(i), description: sight(i) + ways(i) }]
         : [],
     ),
+    ...details,
   ]
 }
