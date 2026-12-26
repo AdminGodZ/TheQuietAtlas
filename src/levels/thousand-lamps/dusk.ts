@@ -1,22 +1,23 @@
 import * as T from 'three'
 import { noiseMap, skyTime } from '../../world/materials'
+import site from './layout.json' with { type: 'json' }
 import { lamps } from './rules.ts'
 
 // What the whole mountain shares: where lamps burn, how late it is, and the
 // clouds, whose top is a function so that rock can sink into it softly.
-// Fires that burn all evening: the altar, the statue, the stove and the court.
+// Fires that burn all evening, besides the lamps of the puzzle.
 const rooms = 6
 export const glow = { value: Array.from({ length: lamps + rooms }, () => new T.Vector4()) }
 export const late = { value: 0 }
 export const rose = { value: 1 }
-export const west = new T.Vector3(-0.66, 0.2, 0.72).normalize()
+export const west = new T.Vector3(-20, 8, 6.5).normalize()
 
 const tint = (n: number) => ({ value: new T.Color(n) })
 export const tones = {
-  crest: tint(0xd9d3f0),
-  hollow: tint(0x5b66ac),
-  blush: tint(0xffa99a),
-  haze: tint(0x9a9cd0),
+  crest: tint(0xfff3e4),
+  hollow: tint(0x7c9cd2),
+  blush: tint(0xffbf78),
+  haze: tint(0xc9cbdc),
 }
 export const shared = () => ({
   grain: { value: noiseMap },
@@ -25,11 +26,12 @@ export const shared = () => ({
   late,
   rose,
   ...tones,
+  west: { value: west },
 })
 export const clouds = `
 uniform sampler2D grain;
 uniform float clock,late,rose;
-uniform vec3 crest,hollow,blush,haze;
+uniform vec3 crest,hollow,blush,haze,west;
 float chance2(vec2 p){
   vec3 q=fract(vec3(p.xyx)*.1031);
   q+=dot(q,q.yzx+33.33);
@@ -63,8 +65,8 @@ vec3 cloudForm(vec2 p){
 float cloudTop(vec2 p){return cloudForm(p).x;}
 vec3 cloudTint(float h,float lit){
   float t=smoothstep(-1.2,1.5,h);
-  vec3 c=mix(hollow,crest,clamp(t*.7+.5*lit-.1,0.,1.));
-  c+=blush*lit*(.06+.3*t)*rose;
+  vec3 c=mix(hollow,crest,clamp(t*.62+.75*lit-.22,0.,1.));
+  c+=blush*lit*lit*(.1+.42*t)*rose;
   return c*mix(vec3(1.),vec3(.19,.25,.44),late);
 }
 `
@@ -135,21 +137,6 @@ vec4 wave3(vec3 x){
   return vec4(s,v);
 }
 // Lean a normal against a slope given in the world.
-// The nearest of some scattered points: how its block leans, and how far its edge is.
-vec4 facet(vec3 p){
-  vec3 i=floor(p-.5),own=vec3(0.);
-  float a=9.,b=9.;
-  for(int k=0;k<8;k++){
-    vec3 c=i+vec3(k&1,(k>>1)&1,k>>2);
-    vec3 r=fract(c*vec3(.1031,.103,.0973));
-    r+=dot(r,r.yxz+33.33);
-    r=fract((r.xxy+r.yxx)*r.zyx);
-    vec3 d=c+.15+.7*r-p;
-    float q=dot(d,d);
-    if(q<a){b=a;a=q;own=r;}else b=min(b,q);
-  }
-  return vec4(fract(own*17.31)-.5,sqrt(b)-sqrt(a));
-}
 #define CARVE(slope) face=normalize(face-((slope)-face*dot(slope,face)));normal=normalize((viewMatrix*vec4(face,0.)).xyz)
 vec4 around(vec3 p,vec3 n,float s){
   vec3 w=pow(abs(n),vec3(5.));
@@ -161,40 +148,32 @@ vec4 around(vec3 p,vec3 n,float s){
 // none of these ever move.
 const surfaces: Record<string, string> = {
   Cliff: `
+    float away=length(vViewPosition),close=smoothstep(15.,6.,away);
+    float steep=smoothstep(.85,.35,abs(face.y));
     vec4 broad=around(site*vec3(1.,.42,1.),face,.055);
-    vec4 fine=around(site*vec3(1.,.5,1.),face,.2);
-    float away=length(vViewPosition);
-    float near=smoothstep(30.,9.,away);
-    vec4 w1=wave3(site*vec3(1.7,.95,1.7)),w2=wave3(site.yzx*4.3),w3=wave3(site.zyx*vec3(8.,2.4,8.)+2.*w1.w);
-    vec4 w4=near>0.?wave3(site.zxy*21.+w2.w):vec4(0.,0.,0.,.5);
-    float close=smoothstep(15.,6.,away);
-    vec4 grit=around(site*vec3(1.,.8,1.),face,1.7);
-    // Rock breaks along planes. Each block and each chip leans its own way.
-    vec3 bend=site+vec3(w1.w,.5*w2.w,w1.w-w2.w)*.55+.16*vec3(w2.w,w3.w,1.-w2.w)+.05*w4.w;
-    vec4 slab=facet(bend*vec3(.82,.36,.82)),chip=facet(bend*vec3(2.3,1.15,2.3)+3.);
-    float ridge=1.-abs(2.*w3.w-1.);
-    vec3 slope=.5*slab.xyz+.42*chip.xyz+.13*w1.xyz+.1*w2.zxy+.13*w3.zyx+.11*near*w4.yzx;
-    float open=smoothstep(.04,.0,slab.w)*smoothstep(.56,.7,broad.r)*smoothstep(34.,14.,away);
-    // Beds lie almost level, each of its own colour. The soft ones have worn
-    // back, so every bed ends in a ledge that sees the sky, with shade below it.
-    float bed=dot(site,vec3(.13,1.22,-.08))+.7*broad.r+.2*w1.w+.08*w2.w+.12*slab.x;
-    float lay=floor(bed),up=bed-lay,kind=mix(chance2(vec2(lay,3.7)),chance2(vec2(lay+1.,3.7)),smoothstep(.55,1.,up)),steep=smoothstep(.8,.35,abs(face.y));
-    float firm=steep*smoothstep(.3,.55,w1.w)*(.35+.65*chance2(vec2(lay,9.1)));
-    slope.y+=firm*(.6*smoothstep(.42,.0,up)-.8*smoothstep(.6,1.,up));
-    diffuseColor.rgb*=(.7+.42*fine.r+.12*chip.y+.24*(ridge-.5)+.36*near*(w4.w-.5)+.9*close*(grit.r-.47))*(1.-.4*open);
-    diffuseColor.rgb*=mix(vec3(.72,.7,.82),mix(vec3(1.34,1.12,.9),vec3(1.16,1.12,1.14),smoothstep(.65,.8,kind)),smoothstep(.2,.6,kind));
-    diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.3,1.02,.78),smoothstep(.5,.66,broad.g)*.8);
-    diffuseColor.rgb*=1.-.42*firm*smoothstep(.5,.0,up);
-    float high=smoothstep(15.5,20.5,site.y);
-    float bare=mix(.5,.28,high);
-    float snow=smoothstep(bare,bare+.1,face.y+.18*(w1.w-.5)+.2*chip.x+.12*(w2.w-.5)+.1*(w3.w-.5)+.05*(w4.w-.5)+high*.3*(broad.g-.42));
+    vec4 grit=around(site*vec3(.7,1.5,.7),face,1.3);
+    vec4 w1=wave3(site*vec3(1.1,.8,1.1));
+    // Fine layers inside every bed. They all rise to the left, like the beds.
+    float bed=dot(site,vec3(.075,1.,.03))+.05*w1.w;
+    float thin=texture2D(grain,vec2(bed*.13,.021*(site.x+site.z))).g;
+    float layer=texture2D(grain,vec2(.09*(site.x-site.z)+.31*floor(bed*.62),bed*.47)).r;
+    diffuseColor.rgb*=1.+steep*(.26*(thin-.5)+.3*(layer-.5));
+    // Upright joints, broken off where one bed meets the next.
+    float course=floor(bed*.62);
+    vec4 joint=wave3(site*vec3(.85,.13,.85)+course*vec3(7.3,0.,3.1));
+    float crack=steep*smoothstep(.022,.004,abs(joint.w-.5))*smoothstep(.3,.6,w1.w+.25*(joint.w-.5))*smoothstep(48.,20.,away);
+    diffuseColor.rgb*=1.-.5*crack;
+    diffuseColor.rgb*=.94+.2*(broad.r-.5)+.5*close*(grit.r-.47);
+    diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.18,1.,.82),smoothstep(.5,.66,broad.g)*.6);
+    // Snow only stays where it can lie. It is one calm white, in the sun and in the shade.
+    float high=smoothstep(16.,20.5,site.y);
+    float bare=mix(.52,.34,high);
+    float snow=smoothstep(bare,bare+.09,face.y+.14*(w1.w-.5)+high*.2*(broad.g-.42));
     snow*=smoothstep(.2,1.6,site.y);
-    vec3 white=mix(vec3(.72,.8,1.),vec3(.98,.98,1.),smoothstep(.3,.7,w1.w));
-    diffuseColor.rgb=mix(diffuseColor.rgb,white,snow);
-    roughnessFactor=mix(.95-.2*w4.w,.7,snow);
-    vec3 drift=.05*w1.xyz+.012*near*w4.zxy;
-    CARVE(mix(slope,drift,snow));
-    EMBOSS(.02*close*(1.-snow)*(grit.r+.5*grit.g),.7);
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.95,.97,1.),snow);
+    roughnessFactor=mix(.94,.72,snow);
+    CARVE((1.-snow)*.05*w1.xyz);
+    EMBOSS((1.-snow)*(.05*steep*layer+.016*close*grit.r-.05*crack),.6);
     cold=snow;`,
   Drift: `
     vec4 w1=wave3(site*2.3),w2=wave3(site*9.);
@@ -367,9 +346,10 @@ export function weathered(m: T.MeshStandardMaterial) {
           outgoingLight*=${key === 'Flame' || key === 'Pane' ? '1.' : 'mix(1.,.34,indoors(site))'};
           outgoingLight+=${metal.has(key) ? '1.35*' : ''}diffuseColor.rgb*lamplight(site,turned)*${key === 'Pane' ? '.1' : '1.'};
           ${metal.has(key) ? 'outgoingLight+=diffuseColor.rgb*glint(site,turned,normalize(cameraPosition-site));' : ''}
-          // The last sun only reaches the highest snow.
-          float ray=smoothstep(16.2,20.4,site.y+1.2*(texture2D(grain,site.xz*.05).r-.5));
-          outgoingLight+=${metal.has(key) ? '.3*' : ''}rose*ray*diffuseColor.rgb*vec3(1.5,.5,.36)*(.16+1.25*max(0.,dot(turned,vec3(-.66,.2,.72))));
+          // The last sun has already left the foot of the mountain. Its line climbs until only the summit burns.
+          float line=mix(22.,8.6,rose);
+          float ray=smoothstep(line,line+5.,site.y+1.2*(texture2D(grain,site.xz*.05).r-.5));
+          outgoingLight+=${metal.has(key) ? '.3*' : ''}rose*ray*diffuseColor.rgb*vec3(2.,1.06,.44)*(.05+max(0.,dot(turned,west)));
           float top=cloudTop(site.xz);
           float sunk=smoothstep(top+1.25,top-.35,site.y+.5*(texture2D(grain,vec2(site.x+site.z,site.y)*.09+clock*.004).r-.5));
           outgoingLight=mix(outgoingLight,cloudTint(top,.25),sunk);
@@ -378,12 +358,26 @@ export function weathered(m: T.MeshStandardMaterial) {
   }
 }
 
-const steady: [number, number, number, number][] = [
-  [-0.1, 6.25, 0.12, 0.62],
-  [1.6, 6.25, 0.12, 0.62],
-  [0.75, 6.9, -0.1, 0.42],
-  [0.75, 6.1, 1.9, 0.26],
+// The stove burns all the time. The other fires are those of the hall for
+// somebody who stands in it, and for everybody else the lanterns on the stairs.
+const stove = [
   [6.05, 1.42, 2.35, 0.75],
   [6.4, 2.7, 2.7, 0.3],
 ]
-steady.forEach((l, i) => glow.value[lamps + i]!.set(...l))
+const { at: middle, wide, rise, rows: steps } = site.choir
+const hall = [
+  [0.75, 7.5, middle, 1.5],
+  [0.75 - wide - 0.3, 5.5 + rise * steps, 0.2, 0.55],
+  [0.75 + wide + 0.3, 5.5 + rise * steps, 0.2, 0.55],
+  [0.75, 5.75, middle + 1.1, 0.3],
+]
+const lanterns = [
+  [6.68, 1.3, -8.47, 0.7],
+  [-5.58, 7.7, -5.87, 0.7],
+  [4.98, 13.8, -6.22, 0.7],
+  [-0.65, 18.6, -1.1, 0.35],
+]
+export function burn(inside: boolean) {
+  ;[...(inside ? hall : lanterns), ...stove].forEach((l, i) => glow.value[lamps + i]!.fromArray(l))
+}
+burn(false)

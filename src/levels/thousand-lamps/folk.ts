@@ -185,6 +185,8 @@ export function folk(root: T.Group, parts: Models) {
   const hold: Record<string, [string, number[], number[], number?]> = {
     filling: ['Jug', [0.0, 0.66, 0.66], [0.62, 0, 0]],
     sweeping: ['Broom', [0.3, 0.02, 0.62], [-0.17, 0, 0.67], 0.7],
+    porter: ['Bundle', [0, 0.2, -0.32], [0, 0, 0], 0.95],
+    tending: ['Candle', [0.02, 0.62, 0.62], [0, 0, 0], 2.2],
     tea: ['Jug', [0.0, 0.62, 0.62], [0.1, 0, 0]],
   }
   function gather() {

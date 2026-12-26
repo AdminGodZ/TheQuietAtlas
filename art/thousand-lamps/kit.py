@@ -4,6 +4,7 @@ plaster that leans inwards, friezes of cut twigs, painted beams, gilded copper."
 from math import atan, ceil, cos, pi, sin, tau
 from random import Random
 from studio import V, Q, X, Y, Z, UP, Model, bez, between, scale, tint, white
+from ground import crossed
 from stuff import cobalt, flag, lime, malachite, maroon, ochre, plank, saffron, shell, slab, soot, vermilion
 
 chance = Random(4711)
@@ -103,7 +104,7 @@ def snowcap(h, at, w, d, t=0.055, rot=None):
     h.part("Drift", vs, fs, white, at=at, rot=rot, smooth=True)
 
 
-def valance(h, w, drop, z, y, colours=(vermilion, ochre, shell, cobalt, malachite), pitch=0.036):
+def valance(h, w, drop, z, y, colours=(shell, maroon), pitch=0.036):
     """A pleated strip of striped cloth under a lintel."""
     n = max(6, round(w / pitch))
     vs, fs, tones = [], [], []
@@ -264,6 +265,9 @@ def house(h, box, rows, cols, *, batter=0.075, t=0.42, gilded=0, w=0.34, tall=0.
                 if (count - 1) in skip:
                     continue
                 o = V((cx, y, cz)) + q @ V((u, 0, -inset - 0.004))
+                # Behind the flags the wall stays plain, so that every string can be followed.
+                if q == Q() and crossed(o, w / 2 + 0.2, tall / 2 + 0.24):
+                    continue
                 with h.push(o, q @ lean):
                     window(h, w, tall, 0.9 if (count - 1) in lit else 0, rich)
     if spout:
@@ -327,7 +331,7 @@ def golden_roof(h, at, a, b, rise, lift=0.3, tiers=True):
                     if i and j:
                         k = j * (m + 1) + i
                         fs.append((k - m - 2, k - 1, k, k - m - 1))
-            h.part("Gilt", vs, fs, scale(white, 0.82), smooth=True)
+            h.part("Gilt", vs, fs, scale(0xE8C8B0, 0.5), smooth=True)
             # Ribs cover the seams of the sheets.
             half = a if side % 2 == 0 else b
             count = max(5, round(half * 2 / 0.17))
@@ -341,7 +345,7 @@ def golden_roof(h, at, a, b, rise, lift=0.3, tiers=True):
                     t = start + (1 - start) * j / 6
                     span = (a - b + b * t) if side % 2 == 0 else b * t
                     path.append(surface(t, side, max(-1, min(1, x / span)) * (1 if side % 2 == 0 else -1)) + Y * 0.012)
-                h.tube(path, 0.021, white, "Gilt", 5)
+                h.tube(path, 0.021, scale(0xF0D4B8, 0.62), "Gilt", 5)
                 h.turn("Gilt", path[-1], [(0.027, -0.006), (0.03, 0.01), (0.012, 0.018)], white, Q(Y, [0, pi / 2, pi, -pi / 2][side]), 8)
             # The eaves: a fascia with a hanging fringe of small bells.
             edge = [surface(1, side, i / 14 * 2 - 1) for i in range(15)]
@@ -408,6 +412,66 @@ def flight(h, a, b, width, rise=0.1, rails=(1, -1), dusted=True, rope=0):
         tops.append(p + Y * 0.36)
     for p, q_ in zip(tops, tops[1:]):
         h.tube([p.lerp(q_, k / 6) - Y * 0.1 * (1 - (k / 3 - 1) ** 2) for k in range(7)], 0.013, 0xCBB083, "Weave", 5)
+
+
+def stair(h, a, b, width, rise, drop):
+    """A broad stair for pilgrims, each step hollowed by all who went before, and
+    a wall to lean on along the side of the drop (1 or -1)."""
+    a, b = V(a), V(b)
+    way = b - a
+    level = V((way.x, 0, way.z))
+    n = max(2, round(way.y / rise))
+    q = Z.rotation_difference(level.normalized()) if level.normalized().z > -0.999 else back
+    deep, high = level.length / n, way.y / n
+    side = q @ X
+    m = 10
+    for i in range(n):
+        o = a + level * (i / n) + Y * (way.y * i / n)
+        lean, own = chance.uniform(-0.012, 0.012), chance.uniform(0.84, 1.14)
+        middle, hollow = chance.uniform(-0.12, 0.12), chance.uniform(0.035, 0.06)
+        vs, tones = [], []
+        for j in range(m + 1):
+            u = j / m - 0.5
+            worn = hollow * max(0, 1 - ((u - middle) / 0.34) ** 2) ** 1.5
+            top = high + lean * u - worn
+            for y, z in ((-0.12, 0), (top - 0.045, -0.004), (top - 0.008, 0.02), (top, 0.055), (top + 0.004, deep + 0.03)):
+                vs.append(o + q @ V((u * width, y, z + 0.012 * sin(9 * u + i))))
+                tones.append(scale(slab, own * (1.0 + 2.2 * worn - 0.16 * (y < 0))))
+        fs = [(5 * j + k, 5 * j + k + 1, 5 * (j + 1) + k + 1, 5 * (j + 1) + k) for j in range(m) for k in range(4)]
+        h.part("Slab", vs, fs, colors=tones)
+        # Snow gathers in the corners, where nobody steps.
+        for s in (-1, 1):
+            w = chance.uniform(0.14, 0.32)
+            snowcap(h, o + q @ V((s * (width / 2 - w / 2 - 0.02), high - 0.004, deep * 0.55)), w, deep * 0.9, 0.05, q)
+    off = side * drop * (width / 2 + 0.1)
+    h.beam(a + off - Y * 0.08, b + off - Y * 0.08, 0.2, 0.84, lime, "Limewash", 0.02)
+    h.beam(a + off + Y * 0.37, b + off + Y * 0.37, 0.27, 0.08, maroon, "Twigs", 0.012)
+    h.beam(a + off + Y * 0.43, b + off + Y * 0.43, 0.25, 0.06, white, "Drift", 0.02)
+    # A post at both ends, and one wherever somebody needs to catch their breath.
+    k = max(1, round(way.length / 3.6))
+    for i in range(k + 1):
+        p = a + way * (i / k) + off
+        sweep(h, "Limewash", (p.x - 0.17, p.x + 0.17, p.z - 0.17, p.z + 0.17), [(0.02, p.y - 0.5), (0, p.y + 0.56)], lime, 0.03, 1, 0.004)
+        sweep(h, "Twigs", (p.x - 0.17, p.x + 0.17, p.z - 0.17, p.z + 0.17), [(0.03, p.y + 0.5), (0.03, p.y + 0.6)], maroon, 0.02, 1, 0, cap=True)
+        snowcap(h, p + Y * 0.6, 0.4, 0.4, 0.1)
+
+
+def lantern(h, at, s):
+    """A stone lantern with a fire behind paper."""
+    with h.push(at):
+        sweep(h, "Slab", tuple(k * 0.24 * s for k in (-1, 1, -1, 1)), [(0, 0), (0, 0.1 * s), (-0.05 * s, 0.13 * s)], slab, 0.02, 1, 0, cap=True)
+        h.turn("Slab", (0, 0.1 * s, 0), [(0.13 * s, 0), (0.1 * s, 0.08 * s), (0.09 * s, 0.5 * s), (0.12 * s, 0.6 * s), (0.25 * s, 0.68 * s), (0.26 * s, 0.74 * s), (0.02 * s, 0.75 * s)], slab, UP, 14)
+        h.box((0, 1.03 * s, 0), (0.27 * s, 0.36 * s, 0.27 * s), 0xFFC98A, "Pane", 0.01)
+        for x in (-1, 1):
+            for z in (-1, 1):
+                h.box((x * 0.15 * s, 1.03 * s, z * 0.15 * s), (0.06 * s, 0.4 * s, 0.06 * s), slab, "Slab", 0.008)
+        for k in range(4):
+            with h.push((0, 1.03 * s, 0), Q(Y, k * pi / 2)):
+                bar(h, (0, 0, 0.145 * s), (0.022 * s, 0.36 * s, 0.02 * s), maroon)
+                bar(h, (0, 0, 0.145 * s), (0.27 * s, 0.022 * s, 0.02 * s), maroon)
+        sweep(h, "Slab", tuple(k * 0.19 * s for k in (-1, 1, -1, 1)), [(0, 1.21 * s), (0.13 * s, 1.24 * s), (0.14 * s, 1.29 * s), (-0.06 * s, 1.42 * s), (-0.13 * s, 1.5 * s)], slab, 0.02, 1, 0, cap=True)
+        h.ball((0, 1.54 * s, 0), (0.06 * s, 0.07 * s, 0.06 * s), slab, "Slab", n=10, k=6)
+        snowcap(h, (0, 1.4 * s, 0), 0.34 * s, 0.34 * s, 0.07 * s)
 
 
 def stupa(h, at, s):

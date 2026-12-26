@@ -5,8 +5,8 @@ from random import Random
 import numpy as np
 from ground import houses
 from kit import Town, bar, column, coping, frieze, logs, plate, sweep, valance
-from sculpt import Clay, Coat, noise, ramp, bell
-from studio import V, Q, X, Y, Z, UP, bez, scale, white
+from lamps import petal
+from studio import V, Q, X, Y, Z, UP, Model, dims, scale, white
 from stuff import cobalt, lime, malachite, maroon, ochre, plank, saffron, shell, slab, soot, vermilion
 
 east = Q(Y, pi / 2)
@@ -26,159 +26,6 @@ def petals(h, at, r, n, size, up, colour, mat, rows=2):
             d = V((cos(a), 0, sin(a)))
             q = Q(Y, -a) @ Q(Z, -0.62 + 0.3 * row)
             h.ball(V(at) + d * (r + 0.02 * row) + Y * (up * row), (size * 0.24, size, size * 0.62), scale(colour, 0.85 + 0.15 * (k % 2)), mat, q, 9, 6)
-
-
-def face(h, at, k):
-    """The same round cheeks as everybody here, eyes closed, smiling at nothing."""
-    c = Clay((-0.62, -0.46, -0.55), (0.62, 0.72, 0.78), 0.0145)
-    c.press((0, 0.08, -0.05), (0.43, 0.37, 0.42))
-    c.press((0.235, -0.11, 0.15), (0.225, 0.225, 0.26), both=True, soft=0.1)
-    c.press((0, -0.07, 0.4), (0.22, 0.17, 0.2), soft=0.1)
-    c.press((0.085, -0.118, 0.5), (0.115, 0.1, 0.1), both=True, soft=0.035)
-    c.press((0, 0.08, 0.36), (0.1, 0.12, 0.22), soft=0.1)
-    c.press((0, -0.24, 0.4), (0.12, 0.07, 0.12), soft=0.05)
-    c.press((0, -0.02, 0.6), (0.082, 0.052, 0.045), soft=0.012)
-    c.press((0.38, 0.22, -0.08), (0.1, 0.12, 0.05), both=True, rot=Q(Z, -0.5), soft=0.03)
-    c.carve((0.395, 0.225, -0.03), (0.06, 0.075, 0.035), both=True, rot=Q(Z, -0.5), soft=0.012)
-    # Lids like two resting moons.
-    c.press((0.235, 0.075, 0.335), (0.112, 0.088, 0.085), both=True, soft=0.035)
-    # Hair in small curls, drawn up into a knot.
-    c.press((0, 0.33, -0.08), (0.36, 0.2, 0.36), soft=0.02)
-    c.press((0, 0.52, -0.08), (0.17, 0.15, 0.17), soft=0.04)
-    points, faces, normals = c.skin(17000, 1)
-    x, y, z = points.T
-    coat = Coat(len(points), 0xFFFFFF).lay(0x8A5A34, 0.6 * ramp(0.0, 0.5, noise(points, 0.2, 5) - 0.8 * normals[:, 1]))
-    hair = ramp(0.27, 0.29, y + 0.25 * np.abs(x) * 0 - 0.12 * ramp(0.1, 0.4, z))
-    coat.lay(0x274A9E, 0.85 * hair)
-    # The face is painted: the line of the lids, thin brows, a small red smile.
-    a = np.abs(x)
-    u = (a - 0.24) / 0.1
-    lids = bell(y, 0.045 + 0.035 * u * u, 0.0085) * ramp(1.15, 0.95, np.abs(u))
-    lash = bell(y - 0.5 * (a - 0.34), 0.085, 0.009) * ramp(0.32, 0.345, a) * ramp(0.4, 0.375, a)
-    brow = bell(y, 0.215 - 0.045 * u * u, 0.0095) * ramp(1.3, 1.0, np.abs(u))
-    front = ramp(0.2, 0.26, z)
-    coat.lay(0x1A0F12, 0.95 * np.maximum(np.maximum(lids, lash), 0.85 * brow) * front)
-    v = np.clip(a / 0.17, 0, 1.2)
-    smile = bell(y, -0.168 + 0.045 * v * v - 0.012 * np.sin(np.pi * v), 0.0095) * ramp(1.15, 0.95, v)
-    coat.lay(0xA62A1E, 0.95 * smile * ramp(0.38, 0.44, z)).lay(0xB8862F, 0.0 * x)
-    coat.lay(0x5A2A18, 0.8 * ramp(0.075, 0.06, np.hypot(x, (y + 0.02) * 1.5)) * ramp(0.58, 0.6, z))
-    h.part("Gilt", (points * k).tolist(), faces, colors=[tuple(t) for t in np.clip(coat.c, 0, 1).tolist()], smooth=True, at=at)
-
-
-def sage(h):
-    """A golden marmot in thought, taller than a grown one."""
-    c = Clay((-0.8, -0.05, -0.55), (0.8, 1.95, 0.75), 0.0185)
-    # Crossed legs under a robe, a round belly, sloping shoulders.
-    c.press((0, 0.14, 0.02), (0.6, 0.155, 0.36))
-    c.press((-0.36, 0.13, 0.16), (0.24, 0.1, 0.33), 0.12, 0.1, soft=0.05)
-    c.press((0.36, 0.17, 0.16), (-0.2, 0.17, 0.38), 0.12, 0.085, soft=0.03)
-    c.press((0, 0.46, 0.0), (0.33, 0.36, 0.29), soft=0.1)
-    c.press((0, 0.72, -0.02), (0.29, 0.24, 0.23), soft=0.12)
-    c.press((0.24, 0.8, 0), (0.115, 0.1, 0.12), both=True, soft=0.08)
-    c.press((0.31, 0.77, 0.0), (0.4, 0.45, 0.1), 0.085, 0.07, both=True, soft=0.04)
-    c.press((0.4, 0.45, 0.1), (0.1, 0.33, 0.33), 0.07, 0.05, both=True, soft=0.04)
-    c.press((0, 0.32, 0.36), (0.13, 0.05, 0.08), soft=0.03)
-    c.press((0, 0.92, 0.0), (0.13, 0.12, 0.13), soft=0.06)
-    c.floor(0.004)
-
-    def paint(p, n):
-        x, y, z = p.T
-        coat = Coat(len(p), 0xFFFFFF).lay(0x8A5A34, 0.55 * ramp(0.05, 0.3, noise(p, 0.12, 5) - 0.6 * n[:, 1]))
-        # The robe is a shade redder, with a chased hem from hip to shoulder.
-        hem = 0.75 * x + (y - 0.6)
-        robe = ramp(0.0, 0.02, -hem) * ramp(0.98, 0.94, y)
-        coat.lay(0xE89B58, 0.75 * np.maximum(robe, ramp(0.3, 0.26, y)))
-        coat.lay(0xFFFFFF, 0.9 * bell(hem, 0.0, 0.018) * (y < 0.95))
-        coat.lay(0x5B3420, 0.6 * ramp(0.3, 0.9, np.sin(30 * hem + 6 * x)) * robe)
-        return coat.c
-
-    cast(h, c, 13000, paint)
-    face(h, (0, 1.13, 0.05), 0.56)
-    # A crown of five leaves and long earrings.
-    for k in range(5):
-        a = (k - 2) * 0.52
-        q = Q(Y, a)
-        p = q @ V((0, 1.275, 0.228))
-        plate(h, "Gilt", [(-0.055, 0), (0.055, 0), (0.066, 0.075), (0.03, 0.13), (0, 0.2 if k == 2 else 0.165), (-0.03, 0.13), (-0.066, 0.075)], -0.008, 0.01, white, q @ Q(X, -0.12), p)
-        h.ball(p + q @ V((0, 0.07, 0.016)), (0.023, 0.03, 0.014), (0x1E8F86, 0xC22F26)[k % 2], "Eyes", q, 9, 6)
-    h.pipe((0, 1.27, 0.0), 0.235, 0.018, white, "Gilt", UP, 36, k=6)
-    for s in (-1, 1):
-        h.pipe((s * 0.265, 1.1, -0.01), 0.045, 0.012, white, "Gilt", east, 18, k=6)
-        h.ball((s * 0.265, 1.03, -0.01), (0.022, 0.03, 0.022), 0x1E8F86, "Eyes", n=9, k=6)
-    # Necklaces.
-    for r, drop, n in ((0.2, 0.1, 16), (0.24, 0.24, 22)):
-        for i in range(n):
-            a = pi * (i / (n - 1) - 0.5) * 1.3
-            h.ball((r * sin(a) * 1.1, 0.9 - drop * cos(a) - 0.02, 0.15 + 0.13 * cos(a)), (0.016,) * 3, (0xC22F26 if i % 3 == 0 else 0x1E8F86), "Eyes", n=8, k=5)
-    # The bowl in his lap holds a lamp that never goes out.
-    h.turn("Gilt", (0, 0.36, 0.38), [(0.04, 0), (0.09, 0.03), (0.115, 0.08), (0.105, 0.085), (0.07, 0.05)], white, UP, 22)
-    flame(h, (0, 0.42, 0.38), 1.5)
-
-
-def flame(h, at, s=1.0):
-    """A still flame for the hundreds of small lamps nobody has to light."""
-    p = V(at)
-    h.turn("Flame", p, [(0.004 * s, 0), (0.0105 * s, 0.012 * s), (0.0125 * s, 0.024 * s), (0.008 * s, 0.045 * s), (0.001, 0.072 * s)], 0xFFE2A0, UP, 7)
-
-
-def mandorla(h):
-    """Carved flames around the statue, in two rings."""
-    for r, n, deep, colour in ((0.98, 34, 0.17, white), (0.76, 1, 0, white)):
-        if n == 1:
-            continue
-        for k in range(n):
-            a = pi * (-0.62 + 1.24 * (k + 0.5) / n) + pi / 2
-            d = V((cos(a), sin(a) * 1.12, 0))
-            o = d * r
-            side = V((-d.y, d.x, 0))
-            tip = o + d * (deep * (1.25 if k % 2 else 0.85)) + side * 0.05 * (1 if a < pi / 2 else -1)
-            h.tube([o - d * 0.1, o + d * deep * 0.35 - side * 0.03 * (1 if a < pi / 2 else -1), tip], [0.05, 0.045, 0.004], colour, "Gilt", 7)
-    pts, faces, tones = [], [], []
-    m, k = 44, 9
-    for j in range(k):
-        q = 0.05 + 0.9 * j / (k - 1)
-        for i in range(m + 1):
-            a = pi * (-0.62 + 1.24 * i / m) + pi / 2
-            pts.append((q * cos(a), q * sin(a) * 1.12, -0.05 - 0.03 * cos(6 * q)))
-            band = (0x1D3F96, 0x1D3F96, 0x2A7D72, 0x2A7D72, 0xB92F28, 0xB92F28, 0xE59A2B, 0xE6BE72, 0xC9822A)[j]
-            tones.append(scale(band, 0.75 + 0.25 * (i % 2)))
-            if j and i:
-                u = j * (m + 1) + i
-                faces.append((u - m - 2, u - 1, u, u - m - 1))
-    h.part("Joinery", pts, [f[::-1] for f in faces], colors=tones)
-    for q in (0.55, 0.96):
-        path = [V((q * cos(a), q * sin(a) * 1.12, -0.03)) for a in [pi * (-0.62 + 1.24 * i / 40) + pi / 2 for i in range(41)]]
-        h.tube(path, 0.022, white, "Gilt", 7)
-
-
-def torma(h, at, t, hue, r):
-    """A butter sculpture: a tall tear drop board covered in moulded flowers."""
-    p = V(at)
-    a, b, c = hue
-    h.turn("Butter", p, [(0.13 * t, 0), (0.15 * t, 0.03 * t), (0.1 * t, 0.12 * t), (0.05 * t, 0.17 * t)], 0xC2402E, UP, 20)
-    shape = [(0.0, 0.05), (0.12, 0.16), (0.3, 0.215), (0.5, 0.2), (0.7, 0.14), (0.88, 0.06), (1.0, 0.004)]
-    left = [(-w * t, (0.14 + 0.86 * y) * t) for y, w in shape]
-    rightside = [(w * t, (0.14 + 0.86 * y) * t) for y, w in reversed(shape[:-1])]
-    plate(h, "Butter", (left + rightside)[::-1], -0.014, 0.014, a, None, p)
-    for s in (-1, 1):
-        edge = [p + V((s * w * t, (0.14 + 0.86 * y) * t, 0)) for y, w in shape]
-        h.tube(edge, 0.017 * t + 0.004, b, "Butter", 7)
-        for i in range(9):
-            f = (i + 0.5) / 9
-            w = float(np.interp(f, [y for y, _ in shape], [w for _, w in shape]))
-            o = p + V((s * w * t, (0.14 + 0.86 * f) * t, 0))
-            h.ball(o + V((s * 0.02, 0.012, 0)), (0.03 * t, 0.022 * t, 0.016), c, "Butter", Q(Z, s * 0.6), 8, 5)
-    for k, (y, size, tint) in enumerate(((0.36, 0.13, b), (0.62, 0.1, c), (0.82, 0.06, b))):
-        o = p + V((0, y * t, 0.02))
-        for ring, m, q in ((1.0, 9, 0), (0.62, 7, 0.4)):
-            for i in range(m):
-                g = tau * i / m + q
-                d = V((cos(g), sin(g), 0))
-                h.ball(o + d * size * t * 0.62 * ring + Z * 0.012 * (2 - ring), (size * t * 0.2, size * t * 0.34 * ring, 0.014), scale(tint if ring == 1 else shell, r.uniform(0.92, 1.05)), "Butter", Q(Z, g - pi / 2), 8, 5)
-        h.ball(o + Z * 0.03, (size * t * 0.2,) * 3, 0xF4C234, "Butter", n=9, k=6)
-    for s in (-1, 1):
-        path = [p + V((s * (0.03 + 0.1 * sin(3.4 * f)) * t, (0.22 + 0.3 * f) * t, 0.022)) for f in [i / 9 for i in range(10)]]
-        h.tube(path, 0.011 * t + 0.002, malachite, "Butter", 6)
 
 
 def thangka(h, at, q, w, t, tint, seed):
@@ -251,6 +98,41 @@ def seat(h, x, z, cloak):
     h.pipe((x, y + 0.545, z), 0.045, 0.02, 0xE2A033, "Weave", UP, 16, k=6)
 
 
+def great(h, at):
+    """The great lamp of the hall: a lotus as tall as the room. It is as old as the monastery."""
+    with h.push(at):
+        # The foot: three rings and a crown of petals that hang down.
+        h.turn("Lotus", (0, 0, 0), [(0.58, 0), (0.62, 0.02), (0.6, 0.07), (0.52, 0.1), (0.53, 0.14), (0.46, 0.18), (0.3, 0.25), (0.19, 0.36), (0.15, 0.5), (0.14, 0.62), (0.19, 0.66), (0.25, 0.72), (0.265, 0.78), (0.25, 0.84), (0.19, 0.9), (0.15, 0.94), (0.15, 1.02), (0.22, 1.08), (0.42, 1.16), (0.66, 1.3), (0.8, 1.5), (0.84, 1.68), (0.86, 1.72), (0.84, 1.755), (0.79, 1.73), (0.7, 1.52)], white, UP, 64)
+        for k in range(40):
+            a = tau * k / 40
+            h.ball((cos(a) * 0.57, 0.115, sin(a) * 0.57), (0.026,) * 3, white, "Lotus", n=8, k=5)
+        for k in range(14):
+            a = tau * k / 14
+            h.ball((cos(a) * 0.268, 0.78, sin(a) * 0.268), (0.034, 0.045, 0.034), (0xC22F26, 0x1E8F86)[k % 2], "Eyes", n=10, k=6)
+        # Four rows of petals, each opening further than the one inside it.
+        for n, turn, y0, r0, r1, t, w, curl in (
+            (12, 0.5, 1.2, 0.3, 0.86, 0.72, 0.25, 0.05),
+            (12, 0.0, 1.12, 0.3, 0.98, 0.64, 0.27, 0.13),
+            (12, 0.5, 1.06, 0.26, 1.02, 0.46, 0.27, 0.2),
+            (12, 0.0, 1.04, 0.2, 0.62, -0.26, 0.17, 0.1),
+        ):
+            for k in range(n):
+                petal(h, tau * (k + turn) / n, y0, r0, r1, t, w, curl)
+        for k in range(12):
+            petal(h, tau * k / 12, 0.24, 0.2, 0.5, -0.12, 0.13, 0.05)
+        # A lake of melted butter, and a wick as thick as an arm.
+        h.turn("Butter", (0, 1.6, 0), [(0.8, 0.0), (0.7, 0.012), (0.3, 0.02), (0.1, 0.05), (0.002, 0.06)], white, UP, 48)
+        h.tube([(0, 1.62, 0), (0.01, 1.7, 0), (0.03, 1.77, 0.01)], [0.06, 0.055, 0.03], 0x2A1C18, "Weave", 9)
+
+
+def candle():
+    """One of the small lamps. The browser stands hundreds of them on the steps."""
+    h = Model("Candle")
+    h.turn("Gilt", (0, 0, 0), [(0.03, 0), (0.032, 0.007), (0.012, 0.022), (0.011, 0.038), (0.033, 0.058), (0.042, 0.08), (0.037, 0.081), (0.03, 0.074)], white, UP, 10)
+    h.turn("Butter", (0, 0, 0), [(0.034, 0.074), (0.001, 0.078)], white, UP, 10)
+    h.finish()
+
+
 def hall():
     h = Town("Hall")
     r = Random(12)
@@ -292,66 +174,48 @@ def hall():
         for k, (e, c) in enumerate(((0.15, ochre), (0.115, 0x1F3E8C), (0.06, shell))):
             plate(h, "Weave", [(-e, 0), (0, -e), (e, 0), (0, e)], 0, 0.004 + 0.003 * k, c, Q(X, -pi / 2), (mid, y + 0.022, z))
     for s in (-1, 1):
-        for row, off in ((0, 0.72), (1, 1.62)):
-            for i in range(4):
-                if off * s + mid > 3.2 or off * s + mid < -1.6:
-                    continue
-                seat(h, mid + s * off, 0.5 + i * 0.58, (i * 3 + row + (s > 0)) % 3 != 1)
-        # Low tables with bowls of tea.
         for i in range(2):
-            tx, tz = mid + s * 1.16, 0.75 + i * 1.18
-            bar(h, (tx, y + 0.2, tz), (0.25, 0.03, 0.95), 0xB0301F, d=0.006)
-            bar(h, (tx, y + 0.1, tz), (0.2, 0.17, 0.88), 0xD78F2D, d=0.004)
-            for k in range(4):
-                bar(h, (tx - s * 0.103, y + 0.1, tz - 0.33 + 0.22 * k), (0.012, 0.12, 0.15), (cobalt, malachite)[k % 2], d=0.003)
-            for k in range(3):
-                h.turn("Joinery", (tx + 0.03 * (k - 1), y + 0.215, tz - 0.3 + 0.3 * k), [(0.022, 0), (0.028, 0.008), (0.045, 0.035), (0.04, 0.037), (0.02, 0.018)], 0x8A4F2C, UP, 14)
-    # The altar climbs in three steps to the statue.
-    for k, (w, y0, y1, za) in enumerate(((3.1, 5.3, 5.78, 0.02), (2.7, 5.78, 6.02, -0.22), (2.1, 6.02, 6.2, -0.44))):
-        rect = (mid - w / 2, mid + w / 2, z0 + 0.02, za)
-        sweep(h, "Joinery", rect, [(-0.02, y0), (-0.02, y1 - 0.06), (0.025, y1 - 0.05), (0.03, y1 - 0.012), (0.01, y1), (-0.1, y1)], (0xA52A1E, 0x8C231B, 0x233E93)[k], 0.012, 2, cap=True)
-        m = int(w / 0.27)
-        for i in range(m):
-            u = mid - w / 2 + w * (i + 0.5) / m
-            t = y1 - y0 - 0.13
-            bar(h, (u, (y0 + y1) / 2 - 0.035, za - 0.014), (w / m * 0.8, t, 0.02), (ochre, 0xD2C08E)[k % 2], d=0.004)
-            bar(h, (u, (y0 + y1) / 2 - 0.035, za - 0.006), (w / m * 0.68, t * 0.78, 0.02), (cobalt, malachite, vermilion)[(i + k) % 3], d=0.004)
-            h.ball((u, (y0 + y1) / 2 - 0.035, za + 0.006), (w / m * 0.2, t * 0.24, 0.012), (white, 0xE8C46A)[i % 2], "Gilt", n=9, k=5)
-    # Small lamps in rows. They are never counted.
-    for row, (zz, yy, w, m) in enumerate(((-0.06, 5.78, 2.9, 23), (-0.3, 6.02, 2.5, 19))):
-        for i in range(m):
-            u = mid - w / 2 + w * i / (m - 1)
-            o = V((u, yy, zz + 0.012 * (i % 2)))
-            h.turn("Gilt", o, [(0.026, 0), (0.028, 0.006), (0.01, 0.02), (0.009, 0.036), (0.03, 0.055), (0.038, 0.074), (0.034, 0.075), (0.012, 0.066)], white, UP, 12)
-            h.turn("Butter", o, [(0.034, 0.07), (0.001, 0.072)], white, UP, 10)
-            flame(h, o + Y * 0.07, r.uniform(0.85, 1.15))
-    # Seven bowls of water, always filled to a grain below the rim.
-    pink, sky, leaf, sun, cream = 0xE98FA4, 0x7FB2DE, 0x7CB68A, 0xF1C34E, 0xF6ECD6
-    for x, t, hue in ((-0.42, 1.18, (cream, pink, sun)), (0.02, 0.84, (sky, cream, pink)), (1.48, 0.84, (pink, cream, sky)), (1.92, 1.18, (cream, sky, pink))):
-        torma(h, (x, 6.02 if abs(x - mid) > 0.9 else 6.02, -0.5 if abs(x - mid) < 0.9 else -0.62), t, hue, r)
-    for x, t, hue in ((-0.98, 0.72, (leaf, cream, sun)), (2.48, 0.72, (sun, cream, leaf))):
-        torma(h, (x, 5.78, -0.42), t, hue, r)
-    # Lotus throne, statue and flames.
-    with h.push((mid, 6.2, -0.78)):
-        h.turn("Gilt", (0, 0, 0), [(0.56, 0), (0.6, 0.03), (0.54, 0.07), (0.5, 0.12), (0.55, 0.22), (0.5, 0.26)], white, UP, 44)
-        petals(h, (0, 0.13, 0), 0.53, 20, 0.115, 0.05, white, "Gilt")
-        with h.push((0, 0.25, 0.02), Q()):
-            sage(h)
-        with h.push((0, 1.02, -0.36)):
-            mandorla(h)
+            seat(h, mid + s * 0.78, 1.98 + i * 0.58, i != (s > 0))
+    seat(h, mid + 1.45, 2.3, True)
+    # Steps rise around the great lamp on three sides, and small lamps stand on all of them.
+    c = dims["choir"]
+    for k in range(c["rows"]):
+        y0, y1 = y + c["rise"] * k, y + c["rise"] * (k + 1)
+        wide, rear = c["wide"] + c["deep"] * k, c["rear"] - c["deep"] * k
+        paint = (0xA52A1E, 0x8C231B)[k % 2]
+        # The step at the back, and the two along the walls.
+        runs = [((mid, rear), Q(), 2 * wide)]
+        for s in (-1, 1):
+            runs.append(((mid + s * wide, (rear + c["front"]) / 2), Q(Y, -s * pi / 2), c["front"] - rear))
+        for (px, pz), q, long in runs:
+            with h.push((px, 0, pz), q):
+                bar(h, (0, (y0 + y1) / 2, -c["deep"] / 2 - 0.02), (long, y1 - y0, c["deep"] + 0.06), paint, d=0.01)
+                bar(h, (0, y1 - 0.02, -c["deep"] / 2 + 0.01), (long, 0.035, c["deep"] + 0.05), 0x3A1712, d=0.008)
+                n = max(3, round(long / 0.3))
+                for i in range(n):
+                    u = ((i + 0.5) / n - 0.5) * long
+                    t = y1 - y0 - 0.09
+                    bar(h, (u, y0 + 0.02 + t / 2, 0.012), (long / n * 0.82, t, 0.014), ochre, d=0.003)
+                    bar(h, (u, y0 + 0.02 + t / 2, 0.018), (long / n * 0.72, t * 0.74, 0.014), (cobalt, malachite, vermilion)[(i + k) % 3], d=0.003)
+                    h.ball((u, y0 + 0.02 + t / 2, 0.027), (0.045, t * 0.2, 0.01), 0xE8C46A, "Joinery", n=9, k=5)
+        # The ends of the steps are closed with a carved cheek.
+        for s in (-1, 1):
+            bar(h, (mid + s * (wide + c["deep"] / 2 + 0.01), (y0 + y1) / 2, c["front"] + 0.02), (c["deep"] + 0.02, y1 - y0, 0.05), cobalt, d=0.008)
+            h.ball((mid + s * (wide + c["deep"] / 2 + 0.01), (y0 + y1) / 2, c["front"] + 0.045), (0.05, 0.06, 0.012), ochre, "Joinery", n=10, k=6)
+    great(h, V((mid, y, c["at"])))
     # Books of loose leaves, wrapped in silk, up both sides of the back wall.
     for s in (-1, 1):
         cx = mid + s * 2.12
-        bar(h, (cx, 6.72, -1.2), (0.86, 2.86, 0.06), 0x4A1D16)
-        for i in range(5):
-            bar(h, (cx, 5.42 + i * 0.62, -1.05), (0.9, 0.05, 0.36), vermilion, d=0.008)
+        bar(h, (cx, 7.34, -1.2), (0.86, 1.4, 0.06), 0x4A1D16)
+        for i in range(2, 5):
+            bar(h, (cx, 5.5 + i * 0.62, -1.05), (0.9, 0.05, 0.36), vermilion, d=0.008)
         for i in (-1, 0, 1):
-            bar(h, (cx + i * 0.43, 6.7, -1.05), (0.05, 2.7, 0.36), vermilion, d=0.008)
-        for i in range(4):
+            bar(h, (cx + i * 0.43, 7.36, -1.05), (0.05, 1.3, 0.36), vermilion, d=0.008)
+        for i in range(2, 4):
             for j in range(2):
                 for k in range(4):
                     c = r.choice((0xB5342A, 0xD99B34, 0x2C4C9A, 0x9C2A3A, 0xD9762B, 0x2C7D6F))
-                    o = V((cx - 0.215 + 0.43 * j, 5.51 + i * 0.62 + k * 0.115, -1.02))
+                    o = V((cx - 0.215 + 0.43 * j, 5.59 + i * 0.62 + k * 0.115, -1.02))
                     bar(h, o, (0.35 + r.uniform(-0.02, 0.01), 0.1, 0.3), scale(c, 0.9), "Weave", 0.02)
                     bar(h, o + Z * 0.152, (0.09, 0.075, 0.008), r.choice((shell, ochre)), "Weave")
     thangka(h, (x0 + 0.03, 7.1, 0.9), east, 0.95, 1.55, 0x24407F, 1)
@@ -520,4 +384,5 @@ def kitchen():
 
 def build():
     hall()
+    candle()
     kitchen()

@@ -9,6 +9,7 @@ export const places = at.map(([u, v]) => {
   const height = base + v! * y
   return new Vector3((u! - middle) * x, height, z - lean * (height - base))
 })
+const pull = site.pull as Record<string, number[]>
 function hook(i: number, j: number) {
   const a = places[i]!,
     b = places[j]!
@@ -24,12 +25,24 @@ export const lines = strings.map(([a, b]) => {
     to = hook(b!, a!)
   const length = from.distanceTo(to)
   const level = Math.hypot(to.x - from.x, to.z - from.z) / length
-  return { a: a!, b: b!, from, to, length, sag: 0.05 + 0.085 * length * level, bow: 0.16 + 0.035 * length }
+  // A few are tied tighter or blown aside, so that they keep clear of other lamps and of the gong.
+  const [side = 0, more = 0] = pull[`${a}-${b}`] ?? []
+  return {
+    a: a!,
+    b: b!,
+    from,
+    to,
+    length,
+    side,
+    sag: 0.05 + 0.085 * length * level + more,
+    bow: 0.16 + 0.035 * length,
+  }
 })
 export type Line = (typeof lines)[number]
 export function along(line: Line, s: number, out = new Vector3()) {
   const k = 4 * s * (1 - s)
   out.lerpVectors(line.from, line.to, s)
+  out.x += line.side * k
   out.y -= line.sag * k
   out.z += line.bow * Math.min(1, 1.6 * k)
   return out

@@ -18,7 +18,7 @@ if __name__ == "__main__":
         "monastery",
         [rock, town, rooms, lamps, gong, folk],
         fixed=["Mountain", "Monastery", "Facade", "Gable", "Hermitages", "Ridge", "Bastions", "GongFrame", "WheelHouse", "Horns", "Hall", "Kitchen"],
-        moving=["Clay", "Lotus", "Butter", "Scarf", "Gong", "Counter", "Drum", "Mallet", "Novice", "Abbot", "Jug", "Broom", "Yak", "Leopard"],
+        moving=["Clay", "Lotus", "Butter", "Scarf", "Gong", "Counter", "Drum", "Mallet", "Novice", "Abbot", "Jug", "Broom", "Bundle", "Candle", "Yak", "Leopard"],
         groups={},
         setup={},
         extras=extras,

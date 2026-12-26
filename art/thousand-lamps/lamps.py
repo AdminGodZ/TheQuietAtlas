@@ -3,15 +3,8 @@
 from math import cos, pi, sin, tau
 from studio import V, Q, X, Y, Z, UP, Model, bez, dims, scale, white
 from kit import Town, chance, flight, plate, snowcap, sweep
-from ground import lamp, lamps, stand
+from ground import hook, lamp, lamps, stand
 from stuff import cobalt, lime, malachite, maroon, ochre, saffron, shell, slab, vermilion
-
-
-def hook(i, j):
-    """Where the string from lamp i to lamp j is tied. The browser uses the same rule."""
-    a, b = lamp(i), lamp(j)
-    d = V((b.x - a.x, 0, b.z - a.z + 0.35 * (b - a).length)).normalized()
-    return a + d * 0.37 - Y * 0.3
 
 
 def bastion(h, at, seed):

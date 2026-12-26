@@ -57,7 +57,7 @@ export const restart = (text: string) => pack({ ...unpack(text), lit: 0 })
 
 const details = objects({
   hall: 'Prayer hall',
-  altar: 'Altar',
+  altar: 'Great butter lamp',
   stove: 'Tea kitchen',
   stair: 'Long stairs',
   horns: 'Long horns',

@@ -1,6 +1,8 @@
 """Where everything stands. The rock is cut to fit the houses, so both read this."""
 
-from studio import V, dims
+from functools import cache
+from math import cos, sin
+from studio import V, Y, dims
 
 # The houses on the front: left, right, floor, roof, front, depth. Nothing solid
 # may come nearer to the strings than half a metre.
@@ -23,14 +25,16 @@ houses = {
     "temple": (9.45, 12.0, 13.7, 15.15, -0.05, 2.0),
     "chapel": (-1.55, 0.25, 17.75, 19.0, -1.35, 1.5),
 }
-# The long way up the back, from the clouds to the chapel.
+# The long way up the back, from the clouds to the chapel, in three flights.
 climb = [
-    (6.6, 0.9, -5.0),
-    (-4.7, 6.5, -5.75),
-    (4.9, 11.3, -5.5),
-    (-2.6, 15.3, -4.95),
-    (-0.2, 17.75, -3.6),
+    (5.7, 0.7, -7.75),
+    (-4.6, 7.1, -5.15),
+    (4.0, 13.2, -5.5),
+    (-1.0, 17.75, -3.75),
 ]
+broad_way = 1.55
+# Where the frozen water falls, seen from above.
+gorge_x, gorge_z = -6.55, -1.0
 # The way from the court to the hall, in two flights along the wall.
 ascent = [((2.75, 0.9, 4.45), (-0.55, 3.15, 4.3)), ((-0.55, 3.15, 3.65), (2.75, 5.3, 3.5))]
 
@@ -49,6 +53,45 @@ def lamp(i):
 
 def lamps():
     return [lamp(i) for i in range(len(dims["at"]))]
+
+
+def hook(i, j):
+    """Where the string from lamp i to lamp j is tied. The browser uses the same rule."""
+    a, b = lamp(i), lamp(j)
+    d = V((b.x - a.x, 0, b.z - a.z + 0.35 * (b - a).length)).normalized()
+    return a + d * 0.37 - Y * 0.3
+
+
+# How the player looks at the front, so that nothing busy stands behind a string.
+yaw, pitch = -0.16, 0.13
+across = V((cos(yaw), 0, -sin(yaw)))
+upright = V((-sin(yaw) * sin(pitch), cos(pitch), -cos(yaw) * sin(pitch)))
+
+
+def flat(p):
+    return p.dot(across), p.dot(upright)
+
+
+@cache
+def flags():
+    """The middle of the flags along every string, as the player sees them."""
+    out = []
+    for i, j in dims["strings"]:
+        a, b = hook(i, j), hook(j, i)
+        t = (b - a).length
+        side, more = dims["pull"].get(f"{i}-{j}", (0, 0))
+        sag = 0.05 + 0.085 * V((b.x - a.x, 0, b.z - a.z)).length + more
+        for n in range(33):
+            s = n / 32
+            k = 4 * s * (1 - s)
+            out.append(flat(a.lerp(b, s) + V((side * k, -sag * k - 0.2, (0.16 + 0.035 * t) * min(1, 1.6 * k)))))
+    return out
+
+
+def crossed(p, wide=0.4, high=0.5):
+    """Does a string hang in front of this spot?"""
+    x, y = flat(V(p))
+    return any(abs(u - x) < wide and abs(v - y) < high for u, v in flags())
 
 
 # The bowl stands this far above the floor of its bastion.

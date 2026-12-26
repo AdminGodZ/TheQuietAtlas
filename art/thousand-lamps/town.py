@@ -1,12 +1,15 @@
 """The monastery itself: which house stands where, and how one gets there."""
 
 from math import cos, pi, sin, tau
+from random import Random
+import numpy as np
+from sculpt import Clay, noise
 from studio import V, Q, X, Y, Z, UP, between, scale, white
 from kit import (
-    Town, back, banner, bar, chance, column, coping, door, finial, flight, frieze, golden_roof, house, juniper,
-    left, lintel, logs, plate, right, snowcap, stupa, sweep, valance, window,
+    Town, back, banner, bar, chance, column, coping, door, finial, flight, frieze, golden_roof, house, juniper, lantern,
+    left, lintel, logs, plate, right, snowcap, stair, stupa, sweep, valance, window,
 )
-from ground import ascent, climb, houses
+from ground import ascent, broad_way, climb, crossed, gorge_x, gorge_z, houses
 from stuff import cobalt, lime, malachite, maroon, ochre, plank, saffron, shell, slab, soot, vermilion
 
 
@@ -115,7 +118,7 @@ def front():
     house(h, houses["cell3"], (0.5,), 2, lit=(0,), t=0.36, w=0.32)
     house(h, houses["left"], (0.5,), 3, lit=(2,), t=0.4, w=0.3)
     house(h, houses["high"], (0.5,), 3, lit=(1,), t=0.38, w=0.3)
-    house(h, houses["abbot"], (0.24, 0.72), 4, lit=(1, 6), t=0.44, gilded=3, w=0.32, tall=0.5)
+    house(h, houses["abbot"], (0.24, 0.72), 4, lit=(1, 6), t=0.44, w=0.32, tall=0.5)
     # The crown of the front: a gilded roof on red walls.
     x0, x1, y0, y1, zf, deep = houses["golden"]
     rect = (x0 + 0.35, x1 - 0.35, zf - deep + 0.3, zf - 0.3)
@@ -178,11 +181,13 @@ def front():
             n = 2
             for k in range(n):
                 x = a + (b - a) * (k + 0.5) / n
+                if crossed((x, y, zf), 0.4, 0.55):
+                    continue
                 with h.push((x, y, zf - 0.075 * (y - y0) - 0.004), Q(X, -0.075)):
                     window(h, 0.4, 0.62, 0.95 if (i, k) in ((0, 1), (1, 0)) else 0, 2)
     rect = (x0 + slim, x1 - slim, zf - 0.6, zf - slim)
     sweep(h, "Limewash", (-0.4, 1.9, zf - 0.55, zf - slim - 0.02), [(0, y0 + 1.72), (0, top + 0.02)], lime, 0.02, 0.5, 0.006)
-    frieze(h, rect, top, 0.5, 5)
+    frieze(h, rect, top, 0.5, 3)
     coping(h, rect, y1 - 0.12)
     with h.push((0.75, y0, zf - 0.42)):
         door(h, 1.02, 1.42)
@@ -197,7 +202,7 @@ def front():
 
     # The upper storey and its long balcony go with it.
     h = Town("Gable")
-    upper, top = house(h, houses["upper"], (0.45,), 5, lit=(1, 3), t=0.46, gilded=5, w=0.42, tall=0.62, rich=2, sides=False)
+    upper, top = house(h, houses["upper"], (0.45,), 5, lit=(1, 3), t=0.46, w=0.42, tall=0.62, rich=2, sides=False)
     h.finish()
 
 
@@ -253,19 +258,54 @@ def towers():
 def behind():
     """The long stairs up the back, and the chapel where they end."""
     h = Town("Ridge")
-    for i, (a, b) in enumerate(zip(climb, climb[1:])):
-        # Rails only on the side of the drop.
-        s = 1 if b[0] < a[0] else -1
-        flight(h, a, b, 0.9, 0.105, rails=(), rope=-s)
-        if i < 3:
-            h.box((b[0], b[1] - 0.02, b[2] - 0.05), (1.2, 0.14, 1.15), slab, "Slab", 0.02)
+    for a, b in zip(climb, climb[1:]):
+        # The wall is on the side of the drop.
+        stair(h, a, b, broad_way, 0.19, 1 if b[0] > a[0] else -1)
+    for x, y, z in climb:
+        h.box((x, y - 0.06, z), (2.6, 0.14, 2.0), slab, "Slab", 0.03)
+    # At every bend one may sit down beside a chorten, and a lantern burns for the last ones home.
+    for (x, y, z), s, side in zip(climb, (0.78, 0.8, 0.74), (1, -1, 1)):
+        stupa(h, (x + side * 0.72, y + 0.01, z + 0.42), s)
+        lantern(h, (x + side * 0.98, y + 0.01, z - 0.72), 0.62)
+        h.box((x - side * 0.1, y + 0.2, z + 0.8), (0.9, 0.09, 0.3), slab, "Slab", 0.02)
+        for k in (-1, 1):
+            h.box((x - side * 0.1 + 0.32 * k, y + 0.09, z + 0.8), (0.14, 0.16, 0.24), slab, "Slab", 0.02)
+        snowcap(h, (x - side * 0.1 + 0.2, y + 0.245, z + 0.8), 0.4, 0.26, 0.05)
+        # A low wall closes the landing above the drop.
+        low = (x - 1.25, x + 1.25, z - 1.08, z - 0.92)
+        sweep(h, "Limewash", low, [(0.01, y - 0.4), (0, y + 0.42)], lime, 0.03, 0.4, 0.006)
+        sweep(h, "Twigs", low, [(0.03, y + 0.42), (0.03, y + 0.5)], maroon, 0.02, 1, 0, cap=True)
+        snowcap(h, (x, y + 0.5, z - 1.0), 2.5, 0.22, 0.07)
     house(h, houses["chapel"], (0.5,), 2, lit=(0, 1), t=0.32, w=0.32, tall=0.46)
     golden_roof(h, (-0.65, 19.16, -2.1), 1.12, 0.9, 0.62, 0.26)
-    stupa(h, (6.55, 0.95, -5.0), 0.9)
-    stupa(h, (-4.95, 6.55, -5.75), 0.72)
-    stupa(h, (5.15, 11.35, -5.5), 0.66)
-    prayer_wheels(h, (1.4, 4.02, -5.0), 5, Q(Y, pi))
+    prayer_wheels(h, (-0.35, 17.76, -3.0), 4, Q(Y, pi))
+    frozen(h)
     h.finish()
+
+
+def frozen(h):
+    """A stream that fell through the gorge until the first cold night of the winter."""
+    r = Random(77)
+    c = Clay((gorge_x - 1.35, -1.6, gorge_z - 2.0), (gorge_x + 1.35, 10.7, gorge_z + 0.35), 0.052)
+    ledges = (10.2, 7.9, 5.3, 2.6, 0.2)
+    for j, (top, low) in enumerate(zip(ledges, ledges[1:] + (-1.6,))):
+        out = 0.24 * j
+        wide = 0.42 + 0.03 * j
+        # Bulges on the ledge, and curtains of long icicles below it.
+        for k in range(7):
+            x = gorge_x + wide * r.uniform(-1, 1)
+            c.press((x, top - 0.05, gorge_z - 0.12 - out), (0.26, 0.16, 0.24), soft=0.12)
+        for k in range(17):
+            x = gorge_x + wide * (2 * (k + r.random()) / 17 - 1)
+            z = gorge_z - 0.16 - out + r.uniform(-0.12, 0.08)
+            t = (top - low) * min(1.06, r.uniform(0.35, 1.25) * (1.25 - 0.5 * abs(x - gorge_x) / wide))
+            c.press((x, top - 0.02, z), (x + r.uniform(-0.05, 0.05), top - t, z - r.uniform(0.02, 0.16)), r.uniform(0.09, 0.16), 0.02, soft=0.05)
+    points, faces, normals = c.skin(15000, 1)
+    y, z = points[:, 1], points[:, 2]
+    # Deep ice is blue, and the rims that stand out are white with frost.
+    f = np.clip(0.5 + 1.1 * noise(points * (1, 0.3, 1), 0.3, 4) + 0.5 * normals[:, 1], 0, 1)[:, None]
+    tone = np.array((0.30, 0.56, 0.78)) * (1 - f) + np.array((0.86, 0.95, 1.0)) * f
+    h.part("Ice", points.tolist(), faces, colors=[tuple(t) for t in tone.tolist()], smooth=True)
 
 
 def build():

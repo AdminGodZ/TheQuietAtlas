@@ -5,7 +5,8 @@ import { prepare, type Library } from '../../world/isles/finishes'
 import { music } from '../../world/isles/sound'
 import type { Lighting } from '../../game/types'
 import { bowls, copies } from './bowls'
-import { late as hour, rose, weathered } from './dusk'
+import { choir } from './choir'
+import { burn, late as hour, rose, weathered, west } from './dusk'
 import { evening } from './evening'
 import { flames } from './flames'
 import { folk } from './folk'
@@ -13,7 +14,7 @@ import { heaven, peaks, sea, wisps } from './heaven'
 import { hang } from './strings'
 import site from './layout.json' with { type: 'json' }
 import { complete } from './rules.ts'
-import { dark, dusk, opening, orbit, tour, views } from './tour'
+import { dark, dusk, glowing, opening, orbit, tour, views } from './tour'
 import asset from '../../assets/thousand-lamps/monastery.glb?url'
 
 export const load = prepare(asset, makeIsland, weathered)
@@ -21,24 +22,33 @@ export const load = prepare(asset, makeIsland, weathered)
 const a = new T.Color(),
   b = new T.Color()
 const mix = (x: number, y: number, f: number) => a.set(x).lerp(b.set(y), f).getHex()
-// The light of the hour, between the last of the day and the night.
-function at(f: number): Lighting {
+// The light of the hour: from the last sun over its afterglow into the night.
+// Behind the mountain the sun stands further round, so that it grazes the long stairs.
+function at(hour: number, round: number): Lighting {
+  const [x, y, f] =
+    hour < 0.42
+      ? [dusk, glowing, hour / 0.42]
+      : [glowing, dark, T.MathUtils.clamp((hour - 0.42) / 0.44, 0, 1)]
   const n = T.MathUtils.lerp
-  const lamp = (x: Lighting['key'], y: Lighting['key']): Lighting['key'] => [
-    x[0],
-    x[1],
-    x[2],
-    n(x[3], y[3], f),
-    mix(x[4], y[4], f),
+  const lamp = (p: Lighting['key'], q: Lighting['key']): Lighting['key'] => [
+    n(p[0], q[0], f),
+    n(p[1], q[1], f),
+    n(p[2], q[2], f),
+    n(p[3], q[3], f),
+    mix(p[4], q[4], f),
   ]
+  const key = lamp(x.key, y.key)
+  key[2] = n(key[2], -9, round)
   return {
     ...dusk,
-    key: lamp(dusk.key, dark.key),
-    edge: lamp(dusk.edge, dark.edge),
-    fill: [n(dusk.fill[0], dark.fill[0], f), mix(dusk.fill[1], dark.fill[1], f)],
-    sky: [mix(dusk.sky[0], dark.sky[0], f), mix(dusk.sky[1], dark.sky[1], f), n(dusk.sky[2], dark.sky[2], f)],
-    fog: [mix(dusk.fog[0], dark.fog[0], f), dusk.fog[1]],
-    shadows: mix(dusk.shadows, dark.shadows, f),
+    key,
+    edge: lamp(x.edge, y.edge),
+    fill: [n(x.fill[0], y.fill[0], f), mix(x.fill[1], y.fill[1], f)],
+    sky: [mix(x.sky[0], y.sky[0], f), mix(x.sky[1], y.sky[1], f), n(x.sky[2], y.sky[2], f)],
+    fog: [mix(x.fog[0], y.fog[0], f), n(x.fog[1], y.fog[1], f)],
+    shadows: mix(x.shadows, y.shadows, f),
+    shafts: mix(x.shafts, y.shafts, f),
+    saturation: n(x.saturation, y.saturation, f),
   }
 }
 
@@ -67,7 +77,8 @@ export function makeIsland(create: Library) {
     ] as const)
       action(piece(part), id, label)
     // The room behind the closed doors is only there while somebody is inside.
-    const room = action(piece('Hall'), 'altar', 'Altar')
+    const room = action(piece('Hall'), 'altar', 'Great butter lamp')
+    choir(room, v.parts, site.novices.tending.at)
     room.visible = false
     const front = ['Facade', 'Gable'].map((name) => action(piece(name), 'hall', 'Prayer hall'))
     yield
@@ -96,14 +107,19 @@ export function makeIsland(create: Library) {
       hidden = new T.Matrix4().makeScale(0, 0, 0)
     let turned = 0,
       hourShown = -1
-    const target = () => (complete(dusky.state) ? 1 : [0, 0.42, 0.86][dusky.state.evening]!)
-    let now = 0
+    const target = () => (complete(dusky.state) ? 1 : [0, 0.42, 0.95][dusky.state.evening]!)
+    let now = 0,
+      behind = 0,
+      round = 0,
+      roundShown = -1
     function light() {
-      if (Math.abs(now - hourShown) < 0.004) return
+      if (Math.abs(now - hourShown) < 0.004 && Math.abs(round - roundShown) < 0.004) return
       hourShown = now
+      roundShown = round
       hour.value = now
       rose.value = 1 - T.MathUtils.smoothstep(now, 0.1, 0.8)
-      v.world.setLight?.(at(now))
+      west.set(-20, 8, T.MathUtils.lerp(6.5, -9, round)).normalize()
+      v.world.setLight?.(at(now, round))
     }
     return [
       {
@@ -122,8 +138,11 @@ export function makeIsland(create: Library) {
       {
         place(id) {
           room.visible = id === 'hall'
+          burn(room.visible)
           front.forEach((part) => (part.visible = id !== 'hall'))
           flags.group.visible = id !== 'hall'
+          behind = id === 'stairs' ? 1 : 0
+          if (v.world.still) round = behind
         },
         reset(text) {
           dusky.reset(text)
@@ -138,6 +157,7 @@ export function makeIsland(create: Library) {
         tick(dt) {
           dusky.tick(dt)
           now += Math.max(-dt * 0.12, Math.min(dt * 0.12, target() - now))
+          round += Math.max(-dt * 0.8, Math.min(dt * 0.8, behind - round))
           turned += dt * 0.12
         },
         draw(t) {

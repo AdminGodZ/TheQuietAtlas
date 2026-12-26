@@ -1,11 +1,11 @@
 import * as T from 'three'
 import { cos, sin, tau } from '../../world/craft'
 import { noiseMap } from '../../world/materials'
-import { clouds, shared, west } from './dusk'
+import { clouds, shared } from './dusk'
 
 const far = 84
-// The side of the sky away from the sun: the blue shadow of the earth lies on
-// the horizon, a band of rose above it, and then the first dark.
+// The last minute of the sun: a band of apricot on the horizon, cream above it,
+// and then a clear blue that grows deeper towards the top.
 export function heaven(root: T.Group) {
   const opened = { value: 0 }
   const dome = new T.Mesh(
@@ -13,11 +13,11 @@ export function heaven(root: T.Group) {
     new T.ShaderMaterial({
       side: T.BackSide,
       depthWrite: false,
-      uniforms: { ...shared(), opened, west: { value: west } },
+      uniforms: { ...shared(), opened },
       vertexShader: `varying vec3 site;
       void main(){site=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
       fragmentShader: `${clouds}
-      uniform vec3 west;uniform float opened;
+      uniform float opened;
       varying vec3 site;
       float dots(vec2 p,float size,float rare){
         vec2 c=floor(p),f=fract(p)-.5;
@@ -34,24 +34,24 @@ export function heaven(root: T.Group) {
         float y=n.y;
         float side=dot(normalize(n.xz+1e-4),normalize(west.xz));
         // Colours of the hour, from the horizon to the zenith.
-        vec3 shadow=mix(vec3(.225,.262,.52),vec3(.05,.07,.2),late);
-        vec3 belt=mix(vec3(.56,.31,.5),vec3(.1,.075,.24),late);
-        vec3 pale=mix(vec3(.23,.27,.66),vec3(.026,.04,.17),late);
-        vec3 deep=mix(vec3(.034,.058,.27),vec3(.006,.011,.055),late);
-        vec3 zenith=mix(vec3(.011,.02,.115),vec3(.0025,.0045,.024),late);
+        vec3 shadow=mix(vec3(.86,.66,.55),vec3(.05,.075,.2),late);
+        vec3 belt=mix(vec3(1.12,.74,.44),vec3(.07,.088,.25),late);
+        vec3 pale=mix(vec3(.74,.8,.86),vec3(.026,.044,.17),late);
+        vec3 deep=mix(vec3(.2,.42,.86),vec3(.006,.012,.055),late);
+        vec3 zenith=mix(vec3(.055,.17,.52),vec3(.0025,.005,.024),late);
         vec3 c=mix(shadow,belt,smoothstep(-.015,.115,y+.012*side));
-        c=mix(c,pale,smoothstep(.085,.27,y));
-        c=mix(c,deep,smoothstep(.2,.53,y));
+        c=mix(c,pale,smoothstep(.06,.24,y));
+        c=mix(c,deep,smoothstep(.16,.5,y));
         c=mix(c,zenith,smoothstep(.45,.95,y));
         // The other side, where the sun went down.
-        float ember=smoothstep(-.1,1.,side)*exp(-7.5*max(0.,y))*(1.-.78*late);
-        c=mix(c,vec3(.95,.47,.3),ember*.72);
+        float ember=smoothstep(-.1,1.,side)*exp(-7.5*max(0.,y))*(1.-.97*late);
+        c=mix(c,vec3(1.7,1.02,.46),ember*.75);
         // Thin high ice, combed by the wind.
         vec2 p=n.xz/(y+.24);
         float a=texture2D(grain,p*vec2(.052,.15)+clock*.0006).r;
         float b=texture2D(grain,p*vec2(.16,.62)+.1*a-clock*.0009).r;
         float veil=smoothstep(.5,.78,.56*a+.5*b)*smoothstep(.03,.2,y)*(1.-smoothstep(.4,.8,y));
-        c+=veil*mix(vec3(.17,.11,.17),vec3(.014,.017,.04),late)*(1.-opened);
+        c+=veil*mix(vec3(.42,.33,.25),vec3(.014,.018,.04),late)*(1.-opened);
         // Stars: a handful at dusk, thousands at night.
         float u=atan(n.x,n.z);
         vec2 polar=vec2(u,asin(clamp(y,-1.,1.)));
@@ -63,7 +63,7 @@ export function heaven(root: T.Group) {
         float small=dots(grid*64.+7.,.085,mix(.93,.42,late));
         float dust=dots(grid*128.+3.,.15,.3)*late;
         vec3 star=mix(vec3(1.,.86,.72),vec3(.75,.86,1.),fract(u*37.));
-        c+=star*gate*(2.6*big+1.*small+.34*dust)*mix(.65,1.,late);
+        c+=star*gate*(2.6*big+1.*small+.34*dust)*smoothstep(.12,.7,late);
         // The river of stars stands upright over the summit once the clouds open.
         float line=dot(n,normalize(vec3(.93,.12,.34)));
         float cloudy=texture2D(grain,vec2(polar.y*.35,line*.9)).r;
@@ -183,11 +183,11 @@ export function peaks(root: T.Group) {
     g,
     new T.ShaderMaterial({
       side: T.DoubleSide,
-      uniforms: { ...shared(), west: { value: west } },
+      uniforms: shared(),
       vertexShader: `attribute float depth;varying vec3 site,face;varying float away;
       void main(){site=position;face=normal;away=depth;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
       fragmentShader: `${clouds}
-      uniform vec3 west;varying vec3 site,face;varying float away;
+      varying vec3 site,face;varying float away;
       void main(){
         // A camera far outside must not look through the back of a mountain.
         if(dot(normalize(site.xz),cameraPosition.xz)>16.)discard;
@@ -198,13 +198,13 @@ export function peaks(root: T.Group) {
         n=normalize(n+.42*vec3(a.r-.5,0.,a.g-.5)+.3*vec3(b.g-.5,0.,b.r-.5));
         float snow=smoothstep(.3,.62,n.y+.35*(a.g-.5)+.012*site.y);
         float sun=max(0.,dot(n,west));
-        vec3 shade=mix(vec3(.1,.115,.29),vec3(.32,.37,.72),snow)*(.56+.56*n.y);
+        vec3 shade=mix(vec3(.15,.21,.36),vec3(.42,.57,.86),snow)*(.56+.56*n.y);
         // The light climbs as the sun sinks, and leaves the last tops together.
-        float line=mix(7.2,30.,smoothstep(1.,0.,rose));
+        float line=mix(1.5,30.,smoothstep(1.,0.,rose));
         float ray=smoothstep(line,line+3.4,site.y+2.*(a.r-.5));
-        vec3 lit=mix(vec3(.62,.25,.21),vec3(1.12,.5,.42),snow)*(.32+1.05*sun);
+        vec3 lit=mix(vec3(.78,.47,.27),vec3(1.5,1.04,.66),snow)*(.3+1.05*sun);
         vec3 c=mix(shade*mix(1.,.2,late),lit,ray*rose);
-        vec3 air=mix(vec3(.31,.3,.58),vec3(.045,.06,.18),late);
+        vec3 air=mix(vec3(.72,.66,.68),vec3(.045,.064,.18),late);
         c=mix(c,air,mix(.34,.52,clamp(away,0.,1.))*mix(1.25,.8,smoothstep(1.,16.,site.y)));
         float top=cloudTop(site.xz);
         c=mix(c,mix(cloudTint(top,.4),haze*mix(1.,.24,late),.45),smoothstep(top+4.2,top-.2,site.y+2.*(a.r-.5)));
@@ -244,7 +244,7 @@ export function sea(root: T.Group) {
     g,
     new T.ShaderMaterial({
       side: T.DoubleSide,
-      uniforms: { ...shared(), west: { value: west } },
+      uniforms: shared(),
       vertexShader: `${clouds}
       varying vec3 site;
       void main(){
@@ -253,7 +253,7 @@ export function sea(root: T.Group) {
         gl_Position=projectionMatrix*modelViewMatrix*vec4(site,1.);
       }`,
       fragmentShader: `${clouds}
-      uniform vec3 west;varying vec3 site;
+      varying vec3 site;
       void main(){
         float away=length(cameraPosition-site);
         float near=smoothstep(75.,18.,away);
@@ -272,7 +272,7 @@ export function sea(root: T.Group) {
         vec3 eye=normalize(cameraPosition-site);
         c+=crest*.12*pow(1.-max(0.,dot(eye,n)),3.)*mix(vec3(1.),vec3(.2,.26,.42),late);
         float r=length(site.xz);
-        vec3 edge=mix(vec3(.27,.28,.56),vec3(.05,.066,.19),late);
+        vec3 edge=mix(vec3(.86,.68,.58),vec3(.05,.07,.19),late);
         c=mix(c,edge,smoothstep(26.,82.,r)*.9);
         gl_FragColor=vec4(c,1.);
         #include <colorspace_fragment>

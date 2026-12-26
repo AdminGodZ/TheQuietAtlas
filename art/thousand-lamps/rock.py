@@ -1,11 +1,12 @@
 """Four towers of jointed rock. Blocks, joints and beds are pressed into a field
 of distances, then ledges are cut for the houses and snow settles on them."""
 
+import bpy
 import numpy as np
 from sculpt import Clay, noise, ramp, rows
 from paint import linear
 from studio import Model, dims
-from ground import houses, climb, ascent, lamps, stand
+from ground import houses, climb, ascent, gorge_x, gorge_z, lamps, stand, broad_way
 
 # Height, middle, half width and half depth at each height, for every tower.
 towers = [
@@ -62,40 +63,61 @@ def smooth_min(a, b, soft):
     return -smooth_max(-a, -b, soft)
 
 
-def cells(p, size, seed):
-    """Distance to the nearest joint between tall blocks, and a number for each block."""
-    rng = np.random.default_rng(seed)
-    at = rng.uniform(0.12, 0.88, (32, 32, 32, 3)).astype(np.float32)
-    value = rng.uniform(-1, 1, (32, 32, 32)).astype(np.float32)
-    q = p / rows(size) + 64.31
-    i = np.floor(q).astype(np.int32)
-    f = q - i
-    near = np.full(len(p), 9.0, np.float32)
-    second = near.copy()
-    own = np.zeros(len(p), np.float32)
-    for a in (-1, 0, 1):
-        for b in (-1, 0, 1):
-            for c in (-1, 0, 1):
-                k = (i + (a, b, c)) % 32
-                site = at[k[:, 0], k[:, 1], k[:, 2]] + rows((a, b, c)) - f
-                d = np.sqrt((site * site).sum(axis=1))
-                first = d < near
-                second = np.where(first, near, np.minimum(second, d))
-                own = np.where(first, value[k[:, 0], k[:, 1], k[:, 2]], own)
-                near = np.minimum(near, d)
-    return second - near, own
+# Beds of rock, thick hard ones between thin soft ones. They rise a little to the
+# left, all through the mountain, so the four towers clearly were one once.
+dip = rows((0.075, 1, 0.03))
 
 
-def tower(p, rings, turn):
-    y = p[:, 1]
+def bedding():
+    r = np.random.default_rng(31)
+    starts, hard = [-7.0], [True]
+    while starts[-1] < 29:
+        starts.append(starts[-1] + (r.uniform(1.15, 2.5) if hard[-1] else r.uniform(0.24, 0.42)))
+        hard.append(not hard[-1])
+    return np.array(starts, np.float32), np.array(hard)
+
+
+starts, hard = bedding()
+
+
+def strata(p):
+    """Which bed a point lies in, and how high up in it."""
+    s = p @ dip + 0.11 * noise(p, 3.6, 8)
+    k = np.clip(np.searchsorted(starts, s) - 1, 0, len(starts) - 2)
+    return k, (s - starts[k]) / (starts[k + 1] - starts[k])
+
+
+dice = np.random.default_rng(5).uniform(-1, 1, 4096).astype(np.float32)
+
+
+def throw(*n):
+    """A steady random number for a block, between -1 and 1."""
+    k = 0
+    for i, v in enumerate(n):
+        k = k + np.asarray(v, np.int64) * (73, 179, 283, 419)[i]
+    return dice[(k * 2654435761 >> 7) % 4096]
+
+
+def tower(p, rings, sides, seed, k):
+    """A tower with flat sides. Joints split every side into tall columns, and
+    each column of each bed stands a little further out or further back."""
     r = np.array(rings, np.float32)
+    level = (starts[k] + starts[k + 1]) / 2 - (p[:, 0] * dip[0] + p[:, 2] * dip[2])
+    # The wall steps back from bed to bed. Only the summit is all slopes.
+    steep = 0.25 + 0.75 * ramp(16.4, 18.0, p[:, 1])
+    y = level + (p[:, 1] - level) * steep
     cx, cz, rx, rz = (np.interp(y, r[:, 0], r[:, j]).astype(np.float32) for j in range(1, 5))
     x, z = p[:, 0] - cx, p[:, 2] - cz
-    a = np.arctan2(z, x)
-    # Weathered rock breaks into flat sides rather than a round trunk.
-    bulge = 1 + 0.075 * np.cos(3 * a + turn) + 0.05 * np.cos(5 * a - 2.1 * turn + 0.22 * y)
-    d = (np.sqrt((x / rx) ** 2 + (z / rz) ** 2) / bulge - 1) * np.minimum(rx, rz)
-    return smooth_max(d, y - rings[-1][0], 0.5)
+    calm = 1 - 0.3 * ramp(16.4, 18.0, p[:, 1])
+    d = np.full(len(p), -9.0, np.float32)
+    for j, turn in enumerate(sides):
+        c, s = np.cos(np.radians(turn)), np.sin(np.radians(turn))
+        wide = 1.9 + 0.75 * abs(throw(seed, j, 9))
+        along = (p[:, 2] * c - p[:, 0] * s) / wide + 3 * throw(seed, j, 4)
+        column = np.floor(along)
+        out = 0.3 * throw(seed, j, column) + 0.1 * throw(seed, j, column, k + 40)
+        d = np.maximum(d, x * c + z * s - np.hypot(rx * c, rz * s) * 0.97 - out * calm)
+    return smooth_max(d, p[:, 1] - rings[-1][0], 0.1)
 
 
 def flight(p, a, b, width):
@@ -115,28 +137,28 @@ def flight(p, a, b, width):
     return body, air
 
 
+# The way every side of the towers faces, in degrees: 0 is east, 90 the visitor.
+faces_ = [
+    (92, 58, 24, -14, -58, -102, 192, 158, 128),
+    (84, 38, -12, -66, -122, 176, 130),
+    (98, 52, 4, -48, -104, 200, 148),
+    (88, 44, -4, -58, -116, 178, 134),
+]
+
+
 def broad(p):
+    k, up = strata(p)
     d = np.full(len(p), 9.0, np.float32)
     for j, rings in enumerate(towers):
-        d = smooth_min(d, tower(p, rings, 1.3 * j + 0.6), 0.7)
+        d = smooth_min(d, tower(p, rings, faces_[j], j, k), 0.12)
+    # Soft beds have worn back, and the hard ones have a chipped upper edge.
+    d = d + np.where(hard[k], 0.05 * ramp(0.86, 1, up), 0.2)
     return d
 
 
 def fracture(q, e):
-    """Blocks, joints, beds and frost, for points near the surface."""
-    y = q[:, 1]
-    summit = ramp(16.6, 19.0, y)
-    bent = q + 0.42 * np.stack([noise(q, 2.3, 5 + k) for k in range(3)], 1).astype(np.float32)
-    joint, block = cells(bent, (1.45, 4.4, 1.45), 11)
-    chip, stone = cells(bent + 0.1 * noise(q, 0.6, 3)[:, None], (0.62, 1.5, 0.62), 12)
-    e = e - block * 0.36 * (1 - 0.5 * summit) + 0.34 * np.exp(-((joint / 0.075) ** 2)) * (1 - 0.6 * summit)
-    e = e - stone * 0.12 + 0.09 * np.exp(-((chip / 0.09) ** 2))
-    bed = y / 0.72 + 0.7 * noise(q, 3.1, 8) + 0.13 * block
-    lip = bed - np.floor(bed)
-    e = e + 0.13 * ramp(0.0, 0.8, lip) * (1 - ramp(0.86, 1.0, lip)) * (1 - 0.7 * summit)
-    # Ridges run up to the top, where frost has split the rock.
-    e = e + summit * 0.42 * np.abs(noise(q * rows((1, 0.35, 1)), 0.85, 21)) - summit * 0.16
-    return e + 0.05 * noise(q, 0.31, 9)
+    """What frost has done to it, for points near the surface."""
+    return e + 0.045 * noise(q, 1.5, 21) + 0.022 * noise(q, 0.45, 9)
 
 
 def carve(c, field):
@@ -156,14 +178,16 @@ def carve(c, field):
         def spur(d, p):
             x, y, z = p.T
             if i not in (12, 16, 19):
-                a = rows((at.x, floor - 0.62, at.z - 0.18))
-                e = rows((at.x * 0.93, floor - 2.5, at.z - 2.2)) - a
-                t = np.clip(((p - a) @ e) / (e @ e), 0, 1)
-                body = np.linalg.norm(p - a - t[:, None] * e, axis=1) - (0.5 + 0.75 * t)
-                body = body + 0.1 * noise(p, 0.7, 31) + 0.05 * noise(p, 0.3, 32)
-                d = smooth_min(d, np.maximum(body, y - floor + 0.12), 0.42)
+                # A corbel of the same beds, each course set back below the one above.
+                t = floor - 0.5 - y
+                step = 0.5 * np.floor(t / 0.5) + 0.25
+                side = np.abs(x - at.x * (1 - 0.02 * step)) - 0.8 + 0.07 * step
+                front = z - at.z - 0.5 + 0.8 * step
+                body = np.maximum(np.maximum(side, front), (side + front + 0.42) * 0.707)
+                body = np.maximum(body, np.maximum(at.z - 4.2 - z, np.maximum(y - floor + 0.12, floor - 3.6 - y)))
+                d = smooth_min(d, body + 0.03 * noise(p, 0.6, 31), 0.08)
             way = np.maximum(np.abs(x - at.x) - 0.62, np.abs(z - at.z + 1.0) - 1.0)
-            d = smooth_min(d, np.maximum(way, np.maximum(y - floor, floor - 0.9 - y)), 0.3)
+            d = smooth_min(d, np.maximum(way, np.maximum(y - floor, floor - 0.9 - y)), 0.1)
             return smooth_max(d, -np.maximum(way - 0.05, np.maximum(floor + 0.02 - y, y - at.y - 0.75)), 0.12)
 
         edit((at.x - 2.4, floor - 4.6, at.z - 4.4), (at.x + 2.4, at.y + 1.1, at.z + 1.5), spur)
@@ -173,8 +197,10 @@ def carve(c, field):
         def court(d, p):
             x, y, z = p.T
             slab = np.maximum(np.maximum(x0 - x, x - x1), np.maximum(z0 - z, z - z1))
-            slab = slab + 0.28 * noise(p, 1.1, 41) + 0.12 * noise(p, 0.45, 42) + 0.12 * (y - top)
-            d = smooth_min(d, np.maximum(slab, y - top), 0.35)
+            k, _ = strata(p)
+            block = np.floor(x / 1.7 + z / 1.9)
+            slab = slab + 0.16 * throw(7, block, k) + np.where(hard[k], 0, 0.14) + 0.05 * noise(p, 0.5, 42) + 0.1 * (y - top)
+            d = smooth_min(d, np.maximum(slab, y - top), 0.1)
             air = np.maximum(slab - 0.4, np.maximum(top + 0.02 - y, y - top - 2.6))
             return smooth_max(d, -np.maximum(air, 3.2 - z), 0.1)
 
@@ -185,8 +211,8 @@ def carve(c, field):
         def sill(d, p):
             x, y, z = p.T
             box = np.maximum(np.maximum(x0 - x, x - x1), np.maximum(front - deep - z, z - front))
-            base = np.maximum(box - 0.1 + 0.1 * noise(p, 0.6, 51), np.maximum(y - y0 + 0.04, y0 - 1.4 - y))
-            d = smooth_min(d, base, 0.3)
+            base = np.maximum(box - 0.12 + 0.04 * noise(p, 0.6, 51), np.maximum(y - y0 + 0.04, y0 - 1.4 - y))
+            d = smooth_min(d, base, 0.08)
             room = np.maximum(np.maximum(x0 - 0.02 - x, x - x1 - 0.02), front - 1.1 - z)
             return smooth_max(d, -np.maximum(room, np.maximum(y0 - y, y - y1 - 0.75)), 0.1)
 
@@ -206,25 +232,46 @@ def carve(c, field):
         return np.maximum(d, -np.maximum(room, np.maximum(0.8 - y, y - 3.3)))
 
     edit((4.5, 0.5, 0.4), (8, 3.6, 3.8), kitchen)
-    for legs, wide, soft in ((climb, 1.05, 0.25), (sum(ascent, ()), 0.75, 0.12)):
+    for legs, wide, soft in ((climb, broad_way, 0.1), (sum(ascent, ()), 0.75, 0.1)):
         for k in range(0, len(legs) - 1, 1 if legs is climb else 2):
             a, b = legs[k], legs[k + 1]
 
             def way(d, p):
                 body, air = flight(p, a, b, wide)
-                d = smooth_min(d, body + 0.09 * noise(p, 0.6, 61) * (wide > 1), soft)
+                d = smooth_min(d, body + 0.03 * noise(p, 0.6, 61) * (wide > 1), soft)
                 return smooth_max(d, -air, 0.07)
 
             low, high = np.minimum(a, b), np.maximum(a, b)
-            edit(low - (1.3, 2.4, 1.3), high + (1.3, 2.4, 1.3), way)
+            edit(low - (1.6, 2.6, 1.6), high + (1.6, 2.6, 1.6), way)
+    # A place to rest at every bend, wide enough for a chorten and a lantern.
+    for at in climb:
+
+        def rest(d, p):
+            x, y, z = p.T
+            box = np.maximum(np.abs(x - at[0]) - 1.35, np.abs(z - at[2]) - 1.05)
+            low = np.maximum(box + 0.35 * np.floor(np.clip(at[1] - 0.4 - y, 0, None) / 0.5) * 0.5, np.maximum(y - at[1], at[1] - 3.2 - y))
+            d = smooth_min(d, low, 0.08)
+            return smooth_max(d, -np.maximum(box, np.maximum(at[1] + 0.02 - y, y - at[1] - 2.2)), 0.07)
+
+        edit((at[0] - 2, at[1] - 3.8, at[2] - 1.8), (at[0] + 2, at[1] + 2.6, at[2] + 1.8), rest)
+
+    # The gorge between the mountain and the slender tower, where the water has frozen.
+    def gorge(d, p):
+        x, y, z = p.T
+        k, _ = strata(p)
+        cut = np.abs(x - gorge_x - 0.05 * (y - 5)) - 0.62 - 0.05 * np.clip(y, 0, None) + 0.12 * throw(3, k)
+        return smooth_max(d, -np.maximum(cut, np.maximum(z - gorge_z, y - 10.4)), 0.08)
+
+    edit((gorge_x - 2.4, -2.6, -8.9), (gorge_x + 2.4, 10.8, gorge_z + 0.6), gorge)
     # Two terraces for the horns and the leopard.
     for cx, cy, cz, r in [(-1.95, 17.75, -0.8, 1.6), (2.55, 18.35, -1.55, 0.85)]:
 
         def pad(d, p):
             x, y, z = p.T
-            disc = np.hypot(x - cx, z - cz) - r + 0.16 * noise(p, 0.6, 71)
-            under = disc + 0.85 * np.clip(cy - 0.35 - y, 0, None) + 0.25 * noise(p, 0.9, 72)
-            d = smooth_min(d, np.maximum(under, np.maximum(y - cy, cy - 2.4 - y)), 0.45)
+            u, v = np.abs(x - cx), np.abs(z - cz)
+            disc = np.maximum(np.maximum(u, v), (u + v) * 0.74) - r + 0.04 * noise(p, 0.6, 71)
+            under = disc + 0.425 * np.floor(np.clip(cy - 0.35 - y, 0, None) / 0.5)
+            d = smooth_min(d, np.maximum(under, np.maximum(y - cy, cy - 2.4 - y)), 0.1)
             return smooth_max(d, -np.maximum(disc - 0.12, np.maximum(cy + 0.02 - y, y - cy - 1.3)), 0.12)
 
         edit((cx - 2.6, cy - 3.0, cz - 2.6), (cx + 2.6, cy + 1.8, cz + 2.6), pad)
@@ -255,7 +302,7 @@ fine = True
 
 def build():
     voxel, triangles = (0.115, 230000) if fine else (0.17, 110000)
-    c = Clay((-15.2, -2.6, -7.4), (14.8, 24.4, 7.4), voxel)
+    c = Clay((-15.2, -2.6, -9.0), (14.8, 24.4, 7.4), voxel)
     p = c.p.reshape(-1, 3)
     field = broad(p)
     close = np.abs(field) < 1.3
@@ -274,27 +321,27 @@ def build():
         snow = (snow + np.roll(snow, k, axis) + np.roll(snow, -k, axis)) / 3
     c.d = np.where(c.p[..., 1] > 1.5, smooth_min(field, snow, 0.1), field)
     points, faces, normals = whole(*c.skin(triangles, 1))
-    x, y, z = points.T
-    bent = points + 0.42 * np.stack([noise(points, 2.3, 5 + j) for j in range(3)], 1)
-    joint, block = cells(rows(bent), (1.45, 4.4, 1.45), 11)
-    chip, stone = cells(rows(bent) + 0.1 * noise(points, 0.6, 3)[:, None], (0.62, 1.5, 0.62), 12)
-    tone = np.tile(rows(linear(0x77696F)), (len(points), 1))
+    tone = np.tile(rows(linear(0x8F8880)), (len(points), 1))
 
     def lay(colour, w):
         nonlocal tone
         tone = tone + (rows(linear(colour)) - tone) * np.clip(w, 0, 1)[:, None]
 
-    # Warm where rain never reaches, violet where it does, and long dark stains.
-    lay(0x9C7455, 0.75 * ramp(0.0, 0.8, noise(points, 2.7, 81) + 0.5 * block))
-    lay(0x554C66, 0.7 * ramp(0.1, 0.8, noise(points, 1.9, 82) - 0.4 * block))
-    streak = noise(points * rows((1, 0.09, 1)), 0.42, 83)
-    lay(0x2E2835, 0.75 * ramp(0.2, 0.75, streak) * ramp(0.5, 0.1, np.abs(normals[:, 1])))
-    lay(0xB58A5E, 0.5 * ramp(0.45, 0.85, stone))
-    lay(0x1E1A28, 0.6 * np.exp(-((joint / 0.055) ** 2)) * ramp(-0.1, 0.5, noise(points, 1.7, 85)))
-    # Pale beds between darker ones, as in every wall that was once a sea floor.
-    level = y / 2.6 + 0.35 * noise(points, 3.4, 87) + 0.1 * block
-    lay(0xB3A29C, 0.5 * ramp(0.2, 0.75, np.sin(level * 6.283)))
-    tone *= (1 + 0.13 * noise(points, 0.28, 84))[:, None]
+    # One calm grey, with every bed a shade of its own, darker where it is soft.
+    # The shades run into each other over a hand's breadth, or the seams would look torn.
+    s = points @ dip + 0.11 * noise(points, 3.6, 8)
+    inner = np.stack([starts[:-1] + 0.1, starts[1:] - 0.1], 1).ravel()
+    own = np.interp(s, inner, np.repeat(throw(1, np.arange(len(starts) - 1)), 2))
+    soft = np.interp(s, inner, np.repeat(np.where(hard[:-1], 0.0, 1.0), 2))
+    lay(0xA99A86, 0.8 * ramp(0.1, 0.9, own))
+    lay(0x716F76, 0.75 * ramp(-0.1, -0.9, own))
+    lay(0x55535C, 0.75 * soft)
+    lay(0xB28E66, 0.4 * ramp(0.35, 0.9, noise(points, 4.2, 81)))
+    # Water has drawn a few long dark lines down the walls.
+    streak = noise(points * rows((1, 0.05, 1)), 0.6, 83)
+    lay(0x3B3940, 0.5 * ramp(0.42, 0.8, streak) * ramp(0.4, 0.1, np.abs(normals[:, 1])))
     h = Model("Mountain")
     h.part("Cliff", points.tolist(), faces, colors=[tuple(t) for t in np.clip(tone, 0, 1).tolist()], smooth=True)
     h.finish()
+    # Edges between the faces stay sharp.
+    bpy.data.objects["MountainSurface"].data.set_sharp_from_angle(angle=0.62)

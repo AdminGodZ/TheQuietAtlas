@@ -3,10 +3,6 @@ import { shared } from './dusk'
 import { lines, places } from './plan'
 import { lamps } from './rules.ts'
 
-// All fire on the mountain: one flame for every lamp, and one that can run
-// along every string from either end. Each is a tongue drawn in the shader.
-export const runners = lines.length * 2
-const total = lamps + runners
 const tongue = `
 float n(vec2 p){return texture2D(grain,p).r;}
 vec4 tongue(vec2 p,float seed,float t){
@@ -27,7 +23,8 @@ vec4 tongue(vec2 p,float seed,float t){
   float a=edge*smoothstep(-.03,.03,y)*(1.-.5*root)*(1.-.32*smoothstep(.7,1.,y));
   return vec4(c,a);
 }`
-export function flames(root: T.Group) {
+// Many flames that are drawn together. Each is a tongue made in the shader.
+export function fires(root: T.Object3D, total: number) {
   const quad = new T.PlaneGeometry(1, 1)
   const g = new T.InstancedBufferGeometry()
   g.setAttribute('position', quad.getAttribute('position'))
@@ -106,17 +103,28 @@ export function flames(root: T.Group) {
   fire.renderOrder = 6
   for (let i = 0; i < total; i++) life.setY(i, (i * 0.618) % 1)
   return {
-    lamp(i: number, power: number, height: number, size = 1) {
-      const p = places[i]!
-      spot.setXYZW(i, p.x, p.y + height, p.z, 0.62 * size)
+    set(i: number, x: number, y: number, z: number, size: number, power: number) {
+      spot.setXYZW(i, x, y, z, size)
       life.setX(i, power)
-    },
-    runner(i: number, at: T.Vector3, power: number, size = 0.4) {
-      spot.setXYZW(lamps + i, at.x, at.y - 0.06, at.z, size)
-      life.setX(lamps + i, power)
     },
     flush() {
       spot.needsUpdate = life.needsUpdate = true
     },
+  }
+}
+// The fire of the puzzle: one flame for every lamp, and one that can run along
+// every string from either end.
+export const runners = lines.length * 2
+export function flames(root: T.Group) {
+  const fire = fires(root, lamps + runners)
+  return {
+    lamp(i: number, power: number, height: number, size = 1) {
+      const p = places[i]!
+      fire.set(i, p.x, p.y + height, p.z, 0.62 * size, power)
+    },
+    runner(i: number, at: T.Vector3, power: number, size = 0.4) {
+      fire.set(lamps + i, at.x, at.y - 0.06, at.z, size, power)
+    },
+    flush: fire.flush,
   }
 }

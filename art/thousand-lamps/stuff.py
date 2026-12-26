@@ -16,6 +16,7 @@ def extras(surface):
     surface("Terracotta", 0xFFFFFF, 0, 0.71)
     surface("Butter", 0xFFE39A, 0, 0.34)
     surface("Drift", 0xF1F5FF, 0, 0.86)
+    surface("Ice", 0xFFFFFF, 0, 0.2)
     surface("Flame", 0xFFE2A0, 0, 0.6, lit=0xFFC060)
     surface("Eyes", 0xFFFFFF, 0.05, 0.1)
 
