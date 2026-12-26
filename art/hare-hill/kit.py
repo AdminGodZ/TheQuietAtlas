@@ -43,6 +43,28 @@ def chisel(clay, normal, distance, soft=0.03):
     clay.d = np.maximum(clay.d, d) + h * h * soft / 4
 
 
+def whole(points, faces, normals, share=0.03):
+    """Leave out crumbs that hang in the air beside the rock they were cut from."""
+    root = list(range(len(points)))
+
+    def find(i):
+        while root[i] != i:
+            root[i] = root[root[i]]
+            i = root[i]
+        return i
+
+    for t in faces:
+        a = find(int(t[0]))
+        for i in t[1:]:
+            b = find(int(i))
+            root[max(a, b)] = a = min(a, b)
+    group = np.array([find(i) for i in range(len(points))])
+    size = np.bincount(group, minlength=len(points))
+    keep = size[group] > share * len(points)
+    fresh = np.cumsum(keep) - 1
+    return points[keep], [tuple(int(fresh[i]) for i in t) for t in faces if keep[int(t[0])]], normals[keep]
+
+
 def lay(base, colour, weight):
     w = np.clip(weight, 0, 1)[:, None]
     return base + (rows(linear(colour)) - base) * w

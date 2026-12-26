@@ -4,7 +4,7 @@ import bmesh
 import numpy as np
 from math import tau, cos, sin, pi
 from random import Random
-from kit import cells, edge, lay, mesh, wave
+from kit import cells, edge, lay, mesh, wave, whole
 from paint import linear
 from sculpt import Clay, noise, ramp, rows
 from studio import Q, V, X, Y, Z, dims
@@ -50,7 +50,7 @@ def relief(U, T, y):
 def cliffs():
     top = dims["hill"]["foot"]
     # More columns in front, where the player looks.
-    a = np.linspace(0, tau, 1240, endpoint=False)
+    a = np.linspace(0, tau, 1500, endpoint=False)
     a = a - 0.42 * np.sin(a)
     r = edge(a)
     x0, z0 = r * np.sin(a), r * np.cos(a)
@@ -59,7 +59,7 @@ def cliffs():
     around = step.sum()
     # The joint of the patterns lies behind the hill, where they melt into each other.
     u = (u - u[len(u) // 2]) % around
-    rows_ = np.linspace(0, 1, 44) ** 0.94
+    rows_ = np.linspace(0, 1, 60) ** 0.94
     U, T = np.meshgrid(u, rows_)
     A = np.broadcast_to(a, U.shape)
     y = top - 0.05 + (-0.7 - top) * T
@@ -111,8 +111,18 @@ def rubble():
             b, geom=list(b.edges), offset=size * 0.09, segments=2, profile=0.6, affect="EDGES", clamp_overlap=True
         )
         bmesh.ops.triangulate(b, faces=b.faces)
+        # Broken chalk is rough. Only the larger blocks are close enough to show it.
+        for _ in range(3 if size > 0.24 else 2 if size > 0.15 else 0):
+            long = [e for e in b.edges if e.calc_length() > max(0.045, 0.2 * size)]
+            bmesh.ops.subdivide_edges(b, edges=long, cuts=1)
+            bmesh.ops.triangulate(b, faces=b.faces)
         bmesh.ops.recalc_face_normals(b, faces=b.faces)
+        b.normal_update()
         b.verts.index_update()
+        q = np.array([v.co[:] for v in b.verts])
+        rough = 0.11 * noise(q, 0.62 * size + 0.05, 41) + 0.05 * noise(q, 0.24 * size + 0.02, 42)
+        for v, out in zip(b.verts, rough):
+            v.co += v.normal * float(out) * size
         base = len(points)
         points += [v.co[:] for v in b.verts]
         faces += [tuple(base + v.index for v in f.verts) for f in b.faces]
@@ -123,39 +133,63 @@ def rubble():
     mesh("Rubble", p, faces, weather(p, n, 2.5), "Chalk")
 
 
-def carved(name, clay, triangles, top):
-    clay.d += 0.055 * noise(clay.p * rows((1, 0.28, 1)), 0.36, 31) + 0.09 * noise(clay.p, 1.1, 32)
-    bed = np.sin(clay.p[..., 1] * tau / 0.41 + 0.6 * noise(clay.p, 1.6, 33))
-    clay.d += 0.017 * bed
-    p, f, n = clay.skin(triangles, 1)
-    c = weather(p, n, top)
-    c = lay(c, turf, ramp(0.55, 0.85, n[:, 1]) * ramp(top - 0.75, top - 0.4, p[:, 1]))
+def carved(name, clay, triangles, crown):
+    """Joints, beds and weather, as on the cliffs. The crown tells where the turf lies."""
+    p, body = clay.p, clay.d.copy()
+    x, y, z = p[..., 0], p[..., 1], p[..., 2]
+    along = x + 0.8 * z
+    for size, tall, depth, seed in ((0.62, 1.15, 0.12, 21), (0.24, 0.44, 0.045, 22)):
+        k, du, dv = cells(along / size + 0.12 * y, y / tall + 40, seed)
+        lean = np.random.default_rng(seed + 5).uniform(-1, 1, (4096, 3))
+        clay.d -= (depth * (lean[k, 0] + 0.9 * lean[k, 1] * du + 0.8 * lean[k, 2] * dv)).astype(np.float32)
+    clay.d += 0.05 * noise(p * rows((1, 0.28, 1)), 0.36, 31) + 0.09 * noise(p, 1.1, 32)
+    bed = (y / 0.41 + 0.18 * noise(p, 1.6, 33)) % 1
+    clay.d -= 0.045 * (ramp(0, 0.18, bed) * ramp(1, 0.55, bed) - 0.5)
+    # No block stands out so far that it would leave a thin fin.
+    clay.d = np.maximum(clay.d, body - 0.1)
+    top = crown(x)
+    clay.d = np.maximum(clay.d, y - top).astype(np.float32)
+    p, f, n = whole(*clay.skin(triangles, 1))
+    c = weather(p, n, 2.5)
+    c = lay(c, turf, ramp(0.5, 0.8, n[:, 1]) * ramp(0.4, 0.16, crown(p[:, 0]) - p[:, 1]))
     mesh(name, p, f, c, "Chalk")
 
 
 def arch():
     """The sea has opened a gate in the last buttress of the headland."""
-    c = Clay((-1.7, -0.7, -1.3), (4.6, 3.2, 1.3), 0.062)
-    c.press((-1.2, 1.0, 0), (1.5, 1.5, 1.05), soft=0.5)
-    c.press((-0.6, 1.5, 0), (1.7, 1.55, 0.05), 0.86, 0.6, soft=0.35)
-    c.press((1.6, 1.62, 0.05), (2.75, 1.2, 0.1), 0.6, 0.44, soft=0.3)
-    c.press((2.75, 1.2, 0.1), (3.15, -0.8, 0.12), 0.44, 0.62, soft=0.25)
-    c.carve((1.25, -0.8, 0), (1.3, 0.42, 0), 0.84, 0.66, soft=0.18)
+    c = Clay((-2.4, -0.7, -1.55), (7.0, 4.0, 1.55), 0.052)
+    top = dims["hill"]["foot"]
+    # A wall of chalk runs out to sea, sinks a little, and ends in a broad pier.
+    c.press((-1.6, 0.9, 0), (1.9, 2.6, 1.35), soft=0.6)
+    c.press((-0.8, 1.75, 0), (3.2, 1.9, 0.1), 1.02, 0.74, soft=0.5)
+    c.press((3.0, 1.95, 0.05), (4.7, 1.7, 0.15), 0.74, 0.68, soft=0.35)
+    c.press((4.75, 1.9, 0.15), (5.3, -0.9, 0.2), 0.74, 0.98, soft=0.3)
+    c.press((5.6, 0.3, 0.2), (6.1, -0.8, 0.3), 0.5, 0.62, soft=0.25)
+    # The gate: tall and a little askew, with a low sill of rock on one side.
+    c.carve((2.85, -1.2, 0), (2.95, 0.62, 0), 1.06, 0.82, soft=0.2)
+    c.press((1.55, -0.55, 0.35), (2.5, -0.5, 0.5), 0.42, 0.3, soft=0.2)
     # The flat top is the old surface of the down.
-    d = c.p[..., 1] - (2.35 - 0.16 * c.p[..., 0])
-    c.d = np.maximum(c.d, d)
-    carved("Arch", c, 15000, 2.35)
+    x, y = c.p[..., 0], c.p[..., 1]
+    c.d = np.maximum(c.d, y - (top - 0.06 - 0.075 * np.clip(x, 0, 9) + 0.05 * noise(c.p, 1.1, 34)))
+    carved("Arch", c, 42000, lambda x: top - 0.075 * np.clip(x, 0, 9))
 
 
 def stack():
-    c = Clay((-1.05, -0.7, -0.95), (1.05, 3.1, 0.95), 0.05)
-    c.press((0, -0.7, 0), (0.05, 1.7, 0.02), 0.72, 0.5, soft=0.2)
-    c.press((0.05, 1.5, 0), (-0.06, 2.35, 0), 0.56, 0.4, soft=0.3)
-    c.press((0.35, -0.5, 0.2), (0.3, 0.85, 0.1), 0.42, 0.26, soft=0.14)
-    c.carve((0, 0.34, 0), (1.2, 0.17, 1.1), soft=0.3)
-    c.press((0, 0.4, 0), (0, 0.2, 0), 0.46, 0.5, soft=0.2)
-    c.d = np.maximum(c.d, c.p[..., 1] - 2.55 - 0.2 * c.p[..., 0])
-    carved("Stack", c, 8000, 2.6)
+    """What a gate leaves behind when its roof has fallen in."""
+    c = Clay((-1.5, -0.7, -1.4), (2.9, 4.9, 1.7), 0.046)
+    c.press((0, -0.7, 0), (0.06, 2.1, 0.02), 0.98, 0.74, soft=0.25)
+    c.press((0.06, 1.9, 0), (-0.05, 3.7, 0.03), 0.78, 0.62, soft=0.3)
+    c.press((0.45, -0.5, 0.4), (0.4, 1.35, 0.2), 0.56, 0.34, soft=0.16)
+    c.press((-0.5, -0.5, 0.3), (-0.42, 0.9, 0.25), 0.5, 0.3, soft=0.14)
+    # The sea eats at the foot of it.
+    c.carve((0, 0.36, 0), (1.7, 0.2, 1.6), soft=0.34)
+    c.press((0, 0.45, 0), (0, 0.2, 0), 0.66, 0.72, soft=0.2)
+    # And a broken stump, long since too low for grass.
+    c.press((2.05, -0.6, 0.7), (2.0, 0.55, 0.65), 0.58, 0.36, soft=0.2)
+    y = c.p[..., 1]
+    c.d = np.maximum(c.d, y - 4.05 - 0.17 * c.p[..., 0])
+    c.d = np.maximum(c.d, np.where(c.p[..., 0] > 1.2, y - 0.92 + 0.3 * (c.p[..., 0] - 2), -9))
+    carved("Stack", c, 26000, lambda x: np.where(x > 1.2, 9, 4.05 + 0.17 * x))
 
 
 def build():
