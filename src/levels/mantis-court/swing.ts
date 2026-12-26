@@ -45,6 +45,7 @@ interface Knot {
 }
 interface Body {
   stem: number
+  strand: Strand
   go: Vector3[]
   long: number[]
   ties: [end: number, other: Body, end: number][]
@@ -102,6 +103,7 @@ export function swinging(court: number, events: Falling) {
   let left = all,
     long = stems.map(() => 1),
     bodies: Body[] = [],
+    leaving: Body[] = [],
     ghosts: { strand: Strand; age: number }[] = [],
     growing = Infinity,
     preview = 0,
@@ -141,6 +143,7 @@ export function swinging(court: number, events: Falling) {
   function reset(bits: number, drifting: number) {
     left = bits
     bodies = []
+    leaving = []
     ghosts = []
     growing = Infinity
     preview = 0
@@ -192,6 +195,7 @@ export function swinging(court: number, events: Falling) {
       )
       const body: Body = {
         stem: i,
+        strand: s,
         go,
         long: [far(0, 1), far(1, 2), far(2, 3), far(0, 2), far(1, 3)],
         ties: [],
@@ -249,8 +253,16 @@ export function swinging(court: number, events: Falling) {
   })
   // Everything on the water goes under, and the court grows anew from its ribs.
   function plant() {
+    // What is still in the air falls to the end first.
+    const late = bodies.filter((b) => b.wet < 0)
+    for (const b of late) Object.assign(b, { strand: spirit(b.strand), grip: null })
+    leaving.push(...late)
     for (const s of strands)
-      if (s.mode !== gone && (s.mode !== held || Math.abs(s.grown) > 0.5))
+      if (
+        s.mode !== gone &&
+        (s.mode !== held || Math.abs(s.grown) > 0.5) &&
+        !late.some((b) => b.stem === s.index)
+      )
         ghosts.push({ strand: spirit(s), age: 0 })
     left = all
     bodies = []
@@ -352,7 +364,7 @@ export function swinging(court: number, events: Falling) {
     [1, 3, 0.3],
   ] as const
   function fall(b: Body, dt: number) {
-    const s = strands[b.stem]!,
+    const s = b.strand,
       c = s.curve,
       rest = afloat[court]![b.stem]!
     b.sway += dt * 4.1
@@ -404,7 +416,7 @@ export function swinging(court: number, events: Falling) {
           for (const [e, other, f] of b.ties) {
             if (other.wet >= 0) continue
             const here = c[e]!,
-              there = strands[other.stem]!.curve[f]!
+              there = other.strand.curve[f]!
             p.copy(there).sub(here).multiplyScalar(0.5)
             here.add(p)
             there.sub(p)
@@ -451,12 +463,13 @@ export function swinging(court: number, events: Falling) {
     get left() {
       return left
     },
+    // What does not belong to the court any more, but can still be seen.
     get ghosts() {
-      return ghosts
+      return [...leaving.map((b) => b.strand), ...ghosts.map((g) => g.strand)]
     },
     // Whether there is anything to compute besides the breath of the wind.
     get busy() {
-      return bodies.length > 0 || ghosts.length > 0 || growing < 1.4
+      return bodies.length > 0 || leaving.length > 0 || ghosts.length > 0 || growing < 1.4
     },
     get airborne() {
       return bodies.some((b) => b.wet < 0)
@@ -480,6 +493,12 @@ export function swinging(court: number, events: Falling) {
       clock = time
       if (left) swing(dt, gust)
       bodies = bodies.filter((b) => fall(b, dt))
+      leaving = leaving.filter((b) => {
+        fall(b, dt)
+        if (b.wet < 0.3) return true
+        ghosts.push({ strand: b.strand, age: 0 })
+        return false
+      })
       for (const k of knots.values()) if (k.on && k.size > 0) k.at.copy(strands[k.on[0]]!.curve[k.on[1]]!)
       for (const g of ghosts) {
         g.age += dt

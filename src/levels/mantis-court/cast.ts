@@ -153,6 +153,14 @@ export function cast(v: Visit, copies: Growth['copies'], flying: Bursts, heard: 
       bird.move(...perch(n))
       bird.home(1.3)
     },
+    // For the end the bird comes over and hovers beside the mantis.
+    gather() {
+      const { room, ...at } = stands[court]!,
+        { u, s, size } = at[shape]
+      const [, , scale] = perch(court)
+      bird.move(room.site(u + 1.05 * size, 1.5 * size, s + 0.1), room.face - 1.1, scale)
+      bird.home(1.3)
+    },
     part(way: number) {
       const d = drawn[way]
       if (d) Object.assign(d, { from: d.now, to: 1, t: 0 })

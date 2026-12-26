@@ -9,6 +9,7 @@ import * as rules from '../src/levels/mantis-court/rules.ts'
 import * as camera from '../src/levels/mantis-court/tour.ts'
 import { bow, plants, settled } from '../src/levels/mantis-court/hanging.ts'
 import { rooms } from '../src/levels/mantis-court/house.ts'
+import { swinging } from '../src/levels/mantis-court/swing.ts'
 
 const id = 'mantis-court'
 const { opening } = camera
@@ -179,6 +180,38 @@ test('A lost court grows again within two seconds, and the house remembers the g
       assert.ok(root.getObjectByName('Dew').count >= game)
     }
   }))
+
+test('What is still in the air when a court is planted anew falls into the water first', () => {
+  const landed = new Set()
+  const nothing = () => {}
+  const bed = swinging(1, {
+    splash: (_, speed, stem) => landed.add(stem.index),
+    shed: nothing,
+    burst: nothing,
+  })
+  const all = rules.whole(1)
+  bed.reset(all, 0)
+  bed.drop(all)
+  let t = 0
+  const run = (seconds) => {
+    for (const end = t + seconds; t < end; t += 1 / 120) bed.tick(1 / 120, t, 0)
+  }
+  run(0.35)
+  const early = landed.size
+  bed.plant()
+  const high = () => bed.ghosts.filter((s) => !landed.has(s.index)).map((s) => s.curve[1].y)
+  const [before, count] = [high(), bed.ghosts.length]
+  assert.equal(count, bits(all).length)
+  assert.ok(early < count, 'nothing was in the air')
+  run(0.15)
+  // They never stop half way.
+  const now = high()
+  assert.ok(!now.length || Math.max(...now) < Math.max(...before) - 0.25)
+  run(2.5)
+  assert.equal(landed.size, count)
+  assert.equal(bed.ghosts.length, 0)
+  assert.equal(bed.left, all)
+})
 
 test('All three courts can be won, also after leaving at any point, and the night comes once', async () => {
   let s = rules.initial()

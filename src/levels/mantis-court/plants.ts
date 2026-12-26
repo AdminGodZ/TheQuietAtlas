@@ -139,7 +139,7 @@ export function gardens(v: Visit) {
         } else drawn.put(k++, s)
       }
       for (const i of mine) if (motion.strands[i]!.mode !== gone) put(motion.strands[i]!)
-      for (const { strand } of motion.ghosts) if (mine.includes(strand.index)) put(strand)
+      for (const strand of motion.ghosts) if (mine.includes(strand.index)) put(strand)
       drawn.done(k)
     }
     const counts = [0, 0, 0]

@@ -263,7 +263,7 @@ export function mantis(models: Models, parent: T.Object3D) {
   shell.castShadow = shell.receiveShadow = true
   shell.frustumCulled = false
   shell.raycast = () => {}
-  root.add(single(shell, 9, 30, [0.4, 0.07]))
+  root.add(single(shell, 8, 30, [0.4, 0.07]))
   const skeleton = new T.Skeleton(
     bones,
     bones.map(() => new T.Matrix4()),

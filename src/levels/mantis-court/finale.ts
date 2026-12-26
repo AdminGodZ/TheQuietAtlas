@@ -125,6 +125,7 @@ export function finale(
         clock = enough
         return
       }
+      actors.gather()
       if (!v.view) v.world.inspect(thanks())
     },
     stir() {
