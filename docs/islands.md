@@ -165,3 +165,29 @@ The atlas shows a photograph of an island as soon as you pick it. Until it has a
 npm run art:previews
 npm run art:previews -- still-water sunken-crown
 ```
+
+## Chapter V · The Second Voyage
+
+Open `#/atlas/paper-harbour` for the fifth page. The ranks begin again at Easy.
+
+The Paper Harbour is a pop-up book the size of an island, lying open on a bright morning sea. A paper mouse in a striped jumper lives between its pages, among a folded town, a card ship on its quay and a lighthouse that has gone dark. Everything on it is cut, creased and glued, and the whole book really closes.
+
+| Level | Island | Rank | Badge | Route ID | Optional model build |
+| --- | --- | --- | --- | --- | --- |
+| 18 | The Paper Harbour | Easy | Mouse of the Margins | `paper-harbour` | `npm run art:paper` |
+| 19 | The Unseen Village | Normal | Warden of the Weather | `unseen-village` | `npm run art:village` |
+| 20 | The Modelmaker’s Isle | Hard | Master of Small Things | `modelmakers-isle` | `npm run art:model` |
+| 21 | The Silent Violin | Very Hard | Virtuoso of Silence | `silent-violin` | `npm run art:violin` |
+| 22 | Arcades of Elsewhere | Extreme | Citizen of Nowhere | `arcades-of-elsewhere` | `npm run art:arcades` |
+
+## Chapter VI · Where Maps End
+
+Open `#/atlas/hare-hill` for the sixth page.
+
+| Level | Island | Rank | Badge | Route ID | Optional model build |
+| --- | --- | --- | --- | --- | --- |
+| 23 | Hare Hill | Insane | Herald of Dawn | `hare-hill` | `npm run art:hare` |
+| 24 | The Whistling Cliffs | Nightmare | Friend of the Herd | `whistling-cliffs` | `npm run art:cliffs` |
+| 25 | The Thousand Lamps | Hell | Lamplighter of the Summit | `thousand-lamps` | `npm run art:lamps` |
+| 26 | The Mantis Court | Godlike | The Last Cut | `mantis-court` | `npm run art:mantis` |
+| 27 | The Fourth Shore | Impossible | Beyond All Compass | `fourth-shore` | `npm run art:shore` |

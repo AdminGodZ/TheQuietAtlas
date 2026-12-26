@@ -274,6 +274,11 @@ export class SceneAudio {
           for (let i = 0; i < 7; i++)
             p.tone(t + 1.1 + 0.17 * i, 1120 + 74 * i, 0.0045, 0.21, -x, 0.03, [0.84, 1, 1.21])
         break
+      case 'paper-harbour':
+        // A leaf stirs, and somewhere a thread takes the strain.
+        p.clip('paper', t, 0.047, x, 1.27, 0.34)
+        p.clip('hinge', t + 0.46, 0.021, -x, 1.71, 0.22)
+        break
       default:
         return 10
     }

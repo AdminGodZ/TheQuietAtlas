@@ -20,6 +20,7 @@ export function controls(
     release,
     constrainCamera,
     dragNormal,
+    noticed,
   }: {
     touched: (hit: Hit) => void
     move: (hit: Hit, dx: number, dy: number) => boolean
@@ -28,6 +29,7 @@ export function controls(
     release: (over?: () => Hit | undefined) => void
     constrainCamera: (eye: T.Vector3, target: T.Vector3) => void
     dragNormal: (key: string) => T.Vector3 | undefined
+    noticed?: (hit: Hit) => void
   },
 ) {
   let mode: View = 'title'
@@ -304,6 +306,7 @@ export function controls(
       if (e.pointerType !== 'mouse') return
       const hit = pick(e)
       canvas.style.cursor = hit?.key && hit.key !== 'lake' ? 'pointer' : 'grab'
+      if (hit) noticed?.(hit)
       return
     }
     const dx = e.clientX - p.x,

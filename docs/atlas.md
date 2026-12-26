@@ -89,6 +89,44 @@ The mask beside each name is its rank. There are ten, from Easy to Impossible, a
 
 <img src="../src/assets/ranks/rank-10.svg" width="24" height="24" align="absmiddle" alt="Impossible" title="Impossible">&ensp;**The Diamond Phoenix.** A valley of nests beneath a bird of cut crystal.
 
+## Chapter V · The Second Voyage
+
+<p align="center">
+  <picture>
+    <source media="(max-width: 600px)" srcset="readme/the-second-voyage-phone.webp">
+    <img src="readme/the-second-voyage.webp" width="100%" alt="A night sea chart with The Paper Harbour, The Unseen Village, The Modelmaker’s Isle, The Silent Violin and Arcades of Elsewhere, joined by a dotted route.">
+  </picture>
+</p>
+
+<img src="../src/assets/ranks/rank-1.svg" width="24" height="24" align="absmiddle" alt="Easy" title="Easy">&ensp;**The Paper Harbour.** A fishing town folded from an old book. A mouse lives between the pages.
+
+<img src="../src/assets/ranks/rank-2.svg" width="24" height="24" align="absmiddle" alt="Normal" title="Normal">&ensp;**The Unseen Village.** A quiet hill where people clearly live, although there is not a house in sight.
+
+<img src="../src/assets/ranks/rank-3.svg" width="24" height="24" align="absmiddle" alt="Hard" title="Hard">&ensp;**The Modelmaker’s Isle.** An old tortoise builds models. Some of the things in the garden are rather large.
+
+<img src="../src/assets/ranks/rank-4.svg" width="24" height="24" align="absmiddle" alt="Very Hard" title="Very Hard">&ensp;**The Silent Violin.** A violin the size of a village, adrift without its strings.
+
+<img src="../src/assets/ranks/rank-5.svg" width="24" height="24" align="absmiddle" alt="Extreme" title="Extreme">&ensp;**Arcades of Elsewhere.** Seven empty squares, long shadows and a white peacock who knows the way.
+
+## Chapter VI · Where Maps End
+
+<p align="center">
+  <picture>
+    <source media="(max-width: 600px)" srcset="readme/where-maps-end-phone.webp">
+    <img src="readme/where-maps-end.webp" width="100%" alt="A night sea chart with Hare Hill, The Whistling Cliffs, The Thousand Lamps, The Mantis Court and The Fourth Shore, joined by a dotted route.">
+  </picture>
+</p>
+
+<img src="../src/assets/ranks/rank-6.svg" width="24" height="24" align="absmiddle" alt="Insane" title="Insane">&ensp;**Hare Hill.** A hare of chalk on a hill of stars, and a very long night.
+
+<img src="../src/assets/ranks/rank-7.svg" width="24" height="24" align="absmiddle" alt="Nightmare" title="Nightmare">&ensp;**The Whistling Cliffs.** White cliffs, dragon trees and three goats who know what the wind is saying.
+
+<img src="../src/assets/ranks/rank-8.svg" width="24" height="24" align="absmiddle" alt="Hell" title="Hell">&ensp;**The Thousand Lamps.** A monastery above the clouds, strung with flags, waiting for its evening light.
+
+<img src="../src/assets/ranks/rank-9.svg" width="24" height="24" align="absmiddle" alt="Godlike" title="Godlike">&ensp;**The Mantis Court.** A flooded glasshouse, and a mantis with impeccable manners.
+
+<img src="../src/assets/ranks/rank-10.svg" width="24" height="24" align="absmiddle" alt="Impossible" title="Impossible">&ensp;**The Fourth Shore.** A stone garden in a pearl-coloured sea. The map shows only three of its shores.
+
 ## Medals
 
 Finish an island for the first time and you earn its medal, designed after the island itself.
@@ -111,4 +149,14 @@ Finish an island for the first time and you earn its medal, designed after the i
   <img src="../src/assets/badges/sunken-crown.svg" width="74" alt="Sovereign of the Abyss" title="Sovereign of the Abyss, The Sunken Crown">
   <img src="../src/assets/badges/verdant-rift.svg" width="74" alt="The Emerald Oath" title="The Emerald Oath, The Verdant Rift">
   <img src="../src/assets/badges/diamond-phoenix.svg" width="74" alt="Wings of Eternity" title="Wings of Eternity, The Diamond Phoenix">
+  <img src="../src/assets/badges/paper-harbour.svg" width="74" alt="Mouse of the Margins" title="Mouse of the Margins, The Paper Harbour">
+  <img src="../src/assets/badges/unseen-village.svg" width="74" alt="Warden of the Weather" title="Warden of the Weather, The Unseen Village">
+  <img src="../src/assets/badges/modelmakers-isle.svg" width="74" alt="Master of Small Things" title="Master of Small Things, The Modelmaker’s Isle">
+  <img src="../src/assets/badges/silent-violin.svg" width="74" alt="Virtuoso of Silence" title="Virtuoso of Silence, The Silent Violin">
+  <img src="../src/assets/badges/arcades-of-elsewhere.svg" width="74" alt="Citizen of Nowhere" title="Citizen of Nowhere, Arcades of Elsewhere">
+  <img src="../src/assets/badges/hare-hill.svg" width="74" alt="Herald of Dawn" title="Herald of Dawn, Hare Hill">
+  <img src="../src/assets/badges/whistling-cliffs.svg" width="74" alt="Friend of the Herd" title="Friend of the Herd, The Whistling Cliffs">
+  <img src="../src/assets/badges/thousand-lamps.svg" width="74" alt="Lamplighter of the Summit" title="Lamplighter of the Summit, The Thousand Lamps">
+  <img src="../src/assets/badges/mantis-court.svg" width="74" alt="The Last Cut" title="The Last Cut, The Mantis Court">
+  <img src="../src/assets/badges/fourth-shore.svg" width="74" alt="Beyond All Compass" title="Beyond All Compass, The Fourth Shore">
 </p>
