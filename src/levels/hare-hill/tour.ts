@@ -4,7 +4,7 @@ import { cameras } from '../../world/isles/camera.ts'
 const home: Framing = { target: [0.2, 6.8, 0], width: 29, height: 18.4, yaw: 0, pitch: 0.17 }
 export const opening: Opening = {
   target: [0, 7.4, 0],
-  width: 43,
+  width: 41.6,
   height: 26.9,
   yaw: 0,
   pitch: 0.1,
