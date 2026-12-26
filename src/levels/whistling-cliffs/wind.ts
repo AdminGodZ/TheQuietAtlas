@@ -18,7 +18,7 @@ export const mouth = (stone: number) => {
   return new T.Vector3(x, y + holes[stone]!, z)
 }
 // The echo comes back out of the sea cave.
-const cave = new T.Vector3(-5.9, 1.0, 2.4)
+const cave = new T.Vector3(-5.85, 0.95, 3.1)
 
 const strands = 3,
   ribbons = 6,
@@ -73,7 +73,7 @@ export function wind(v: Visit) {
         return vec3(cos(a)*r,-.75+1.7*t+.12*sin(3.*a)+.16*k,sin(a)*r*.86);`
             : `float u=1.-t;
         vec3 p=u*u*u*path[0]+3.*u*u*t*path[1]+3.*u*t*t*path[2]+t*t*t*path[3];
-        float a=t*13.+k*2.1-clock*5.,r=(.13+.07*k)*sin(3.14159*min(1.,t*1.04+.03));
+        float a=t*8.5+k*2.1-clock*3.4,r=(.2+.13*k)*sin(3.14159*min(1.,t*1.04+.03));
         return p+vec3(cos(a)*r,sin(a)*r,sin(a+1.)*r*.6);`
         }
       }
@@ -82,7 +82,7 @@ export function wind(v: Visit) {
         vec3 p=curve(at.x,strand),q=curve(at.x+.012,strand);
         vec4 a=modelViewMatrix*vec4(p,1.),b=modelViewMatrix*vec4(q,1.);
         vec2 side=normalize((b.xy-a.xy).yx*vec2(-1.,1.)+vec2(1e-5));
-        a.xy+=side*position.y*${circling ? '.10' : '.085'}*(1.+.35*strand);
+        a.xy+=side*position.y*${circling ? '.13' : '.125'}*(1.+.35*strand);
         gl_Position=projectionMatrix*a;
       }`,
       fragmentShader: `
@@ -95,7 +95,7 @@ export function wind(v: Visit) {
         float span=${circling ? 'smoothstep(0.,.18,at.x)*smoothstep(1.,.7,at.x)' : 'smoothstep(tail-.02,tail+.16,at.x)*smoothstep(head+.02,head-.10,at.x)'};
         float a=thin*span*smoothstep(${circling ? '.34,.72' : '.22,.62'},streak)*force;
         // White wind with the colour of the stone at its edges.
-        gl_FragColor=vec4(mix(vec3(1.9),tint*1.6,.38+.5*at.y*at.y),a*.92);
+        gl_FragColor=vec4(mix(vec3(1.75),tint*1.7,.58+.4*at.y*at.y),a*.95);
         #include <colorspace_fragment>
       }`,
     })
@@ -165,16 +165,24 @@ export function wind(v: Visit) {
   })
   const dyed = lines.map(() => -1)
   // A curve from the stone up in front of the cliff and in to the goat.
-  function lead(line: (typeof lines)[number], from: T.Vector3, to: T.Vector3, past?: T.Vector3) {
+  // Wind never goes straight: it leaves to one side and comes in from the other.
+  function lead(line: (typeof lines)[number], from: T.Vector3, to: T.Vector3, past?: T.Vector3, bend = 0.2) {
     const p = line.material.uniforms.path!.value as T.Vector3[]
     p[0]!.copy(from)
     p[3]!.copy(to)
-    p[1]!.copy(past ?? from).lerp(to, past ? 0 : 0.22)
-    p[1]!.z += past ? 0.4 : 1.5
-    p[1]!.y += past ? 0.9 : 0.35
-    p[2]!.copy(from).lerp(to, 0.78)
-    p[2]!.z = max(p[2]!.z, to.z + 1.5)
-    p[2]!.y += 0.5
+    const dx = to.x - from.x,
+      dy = to.y - from.y
+    p[1]!.copy(past ?? from).lerp(to, past ? 0 : 0.26)
+    if (!past) {
+      p[1]!.x -= dy * bend * 1.5
+      p[1]!.y += dx * bend * 1.5
+    }
+    p[1]!.y = max(p[1]!.y + (past ? 0.9 : 0.2), 0.6)
+    p[1]!.z = max(p[1]!.z, from.z) + (past ? 0.4 : 1.2)
+    p[2]!.copy(from).lerp(to, 0.74)
+    p[2]!.x += dy * bend
+    p[2]!.y += 0.5 - dx * bend
+    p[2]!.z = max(p[2]!.z, to.z + 1.9)
   }
   const along = (line: (typeof lines)[number], t: number, out: T.Vector3) => {
     const [a, b, c, d] = line.material.uniforms.path!.value as T.Vector3[]
@@ -204,11 +212,18 @@ export function wind(v: Visit) {
     // The ribbons of the running call, "t" seconds after it was made.
     blow(plan: Beat[], t: number) {
       let used = 0
-      const send = (stone: number, from: T.Vector3, to: T.Vector3, f: number, past?: T.Vector3) => {
+      const send = (
+        stone: number,
+        from: T.Vector3,
+        to: T.Vector3,
+        f: number,
+        past?: T.Vector3,
+        bend = 0.2,
+      ) => {
         const line = lines[used]
         if (!line || f <= 0 || f >= 1) return
         const u = line.material.uniforms
-        lead(line, from, to, past)
+        lead(line, from, to, past, bend)
         u.head!.value = clamp(f / 0.42, 0, 1) * 1.12
         u.tail!.value = clamp((f - 0.34) / 0.6, 0, 1) * 1.15 - 0.17
         u.tint!.value.set(petals[stone]!)
@@ -232,7 +247,7 @@ export function wind(v: Visit) {
           const to = shelf(beat.before.at[goat]!)
           to.y += 0.95
           to.z += 0.25
-          send(beat.stone, from, to, f, beat.echo ? undefined : held)
+          send(beat.stone, from, to, f, beat.echo ? undefined : held, goat % 2 ? -0.2 : 0.2)
         }
       }
       for (let k = used; k < ribbons; k++) lines[k]!.visible = false
@@ -245,7 +260,10 @@ export function wind(v: Visit) {
         if (!line.visible) return
         const u = line.material.uniforms
         crown.set(-6.4 + 2.5 * k, 12.6 + 0.7 * sin(2 * k), -1.2)
-        lead(line, mouth(k), crown)
+        lead(line, mouth(k), crown, undefined, k % 2 ? -0.34 : 0.34)
+        const p = u.path!.value as T.Vector3[]
+        p[1]!.z += 2
+        p[2]!.z += 2.6
         u.head!.value = clamp(f / 0.6, 0, 1) * 1.12
         u.tail!.value = clamp((f - 0.42) / 0.55, 0, 1) * 1.15 - 0.17
         u.tint!.value.set(petals[k]!)
@@ -257,6 +275,8 @@ export function wind(v: Visit) {
         }
       })
     },
+    // How strongly the air turns in a stone. The stone hums along with it.
+    hum: (stone: number) => waiting.find((w) => w.stone === stone)?.shown ?? 0,
     draw(time: number) {
       const dt = clamp(time - last, 0, 0.1)
       last = time
@@ -295,7 +315,7 @@ export function wind(v: Visit) {
               radius = (0.72 + 0.62 * b + 0.12 * sin(time + 9 * c)) * (0.4 + 0.6 * w.shown)
             at.set(cos(angle) * radius, -0.85 + 1.95 * f + 0.1 * sin(5 * angle), sin(angle) * radius * 0.86)
             at.add(w.mesh.position)
-            grow = min(1, 6 * f, 6 * (1 - f)) * (1.05 + 0.95 * d) * w.shown
+            grow = min(1, 6 * f, 6 * (1 - f)) * (1.5 + 1.1 * d) * w.shown
           }
         }
         e.set(time * 2.1 * (c - 0.3) + 9 * a, time * 1.7 * b + 5 * c, 7 * d)

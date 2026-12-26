@@ -49,7 +49,7 @@ export function makeIsland(create: Library) {
     piece('Shingle')
     const stones = calls.map((_, i) => action(piece('Stone' + i), 'stone-' + i, `Whistle stone ${i + 1}`))
     stones.forEach((stone, i) => {
-      stone.rotation.y = [0.3, 0.1, 0.12, 0, -0.15, -0.2][i]!
+      stone.rotation.y = lean[i]!
     })
     yield
     const trees = grove(v)
@@ -230,6 +230,15 @@ export function makeIsland(create: Library) {
           if (c && c < span) v.world.invalidate(true)
           branch.draw(t)
           air.draw(t)
+          // A stone with a call in it cannot stand still.
+          stones.forEach((stone, i) => {
+            const hum = v.world.still ? 0 : air.hum(i)
+            stone.rotation.set(
+              0.011 * hum * Math.sin(t * 31),
+              lean[i]! + 0.016 * hum * Math.sin(t * 23),
+              0.013 * hum * Math.sin(t * 27 + 1),
+            )
+          })
           loose.draw(t)
           old.draw(t)
           flock.draw(t)
@@ -258,6 +267,8 @@ export function makeIsland(create: Library) {
     ]
   })
 }
+// How far each stone is turned towards the beach.
+const lean = [0.3, 0.1, 0.12, 0, -0.15, -0.2]
 // The pitch of each goat's voice.
 const voices = [262, 196, 392]
 // Who calls in the finale, and when: the kids first, then the three on the cliff.
