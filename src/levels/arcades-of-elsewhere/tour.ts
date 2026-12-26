@@ -1,12 +1,19 @@
 import type { Framing, Lighting, Opening } from '../../game/types'
 import { cameras } from '../../world/isles/camera.ts'
 
+// The shape of the picture. In the book it lies on its side even on an upright
+// phone, so the window alone would not tell.
+function shape(): [number, number] {
+  const canvas = typeof document === 'object' ? document.querySelector('#world-canvas') : null
+  if (canvas?.clientWidth) return [canvas.clientWidth, canvas.clientHeight]
+  return typeof innerWidth === 'number' ? [innerWidth, innerHeight] : [1440, 900]
+}
 // An upright phone shows little to the sides, so there the picture comes closer
 // and looks down more steeply. The island then fills it from top to bottom.
-const upright = () => typeof innerWidth === 'number' && innerWidth < innerHeight
+const upright = () => shape()[0] < shape()[1]
 // A phone lying on its side has little height, so there everything around the
 // squares is cut away while one plays.
-const lying = () => typeof innerWidth === 'number' && !upright() && innerHeight < 560
+const lying = () => !upright() && shape()[1] < 560
 export const opening: Opening = {
   get target(): [number, number, number] {
     return upright() ? [0, 2.2, -0.8] : [0.7, 2.0, -1.0]
