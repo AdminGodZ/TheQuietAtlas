@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { noiseMap, skyTime } from '../../world/materials'
+import { stir } from './stir'
 
 // One o'clock on a clear summer day.
 export const zenith = new T.Color(0x1b67c4),
@@ -33,11 +34,11 @@ export function sky(root: T.Group) {
     new T.SphereGeometry(edge.radius, 64, 40),
     new T.ShaderMaterial({
       side: T.BackSide,
-      uniforms: { ...skyLight(), grain: { value: noiseMap }, clock: skyTime },
+      uniforms: { ...skyLight(), grain: { value: noiseMap }, clock: skyTime, dusk: stir.dusk },
       vertexShader: `varying vec3 way;
 void main(){way=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
       fragmentShader: `${heaven}
-uniform sampler2D grain;uniform float clock;varying vec3 way;
+uniform sampler2D grain;uniform float clock,dusk;varying vec3 way;
 vec4 dice(float n){return fract(sin(n*vec4(12.989,78.233,37.719,4.581)+vec4(.3,1.7,2.9,4.1))*43758.5453);}
 // Small round clouds, flat below and lit from above. Every cell of a belt
 // around the horizon holds one of them or none.
@@ -74,9 +75,18 @@ void main(){
  vec2 at=vec2(atan(n.x,-n.z)+3.14159265+clock*.0007,asin(n.y));
  vec2 far=belt(at,21.,.03,.045,.085,.62,2.);
  vec2 near=belt(at+vec2(.13,0.),13.,.15,.14,.17,.6,31.);
- vec3 dim=mix(c,vec3(.5,.7,.9),.55),bright=vec3(1.12,1.1,1.05);
+ vec3 dim=mix(c,vec3(.5,.7,.9),.55),bright=mix(vec3(1.12,1.1,1.05),c*1.25+vec3(.16,.07,.08),dusk);
+ dim=mix(dim,c*.95,dusk);
  c=mix(c,mix(mix(dim,c,.2),bright,far.y),far.x*.86);
  c=mix(c,mix(dim,bright,near.y),near.x*.95);
+ if(dusk>0.){
+  // The first stars, each with its own patience.
+  vec2 field=vec2(at.x*26.,at.y*24.);
+  vec4 r=dice(floor(field.x)*7.13+floor(field.y)*3.71);
+  float d=length((fract(field)-.25-.5*r.xy)*vec2(cos(at.y),1.));
+  float on=step(.68,r.z)*smoothstep(.45+.5*r.w,.55+.5*r.w,dusk)*smoothstep(.06,.3,n.y);
+  c+=vec3(1.,.96,.86)*on*(smoothstep(.016+.03*r.w,.0,d)+.12*r.w*smoothstep(.15,0.,d))*(.75+.25*sin(clock*(1.+3.*r.x)+r.y*40.))*(1.-max(far.x,near.x));
+ }
  gl_FragColor=vec4(c,1.);
  #include <colorspace_fragment>
 }`,

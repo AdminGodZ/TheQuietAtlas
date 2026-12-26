@@ -2,7 +2,8 @@ import * as T from 'three'
 import { picture } from '../../world/detail'
 import { skyTime } from '../../world/materials'
 import layout from './layout.json'
-import { nested, nesting, times } from './nest'
+import { times } from './heart'
+import { nested, nesting } from './nest'
 import { heaven, skyLight } from './air'
 
 // Thick pressed glass. What stands behind it is read back from the picture
@@ -135,7 +136,10 @@ function glass(front: boolean) {
 // does it throw a shadow, so the glass draws its outline on the grass.
 const outline = new T.MeshDepthMaterial({ side: T.DoubleSide })
 
-export function tumbler(root: T.Object3D, shadow: T.Material) {
+export function tumbler(
+  root: T.Object3D,
+  shadow: (shader: Parameters<T.Material['onBeforeCompile']>[0]) => void,
+) {
   const source: T.Mesh[] = []
   root.traverse((o) => {
     if (o instanceof T.Mesh) source.push(o)
@@ -160,8 +164,8 @@ export function tumbler(root: T.Object3D, shadow: T.Material) {
     }
     return [a, b]
   })
-  outline.onBeforeCompile = (shader, renderer) => {
-    shadow.onBeforeCompile(shader, renderer)
+  outline.onBeforeCompile = (shader) => {
+    shadow(shader)
     shader.vertexShader =
       'varying float vEdge;\n' +
       shader.vertexShader.replace(
@@ -176,11 +180,9 @@ export function tumbler(root: T.Object3D, shadow: T.Material) {
       )
   }
   outline.customProgramCacheKey = () => 'nest-glass-shadow'
-  for (const mesh of source) mesh.customDepthMaterial = outline
+  for (const mesh of source) (mesh.userData.shade as T.Mesh).customDepthMaterial = outline
   return {
-    levels(list: readonly number[]) {
-      for (const layer of layers) layer.levels(list)
-    },
+    list: layers,
     dispose() {
       picker.dispose()
     },
@@ -196,19 +198,23 @@ export function flame(parent: T.Object3D) {
   }
   const m = new T.MeshBasicMaterial({ transparent: true, depthWrite: false, toneMapped: false })
   m.name = 'Flame'
+  // How far it is blown to the side, and how tall it burns.
+  const lean = { value: 0 },
+    tall = { value: 1 }
   m.onBeforeCompile = (shader) => {
-    shader.uniforms.clock = skyTime
+    Object.assign(shader.uniforms, { clock: skyTime, lean, tall })
     nesting(shader)
     shader.vertexShader =
-      'uniform float clock;varying float vRise;varying float vRim;\n' +
+      'uniform float clock,lean,tall;varying float vRise;varying float vRim;\n' +
       shader.vertexShader.replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>
      vRise=position.y/.115;
-     float sway=vRise*vRise;
-     transformed.x+=sway*.011*(sin(clock*2.3)+.5*sin(clock*5.1));
-     transformed.z+=sway*.009*sin(clock*1.7+1.);
-     transformed.y*=1.+.05*sin(clock*3.7)+.03*sin(clock*9.1);
+     float waver=vRise*vRise;
+     transformed.x+=waver*(.011*(sin(clock*2.3)+.5*sin(clock*5.1))+lean*(.075+.03*sin(clock*31.)));
+     transformed.z+=waver*(.009*sin(clock*1.7+1.)+lean*.02*sin(clock*23.));
+     transformed.xz*=mix(.5,1.,tall);
+     transformed.y*=tall*(1.-.45*lean)*(1.+.05*sin(clock*3.7)+.03*sin(clock*9.1));
      vRim=abs(normalize(normalMatrix*normal).z);`,
       )
     shader.fragmentShader =
@@ -226,5 +232,13 @@ export function flame(parent: T.Object3D) {
   const mesh = new T.Mesh(new T.LatheGeometry(shape, 18), m)
   mesh.renderOrder = 3
   parent.add(mesh)
-  return nested(mesh, [0], false)
+  return {
+    ...nested(mesh, [0], false),
+    /** A flame from nothing at 0 to its full height at 1, blown aside by "wind". */
+    burn(height: number, wind = 0) {
+      tall.value = height
+      lean.value = wind
+      mesh.visible = height > 0.02
+    },
+  }
 }

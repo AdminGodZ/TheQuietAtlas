@@ -90,9 +90,11 @@ function water(coast: T.Texture, basin: boolean, horizon: T.Color) {
     shader.uniforms.coast = { value: coast }
     shader.uniforms.clock = skyTime
     shader.uniforms.horizon = { value: horizon }
-    nesting(shader)
+    // Clear water takes a shadow softly.
+    nesting(shader, undefined, 0, 0.42)
     shader.fragmentShader =
-      `uniform sampler2D grain,coast;uniform float clock;uniform vec3 horizon;
+      `uniform sampler2D grain,coast;uniform float clock;uniform vec3 horizon;uniform vec4 shock,trail;uniform float force,trailing;
+
    vec2 slope(vec2 p){
     vec2 a=texture2D(grain,p*.043+clock*vec2(.0021,.0013)).rg-.5;
     vec2 b=texture2D(grain,p*.117-clock*vec2(.0032,-.0024)).ra-.5;
@@ -124,11 +126,31 @@ function water(coast: T.Texture, basin: boolean, horizon: T.Color) {
     float caustic=pow(1.-clamp(net*5.5,0.,1.),3.);
     tint+=vec3(.2,.3,.22)*caustic*(1.-smoothstep(.8,4.2,depth))*smoothstep(.1,.5,shore);
     tint*=.9+.24*(waves.x+waves.y);
+    // A giant that comes down presses the sea aside: a few rings run out from it.
+    float swell=0.;
+    if(force>0.){
+     float d=distance(p,shock.xz),w=shock.w-d*.16;
+     swell=w<=0.?0.:force*exp(-d*.1)*exp(-w*1.5)*sin(w*7.);
+     waves+=(p-shock.xz)/max(d,.1)*swell*1.5;
+     tint*=1.+.5*swell;
+    }
+    tint*=mix(vec3(1.),vec3(.3,.4,.6),dusk);
+    // Behind the boat the water opens like a zip.
+    float wash=0.;
+    if(trailing>0.){
+     vec2 q=p-trail.xy;
+     float back=1.6-dot(q,trail.zw),aside=abs(q.x*trail.w-q.y*trail.z);
+     float v=aside-.16-.2*max(0.,back);
+     wash=trailing*step(0.,back)*exp(-back*.16)*(exp(-v*v*42.)+.5*exp(-aside*aside*9.)*step(3.2,back));
+     waves.x+=.2*wash;
+    }
     // Two thin lines of foam breathe along the shore.
     float breath=.09+.045*sin(clock*.7+6.28*patchy.r*2.);
     float lace=texture2D(grain,p*.9+waves*.4).g;
     float foam=(1.-smoothstep(0.,.07,abs(shore-breath)-.03*lace))*smoothstep(.34,.62,lace+.1);
+    foam=max(foam,smoothstep(.16,.5,swell+.35*(lace-.5)));
     foam=max(foam,.6*(1.-smoothstep(0.,.05,abs(shore-.42-.09*sin(clock*.5+patchy.g*9.))-.012))*smoothstep(.5,.7,lace));
+    foam=max(foam,smoothstep(.2,.75,wash+.5*(lace-.5)));
     diffuseColor.rgb=mix(tint,vec3(.93,.97,.95),foam*.85);
    `,
         )
@@ -142,8 +164,13 @@ function water(coast: T.Texture, basin: boolean, horizon: T.Color) {
         .replace(
           '#include <opaque_fragment>',
           `
-    outgoingLight+=tint*.12;
-    if(vInner<.5)outgoingLight=mix(outgoingLight,horizon,.94*smoothstep(${(edge.radius * 0.42).toFixed(1)},${edge.radius.toFixed(1)},away0));
+    outgoingLight+=tint*.12*(1.-.6*dusk);
+    // The beam wanders over the water and glitters on every small wave.
+    if(dusk>0.){
+     float spark=texture2D(grain,p*.62+waves*.3+clock*vec2(.011,-.007)).g*texture2D(grain,p*.47-clock*vec2(.009,.004)).b;
+     outgoingLight+=lamplight(vSpot,vec3(0.,1.,0.))*(.06+.8*smoothstep(.3,.42,spark));
+    }
+    if(vInner<.5)outgoingLight=mix(outgoingLight,horizon,.94*smoothstep(mix(${(edge.radius * 0.42).toFixed(1)},${(edge.radius * 0.66).toFixed(1)},dusk),${edge.radius.toFixed(1)},away0));
     #include <opaque_fragment>`,
         )
   }

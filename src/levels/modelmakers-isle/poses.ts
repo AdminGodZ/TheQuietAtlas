@@ -1,9 +1,10 @@
 import * as T from 'three'
 import layout from './layout.json'
-import { deeper, times } from './nest'
+import { deeper, times } from './heart'
 import {
   biscuit,
   candle,
+  gap,
   garden,
   giant,
   glass,
@@ -32,8 +33,7 @@ const pose = ([x, y, z]: Spot, yaw = 0, pitch = 0, roll = 0): Pose => ({
   turn: new T.Quaternion().setFromEuler(new T.Euler(pitch, yaw, roll, 'YXZ')),
 })
 
-// The bed of the sea, and what a flat thing needs below its middle.
-const bed = -0.72
+// What a flat thing needs below its middle.
 const thick = 0.036
 /** A little askew, as things are when somebody has just put them down. */
 const casual = [0.4, -0.05, -0.5, 0.3, 0.7, 0.03]
@@ -46,10 +46,7 @@ export const ajar = 1.75
 // the model, seven times smaller and nearer.
 function outdoors(thing: number, place: number): Pose {
   const flat = thing === key ? thick * times : 0.01
-  const [x, y, z] = places[
-    ['well', 'garden', 'harbour', 'tower', 'gap'][place - well] as
-      'well' | 'garden' | 'harbour' | 'tower' | 'gap'
-  ] as [number, number, number]
+  const [x, y, z] = places[placeKeys[place - well]!] as [number, number, number]
   if (place === well) {
     if (thing === glass) return pose([x, y - 0.02, z], 0.2)
     // Only the glass is wide enough to stand over the well.
@@ -63,13 +60,16 @@ function outdoors(thing: number, place: number): Pose {
   }
   // The spout reaches out over the dock.
   if (place === harbour)
-    return pose([x, y + flat, z - (thing === ruler ? 0.1 : 0)], thing === teapot ? -Math.PI / 2 : 0.12)
+    return pose([x, y + flat, z - (thing === ruler ? 0.1 : 0)], thing === teapot ? -1.2 : 0.12)
   if (place === tower) return pose([x, y + 0.016 + flat, z], [0, 0.5, 0.9, 0, 0, 0.3][thing])
   if (thing === ruler) return pose([x - 0.1, y - 0.005, z], 0.142)
-  // Too short for the gap: the key slides in head first.
-  if (thing === key) return pose([x + 0.1, 0.85, z], 0.142, 0, 0.62)
-  if (thing === biscuit) return pose([x, -0.16, z], 0.3, 0.07, 0.05)
-  return pose([x, bed, z], thing === teapot ? 0.9 : 0)
+  // Only the ruler reaches across. Everything else sits askew on the edges of
+  // the cleft or sticks in it.
+  if (thing === glass) return pose([11.5, 2.03, -2.8], 0, 0.06, -0.06)
+  if (thing === key) return pose([12.6, 2.2, -2.4], 0.3, 0, 1.25)
+  if (thing === teapot) return pose([12.2, 1.8, -2.7], -0.3, 0.05, 0.1)
+  if (thing === candle) return pose([11.7, 1.87, -3.4])
+  return pose([12.3, 1.12, -3.4], 0, 0, 1.1)
 }
 
 function indoors(thing: number, place: number): Pose {
@@ -108,6 +108,29 @@ export function placed(s: Desk, thing: number) {
   if (giant(place)) deeper(p.at)
   return { ...p, levels: giant(place) ? [-1, 0, 1, 2] : [0, 1, 2] }
 }
+
+/** A ring of light around a place: its middle on the island and its radius. */
+export function around(thing: number, place: number): [number, number, number, number] {
+  const wide = { [well]: 2.15, [garden]: 2.1, [harbour]: 1.6, [tower]: 1.7, [gap]: 1.75 }[place]
+  if (wide) {
+    const [x, y, z] = places[placeKeys[place - well]!] as [number, number, number]
+    return [x, y, z, wide]
+  }
+  if (place === lock) return [places.lock[0]!, places.lock[1]!, places.lock[2]! - 0.08, 0.2]
+  const { at } = indoors(thing, place)
+  return [at.x, at.y, at.z, place === stove ? 0.27 : 0.31]
+}
+const placeKeys = ['well', 'garden', 'harbour', 'tower', 'gap'] as const
+
+/** Half the length and width of a thing from above and the radius of its corners, as a giant. */
+export const footprint: readonly (readonly [number, number, number])[] = [
+  [1.9, 1.9, 1.9],
+  [2.5, 0.85, 0.5],
+  [1.9, 1.4, 1.35],
+  [0.85, 0.85, 0.85],
+  [1.2, 1.2, 1.2],
+  [2.8, 0.55, 0.1],
+]
 
 export function perch(s: Desk): Pose {
   if (gull(s)) return pose([15.4, layout.tower.top + 0.12, -3.8], -0.95)

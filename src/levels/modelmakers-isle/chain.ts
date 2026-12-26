@@ -73,7 +73,9 @@ export function chain(root: T.Object3D, link: T.Object3D, levels: readonly numbe
     side = new T.Vector3(),
     seen = new T.Vector3()
   // What stands on the chain holds this link at this spot.
-  let held = -1
+  let held = -1,
+    free = false,
+    awake = 0
   const trap = new T.Vector3()
 
   function step(end: T.Vector3, rounds: number) {
@@ -87,7 +89,7 @@ export function chain(root: T.Object3D, link: T.Object3D, levels: readonly numbe
     })
     for (let k = 0; k < rounds; k++) {
       nodes[0]!.copy(top)
-      nodes[links]!.copy(end)
+      if (!free) nodes[links]!.copy(end)
       if (held >= 0) nodes[held]!.copy(trap)
       for (let i = 0; i < links; i++) {
         const a = nodes[i]!,
@@ -104,7 +106,7 @@ export function chain(root: T.Object3D, link: T.Object3D, levels: readonly numbe
       for (const p of nodes) rest(p)
     }
     nodes[0]!.copy(top)
-    nodes[links]!.copy(end)
+    if (!free) nodes[links]!.copy(end)
   }
 
   function draw() {
@@ -149,6 +151,8 @@ export function chain(root: T.Object3D, link: T.Object3D, levels: readonly numbe
     /** Lay the chain down afresh. "heavy" is the front edge of what stands on it, if anything does. */
     lay(end: T.Vector3, heavy: number | null, taut: boolean) {
       held = -1
+      free = false
+      awake = 0
       if (heavy !== null) {
         trap.set(px, paving, heavy)
         const edge = d.set((px + end.x) / 2, paving, lip)
@@ -168,10 +172,29 @@ export function chain(root: T.Object3D, link: T.Object3D, levels: readonly numbe
     },
     /** Follow the boat. */
     pull(end: T.Vector3) {
-      if (seen.distanceToSquared(end) < 1e-7) return
+      if (awake <= 0 && (free || seen.distanceToSquared(end) < 1e-7)) return
+      awake--
       seen.copy(end)
       step(end, 24)
       draw()
+    },
+    /** Something heavy comes to stand on it, or is taken away. */
+    hold(heavy: number | null) {
+      held = -1
+      awake = 150
+      if (heavy === null) return
+      trap.set(px, paving, heavy)
+      // The link that lies nearest is the one that gets caught.
+      nodes.forEach((p, i) => {
+        if (i && i < links && (held < 0 || p.distanceTo(trap) < nodes[held]!.distanceTo(trap))) held = i
+      })
+      trap.copy(nodes[held]!).setY(paving)
+    },
+    /** The skipper casts off. */
+    loose() {
+      free = true
+      held = -1
+      awake = 240
     },
     dispose() {
       mesh.removeFromParent()

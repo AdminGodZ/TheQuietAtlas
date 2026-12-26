@@ -85,6 +85,14 @@ const glow: Record<string, string> = {
    float bow=smoothstep(.16,.2,normal.y)*smoothstep(.42,.3,normal.y)*smoothstep(.5,.1,abs(normal.x+.12));
    outgoingLight=outgoingLight*.5+vec3(.8,.92,1.)*(.4*rim+.9*bow);
    diffuseColor.a=clamp(.02+.4*rim+.3*bow,0.,1.);`,
+  // The old glass of the lighthouse is the only dark gloss out there.
+  Gloss: `
+   if(waking>0.&&distance(vSpot.xz,lamp[0].xz)<3.2&&vColor.r<.032&&vColor.b<.08)
+    outgoingLight+=smoothstep(0.,3.,waking-(9.-vSpot.y))*vec3(2.2,1.1,.34);`,
+  // In the evening somebody has lit the lamps behind every window.
+  Pane: `
+   float awake=smoothstep(0.,1.2,waking-distance(vSpot.xz,lamp[0].xz));
+   outgoingLight+=awake*vec3(2.4,1.25,.4);diffuseColor.a=mix(diffuseColor.a,.92,awake);`,
   Glow: `outgoingLight=diffuseColor.rgb*(2.2+.7*sin(clock*7.+4.*sin(clock*3.1))+.8*sin(clock*13.))*.8;`,
 }
 
@@ -132,7 +140,7 @@ export function dress(m: T.MeshStandardMaterial) {
         `#include <begin_vertex>
  vHere=position*length(modelMatrix[0].xyz);${key === 'Foliage' ? 'vUv0=vMapUv;' : ''}`,
       )
-    nesting(shader)
+    nesting(shader, undefined, { Foliage: 1, Leaf: 0.42 }[key] ?? 0)
     shader.fragmentShader =
       helpers +
       shader.fragmentShader

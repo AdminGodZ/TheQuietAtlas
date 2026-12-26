@@ -1,10 +1,8 @@
 import * as T from 'three'
 import { nested, nesting } from './nest'
 
-const size = 0.62
-
 /** The glow around a small lamp, bright enough to be seen in sunlight. It faces every camera. */
-export function glimmer(parent: T.Object3D, levels: readonly number[]) {
+export function glimmer(parent: T.Object3D, levels: readonly number[], size = 0.62) {
   const strength = { value: 0 }
   const m = new T.MeshBasicMaterial({
     transparent: true,
@@ -33,18 +31,17 @@ export function glimmer(parent: T.Object3D, levels: readonly number[]) {
         '#include <opaque_fragment>',
         `
      float d=length(vRay);
-     float core=exp(-d*d*38.),halo=pow(max(0.,1.-d),2.6);
+     float core=exp(-d*d*${(38 * (size / 0.62) ** 1.6).toFixed(1)}),halo=pow(max(0.,1.-d),2.6);
      float rays=pow(max(0.,1.-abs(vRay.x*vRay.y)*42.),3.)*pow(max(0.,1.-d),2.);
      gl_FragColor=vec4(strength*(vec3(5.,3.4,1.5)*core+vec3(1.5,.72,.2)*(.55*halo+.5*rays)),1.);`,
       )
   }
-  m.customProgramCacheKey = () => 'nest-glimmer'
+  m.customProgramCacheKey = () => 'nest-glimmer' + size
   const mesh = new T.Mesh(new T.PlaneGeometry(1, 1), m)
   mesh.renderOrder = 4
   parent.add(mesh)
-  nested(mesh, levels, false)
   return {
-    mesh,
+    ...nested(mesh, levels, false),
     shine(value: number) {
       strength.value = value
       mesh.visible = value > 0.01

@@ -65,6 +65,11 @@ function sow(land: T.Object3D, count: number, seed: number) {
     })
     spots.push({ at: spot.applyMatrix4(mesh.matrixWorld), tone })
   }
+  // In no order, so that any first part of them covers the whole meadow.
+  for (let i = spots.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1))
+    ;[spots[i], spots[j]] = [spots[j]!, spots[i]!]
+  }
   return spots
 }
 
@@ -171,7 +176,7 @@ export function lawn(root: T.Group, land: T.Object3D, count: number) {
     m.onBeforeCompile = (shader) => {
       shader.uniforms.clock = skyTime
       shader.uniforms.grain = { value: noiseMap }
-      nesting(shader, { value: new T.Vector2(level, 0) })
+      nesting(shader, { value: new T.Vector4(level, 0, 0, 0) })
       shader.vertexShader =
         `attribute vec4 spot,paint;attribute float rise;uniform float clock;uniform sampler2D grain;
     varying vec3 vTone;varying float vRise;\n` +
@@ -185,6 +190,7 @@ export function lawn(root: T.Group, land: T.Object3D, count: number) {
      float gust=textureLod(grain,spot.xz*.028-clock*vec2(.021,.013),1.).r;
      float bend=position.y*position.y*spot.w*(.12+.75*smoothstep(.35,.75,gust))*(1.+.25*sin(clock*3.1+spot.x*2.7+spot.z*1.9));
      transformed.xz+=vec2(.8,.45)*bend*.5;
+     if(force>0.||squall>0.)transformed.xz+=sway(spot.xyz).xz*position.y*.55;
      transformed+=spot.xyz;
      vTone=paint.rgb;vRise=rise;`,
         )
@@ -222,23 +228,31 @@ export function lawn(root: T.Group, land: T.Object3D, count: number) {
     ({ at }) =>
       petals[Math.floor((patch(at.z * 0.6 + 40, at.x * 0.6 - 9) * 2.4 + 6 + 0.5 * rand()) % petals.length)]!,
   )
-  const show: T.Mesh[] = []
+  const show: { mesh: T.Mesh; all: number; level: number }[] = []
   for (const level of [0, 1])
-    for (const [g, flower] of [
+    for (const [source, flower] of [
       [grass, false],
       [flowers, true],
     ] as const) {
+      const all = source.instanceCount
+      const g = new T.InstancedBufferGeometry()
+      g.index = source.index
+      for (const [name, a] of Object.entries(source.attributes)) g.setAttribute(name, a)
       const mesh = new T.Mesh(g, surface(level, flower))
       mesh.frustumCulled = false
       mesh.receiveShadow = true
       mesh.raycast = () => {}
       root.add(mesh)
-      show.push(mesh)
+      show.push({ mesh, all, level })
     }
   return {
-    /** The grass of the model is only worth its triangles from close by. */
-    model(on: boolean) {
-      show.forEach((mesh, i) => (mesh.visible = i < 2 || on))
+    /** Every tuft is worth its triangles only if it is some pixels tall. */
+    sharpen(unit: number) {
+      for (const { mesh, all, level } of show) {
+        const share = T.MathUtils.clamp((unit * 7 ** -level - 9) / 60, 0, 1)
+        mesh.visible = share > 0
+        ;(mesh.geometry as T.InstancedBufferGeometry).instanceCount = Math.ceil(all * share)
+      }
     },
   }
 }
