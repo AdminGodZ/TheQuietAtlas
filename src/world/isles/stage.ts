@@ -15,7 +15,7 @@ interface Settings {
   probe: [number, number, number]
   tour: NonNullable<Island['tour']>
   orbit: NonNullable<Island['orbit']>
-  audio: Song
+  audio: Omit<Song, 'mood'>
   indoor?: readonly string[]
   reveal?: number
   duration?: number

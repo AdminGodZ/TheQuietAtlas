@@ -187,12 +187,7 @@
     "Timber",
     "Wick"
   ],
-  "silent-violin": [
-    "Glint",
-    "Lamp",
-    "Nacre",
-    "Shore"
-  ],
+  "silent-violin": ["Glint", "Lamp", "Nacre", "Shore"],
   "sounding-deep": [
     "Basalt",
     "BlueGlass",
@@ -212,14 +207,7 @@
     "Wick",
     "Wool"
   ],
-  "still-water": [
-    "Inlay",
-    "Iron",
-    "Lacquer",
-    "OldBark",
-    "Reeds",
-    "Wool"
-  ],
+  "still-water": ["Inlay", "Iron", "Lacquer", "OldBark", "Reeds", "Wool"],
   "sunken-crown": [
     "Ballast",
     "Chromatophore",
@@ -257,7 +245,15 @@
     "Slab",
     "Twigs"
   ],
-  "unseen-village": [],
+  "unseen-village": [
+    "Brass",
+    "Fur",
+    "Glow",
+    "Lacquer",
+    "Rock",
+    "Rope",
+    "Wrought"
+  ],
   "velvet-tide": [
     "Cornea",
     "Glass",

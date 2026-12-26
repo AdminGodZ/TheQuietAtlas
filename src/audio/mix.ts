@@ -1,5 +1,5 @@
 import { effect, menu, type Cue, type MenuCue } from './effects'
-import { gain, Library, Players, type Clip, type Instrument } from './players'
+import { gain, Library, Players, type Clip, type Field, type Instrument } from './players'
 import { callers, ensemble, measure } from './performance'
 import { scores, type Place, type Score } from './scores'
 
@@ -99,6 +99,9 @@ export class SceneAudio {
   private event = 0
   private lastMix = -1
   private panning: AudioParam[] = []
+  private beds: { key: Field; amp: AudioParam; level: number }[] = []
+  private feeling: readonly number[] = []
+  private swell: Partial<Record<Field, number>> = {}
   private last = new Map<string, number>()
   private pan = 0
   private close = false
@@ -179,7 +182,9 @@ export class SceneAudio {
             (start + (side === 1 ? 0.53 : 0.07)) % 1,
           )
           const trim = key === 'boat' ? this.waveGain : 1
-          amp.setTargetAtTime(level * 0.84 * trim, now, 0.53)
+          const full = level * 0.84 * trim
+          this.beds.push({ key, amp, level: full })
+          amp.setTargetAtTime(full * (this.swell[key] ?? 1), now, 0.53)
           if (i === 0) {
             this.panning.push(pan)
             pan.setTargetAtTime(side * 0.47 + 0.44 * this.pan, now, 0.19)
@@ -190,7 +195,7 @@ export class SceneAudio {
     if (now > this.musicDeadline) {
       this.next = Math.max(this.next, now + 0.018)
       while (this.next < until) {
-        measure(this.orchestra, this.score, this.bar++, this.next)
+        measure(this.orchestra, this.score, this.bar++, this.next, this.feeling)
         this.next += this.score.seconds
       }
     }
@@ -279,6 +284,33 @@ export class SceneAudio {
         p.tone(t, 988, 0.013, 0.42, x, 0.004, [1, 1.32, 1.5])
         p.tone(t + 0.62, 988, 0.008, 0.42, -x, 0.004, [1.5, 1.32, 1])
         break
+      case 'unseen-village': {
+        // Rain on roofs that are not there, drops from the eaves, and in the
+        // snow nothing but a soft weight that slips now and then.
+        const [, , rain = 0, snow = 0, fog = 0] = this.feeling
+        if (rain > 0.2) {
+          for (let i = 0; i < 16; i++) {
+            const at = t + Math.random() * 1.1,
+              pan = Math.random() * 1.7 - 0.85
+            p.air(at, 2100 + Math.random() * 3600, 1200, 0.09, 0.03 * rain, pan, 0.002)
+            if (i % 5 === 0)
+              p.tone(
+                at,
+                690 + Math.random() * 820,
+                0.011 * rain,
+                0.11,
+                pan,
+                0.004,
+                [0.84, 1.28, 1.6],
+              )
+          }
+          return 1.05
+        }
+        if (snow > 0.5) p.clip('snow', t, 0.07, x, 0.5)
+        else if (fog > 0.5) p.tone(t, 147, 0.02, 2.6, x, 0.7, [0.98, 1, 1, 0.99])
+        else p.clip('hinge', t, 0.032, x, 1.4)
+        return 5 + Math.random() * 7
+      }
       case 'paper-harbour':
         // A leaf stirs, and somewhere a thread takes the strain.
         p.clip('paper', t, 0.047, x, 1.27, 0.34)
@@ -318,6 +350,16 @@ export class SceneAudio {
       t,
       0.22,
     )
+  }
+
+  // For islands whose music and weather change while they are played: numbers
+  // for the score, and how loud each recording of the landscape is just now.
+  mood(feeling: readonly number[], swell: Partial<Record<Field, number>> = {}) {
+    this.feeling = feeling
+    this.swell = swell
+    const t = this.ctx.currentTime
+    for (const { key, amp, level } of this.beds)
+      amp.setTargetAtTime(level * (swell[key] ?? 1), t, 0.4)
   }
 
   duck(duration: number, amount = 0.39) {
