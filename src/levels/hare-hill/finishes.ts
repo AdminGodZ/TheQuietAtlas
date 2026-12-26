@@ -58,7 +58,7 @@ const looks: Record<string, [string, string]> = {
   float crumb = smoothstep(.63, .72, around(site * 2.3 + 1.7, side).g);
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.55, .57, .47), .3 * crumb);
   relief = (fine - .5) * .5 + (big - .5) * .16;`,
-    `float rim = pow(1. - abs(dot(normalize(cameraPosition - site), side)), 3.);
+    `float rim = pow(max(0., 1. - abs(dot(normalize(cameraPosition - site), side))), 3.);
   outgoingLight += diffuseColor.rgb * vec3(.045, .055, .075) * (.35 + rim);`,
   ],
   Quartz: [

@@ -129,7 +129,8 @@ export function makeIsland(create: Library) {
       above.draw(hour, now.chosen, now.from, bright)
       prints(now.s, won ? 9 : play.lost.age, still)
       hill.gone.value = last.draw(won, t, still)
-      bird.fly(still ? 3.4 : t)
+      // The first thing one sees of the owl is the whole width of its wings.
+      bird.fly(still ? 3.4 : t + 2.8)
       ferry.draw(t, still)
     }
     return [

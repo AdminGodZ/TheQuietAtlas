@@ -229,7 +229,7 @@ void main() {
 }`,
         fragmentShader: `varying vec3 tint; varying vec2 st;
 void main() {
-  gl_FragColor = vec4(tint * (1. - st.y * st.y) * pow(max(0., 1. - st.x), .7), 1.);
+  gl_FragColor = vec4(tint * max(0., 1. - st.y * st.y) * pow(max(0., 1. - st.x), .7), 1.);
   #include <colorspace_fragment>
 }`,
       }),

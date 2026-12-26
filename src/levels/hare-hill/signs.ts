@@ -77,11 +77,12 @@ void main() {
     fragmentShader: `varying float shine; varying vec2 st; varying vec3 site;
 uniform sampler2D grain; uniform float dawn;
 void main() {
-  float edge = 1. - pow(abs(st.x), ${soft.toFixed(2)});
+  // From afar some samples lie beside the stroke, and would count for less than nothing.
+  float beside = clamp(st.x, -1., 1.), edge = 1. - pow(abs(beside), ${soft.toFixed(2)});
   // Chalk rammed into a groove: crumbly, dark under the upper lip, bright on the lower.
   vec3 broad = texture2D(grain, site.xy * .9 + site.z * .4).rgb, fine = texture2D(grain, site.xy * 4.3 + site.z).rgb;
   vec2 across = normalize(vec2(dFdx(st.x), dFdy(st.x)) + 1e-6);
-  float hollow = across.y * st.x * abs(st.x);
+  float hollow = across.y * beside * abs(beside);
   float chalk = (.66 + .34 * broad.r + .42 * (fine.g - .5)) * (1. - .42 * hollow) * (1. - .3 * smoothstep(.55, 1., abs(st.x)));
   chalk *= 1. - .16 * smoothstep(.6, .74, fine.r);
   vec3 c = mix(vec3(.62, .66, .74) * ${calm.toFixed(3)} * chalk * 1.12, vec3(1.25, 1.33, 1.42) * ${bright.toFixed(3)} * mix(.62, 1.02, chalk * (.8 + .4 * fine.r)), shine);

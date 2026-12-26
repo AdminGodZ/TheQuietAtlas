@@ -77,7 +77,7 @@ export function fur(ear: Rings, tint: number, base: boolean, head: boolean) {
         )
         .replace(
           '#include <opaque_fragment>',
-          `float rim = pow(1. - abs(dot(normalize(vViewPosition), normal)), 2.4);
+          `float rim = pow(max(0., 1. - abs(dot(normalize(vViewPosition), normal))), 2.4);
   outgoingLight += diffuseColor.rgb * (vec3(.36, .345, .35) + rim * vec3(.8, .88, 1.1) * smoothstep(-.4, .6, normal.y));
   #include <opaque_fragment>`,
         )

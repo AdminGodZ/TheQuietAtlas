@@ -114,7 +114,7 @@ float stroke(vec2 p) {
   return near;
 }
 void main() {
-  float edge = 1. - abs(dot(normalize(vViewPosition), normalize(vNormal)));
+  float edge = max(0., 1. - abs(dot(normalize(vViewPosition), normalize(vNormal))));
   float wander = drift(bare);
   // Lines lie on the flanks only.
   float line = stroke(bare.zy) * smoothstep(.25, .6, abs(faces.x));
