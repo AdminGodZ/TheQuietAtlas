@@ -291,7 +291,7 @@ export function makeIsland(create: Library) {
 const trifle =
   /^(Goat\d(Eye|Hoof|Ear[LR]|Tail|Beard|Bell|Collar|Ribbon)|Dripstone|Knives|Shingle|Tideline|Herbs|Roses|RoseLeaves|Gardens|Blossom|Token\d|Tuft\d|Salt\d|Ropes|Yard|Washing\d)$/
 const faint =
-  /^(Goat\d(Eye|Ear[LR]|Hoof|Tail|Beard|Bell|Collar|Ribbon)|Gull.*|Dripstone|Tideline|Token\d|Tuft\d|Ropes|Yard)$/
+  /^(Goat\d(Eye|Ear[LR]|Hoof|Tail|Beard|Bell|Collar|Ribbon)|Gull.*|Dripstone|Tideline|Token\d|Tuft\d|Ropes|Yard|Washing\d|RoseLeaves|Gardens|BirdHead|BirdFold)$/
 // Height and half the width of each stone, for the finger.
 const bulk = [
   [2.7, 1.25],
