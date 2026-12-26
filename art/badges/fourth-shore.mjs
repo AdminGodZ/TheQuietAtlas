@@ -14,7 +14,7 @@ const lapPath = () =>
     { length: 9 },
     (_, i) =>
       'L' +
-      polar(700, start + 338 + i * 18)
+      polar(700, start + 352 + i * 17)
         .map(f)
         .join(' '),
   ).join('') +
@@ -221,7 +221,7 @@ const paw = (x, y, a) =>
   )
 const ball = [
   C(cx, cy, 262, ink),
-  ...coil(20, whole),
+  ...coil(40, whole),
   C(cx, cy, 158, ink),
   C(cx, cy, 150, '#b06c48'),
   // The hem of an indigo cloak.
