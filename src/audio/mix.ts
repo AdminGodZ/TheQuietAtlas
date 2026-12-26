@@ -78,6 +78,7 @@ const dragSounds: Record<string, Clip> = {
   cart: 'chain',
   rocker: 'block',
   signal: 'bolt',
+  tuner: 'cog',
 }
 
 export class SceneAudio {
@@ -266,8 +267,19 @@ export class SceneAudio {
         p.clip('roll', t, 0.062, x, 1.41)
         p.air(t, 612, 132, 2.52, 0.119, -x, 0.428)
         break
+      case 'silent-violin':
+        // The breeze over an open string, and water under the wood.
+        for (const [i, f] of [146.8, 220, 440].entries())
+          p.tone(t + 0.2 * i, f, 0.012 / (1 + i), 4.2, x, 1.5, [0.997, 1, 1.002, 0.999])
+        p.clip('splash', t + 1.3, 0.05 * this.waveGain, -x, 0.52, 1.4)
+        break
       case 'porcelain-spring':
         p.air(t, 2509, 850, 1.97, 0.068, x, 0.39)
+        break
+      case 'fourth-shore':
+        // A drop falls into a basin, and its mirror image answers from the other side.
+        p.tone(t, 988, 0.013, 0.42, x, 0.004, [1, 1.32, 1.5])
+        p.tone(t + 0.62, 988, 0.008, 0.42, -x, 0.004, [1.5, 1.32, 1])
         break
       case 'paper-harbour':
         // A leaf stirs, and somewhere a thread takes the strain.
@@ -297,6 +309,21 @@ export class SceneAudio {
           p.tone(t + 0.31, 910, 0.01, 0.17, x, 0.004, [0.8, 1.2, 1.7])
         }
         break
+      case 'mantis-court':
+        // Condensation comes off a pane, drop by drop, and somewhere the ironwork cools.
+        for (let i = 0; i < 3; i++) {
+          const at = t + 0.37 * i + 0.2 * Math.random()
+          p.tone(at, 940 + 260 * Math.random(), 0.013, 0.13, x, 0.003, [0.8, 1.3, 1.7])
+          p.clip('splash', at + 0.02, 0.012, x, 1.9, 0.2)
+        }
+        if (Math.random() < 0.4) p.clip('iron', t + 1.6, 0.024, -x, 0.6)
+        break
+      case 'thousand-lamps':
+        // A horn on another mountain, and a prayer wheel that reaches its bell.
+        p.tone(t, 73.4, 0.019, 5.2, x, 1.6, [0.96, 1, 1.002, 0.98])
+        p.tone(t + 0.4, 110.3, 0.008, 4.6, x, 1.7)
+        p.clip('bell', t + 2.6, 0.026, -x, 1.38, 0.9)
+        return 11 + Math.random() * 12
       default:
         return 10
     }
@@ -337,10 +364,15 @@ export class SceneAudio {
     const t = this.ctx.currentTime
     const instrument = kind === 'wire' || kind === 'key'
     const pitched =
-      instrument || kind === 'chime' || kind === 'lantern' || kind === 'glass' || kind === 'horn'
+      instrument || ['chime', 'lantern', 'glass', 'horn', 'bow', 'overtone'].includes(kind)
     if (!pitched && t - (this.last.get(kind) ?? -1) < 0.041) return
     this.last.set(kind, t)
-    if (kind === 'finale') this.duck(4.22, 0.159)
+    // The score steps back for as long as the ending of the island lasts.
+    if (kind === 'finale')
+      this.duck(
+        Math.max(4.22, ...this.score.coda.map(([, , delay, seconds]) => delay + seconds)),
+        0.159,
+      )
     else if (pitched || kind === 'answer')
       this.duck(instrument ? 2.54 : 1.14, instrument ? 0.217 : 0.45)
     const pan = t < this.atPoint ? this.contactPan : this.pan * 0.38

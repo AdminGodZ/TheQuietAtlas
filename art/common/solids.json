@@ -78,7 +78,21 @@
     "Wick",
     "Wool"
   ],
-  "fourth-shore": [],
+  "fourth-shore": [
+    "Bark",
+    "Bed",
+    "Brass",
+    "Claw",
+    "Eye",
+    "Granite",
+    "Nacre",
+    "Paper",
+    "Planter",
+    "Rock",
+    "Skin",
+    "Snow",
+    "Wood"
+  ],
   "hare-hill": [],
   "ivory-fjord": [
     "Baleen",
@@ -173,7 +187,12 @@
     "Timber",
     "Wick"
   ],
-  "silent-violin": [],
+  "silent-violin": [
+    "Glint",
+    "Lamp",
+    "Nacre",
+    "Shore"
+  ],
   "sounding-deep": [
     "Basalt",
     "BlueGlass",
@@ -229,7 +248,15 @@
     "Pearl",
     "Stone"
   ],
-  "thousand-lamps": [],
+  "thousand-lamps": [
+    "Butter",
+    "Cliff",
+    "Ice",
+    "Pane",
+    "Plank",
+    "Slab",
+    "Twigs"
+  ],
   "unseen-village": [],
   "velvet-tide": [
     "Cornea",

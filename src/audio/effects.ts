@@ -43,6 +43,22 @@ export type Cue =
   | 'thunder'
   | 'tide'
   | 'knock'
+  | 'blade'
+  | 'fall'
+  | 'plunge'
+  | 'leap'
+  | 'land'
+  | 'curtsy'
+  | 'gate'
+  | 'grow'
+  | 'slip'
+  | 'lay'
+  | 'heal'
+  | 'flutter'
+  | 'bow'
+  | 'overtone'
+  | 'snap'
+  | 'sand'
 
 export type MenuCue =
   'open' | 'close' | 'page' | 'medal' | 'press' | 'reset' | 'travel' | 'focus' | 'preview'
@@ -112,10 +128,23 @@ function call(p: Players, place: Place, f: number, t: number, x: number) {
       chirp(0.021, f, 1.57, 0.1, [0.64, 1, 1.55, 1.94, 1.81, 1.73, 0.86])
       chirp(0.31, f * 1.498, 1.17, 0.063, [0.97, 1.61, 1.88, 1.76, 1.51])
       break
+    case 'silent-violin':
+      // A crab has no voice. It drums with its claw on the wood.
+      for (const at of [0, 0.075, 0.15, 0.31, 0.385]) {
+        p.clip('oak', t + at, 0.12, x, 2.1 + Math.random() * 0.2, 0.09)
+        p.tone(t + at, 412 - 130 * at, 0.05, 0.09, x, 0.002, [1.2, 0.9])
+      }
+      break
     case 'mooncap-hollow':
     case 'ember-archive':
       for (const [i, r] of [1, 1.19, 0.93].entries())
         chirp(i * 0.109, f * r, 0.164, 0.048, [0.71, 1.24, 1.38, 0.92])
+      break
+    // A pangolin does not call. It huffs twice through its long nose.
+    case 'fourth-shore':
+      p.air(t, 940, 380, 0.19, 0.2, x, 0.03)
+      p.air(t + 0.24, 1120, 330, 0.31, 0.24, x, 0.05)
+      p.tone(t + 0.25, f * 0.21, 0.05, 0.26, x, 0.05, [1.1, 1.24, 0.9, 0.72])
       break
     case 'paper-harbour':
       // A squeak as small as a crease: up when it is glad, down when it wonders.
@@ -130,10 +159,188 @@ function call(p: Players, place: Place, f: number, t: number, x: number) {
       chirp(0.52, f * 1.04, 0.62, 0.07, [0.7, 1.3, 1.46, 1.4, 1.12, 0.74])
       chirp(1.13, f * 1.02, 0.5, 0.013, [0.7, 1.3, 1.44, 1.2, 0.8])
       break
+    case 'mantis-court':
+      // The hummingbird chatters. The mantis only ticks, dry and thin like a cup.
+      if (f > 1700)
+        for (let i = 0; i < 5; i++)
+          chirp(i * 0.052, f * (1 + 0.07 * (i % 3)), 0.043, 0.035, [0.86, 1.31, 0.92])
+      else
+        for (const [i, wait] of [0, 0.071, 0.122, 0.298].entries()) {
+          p.clip('pin', t + wait, 0.105 - 0.016 * i, x, 2.05 - 0.17 * i, 0.09)
+          p.tone(t + wait, f * (3.1 - 0.23 * i), 0.026, 0.085, x, 0.002, [1.05, 1, 0.97])
+        }
+      break
+    case 'thousand-lamps':
+      if (f > 1000) {
+        // A young marmot whistles, short and clear, and once more for luck.
+        chirp(0, f, 0.13, 0.05, [0.7, 1.22, 1.3, 1.16])
+        chirp(0.19, f * 1.07, 0.1, 0.036, [0.8, 1.24, 1.2, 1.02])
+      } else if (f > 400) {
+        // The old one laughs softly, deep in the beard.
+        for (let i = 0; i < 4; i++)
+          chirp(i * 0.15, f * (1 - 0.06 * i), 0.12, 0.05, [1.05, 1.14, 0.9, 0.76])
+      } else if (f > 200) {
+        // A snow leopard does not roar. It snorts softly through its nose.
+        for (let i = 0; i < 3; i++)
+          p.air(t + i * 0.13, f * 3.4, f * 1.7, 0.11, 0.2 - 0.04 * i, x, 0.02)
+        chirp(0.02, f, 0.42, 0.03, [0.9, 1.05, 0.96, 0.82])
+      } else {
+        chirp(0, f, 0.95, 0.11, [0.86, 1.02, 1, 0.93, 0.74])
+        p.air(t, f * 5, f * 2, 0.9, 0.09, x, 0.12)
+        for (let i = 0; i < 3; i++)
+          p.clip('bell', t + 0.12 + i * 0.17, 0.07 - 0.015 * i, x, 0.8 + 0.03 * i, 0.5)
+      }
+      break
     default:
       chirp(0, f, 0.327, 0.073, [0.74, 1.18, 1.34, 0.99, 0.76])
       chirp(0.241, f * 1.13, 0.28, 0.056, [0.92, 1.24, 0.95, 0.76])
   }
+}
+
+// The turn of the fourth shore: four voices, a fifth apart each, and every one
+// glides into the place of another. Half way through all of them meet in a single
+// note, and at the end the same chord stands there again, the other way round.
+const fifths = [196, 294, 441, 661.5]
+function shore(
+  p: Players,
+  kind: Cue,
+  value: number,
+  t: number,
+  x: number,
+  hit: (name: Clip, v: number, speed?: number, delay?: number, span?: number) => void,
+) {
+  const voices = fifths.map((f, i) => ({ f, to: fifths[3 - i]!, side: (i - 1.5) * 0.5 }))
+  switch (kind) {
+    case 'turn': {
+      // A hand may have led the voices part of the way, and going back is quick.
+      const back = value < 0
+      const share = back ? 0 : Math.min(0.98, value)
+      const length = back ? 0.95 : 2.9 - 1.2 * share
+      for (const { f, to, side } of voices)
+        for (const [i, amount] of [0.044, 0.014, 0.006].entries())
+          p.slide(
+            t,
+            f * (to / f) ** share * (i + 1),
+            to * (i + 1),
+            amount * (back ? 0.55 : 1),
+            length * (1 - 0.13 * i),
+            back ? -side : side,
+          )
+      hit('stone', back ? 0.06 : 0.13, 0.5, 0.05, back ? 0.4 : 1.4)
+      return true
+    }
+    case 'glass':
+      for (const { f, to, side } of voices)
+        p.tone(t, f * (to / f) ** value, 0.022, 0.62, side * (1 - 2 * value), 0.05)
+      return true
+    case 'foot':
+      hit('sand', 0.115, 1.3, 0, 0.16)
+      hit('pin', 0.022, 1.7, 0.02)
+      return true
+    // A stone lantern moves over gravel.
+    case 'gear':
+      hit('stone', 0.3, 0.72, 0, 0.62)
+      hit('sand', 0.17, 0.7, 0.05, 0.5)
+      return true
+    case 'strike':
+      hit('rock', 0.25, 0.7)
+      hit('felt', 0.27, 0.62, 0.012)
+      return true
+    // Time breathes in once.
+    case 'page':
+      p.air(t, 380, 1500, 0.24, 0.09, x, 0.16)
+      return true
+    // A whole garden goes down into the gravel, or a door opens in nothing.
+    case 'globe':
+      hit('stone', 0.2, 0.42, 0, 1.5)
+      hit('sand', 0.17, 0.44, 0.1, 1.2)
+      for (const { f, side } of voices) p.slide(t, f / 2, f, 0.035, 3.4, side)
+      return true
+    default:
+      return false
+  }
+}
+
+// The sounds of the lamp monastery. Whatever is not here sounds as it does everywhere.
+function lamps(p: Players, kind: Cue, value: number, t: number, x: number) {
+  const clip = (name: Clip, delay: number, level: number, rate: number, where = x) =>
+    p.clip(name, t + delay, level, where, rate * (0.97 + 0.06 * Math.random()))
+  switch (kind) {
+    case 'strike':
+      // The blow first, then the body of the gong, and last its bright shimmer, which has to grow.
+      clip('felt', 0, 0.42, 0.55)
+      clip('gong', 0, 0.62, 0.5)
+      clip('gong', 0.015, 0.3, 0.76, -x)
+      for (const [i, ratio] of [1, 1.51, 2.02, 2.74, 3.71, 4.86, 6.3].entries())
+        p.tone(
+          t,
+          73.4 * ratio,
+          0.17 / (1 + 0.62 * i),
+          6.4 - 0.55 * i,
+          x,
+          0.012 + 0.09 * i,
+          [1.012, 1, 0.997],
+        )
+      break
+    case 'spark':
+      // The flames set off, and every flag they pass gives a small crackle.
+      p.air(t, 520, 1900, 1.25, 0.1, x, 0.7)
+      for (let i = 0; i < 10; i++)
+        p.clip(
+          'snow',
+          t + 0.05 + 0.115 * i,
+          0.035 + 0.006 * i,
+          x + 0.5 * Math.sin(i * 2.4),
+          1.9 + 0.04 * i,
+          0.07,
+        )
+      break
+    case 'ignition':
+      p.air(t, 190, 760, 0.62, 0.2 + 0.025 * Math.min(8, value), x, 0.05)
+      clip('brush', 0.01, 0.17, 0.5)
+      for (let i = 0; i < Math.min(4, value); i++)
+        p.play('glock', [74, 81, 86, 91][i]!, t + 0.05 + 0.055 * i, 2.2, 0.15, 0.5 - 0.3 * i)
+      break
+    case 'steam':
+      p.air(t, 5200, 900, 0.95, 0.2, x, 0.012)
+      clip('felt', 0, 0.16, 0.9)
+      break
+    case 'chime':
+      p.play('glock', 86, t, 1.8, 0.13, x)
+      p.tone(t, 1174, 0.02, 1.9, x, 0.004)
+      break
+    case 'splash':
+      for (let i = 0; i < 4; i++)
+        p.clip('bubbles', t + 0.07 * i, 0.08, x + 0.2 * (i - 1.5), 1.3 + 0.12 * i, 0.4)
+      break
+    case 'brass':
+      // A bowl is set down: gold rings, and clay knocks.
+      if (value) {
+        p.tone(t, 660 * (1 + 0.1 * Math.random()), 0.026, 1.7, x, 0.003)
+        clip('cup', 0, 0.12, 0.8)
+      } else clip('block', 0, 0.13, 0.72)
+      break
+    case 'turn':
+      clip('hinge', 0, 0.1, 0.62)
+      p.clip('cog', t + 0.05, 0.11, x, 0.7, 0.4)
+      clip('bell', 0.34, 0.075, 1.32)
+      break
+    case 'horn':
+      // As long as three marmots, and so deep that the snow trembles.
+      p.play('horn', 38, t, 4.2, 0.52, -0.4)
+      p.play('horn', 45, t + 0.5, 3.7, 0.36, 0.3)
+      p.tone(t, 73.4, 0.12, 4.4, x, 0.5, [0.94, 1, 1.003, 1, 0.97])
+      p.tone(t + 0.06, 36.7, 0.16, 4.2, x, 0.6, [0.95, 1, 1, 0.98])
+      break
+    case 'foot':
+    case 'leaf':
+      clip('snow', 0, 0.2, kind === 'leaf' ? 0.6 : 0.95)
+      if (kind === 'leaf') p.air(t, 1500, 420, 1.1, 0.1, x, 0.16)
+      break
+    default:
+      return false
+  }
+  return true
 }
 
 export function effect(
@@ -160,6 +367,8 @@ export function effect(
       p.tone(t + delay, f * r, (vol * strength) / (1 + i * 1.73), life / (1 + 0.43 * i), x),
     )
   }
+  if (place === 'fourth-shore' && shore(p, kind, value, t, x, hit)) return
+  if (place === 'thousand-lamps' && lamps(p, kind, value, t, x)) return
   switch (kind) {
     case 'finale':
       resolution(p, score, t)
@@ -247,7 +456,7 @@ export function effect(
         break
       }
       hit(
-        place === 'saffron-sphinx'
+        place === 'saffron-sphinx' || place === 'silent-violin'
           ? 'sand'
           : place === 'ivory-fjord'
             ? 'snow'
@@ -345,6 +554,151 @@ export function effect(
         bright ? 0.87 : 1.12,
       )
       if (value) ring(value, 0.063, 0.33, [1, 2.69])
+      break
+    case 'blade':
+      // A foreleg as thin as porcelain: the air, a clean edge, and a ring that stays.
+      hit('swish', 0.17, 2.1, 0, 0.16)
+      hit('glass', 0.13, 1.72, 0.035, 0.1)
+      hit('click', 0.2, 1.93, 0.038, 0.08)
+      ring(2350, 0.043, 0.92, [1, 1.51, 2.41, 3.3], 0.036)
+      break
+    case 'fall': {
+      // The more hangs by the cut stem, the deeper the sigh of it.
+      const much = Math.min(1, value / 5)
+      hit('fabric', 0.13 + 0.12 * much, 0.88 - 0.3 * much, 0.02)
+      if (much > 0.3) hit('brush', 0.05 + 0.1 * much, 0.71, 0.12)
+      p.air(
+        t + 0.03,
+        1500 - 700 * much,
+        260,
+        0.55 + 0.5 * much,
+        (0.07 + 0.1 * much) * strength,
+        x,
+        0.12,
+      )
+      break
+    }
+    case 'plunge': {
+      // Leaves on a pond. Slow ones only lie down on it.
+      const deepness = Math.min(1, value / 6)
+      hit('splash', 0.07 + 0.21 * deepness, 1.05 - 0.42 * deepness)
+      hit('felt', 0.05 + 0.2 * deepness, 0.62, 0.004)
+      p.air(t, 620, 150, 0.5 + 0.5 * deepness, (0.04 + 0.13 * deepness) * strength, x, 0.03)
+      for (let i = 0; i < 4; i++)
+        p.tone(
+          t + 0.12 + Math.random() * 0.5,
+          420 + 500 * Math.random(),
+          0.009 * strength,
+          0.15,
+          x,
+          0.008,
+          [0.8, 1.2, 1.5],
+        )
+      break
+    }
+    case 'leap':
+      hit('felt', 0.1, 1.3)
+      hit('fabric', 0.09, 1.86, 0.03, 0.2)
+      p.air(t + 0.02, 640, 1900, 0.34, 0.12 * strength, x, 0.14)
+      break
+    case 'land':
+      hit('felt', 0.19, 0.93)
+      hit('splash', 0.075, 0.8, 0.03)
+      break
+    case 'curtsy':
+      hit('fabric', 0.1, 1.12)
+      hit('hinge', 0.026, 1.9, 0.12, 0.3)
+      ring(1175, 0.027, 0.8, [1, 2.02, 3.1], 0.3)
+      break
+    case 'gate':
+      hit('hinge', 0.12, 0.52)
+      hit('leather', 0.09, 0.6, 0.4)
+      hit('glass', 0.05, 0.86, 0.62, 0.2)
+      p.air(t + 0.15, 380, 1150, 1.7, 0.1 * strength, x, 0.6)
+      break
+    case 'grow':
+      // One thorn creaks. A whole garden rustles and stretches.
+      if (value) {
+        hit('hinge', 0.06, 1.62, 0, 0.5)
+        p.tone(t, 392, 0.035 * strength, 0.9, x, 0.3, [0.75, 0.9, 1.12, 1.5])
+        break
+      }
+      hit('fabric', 0.1, 0.74)
+      hit('brush', 0.075, 1.16, 0.14)
+      p.air(t, 330, 1900, 1.05, 0.12 * strength, x, 0.5)
+      for (let i = 0; i < 7; i++)
+        p.tone(
+          t + 0.12 * i,
+          294 * [1, 1.2, 1.5, 1.8, 2, 2.4, 3][i]!,
+          0.017 * strength,
+          0.34,
+          x,
+          0.05,
+          [0.94, 1, 1],
+        )
+      break
+    case 'slip':
+      hit('metal', 0.19, 1.94, 0, 0.1)
+      hit('click', 0.2, 1.68, 0.045)
+      hit('leather', 0.08, 1.7, 0.02)
+      break
+    case 'lay':
+      hit('oak', 0.15, 1.22)
+      hit('cup', 0.07, 1.4, 0.02, 0.4)
+      hit('leather', 0.07, 1.1, 0.11)
+      break
+    case 'heal':
+      // From pane to pane, away through the house.
+      for (let i = 0; i < 14; i++) {
+        const wait = 0.095 * i + 0.05 * Math.random()
+        const f = 587 * [1, 1.25, 1.5, 2, 2.5, 3, 4][(i + 2 * value) % 7]!
+        hit(
+          'glass',
+          0.055 * (1 - i / 20),
+          1.5 + 0.05 * i,
+          wait,
+          0.09,
+          x + (i % 2 ? 0.05 : -0.05) * i,
+        )
+        p.tone(t + wait, f, 0.026 * strength, 1.7, x, 0.01)
+      }
+      break
+    case 'flutter':
+      for (let i = 0; i < 9; i++)
+        hit(
+          'fabric',
+          0.052 * (1 - i / 14),
+          2 + 0.3 * Math.random(),
+          0.07 * i + 0.04 * Math.random(),
+          0.09,
+          x * (1 - i / 5),
+        )
+      break
+    // A long stroke on the violin, the ghost of one, and a note that breaks.
+    case 'bow':
+      p.play(
+        place === 'silent-violin' ? 'solo' : 'horn',
+        midi(value),
+        t + 0.03,
+        2.9,
+        0.2,
+        x * 0.5,
+        true,
+      )
+      p.air(t, 2600, 1900, 0.9, 0.022, x, 0.2)
+      break
+    case 'overtone':
+      p.play(place === 'silent-violin' ? 'violin' : 'horn', midi(value), t, 2, 0.105, x * 0.5, true)
+      p.tone(t, value * 2, 0.016, 1.9, x, 0.5, [0.998, 1, 1.003, 1])
+      break
+    case 'snap':
+      hit('hinge', 0.1, 1.7, 0, 0.22)
+      p.air(t, 3100, 700, 0.34, 0.09, x, 0.012)
+      for (const [i, r] of [1, 2.01, 3.02].entries())
+        p.tone(t, value * r, 0.052 / (1 + i), 0.62, x, 0.012, [1, 1.05, 0.97, 0.8, 0.62])
+      break
+    case 'sand':
+      hit('sand', 0.11 + 0.14 * value, 0.9, 0, 1.1)
       break
     case 'thunder':
       hit('felt', 0.167, 0.43)

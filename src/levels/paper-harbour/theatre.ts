@@ -19,6 +19,8 @@ type Piece = {
   // When it comes, in seconds of the ending, and from where.
   late?: number
   from?: [number, number]
+  // Only for a phone held upright, which sees much more of the sea.
+  tall?: boolean
 }
 function scenery() {
   const r = sequence(4021)
@@ -64,6 +66,16 @@ function scenery() {
     [17.5, 5.9, -11, -0.3],
   ] as const)
     all.push({ kind: 'Gull', at: [x, y, z], turn, size: 1, way: 'circle' })
+  for (const [kind, x, y, z, size, way] of [
+    ['Cloud0', -6.2, 6.6, -13.5, 0.72, 'hang'],
+    ['Cloud2', 7.6, 7.4, -17, 0.8, 'hang'],
+    ['Isle1', -6.8, -0.1, -23.5, 0.62, 'stand'],
+    ['Isle0', 9.6, -0.1, -27.5, 0.62, 'stand'],
+    ['Row0', 4.6, -0.14, -20.5, 0.72, 'stand'],
+    ['Row0', -7.4, -0.14, -18.4, 0.6, 'stand'],
+    ['Row0', 0.6, -0.14, -14.6, 0.5, 'stand'],
+  ] as const)
+    all.push({ kind, at: [x, y, z], turn: Math.atan2(-x, 40 - z) * 0.5, size, way, tall: true })
   all.push({ kind: 'Moon', at: [5.1, 6.35, -6.6], turn: 0.12, size: 1, way: 'wait', late: 3.7 })
   const stars: [number, number, number][] = [
     [0.5, 6.9, -6.7],
@@ -210,6 +222,7 @@ export function theatre(v: Visit, tower: T.Vector3) {
     draw(t: number, ending: boolean, tease = 0) {
       const time = v.world.lake.time
       const f = ending ? t : 0
+      const upright = globalThis.innerWidth < 0.7 * globalThis.innerHeight
       press.climb.value = max(0, 4.9 * soft((f - cueing.climb) / 1.9), 2.6 * clamp(tease, 0, 1))
       const lit = soft((f - cueing.lens) / 0.3)
       const flash = lit * (1 + 1.5 * Math.exp(-2.2 * max(0, f - cueing.lens)))
@@ -224,7 +237,7 @@ export function theatre(v: Visit, tower: T.Vector3) {
         let [x, y, z] = p.at
         let turn = p.turn,
           tilt = 0,
-          show = 1
+          show = +(!p.tall || upright)
         if (p.way === 'stand') y += 0.09 * sin(0.7 * time + 1.7 * i)
         else if (p.way === 'hang') {
           tilt = 0.028 * sin(0.31 * time + 2 * i)

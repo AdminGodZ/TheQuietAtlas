@@ -1,5 +1,6 @@
 import type { View, Framing, Opening } from '../game/types'
 import * as T from 'three'
+import { boardView } from './board'
 import { v, PI } from './craft'
 
 export interface Hit {
@@ -15,21 +16,25 @@ export function controls(
   {
     touched,
     move,
+    press,
     invalidate,
     center,
     release,
     constrainCamera,
     dragNormal,
+    pressed,
     noticed,
   }: {
     touched: (hit: Hit) => void
     move: (hit: Hit, dx: number, dy: number) => boolean
+    press: (hit: Hit) => void
     invalidate: () => void
     center: () => void
     release: (over?: () => Hit | undefined) => void
     constrainCamera: (eye: T.Vector3, target: T.Vector3) => void
     dragNormal: (key: string) => T.Vector3 | undefined
-    noticed?: (hit: Hit) => void
+    noticed?: (hit: Hit | undefined, held?: boolean) => void
+    pressed: (code: string) => boolean
   },
 ) {
   let mode: View = 'title'
@@ -88,13 +93,24 @@ export function controls(
     const span = Math.max(spec.height, spec.width / camera.aspect)
     return span / (2 * Math.tan((camera.fov * PI) / 360))
   }
+  const board = () => boardView(framing, camera.aspect)
   function fit() {
     const w = canvas.clientWidth || 1,
       h = canvas.clientHeight || 1
-    const board = mode === 'play' && !zoomed && !detail && !flight ? framing?.playView : undefined
-    const previousClose = board && framedRange(board)
+    const before = board()
+    const free = mode === 'play' && !zoomed && !detail && !flight
+    const previousClose = free && before && framedRange(before)
     camera.clearViewOffset()
     camera.aspect = w / h
+    const after = board()
+    if (mode === 'play' && !zoomed && detail && detail !== after) {
+      // Turning the phone brings the other view of the board.
+      detail = after
+      flight = undefined
+      target.set(...after!.target)
+      yaw = after!.yaw
+      pitch = after!.pitch
+    }
     const portrait = w <= h
     const menu = mode === 'title'
     const span = menu
@@ -119,10 +135,10 @@ export function controls(
     )
     camera.updateProjectionMatrix()
     const fitted = framed / (2 * Math.tan((camera.fov * PI) / 360))
-    if (board && previousClose && range < base) {
+    if (after && previousClose && range < base) {
       // Rotation changes the relative sizes of the board and the full island.
       // Preserve close zoom or the current position between those two views.
-      const close = framedRange(board)
+      const close = framedRange(after)
       range =
         range <= previousClose
           ? Math.max(near, close * (range / previousClose))
@@ -136,7 +152,7 @@ export function controls(
     lastViewClick = undefined
     framing = layout ?? undefined
     zoomed = false
-    detail = next === 'play' ? framing?.playView : undefined
+    detail = next === 'play' ? board() : undefined
     flight = undefined
     mode = next
     pointers.clear()
@@ -167,7 +183,8 @@ export function controls(
   }
   function inspect(spec: Framing | undefined, instant: boolean) {
     if (!framing) return
-    zoomed = !!spec && spec !== framing.playView
+    if (spec && spec === framing.playView) spec = board()!
+    zoomed = !!spec && spec !== board()
     detail = spec
     const to = spec ?? framing
     const shortest = Math.atan2(Math.sin(to.yaw - yaw), Math.cos(to.yaw - yaw))
@@ -243,18 +260,18 @@ export function controls(
     // limit. The first scroll must not jump in when it asks to zoom out.
     const far = Math.min(Math.max(39, base * 1.12), base * 1.55)
     const next = clamp(range * factor, framing ? near : 3.4, far)
-    if (mode === 'play' && !zoomed && framing?.playView) {
+    const home = board()
+    if (mode === 'play' && !zoomed && framing && home) {
       // Pull back to the whole island only beyond the board. Apply the
       // difference so manual panning and orbiting survive a zoom gesture.
-      const board = framing.playView
-      const close = framedRange(board)
+      const close = framedRange(home)
       const weight = (r: number) => T.MathUtils.smoothstep(r, close, base)
       const delta = weight(next) - weight(range)
       if (delta) {
-        target.addScaledVector(v(...framing.target).sub(v(...board.target)), delta)
+        target.addScaledVector(v(...framing.target).sub(v(...home.target)), delta)
         clampTarget()
-        yaw += (framing.yaw - board.yaw) * delta
-        pitch = clamp(pitch + (framing.pitch - board.pitch) * delta, 0.042, 1.44)
+        yaw += (framing.yaw - home.yaw) * delta
+        pitch = clamp(pitch + (framing.pitch - home.pitch) * delta, 0.042, 1.44)
       }
     }
     range = next
@@ -297,7 +314,10 @@ export function controls(
       if (Math.abs(dragPlane.normal.dot(ray.ray.direction)) < 0.14)
         camera.getWorldDirection(dragPlane.normal)
       dragPlane.setFromNormalAndCoplanarPoint(dragPlane.normal, hold.point)
+      press(hold)
     }
+    // A finger cannot hover, but it can rest before it lifts.
+    if (e.pointerType !== 'mouse' && mode !== 'atlas') noticed?.(hold, true)
   }
   canvas.onpointermove = (e) => {
     const p = pointers.get(e.pointerId)
@@ -306,7 +326,7 @@ export function controls(
       if (e.pointerType !== 'mouse') return
       const hit = pick(e)
       canvas.style.cursor = hit?.key && hit.key !== 'lake' ? 'pointer' : 'grab'
-      if (hit) noticed?.(hit)
+      noticed?.(hit)
       return
     }
     const dx = e.clientX - p.x,
@@ -317,6 +337,7 @@ export function controls(
       Math.hypot(e.clientX - start.x, e.clientY - start.y) < 4
     )
       return
+    if (!dragged) noticed?.(undefined)
     dragged = true
     if (flight) detail = undefined
     flight = undefined
@@ -343,6 +364,7 @@ export function controls(
     pointers.clear()
     hold = undefined
   }
+  canvas.onpointerleave = () => noticed?.(undefined)
   canvas.onpointercancel = canvas.onlostpointercapture = (e) => {
     release()
     pointers.delete(e.pointerId)
@@ -360,6 +382,7 @@ export function controls(
     release(dragged && hold && pointers.size === 1 ? () => pick(e) : undefined)
     hold = undefined
     pointers.delete(e.pointerId)
+    if (e.pointerType !== 'mouse') noticed?.(undefined)
     canvas.style.cursor = 'grab'
   }
   canvas.ondblclick = (e) => {
@@ -375,6 +398,8 @@ export function controls(
   }
   function key(e: KeyboardEvent) {
     if (mode === 'atlas' && (e.code === 'Equal' || e.code === 'Minus')) return
+    const plain = !e.metaKey && !e.ctrlKey && !e.altKey
+    if (mode === 'play' && plain && pressed(e.code)) return e.preventDefault()
     switch (e.code) {
       case 'ArrowLeft':
         turn(15, 0)

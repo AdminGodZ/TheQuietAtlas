@@ -33,19 +33,20 @@ export const opening: Opening = {
   // seen, and the arches still show what lies behind them.
   playView: {
     get target(): [number, number, number] {
-      return upright() ? [0.25, 2.2, -0.9] : lying() ? [0, 2.3, -0.3] : [0.2, 2.3, -0.7]
+      return lying() ? [0, 2.3, -0.3] : [0.2, 2.3, -0.7]
     },
     get width() {
-      return upright() ? 15.8 : lying() ? 29 : 36.4
+      return lying() ? 29 : 36.4
     },
     get height() {
       return lying() ? 17.8 : 22.2
     },
     yaw: 0.5,
     get pitch() {
-      return upright() ? 0.78 : lying() ? 0.74 : 0.62
+      return lying() ? 0.74 : 0.62
     },
   },
+  tallView: { target: [0.25, 2.2, -0.9], width: 15.8, height: 22.2, yaw: 0.5, pitch: 0.78 },
   panBounds: [
     [-12, 0.1, -12],
     [12, 12, 11],

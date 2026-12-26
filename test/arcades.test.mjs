@@ -4,7 +4,7 @@ import { BufferAttribute, BufferGeometry, DoubleSide, Ray, Raycaster, Vector2, V
 import { MeshBVH } from 'three-mesh-bvh'
 import { withIsland } from '../art/arcades-of-elsewhere/assembly.mjs'
 import { expedition } from './horizon.mjs'
-import { checkTrip, chromiumStart, screen, useCamera } from './isles.mjs'
+import { board, checkTrip, chromiumStart, screen, useCamera } from './isles.mjs'
 import * as rules from '../src/levels/arcades-of-elsewhere/rules.ts'
 import * as camera from '../src/levels/arcades-of-elsewhere/tour.ts'
 import { gates, squares, tall } from '../src/levels/arcades-of-elsewhere/gates.ts'
@@ -14,7 +14,7 @@ import site from '../src/levels/arcades-of-elsewhere/layout.json' with { type: '
 
 const id = 'arcades-of-elsewhere'
 const { opening } = camera
-const home = opening.playView
+const home = (size) => board(opening, size)
 // The picture depends on how the screen is held.
 const hold = (width, height) => Object.assign(globalThis, { innerWidth: width, innerHeight: height })
 const large = [1232, 792],
@@ -108,7 +108,7 @@ function aims(root, s, [width, height]) {
   hold(width, height)
   const boxes = []
   root.traverseVisible((m) => m.name === 'Pick volume' && boxes.push(m))
-  const from = eye(home, width / height)
+  const from = eye(home(size), width / height)
   const ray = new Raycaster()
   const first = (point) => {
     ray.set(from, new Vector3(...point).sub(from).normalize())
@@ -129,7 +129,7 @@ function aims(root, s, [width, height]) {
   return Object.fromEntries(
     Object.entries(places).map(([key, points]) => {
       const inside = (p) => {
-        const [x, y] = screen(p, size, opening, home)
+        const [x, y] = screen(p, size, opening, home(size))
         return x > 8 && x < width - 8 && y > 8 && y < height - 8
       }
       return [key, points.find((p) => inside(p) && first(p) === key)]
@@ -189,7 +189,7 @@ test('A picture in an arch is the world behind it, from this side and from the o
     )
   for (const s of stops.slice(0, 40)) {
     places.show(s)
-    places.draw(eye(home, 1.6))
+    places.draw(eye(opening.playView, 1.6))
     assert.equal(here.value, s.world)
     const rows = table(0)
     for (const i of rules.near(s.at)) {
@@ -210,7 +210,7 @@ test('A picture in an arch is the world behind it, from this side and from the o
       moves(s).find((m) => m !== 'pedestal' && apply(s, m) !== s),
     )
     places.cross(next, 0, 0)
-    places.draw(eye(home, 1.6))
+    places.draw(eye(opening.playView, 1.6))
     assert.ok(places.flowing && tide.value.w === next.world)
     assert.deepEqual(table(0), rows)
   }
@@ -228,7 +228,7 @@ test('Whatever can be done now can be touched, on every square and on a phone he
         const size = { width, height },
           list = Object.entries(aims(root, s, [width, height]))
         for (const [key, p] of list) assert.ok(p, `${key} cannot be reached from square ${s.at} at ${width}`)
-        const spots = list.map(([, p]) => screen(p, size, opening, home))
+        const spots = list.map(([, p]) => screen(p, size, opening, home(size)))
         for (const [i, [x, y]] of spots.entries())
           for (const [j, [a, b]] of spots.slice(0, i).entries())
             assert.ok(

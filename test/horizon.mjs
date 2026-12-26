@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { Vector3 } from 'three'
-import { game, screen, checkTrip } from './isles.mjs'
+import { board, game, screen, checkTrip } from './isles.mjs'
 import { clearance } from './solids.mjs'
 
 // Touch checks always target world coordinates, through real camera framing
@@ -29,7 +29,7 @@ export async function expedition(t, id, cam) {
         p,
         a.page.viewportSize(),
         cam.opening,
-        cam.views[view] ?? cam.opening.playView ?? cam.opening,
+        cam.views[view] ?? board(cam.opening, a.page.viewportSize()),
       ),
     async touch(p) {
       const xy = this.aim(p)

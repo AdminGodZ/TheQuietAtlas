@@ -22,6 +22,7 @@ interface Settings {
   duration?: number
   submerged?: boolean
   ownHorizon?: boolean
+  clearAir?: boolean
   optics?: Island['optics']
 }
 export interface Visit {
@@ -43,7 +44,9 @@ export interface Performance {
   draw(time: number, dt: number): void
   hit: Island['hit']
   drag?: Island['drag']
+  press?: Island['press']
   release?: Island['release']
+  key?: Island['key']
   normal?: Island['dragNormal']
   notice?: Island['notice']
   guard?: (eye: Vector3, target: Vector3, view: string) => void
@@ -153,6 +156,7 @@ export function chapter(library: Library, make: (v: Visit) => Act | Steps<Act>):
         return s.submerged
       },
       ownHorizon: s.ownHorizon,
+      clearAir: s.clearAir,
       optics: s.optics,
       maxDelta: 0.25,
       cutaway,
@@ -170,7 +174,10 @@ export function chapter(library: Library, make: (v: Visit) => Act | Steps<Act>):
       constrainCamera(eye, target) {
         play.guard?.(eye, target, location)
       },
-      focus: guide.focus,
+      focus(id, enabled) {
+        const at = guide.focus(id, enabled)
+        play.notice?.(at ? id : '', at ?? new Vector3())
+      },
       overview() {
         film = -1
         previous = location = ''
@@ -199,7 +206,9 @@ export function chapter(library: Library, make: (v: Visit) => Act | Steps<Act>):
       drag(hit, dx, dy) {
         return play.drag?.(hit, dx, dy) ?? false
       },
+      press: play.press,
       release: play.release,
+      key: play.key,
       animate(t, dt) {
         cutaway.weight = world.still ? 0 : clamp(cutaway.weight - 1.847 * dt, 0, 1)
         if (world.still) {
