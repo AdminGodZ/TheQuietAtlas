@@ -1,5 +1,5 @@
 import type { WaveField } from '../physics/waves'
-import type { Group, Vector3 } from 'three'
+import type { Camera, Group, Texture, Vector3, WebGLRenderer } from 'three'
 import type { Soundscape, SoundEnvironment } from '../sound'
 import type { Hit } from '../world/view'
 
@@ -53,6 +53,13 @@ export interface Lighting {
   saturation: number
 }
 
+// Something an island draws over its finished picture, with the depth at hand:
+// colour is added, and alpha tells how much of the scene still shines through.
+export interface Veil {
+  texture: Texture
+  draw: (renderer: WebGLRenderer, camera: Camera, depth: Texture, width: number, height: number) => boolean
+}
+
 export interface Island {
   framing?: Opening
   probe?: [number, number, number]
@@ -66,7 +73,9 @@ export interface Island {
   ownWeather?: boolean
   submerged?: boolean
   ownHorizon?: boolean
-  optics?: { bloom: number; defocus: number; haze: number }
+  // No drifting motes, where they could be taken for something that matters.
+  clearAir?: boolean
+  optics?: { bloom: number; defocus: number; haze: number; vignette?: number; veil?: Veil }
   dragNormal?: (key: string) => Vector3
   constrainCamera?: (eye: Vector3, target: Vector3) => void
   overview?: () => void

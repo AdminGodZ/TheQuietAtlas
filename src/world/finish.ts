@@ -1,5 +1,5 @@
 import * as T from 'three'
-import type { Island } from '../game/types'
+import type { Island, Veil } from '../game/types'
 import {
   noiseMap,
   animatedWater,
@@ -180,11 +180,11 @@ void main(){
 
 const composite = `
 ${depth}
-uniform sampler2D image,light,weatherNoise,exterior,bloom,defocus;
-uniform float exteriorWeight;
+uniform sampler2D image,light,weatherNoise,exterior,bloom,defocus,veil;
+uniform float exteriorWeight,veiled;
 uniform bool miniature;
 uniform float footprint;
-uniform vec3 optics;
+uniform vec4 optics;
 uniform float afternoon,twilight,polarLight,autumn,sunset,morning,animatedWater,terrain,vibrance,seaLevel;
 uniform vec3 shafts,shade;
 uniform mat4 inverseCamera;
@@ -307,7 +307,11 @@ void main(){
     color+=optics.x*glow*mix(vec3(1.,.93,.808),vec3(1.208,.898,.674),twilight)*mix(.36,.769,smoothstep(5.,22.,focus));
  }else color+=halo*(.009-.0021*afternoon);
  vec2 off=coord-.5;
- color*=1.0-1.1*dot(off,off);
+ if(veiled>0.){
+   vec4 over=texture2D(veil,coord);
+   color=color*over.a+over.rgb;
+ }
+ color*=1.0-1.1*optics.w*dot(off,off);
  vec3 mist=(texture2D(light,coord).rgb*2.+texture2D(light,coord+pixel*1.6).rgb+
    texture2D(light,coord-pixel*1.6).rgb+texture2D(light,coord+pixel*vec2(-1.6,1.6)).rgb+
    texture2D(light,coord+pixel*vec2(1.6,-1.6)).rgb)/6.;
@@ -407,11 +411,14 @@ export function finish(
     focus: { value: 20 },
     miniature: { value: false },
     footprint: { value: 1 },
-    optics: { value: new T.Vector3(1, 1, 1) },
+    optics: { value: new T.Vector4(1, 1, 1, 1) },
+    veil: { value: null as T.Texture | null },
+    veiled: { value: 0 },
   }
   const flat = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1)
   // What the light in the air was last drawn for.
   const hung = { view: new T.Matrix4(), time: -1 }
+  let veil: Veil | undefined
   function pass(fragmentShader: string) {
     const screen = new T.Scene()
     screen.add(
@@ -475,7 +482,13 @@ export function finish(
       renderer.setRenderTarget(target)
     },
     begin(range: number, preview: boolean, width?: number, optics?: Island['optics']) {
-      uniforms.optics.value.set(optics?.bloom ?? 1, optics?.defocus ?? 1, optics?.haze ?? 1)
+      uniforms.optics.value.set(
+        optics?.bloom ?? 1,
+        optics?.defocus ?? 1,
+        optics?.haze ?? 1,
+        optics?.vignette ?? 1,
+      )
+      veil = optics?.veil
       uniforms.exteriorWeight.value = 0
       uniforms.footprint.value = width ? width / 17.5 : 1
       uniforms.miniature.value = preview
@@ -512,6 +525,9 @@ export function finish(
         renderer.setRenderTarget(haze)
         renderer.render(air, flat)
       }
+      const { x, y } = uniforms.size.value
+      uniforms.veiled.value = veil?.draw(renderer, camera, target.depthTexture!, x, y) ? 1 : 0
+      uniforms.veil.value = veil?.texture ?? null
       renderer.setRenderTarget(null)
       renderer.render(lens, flat)
     },
