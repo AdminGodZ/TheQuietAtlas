@@ -27,12 +27,14 @@ export interface Grooming {
   locks?: number
   // Fewer hairs can cover the same skin when each one is broader.
   breadth?: number
+  // How far long hair stands off the skin, from 0 for a silky coat to 1.
+  rise?: number
 }
 
 // Grow a coat on a combed skin. Every hair is a thin blade that rises from the
 // skin, bends over and closes up with its lock.
 export function hair({ index, at, up, tint, comb }: Skin, look: Grooming): Strands {
-  const { hairs, seed, locks = 0.03, breadth = 1 } = look
+  const { hairs, seed, locks = 0.03, breadth = 1, rise: lift = 1 } = look
   const random = sequence(seed)
   // Short fur needs more hairs than long fur to cover the same skin.
   const reach = new Float64Array(index.length / 3)
@@ -160,10 +162,11 @@ export function hair({ index, at, up, tint, comb }: Skin, look: Grooming): Stran
     const half = (breadth * (0.0007 + 0.019 * length) * (0.7 + 0.6 * random())) / l
     const shade = (0.86 + 0.28 * random()) * (0.9 + 0.2 * lock[3]!) * (guard ? 1.12 : 1)
     const root = index[tri * 3]!
-    const rise = 0.62 + 0.25 * random()
+    const rise = 0.62 + 0.25 * random(),
+      stand = 1 - (1 - lift) * long
     const place = (t: number) => {
       // Integral of a direction that swings from the normal onto the skin.
-      const out = length * (rise * t - 0.31 * t * t) - Math.min(0.002, 0.07 * length),
+      const out = length * (rise * t - 0.31 * t * t) * stand - Math.min(0.002, 0.07 * length),
         along = length * (0.55 * t + 0.4 * t * t),
         close = 0.62 * long * t ** 1.4
       for (let k = 0; k < 3; k++) center[k] = p[k]! + n[k]! * out + d[k]! * along + lock[k]! * close

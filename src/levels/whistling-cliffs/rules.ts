@@ -1,4 +1,4 @@
-import { objects, records, type Control } from '../../world/isles/state.ts'
+import { records, type Control } from '../../world/isles/state.ts'
 import site from './layout.json' with { type: 'json' }
 
 // Three goats on the ledges of a cliff, and six stones that whistle in the
@@ -70,21 +70,30 @@ export const { pack, unpack, valid, solved } = records<Breath>(
   complete,
 )
 
-const details = objects({})
 export const goatNames = ['White goat', 'Brown goat', 'Black goat']
 export const ledgeName = (i: number) =>
   `ledge ${(i % columns) + 1}, ${['lowest', 'middle', 'highest'][Math.floor(i / columns)]} row`
 export function controls(text: string): Control[] {
   const s = unpack(text),
-    { at } = after(s)
+    h = after(s),
+    { at } = h
+  // Everything that can be seen, and not a word about what it means.
+  const herd = goatNames.map(
+    (name, i) =>
+      `${name} on ${ledgeName(at[i]!)}${at[i] === home[i] ? ', at its salt' : ''}${
+        h.all || h.who === i ? ', ears up' : ''
+      }.`,
+  )
+  const air = [h.back && 4, h.all && 5]
+    .filter(Boolean)
+    .map((n) => ` The wind still turns in stone ${n}.`)
+    .join('')
   return [
-    ...details,
+    ...goatNames.map((label, i) => ({ id: 'goat-' + i, label, description: herd[i]! })),
     ...calls.map((_, i) => ({
       id: 'stone-' + i,
       label: 'Whistle stone ' + (i + 1),
-      description: `Call ${s.length} of ${breath}. ${goatNames
-        .map((name, j) => `${name} on ${ledgeName(at[j]!)}${at[j] === home[j] ? ', at its salt' : ''}`)
-        .join('. ')}.`,
+      description: `${s.length} of ${breath} birds have flown.${air} ${herd.join(' ')}`,
     })),
     { id: 'breath', label: 'Take a new breath' },
     ...goatNames.map((name, i) => ({

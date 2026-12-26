@@ -1,6 +1,7 @@
 import { type Clip, type Players, hz, midi } from './players'
 import { scores, harmony, type Place } from './scores'
 import { resolution } from './performance'
+import { cliffs } from '../levels/whistling-cliffs/voices'
 
 export type Cue =
   | 'leaf'
@@ -370,6 +371,7 @@ export function effect(
     if (!p.clip(name, t + delay, v * strength, where, speed * rate, span))
       p.air(t + delay, 1130 * speed, 438, 0.14, 0.28 * strength, where)
   }
+  if (place === 'whistling-cliffs' && cliffs(p, kind, value, t, x, hit)) return
   const ring = (f: number, vol: number, life: number, modes: number[], delay = 0) => {
     modes.forEach((r, i) =>
       p.tone(t + delay, f * r, (vol * strength) / (1 + i * 1.73), life / (1 + 0.43 * i), x),
