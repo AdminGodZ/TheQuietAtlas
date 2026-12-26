@@ -29,7 +29,8 @@ export const views: Record<string, Framing> = {
   roofs: look([-1.9, 7.3, -1.2], -0.3, 0.3, 10.4, 8),
   // This one goes where the lamplighter goes.
   lamps: { ...look([-10.1, 2.1, 4.9], -0.5, 0.2, 4.2, 3.2), follow: true },
-  tower: look([11.4, 6.1, -8.6], -0.2, 0.34, 16.6, 13.6),
+  // The near corner has to fit on an upright phone, too.
+  tower: look([10.75, 7.27, -5.37], -0.2, 0.34, 16.6, 11.6),
 }
 export const { tour, orbit } = cameras(opening, [
   [-10.4, 2.4, 3.8, 9, 6.5, -0.5, 0.2],

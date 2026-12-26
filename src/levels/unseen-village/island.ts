@@ -2,6 +2,7 @@ import * as T from 'three'
 import { chapter } from '../../world/isles/stage'
 import { music } from '../../world/isles/sound'
 import type { Library } from '../../world/isles/finishes'
+import { action } from '../../world/craft'
 import { keep, loadModels } from '../../world/models'
 import { ready } from '../../physics/world'
 import { opening, views, orbit, tour } from './tour'
@@ -53,7 +54,11 @@ export function makeIsland(create: Library) {
     const audio = music([0, 3, 0])
     shell(root, bending, { bent, sunSpace })
     const rocks = piece('Rocks')
-    const built = ['Traces', 'Canal', 'Ford', 'Thresholds', 'Pier', 'WeatherHouse'].map((name) => piece(name))
+    const built = ['Traces', 'Canal', 'Ford', 'Thresholds', 'Pier'].map((name) => piece(name))
+    // On a small screen, the four people are easier to reach from close by.
+    // Touching their house anywhere else goes there, and the great lamp
+    // leads to its lighthouse.
+    built.push(action(piece('WeatherHouse'), 'house', 'Weather house'))
     const ground = standing(root, [...built, rocks])
     const tufts = piece('Thrift')
     yield
@@ -72,7 +77,7 @@ export function makeIsland(create: Library) {
     const homely = returning(v, unseen.all)
     const washing = piece('Laundry')
     lanterns(root, v.parts, places.lampAt)
-    piece('GreatLamp')
+    action(piece('GreatLamp'), 'tower', 'Great lamp')
     const { cat, gull } = neighbours(v, unseen.houses)
     unseen.hang([washing, cat, gull])
     const hedgehog = piece('Hedgehog')

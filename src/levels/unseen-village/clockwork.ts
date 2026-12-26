@@ -21,7 +21,7 @@ export function clockwork(v: Visit) {
   house.position.fromArray(at)
   house.rotation.y = turn
   v.world.root.add(house)
-  const room = new T.BoxGeometry(0.86, 1.16, 0.7)
+  const room = new T.BoxGeometry(1.2, 1.22, 0.7)
   const nothing = new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false })
   const figures = lodgers.map(([name, label], i) => {
     const figure = action(v.parts.piece(name, house), 'sky-' + i, label)
