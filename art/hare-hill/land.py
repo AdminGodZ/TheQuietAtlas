@@ -113,7 +113,7 @@ def rubble():
         bmesh.ops.triangulate(b, faces=b.faces)
         # Broken chalk is rough. Only the larger blocks are close enough to show it.
         for _ in range(3 if size > 0.24 else 2 if size > 0.15 else 0):
-            long = [e for e in b.edges if e.calc_length() > max(0.045, 0.2 * size)]
+            long = [e for e in b.edges if e.calc_length() > max(0.078, 0.24 * size)]
             bmesh.ops.subdivide_edges(b, edges=long, cuts=1)
             bmesh.ops.triangulate(b, faces=b.faces)
         bmesh.ops.recalc_face_normals(b, faces=b.faces)

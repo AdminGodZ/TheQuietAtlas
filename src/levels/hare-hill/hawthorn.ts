@@ -5,6 +5,7 @@ import { noiseMap, skyTime } from '../../world/materials'
 import { dawn } from './day'
 import { bunch, sprig } from './foliage'
 import { trails } from './rules'
+import { Thrift, type Spray } from './thrift'
 
 const { sin, cos, PI } = Math
 // Everything that grows as hawthorn: the weave of twelve gates, and a few old trees.
@@ -38,7 +39,6 @@ vec3 swung(vec3 p, vec3 hinge, vec4 part, out float turn) {
   return p;
 }
 `
-type Spray = { at: number[]; hinge: number[]; part: number[]; out: number[] }
 type Spot = { p: number[]; h: number[] }
 // Puts a point of a drawing onto the hill. "side" names the wing it belongs to, if any.
 type Lay = (x: number, y: number, z: number, side: number) => Spot
@@ -49,6 +49,8 @@ export class Hawthorn {
   private readonly wood = { at: [], hinge: [], part: [], tone: [], index: [] } as Record<string, number[]>
   readonly leaves = spray()
   readonly may = spray()
+  // Where the leaves and the may of each plant begin.
+  private readonly beds = { leaves: [] as number[], may: [] as number[] }
   private lay: Lay = (x, y, z) => ({ p: [x, y, z], h: [0, 0, 0] })
   private turn = (x: number, y: number, z: number) => [x, y, z]
   private id = gateCount
@@ -57,6 +59,8 @@ export class Hawthorn {
   // The next strokes belong to this plant.
   plant(id: number, lay: Lay, turn?: (x: number, y: number, z: number) => number[]) {
     this.id = id
+    this.beds.leaves.push(this.leaves.at.length / 3)
+    this.beds.may.push(this.may.at.length / 3)
     this.lay = lay
     this.turn = turn ?? ((x, y, z) => [x, y, z])
   }
@@ -137,7 +141,7 @@ export class Hawthorn {
   }
 
   finish(root: T.Group) {
-    const { wood, leaves, may } = this
+    const { wood, leaves, may, beds } = this
     const uniforms = { wide, shiver, clock: skyTime, grain: { value: noiseMap }, dawn }
     const wire = (
       m: T.Material,
@@ -214,17 +218,14 @@ export class Hawthorn {
 
     function sprays(
       from: Spray,
-      g: T.InstancedBufferGeometry,
+      starts: number[],
+      shape: (plain: boolean) => T.InstancedBufferGeometry,
+      pixels: number,
       m: T.MeshStandardMaterial,
       name: string,
       size: string,
       paint: [string, string],
     ) {
-      g.setAttribute('at', new T.InstancedBufferAttribute(new Float32Array(from.at), 3))
-      g.setAttribute('hinge', new T.InstancedBufferAttribute(new Float32Array(from.hinge), 3))
-      g.setAttribute('part', new T.InstancedBufferAttribute(new Float32Array(from.part), 4))
-      g.setAttribute('out_', new T.InstancedBufferAttribute(new Float32Array(from.out), 3))
-      g.instanceCount = from.at.length / 3
       const head = `attribute vec3 at, hinge, out_; attribute vec4 part, core;
 varying vec4 tone; varying vec3 spot;
 // Along the sprig, and the side that its leaves turn to the light.
@@ -246,34 +247,38 @@ mat3 set_(float turn, float chance) {
   shape_.x += .05 * sin(clock * 2.1 + part.z * 50. + at.x) * position.y;
   vec3 transformed = stem + big * (basis_ * shape_);
   tone = vec4(core.w, ripe, part.z, length(position - core.xyz)); spot = position;`
-      const mesh = new T.Mesh(
-        g,
-        wire(
-          m,
-          name,
-          head,
-          `float turn_; vec3 ignored_ = swung(at, hinge, part, turn_);
+      const dress = wire(
+        m,
+        name,
+        head,
+        `float turn_; vec3 ignored_ = swung(at, hinge, part, turn_);
   vec3 objectNormal = normalize(set_(turn_, part.z) * normal);`,
-          place,
-          paint,
-        ),
+        place,
+        paint,
       )
-      mesh.customDepthMaterial = wire(
+      const depth = wire(
         new T.MeshDepthMaterial({ side: T.DoubleSide }),
         name + '-depth',
         head,
         '#include <beginnormal_vertex>',
         place,
       )
-      mesh.castShadow = mesh.receiveShadow = true
-      mesh.frustumCulled = false
-      mesh.raycast = () => {}
-      mesh.name = name
-      root.add(mesh)
+      const [fine, plain] = [false, true].map((plain) => {
+        const mesh = new T.Mesh(shape(plain), dress)
+        mesh.customDepthMaterial = depth
+        mesh.castShadow = mesh.receiveShadow = true
+        mesh.frustumCulled = false
+        mesh.raycast = () => {}
+        mesh.name = name
+        return mesh
+      })
+      root.add(new Thrift(from, starts, fine!, plain!, 0.2, pixels))
     }
     sprays(
       leaves,
-      sprig(12),
+      beds.leaves,
+      (plain) => sprig(12, plain),
+      26,
       new T.MeshStandardMaterial({ side: T.DoubleSide, roughness: 0.55 }),
       'Thorn leaves',
       '1.',
@@ -286,7 +291,9 @@ mat3 set_(float turn, float chance) {
     )
     sprays(
       may,
-      bunch(5),
+      beds.may,
+      (plain) => bunch(5, plain),
+      26,
       new T.MeshStandardMaterial({ side: T.DoubleSide, roughness: 0.8 }),
       'May blossom',
       'mix(.62, 1., ripe)',

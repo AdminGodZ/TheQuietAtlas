@@ -39,6 +39,8 @@ const float thick = 21.;
 const vec3 darkness = vec3(.0057, .0097, .0193);
 // The water far out, without the haze that lies on it.
 vec3 faraway(float late) { return mix(vec3(.10, .15, .21), vec3(.275, .31, .345), late); }
+// The sea of the night. The steeper the eye looks down, the less of the sky the water mirrors.
+vec3 nightSea(float down) { return darkness * mix(1., .76, smoothstep(.09, .15, down)); }
 `
 export const morningSky = `${morningGlow}
 void morning(vec3 n, float up, inout vec3 c, inout vec3 sea) {

@@ -219,6 +219,7 @@ test('A visit by keyboard with everything in motion, and a reload while the sun 
     'Sleeping hares',
     'Dew pond',
     'Barn owl',
+    'Rowing boat',
     'Watch the night go by',
   ])
     await a.press(label)

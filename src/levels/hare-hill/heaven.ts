@@ -136,8 +136,8 @@ void main() {
   float up = above(n), aside_ = atan(n.x, -n.z) - atan(moon.x, -moon.z);
   float mist = .8 * exp(-abs(up) * thick);
   c = mix(c, misty(abs(aside_) / small), mist);
-  // The haze on the water lies in sea.ts. The steeper the eye looks down, the less of the sky the water mirrors.
-  vec3 sea = darkness * mix(1., .76, smoothstep(.09, .15, cameraPosition.y / ${brink.toFixed(1)} - up));
+  // The haze on the water lies in sea.ts.
+  vec3 sea = nightSea(cameraPosition.y / ${brink.toFixed(1)} - up);
   if (dawn > 0.) morning(n, up, c, sea);
   c = mix(sea, c, clearOf(n));
   gl_FragColor = vec4(c, 1.);

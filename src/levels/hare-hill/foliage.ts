@@ -80,13 +80,19 @@ const lobes = [
   [0.89, 0.24],
   [1, 0.01],
 ] as const
+const outline = [
+  [0.1, 0.12],
+  [0.55, 0.39],
+  [1, 0.08],
+] as const
 
-// About a unit long, along +Y. The leaves turn their faces to +Z.
-export function sprig(seed: number, leaves = 9) {
+// About a unit long, along +Y. The leaves turn their faces to +Z. The plain one is for a
+// plant so far away that nobody can count the lobes of its leaves.
+export function sprig(seed: number, plain = false, leaves = 9) {
   const r = sequence(seed),
     s = new Shape()
   const stem = (t: number) => v(0.07 * sin(t * 3.4), t * 0.8, 0.09 * sin(t * 2.2))
-  s.tube([0, 0.2, 0.4, 0.6, 0.8, 1].map(stem), (t) => 0.017 * (1 - 0.7 * t), stalk)
+  s.tube((plain ? [0, 1] : [0, 0.2, 0.4, 0.6, 0.8, 1]).map(stem), (t) => 0.017 * (1 - 0.7 * t), stalk)
   for (let i = 0; i < leaves; i++) {
     const last = i === leaves - 1,
       t = 0.12 + (0.88 * i) / (leaves - 1),
@@ -103,7 +109,7 @@ export function sprig(seed: number, leaves = 9) {
     const droop = 0.12 + 0.3 * r(),
       fold = 0.25 + 0.3 * r()
     s.add(
-      lobes.map(([u, w]) =>
+      (plain ? outline : lobes).map(([u, w]) =>
         [-1, 0, 1].map((k) =>
           from
             .clone()
@@ -119,14 +125,16 @@ export function sprig(seed: number, leaves = 9) {
 }
 
 // A flat bunch of may, a unit across, open towards +Y.
-export function bunch(seed: number, flowers = 8) {
+export function bunch(seed: number, plain = false, flowers = 8) {
   const r = sequence(seed),
+    dust = sequence(seed + 1),
     s = new Shape()
   for (let i = 0; i < flowers; i++) {
     const a = i * 2.4 + 0.4 * r(),
       d = 0.44 * Math.sqrt((i + 0.3) / flowers)
     const at = v(d * cos(a), 0.36 - 0.35 * d * d + 0.05 * r(), d * sin(a))
-    s.tube([v(0, -0.12, 0), v(at.x * 0.45, 0.08, at.z * 0.45), at], (t) => 0.014 - 0.005 * t, stalk)
+    if (!plain)
+      s.tube([v(0, -0.12, 0), v(at.x * 0.45, 0.08, at.z * 0.45), at], (t) => 0.014 - 0.005 * t, stalk)
     const up = v(at.x * 1.1 + 0.3 * (r() - 0.5), 1, at.z * 1.1 + 0.3 * (r() - 0.5)).normalize()
     const right = v(1, 0, 0).addScaledVector(up, -up.x).normalize(),
       front = v().crossVectors(up, right)
@@ -142,13 +150,19 @@ export function bunch(seed: number, flowers = 8) {
       const mid = turn + (k * 2 * PI) / 5
       // Round and cupped, with a waist where it joins.
       s.add(
-        [
-          [0.16, 0.1, 0],
-          [0.5, 0.42, 0.05],
-          [0.82, 0.5, 0.17],
-          [1, 0.26, 0.3],
-        ].map(([out, wide, high]) =>
-          [-1, 0, 1].map((e) =>
+        (plain
+          ? [
+              [0.2, 0.16, 0],
+              [0.96, 0.42, 0.2],
+            ]
+          : [
+              [0.16, 0.1, 0],
+              [0.5, 0.42, 0.05],
+              [0.82, 0.5, 0.17],
+              [1, 0.26, 0.3],
+            ]
+        ).map(([out, wide, high]) =>
+          (plain ? [-1, 1] : [-1, 0, 1]).map((e) =>
             place(
               mid + (e * wide!) / Math.max(0.3, out!),
               size * out! * (e ? 1 : 1.04),
@@ -162,15 +176,17 @@ export function bunch(seed: number, flowers = 8) {
     }
     s.add(
       [0, 1].map((j) =>
-        [0, 1, 2, 3, 4, 5].map((k) => place((k / 5) * 2 * PI, j ? 0.24 * size : 0, (j ? 0.03 : 0.1) * size)),
+        (plain ? [0, 1.7, 3.4, 5] : [0, 1, 2, 3, 4, 5]).map((k) =>
+          place((k / 5) * 2 * PI, j ? 0.24 * size : 0, (j ? 0.03 : 0.1) * size),
+        ),
       ),
       heart,
       at,
     )
-    for (let k = 0; k < 9; k++) {
+    for (let k = 0; k < (plain ? 0 : 9); k++) {
       const b = turn + k * 2.4,
-        out = size * (0.24 + 0.2 * r()),
-        high = size * (0.32 + 0.14 * r()),
+        out = size * (0.24 + 0.2 * dust()),
+        high = size * (0.32 + 0.14 * dust()),
         w = 0.045 * size
       s.add(
         [

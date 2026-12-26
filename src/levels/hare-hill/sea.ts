@@ -24,7 +24,12 @@ export function sea(root: T.Group, world: WorldContext, moon: T.Vector3, sun: T.
   const m = new T.ShaderMaterial({
     transparent: true,
     depthWrite: false,
-    blending: T.AdditiveBlending,
+    // Light is added to the water, except where the water itself is drawn over.
+    blending: T.CustomBlending,
+    blendSrc: T.OneFactor,
+    blendDst: T.OneMinusSrcAlphaFactor,
+    blendSrcAlpha: T.ZeroFactor,
+    blendDstAlpha: T.OneFactor,
     uniforms,
     vertexShader: `uniform float time;
 varying vec3 site; varying float small;
@@ -60,7 +65,7 @@ void main() {
   vec2 way = normalize(mix(moon.xz, sun.xz, day));
   float ahead = dot(from, way), off = dot(from, vec2(-way.y, way.x));
   float drift = texture2D(grain, vec2(ahead * .021, .3 + time * .004)).r - .5;
-  float wide = .5 + .034 * ahead * (.55 + .45 * smoothstep(20., 60., ahead) + .8 * smoothstep(50., 130., ahead));
+  float wide = .5 + .034 * ahead * (.55 + .45 * smoothstep(20., 60., ahead) + 2.1 * smoothstep(48., 120., ahead));
   float d = (off + 1.6 * drift) / wide;
   float path = exp(-d * d) * step(0., ahead);
   // Each wave carries its own glint. Far out they run together into one gleam.
@@ -114,7 +119,10 @@ void main() {
   vec2 hull = mat2(${f(Math.cos(bearing))}, ${f(Math.sin(bearing))}, ${f(-Math.sin(bearing))}, ${f(Math.cos(bearing))}) * (p - vec2(${f(place[0])}, ${f(place[1])}));
   hull = pow(abs(hull) / vec2(.64, 1.66), vec2(2.6));
   light *= smoothstep(.9, 1.05, hull.x + hull.y);
-  gl_FragColor = vec4(light, 1.);
+  // The lake ends far out. Before it does, it turns into the still sea that the sky draws.
+  float rim = max(abs(p.x), abs(p.y)), still_ = smoothstep(46., 80., rim) * step(rim, 84.5);
+  light += still_ * mix(nightSea(-below + cameraPosition.y / ${f(brink)}), faraway(smoothstep(.45, 1., dawn)), smoothstep(0., .5, dawn));
+  gl_FragColor = vec4(light, still_);
   #include <colorspace_fragment>
 }`,
   })
