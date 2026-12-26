@@ -35,7 +35,7 @@ export const opening: Opening = {
   yaw: -0.5,
   pitch: 0.42,
   width: 36.4,
-  height: 22.75,
+  height: 23.6,
   distance: 52,
   flyover: 12,
   panBounds: [
