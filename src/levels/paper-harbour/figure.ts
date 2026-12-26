@@ -23,6 +23,7 @@ export type Part = (typeof parts)[number]
 const { sin, cos, max, min } = Math
 // How far its toes reach out in front of it.
 const toes = 0.19
+const stride = 0.95
 
 export type Stance = {
   turn: number
@@ -45,6 +46,11 @@ export type Stance = {
   whiskers: number
   // The size of the flame it carries.
   lamp: number
+  // For a reader who looks from high above: how far it leans back on its foot
+  // tab, in which direction it faces, and how much larger it is.
+  prop: number
+  toward: number
+  size: number
 }
 export const upright = (): Stance => ({
   turn: 0,
@@ -62,6 +68,9 @@ export const upright = (): Stance => ({
   scarf: 0,
   whiskers: 0,
   lamp: 0,
+  prop: 0,
+  toward: 0,
+  size: 1,
 })
 // No more depth than there is between two sheets at this angle.
 export const thin = (rise: number) => max(0.014, min(1, sin(rise) * (0.5 + 0.5 * sin(rise))))
@@ -113,8 +122,19 @@ export function rig() {
   legRight.position.set(0.115, 0, 0)
   tail.position.set(0.02, 0.27, -0.2)
   lamp.position.set(0, -0.3, 0.02)
+  const easel = new Matrix4(),
+    aside = new Matrix4()
   function pose(s: Stance, at: Matrix4) {
     figure.matrix.copy(at)
+    if (s.prop || s.size !== 1) {
+      // The tab is hinged under its middle, so its feet come forward.
+      easel.makeRotationX(-s.prop).setPosition(0, 0, stride * sin(s.prop))
+      figure.matrix
+        .multiply(aside.makeRotationY(s.toward))
+        .multiply(easel)
+        .multiply(aside.makeScale(s.size, s.size, s.size))
+        .multiply(aside.makeRotationY(-s.toward))
+    }
     figure.matrixWorldNeedsUpdate = true
     const { look, ears, arms, legs, duck } = s
     const flat = min(s.flat, s.rise < 1.5 ? thin(s.rise) : 2)
@@ -144,7 +164,8 @@ export function rig() {
     armRight.rotation.set(-0.12 - arms[2], -0.25 + 0.75 * min(1, s.lamp), 0.46 + arms[3])
     legLeft.rotation.set(-legs[0], 0.24, 0)
     legRight.rotation.set(-legs[1], -0.3, 0)
-    tail.rotation.set(0.2 * s.tail, s.tail, 0)
+    // Leaning back must not press it into the page.
+    tail.rotation.set(0.2 * s.tail + 1.25 * s.prop, s.tail, 0)
     scarf.rotation.set(0, s.scarf, 0)
     lamp.quaternion.copy(armRight.quaternion).invert()
     lamp.scale.setScalar(max(0.0001, s.lamp))

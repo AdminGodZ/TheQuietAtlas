@@ -88,13 +88,24 @@ export function controls(
     const span = Math.max(spec.height, spec.width / camera.aspect)
     return span / (2 * Math.tan((camera.fov * PI) / 360))
   }
+  const board = () => (camera.aspect < 0.7 && framing?.tallView) || framing?.playView
   function fit() {
     const w = canvas.clientWidth || 1,
       h = canvas.clientHeight || 1
-    const board = mode === 'play' && !zoomed && !detail && !flight ? framing?.playView : undefined
-    const previousClose = board && framedRange(board)
+    const before = board()
+    const free = mode === 'play' && !zoomed && !detail && !flight
+    const previousClose = free && before && framedRange(before)
     camera.clearViewOffset()
     camera.aspect = w / h
+    const after = board()
+    if (mode === 'play' && !zoomed && detail && before !== after) {
+      // Turning the phone brings the other view of the board.
+      detail = after
+      flight = undefined
+      target.set(...after!.target)
+      yaw = after!.yaw
+      pitch = after!.pitch
+    }
     const portrait = w <= h
     const menu = mode === 'title'
     const span = menu
@@ -119,10 +130,10 @@ export function controls(
     )
     camera.updateProjectionMatrix()
     const fitted = framed / (2 * Math.tan((camera.fov * PI) / 360))
-    if (board && previousClose && range < base) {
+    if (after && previousClose && range < base) {
       // Rotation changes the relative sizes of the board and the full island.
       // Preserve close zoom or the current position between those two views.
-      const close = framedRange(board)
+      const close = framedRange(after)
       range =
         range <= previousClose
           ? Math.max(near, close * (range / previousClose))
@@ -136,7 +147,7 @@ export function controls(
     lastViewClick = undefined
     framing = layout ?? undefined
     zoomed = false
-    detail = next === 'play' ? framing?.playView : undefined
+    detail = next === 'play' ? board() : undefined
     flight = undefined
     mode = next
     pointers.clear()
@@ -167,7 +178,8 @@ export function controls(
   }
   function inspect(spec: Framing | undefined, instant: boolean) {
     if (!framing) return
-    zoomed = !!spec && spec !== framing.playView
+    if (spec && spec === framing.playView) spec = board()!
+    zoomed = !!spec && spec !== board()
     detail = spec
     const to = spec ?? framing
     const shortest = Math.atan2(Math.sin(to.yaw - yaw), Math.cos(to.yaw - yaw))
@@ -243,18 +255,18 @@ export function controls(
     // limit. The first scroll must not jump in when it asks to zoom out.
     const far = Math.min(Math.max(39, base * 1.12), base * 1.55)
     const next = clamp(range * factor, framing ? near : 3.4, far)
-    if (mode === 'play' && !zoomed && framing?.playView) {
+    const home = board()
+    if (mode === 'play' && !zoomed && framing && home) {
       // Pull back to the whole island only beyond the board. Apply the
       // difference so manual panning and orbiting survive a zoom gesture.
-      const board = framing.playView
-      const close = framedRange(board)
+      const close = framedRange(home)
       const weight = (r: number) => T.MathUtils.smoothstep(r, close, base)
       const delta = weight(next) - weight(range)
       if (delta) {
-        target.addScaledVector(v(...framing.target).sub(v(...board.target)), delta)
+        target.addScaledVector(v(...framing.target).sub(v(...home.target)), delta)
         clampTarget()
-        yaw += (framing.yaw - board.yaw) * delta
-        pitch = clamp(pitch + (framing.pitch - board.pitch) * delta, 0.042, 1.44)
+        yaw += (framing.yaw - home.yaw) * delta
+        pitch = clamp(pitch + (framing.pitch - home.pitch) * delta, 0.042, 1.44)
       }
     }
     range = next

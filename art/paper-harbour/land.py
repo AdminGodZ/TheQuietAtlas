@@ -130,7 +130,7 @@ def tufts(shape, gap, colour, seed, opacity=0.55):
     return inside(shape, out)
 
 
-def orchard(shape, gap, seed, tone, fruit):
+def orchard(shape, gap, seed, tone, fruit, clearing=None):
     r = Random(seed)
     xs, ys = [p[0] for p in shape], [p[1] for p in shape]
     out = []
@@ -138,6 +138,9 @@ def orchard(shape, gap, seed, tone, fruit):
     while y < max(ys):
         x = min(xs) + (gap / 2 if j % 2 else 0)
         while x < max(xs):
+            if clearing and hypot(x - clearing[0], (y - clearing[1]) * 0.8) < clearing[2]:
+                x += gap
+                continue
             out.append(dot(x + 0.03, y - 0.035, gap * 0.29, indigo, 0.16))
             out.append(dot(x, y, gap * 0.28, tone, 0.95))
             out.append(line(arc(x, y, gap * 0.28, 0.2, 5.4, 12), 0.011, moss, 0.8))
@@ -374,7 +377,10 @@ def print_page(right):
             elif look == "bloom":
                 wash.append(blooms(q, 0.115, i, [red, mustard, rose] if i % 2 else [rose, stock, red]))
             elif look == "orchard":
-                key.append(orchard(q, 0.37, i, leaf, red))
+                # Whoever waits at the start stands before a plain meadow.
+                home = layout()[1][studio.dims["start"]]
+                key.append(tufts(q, 0.42, moss, i, 0.35))
+                key.append(orchard(q, 0.37, i, leaf, red, (home[0], home[1] + 0.9, 2.1)))
             elif look == "fan":
                 key.append(inside(q, fans(*_box(q), 0.34, slate, 0.009, 0.5)))
             elif look == "tile":

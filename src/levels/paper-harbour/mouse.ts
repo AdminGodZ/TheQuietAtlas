@@ -7,6 +7,7 @@ import { bake, type Weights } from './stitch'
 import { brace, parts, rig, upright, type Stance } from './figure'
 import { curled, ground, spot, stoop } from './folding'
 import site from './layout.json'
+import * as rules from './rules'
 import type { Binding } from './binding'
 import { soft, Spring } from './spring'
 
@@ -116,6 +117,38 @@ const moods: Record<string, [seconds: number, (s: Stance, u: number, t: number) 
 }
 export type Mood = keyof typeof moods
 
+// Where it touches the page no light gets in. From high above, that dark spot
+// says best where it stands.
+function contact() {
+  const n = 64,
+    data = new Uint8Array(4 * n * n)
+  for (let j = 0; j < n; j++)
+    for (let i = 0; i < n; i++) {
+      const d = min(1, hypot((i + 0.5) / n - 0.5, (j + 0.5) / n - 0.5) * 2)
+      data.set([255, 255, 255, 255 * (1 - soft(d)) ** 1.3], 4 * (j * n + i))
+    }
+  const map = new T.DataTexture(data, n, n)
+  map.magFilter = map.minFilter = T.LinearFilter
+  map.needsUpdate = true
+  const m = new T.Mesh(
+    new T.PlaneGeometry(1.75, 1.35).rotateX(-PI / 2),
+    new T.MeshBasicMaterial({
+      map,
+      color: 0x2b2438,
+      transparent: true,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -3,
+      toneMapped: false,
+    }),
+  )
+  m.name = 'Contact shadow'
+  m.raycast = () => {}
+  m.renderOrder = 1
+  return m
+}
+const limits: Record<string, number> = site.props
+
 export function mouse(v: Visit, pages: T.Object3D) {
   const { figure, turned, bones, pose } = rig()
   const pieces = parts.map((name) => {
@@ -142,6 +175,8 @@ export function mouse(v: Visit, pages: T.Object3D) {
   // A second light draws a warm pool on the page. It waits at the brazier and
   // comes along with the flame.
   const pool = lamp(pages, [0, 0, 0], 0xffa04a, 0, 4.2)
+  const shade = contact()
+  pages.add(shade)
   const [bx, , bz] = spot(site.lamp)
   const brazier = new T.Vector3(bx, 1.05, bz - 0.1)
   const r = sequence(77)
@@ -153,7 +188,8 @@ export function mouse(v: Visit, pages: T.Object3D) {
     clock = 0,
     pressed = false,
     moving = 0,
-    step = 0
+    step = 0,
+    room = 1
   const depth = new Spring(1, 460, 13),
     cower = new Spring(0, 260, 30),
     earLeft = new Spring(0, 240, 10),
@@ -173,6 +209,10 @@ export function mouse(v: Visit, pages: T.Object3D) {
   let stance = upright()
 
   const facing = (x: number) => (x < 0 ? 0.42 : -0.28)
+  // How much room there is behind a place for leaning back.
+  const roomAt = (i: number) => limits[i] ?? 1
+  const eye = v.world.camera,
+    focus = v.world.target
   function look(x: number, y: number, z: number, seconds: number) {
     gaze.set(x, y, z)
     interest = max(interest, seconds)
@@ -234,6 +274,23 @@ export function mouse(v: Visit, pages: T.Object3D) {
     }
     for (const m of moodsNow) moods[m.name]![1](s, m.t / moods[m.name]![0], m.t)
     s.hop += hop.y
+    // It looks up at whoever bends over the book, until the page moves.
+    const steep = atan2(eye.y - focus.y, hypot(eye.x - focus.x, eye.z - focus.z))
+    const high = soft((steep - 0.7) / 0.18) * (1 - soft(book.angle / 0.3))
+    if (high > 0) {
+      const above = atan2(eye.y - 1.6, hypot(eye.x - at.x, eye.z - at.z))
+      s.toward = atan2(eye.x - at.x, eye.z - at.z)
+      s.prop = high * room * clamp(above - 0.52, 0, 0.46)
+      s.size = 1 + 0.33 * high * (0.35 + 0.65 * room)
+      s.look[1] -= 0.26 * high
+      s.look[0] *= 1 - 0.35 * high
+    }
+    shade.visible = high > 0
+    if (shade.visible) {
+      const material = shade.material as T.MeshBasicMaterial
+      material.opacity = (0.78 * high) / (1 + 2.2 * s.hop)
+      shade.position.set(at.x + 0.1, 0.034, at.z + 0.95 * sin(s.prop) - 0.02)
+    }
     brace(s, clamp(cower.x, 0, 1), carrying > 0.5)
     s.rise = max(0, stoop(half, place) + 0.6 * book.spring * sin(half))
     s.flat = max(0.05, depth.x)
@@ -272,6 +329,7 @@ export function mouse(v: Visit, pages: T.Object3D) {
       home = turn = facing(x)
       moving = 0
       pressed = false
+      room = roomAt(i)
       flame.goal = +carrying
       for (const s of [flame, depth, cower, earLeft, earRight, tail, scarf]) s.rest()
       depth.goal = depth.x = 1
@@ -293,6 +351,7 @@ export function mouse(v: Visit, pages: T.Object3D) {
       const [x, , z] = spot(i)
       at.set(x, 0, z)
       home = turn = facing(x)
+      room = roomAt(i)
       pressed = true
       moodsNow.length = 0
       depth.goal = depth.x = 0.05
@@ -314,6 +373,14 @@ export function mouse(v: Visit, pages: T.Object3D) {
     // One step of a walk: how far along the way, and which part of a hop.
     walk(x: number, z: number, heading: number, beat: number, weight: number, dt: number) {
       at.set(x, 0, z)
+      let next = 0,
+        near = 9
+      rules.printed.forEach((there, i) => {
+        const [a, , c] = spot(i),
+          d = hypot(a - x, c - z)
+        if (there && d < near) [next, near] = [i, d]
+      })
+      room += (roomAt(next) - room) * (1 - exp(-9 * dt))
       const d = atan2(sin(heading - turn), cos(heading - turn))
       turn += d * (1 - exp(-13 * dt))
       if (beat < step - 0.5) {
@@ -331,6 +398,7 @@ export function mouse(v: Visit, pages: T.Object3D) {
       at.set(x, 0, z)
       home = facing(x)
       moving = 0
+      room = roomAt(i)
     },
     carry(yes: boolean) {
       flame.goal = +yes
