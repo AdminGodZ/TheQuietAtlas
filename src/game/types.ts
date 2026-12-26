@@ -79,6 +79,8 @@ export interface Island {
   drag: (hit: Hit, dx: number, dy: number) => boolean
   release?: (over?: () => Hit | undefined) => void
   focus?: (key: string, visible: boolean) => void
+  // A mouse pointer rests on something without touching it.
+  notice?: (key: string, point: Vector3) => void
 }
 
 // Work that hands control back between its steps, so that the page can draw a
