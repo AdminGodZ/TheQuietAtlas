@@ -99,7 +99,7 @@ export function cast(v: Visit, copies: Growth['copies'], flying: Bursts, heard: 
     const { room, ...at } = stands[n]!,
       { u, s, size } = at[shape]
     return {
-      at: room.site(u, 0.05, s),
+      at: room.site(u, 0.08, s),
       yaw: room.face + (n === 2 || shape !== 'tall' ? 0.3 : -0.3),
       size,
     }
@@ -112,7 +112,7 @@ export function cast(v: Visit, copies: Growth['copies'], flying: Bursts, heard: 
   function arrange() {
     stands.forEach(({ room, ...at }, i) => {
       const { u, s, size } = at[shape]
-      rafts[i]!.at.copy(room.site(u, 0.035, s))
+      rafts[i]!.at.copy(room.site(u, 0.065, s))
       rafts[i]!.size = pad * size
     })
   }
