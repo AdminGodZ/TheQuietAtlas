@@ -212,7 +212,11 @@ test('Only one breath in hundreds of thousands brings the goats home', () => {
   }
   assert.equal(found.length, 1)
   assert.equal(found[0].length, goats.breath)
-  assert.equal(new Set(found[0]).size, goats.calls.length, 'every stone is needed')
+  // Neither every call once nor all echoes at the end: that would be too easy to guess.
+  assert.match(found[0], /e.*[^e].*e/)
+  assert.ok(goats.calls.some((c) => c !== 'e' && found[0].split(c).length === 3))
+  // The first touches move somebody, so that nobody takes the wind for broken.
+  for (const c of ['u', 's']) assert.notDeepEqual(goats.after(c).at, goats.start)
   assert.ok(tried > 250000)
   keeps(goats, [...states, found[0]])
 })
@@ -225,7 +229,7 @@ test('The Arcades of Elsewhere have one long way through and no dead ends', () =
     arcades.complete,
   )
   assert.equal(r.stuck, 0)
-  assert.ok(r.moves >= 60 && r.moves <= 72, `${r.moves} moves`)
+  assert.ok(r.moves >= 70 && r.moves <= 80, `${r.moves} moves`)
   assert.ok(r.size > 3000, `${r.size} positions`)
   keeps(arcades, r.queue)
 })
