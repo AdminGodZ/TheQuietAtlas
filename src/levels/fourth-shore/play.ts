@@ -2,6 +2,7 @@ import { clamp } from '../../world/motion.ts'
 import * as rules from './rules.ts'
 import type { Shore } from './rules.ts'
 import type { Three } from './space.ts'
+import { recall, remember } from './trail.ts'
 
 // What the traveller does, one move after the other. A decision counts and is
 // saved the moment it is made; this list only plays it. Every move is a short film
@@ -202,6 +203,33 @@ export function film(m: Move, p: number): Pose {
 const spans = { walk: 0.17, push: 0.6, bump: 0.9, turn: 1.7, cross: crossing.whole, end: 0.7 }
 const undone = { walk: 0.045, push: 0.2, bump: 0.1, turn: 0.42, cross: 0.8, end: 0.2 }
 
+// A step along the picture that leads somewhere: a walk, or a push.
+export function stepping(s: Shore, across: 0 | 1, way: 1 | -1): Move | undefined {
+  const next = rules.go(s, across, way)
+  if (next === s) return
+  const axis = rules.views[s.view]![across]
+  const met = rules.beside(s.at, axis, way)
+  const pushed = s.lanterns.indexOf(met)
+  if (pushed < 0) return { kind: 'walk', from: s, to: next, span: spans.walk + 0.07, path: [s.at, met] }
+  const over = rules.beside(met, axis, way)
+  const kind = rules.complete(next) ? 'end' : next.act !== s.act ? 'cross' : 'push'
+  return { kind, from: s, to: next, span: spans[kind], pushed, met, over }
+}
+export function walking(s: Shore, to: number): Move | undefined {
+  const path = rules.route(s, to)
+  if (path.length < 2) return
+  return { kind: 'walk', from: s, to: rules.walk(s, to), span: 0.1 + spans.walk * (path.length - 1), path }
+}
+export function turned(s: Shore, way: 0 | 1, lead = 0): Move {
+  const span = 0.35 + (1 - lead) * (spans.turn - 0.35)
+  return { kind: 'turn', from: s, to: rules.turn(s, way), span, way, lead }
+}
+// The court starts over.
+export function afresh(s: Shore): Move {
+  const to = rules.unpack(rules.restart(rules.pack(s)))
+  return { kind: 'cross', from: s, to, span: 0.8, met: s.at, over: s.at }
+}
+
 export function play(hooks: {
   still: () => boolean
   save: (s: Shore) => void
@@ -222,11 +250,15 @@ export function play(hooks: {
     queue.push({ ...m, time: 0 })
     if (queue.length === 1) hooks.starts(m)
   }
+  function save() {
+    hooks.save(state)
+    remember(past, state)
+  }
   function make(m: Move) {
     state = m.to
     past.push(m)
     run(m)
-    hooks.save(state)
+    save()
   }
   function bump(way: Three, against: number[], pushed?: number) {
     const span = spans.bump
@@ -255,9 +287,11 @@ export function play(hooks: {
       const next = rules.unpack(text)
       // Starting the court over can be taken back like any other step.
       const again = past.length > 0 && next !== state && rules.restart(rules.pack(state)) === text
-      if (!again) past = []
-      else if (rules.pack(state) !== text)
-        past.push({ kind: 'cross', from: state, to: next, span: 0.8, met: state.at, over: state.at })
+      if (!again) past = recall(text)
+      else if (rules.pack(state) !== text) {
+        past.push(afresh(state))
+        remember(past, next)
+      }
       queue = []
       state = next
       stood = undefined
@@ -266,40 +300,31 @@ export function play(hooks: {
     // into whatever is in the way.
     step(across: 0 | 1, way: 1 | -1) {
       if (rules.complete(state) || queue.length > 11) return
+      const m = stepping(state, across, way)
+      if (m) {
+        if (m.kind === 'end') stood = m.met
+        return make(m)
+      }
       const s = state
       const axis = rules.views[s.view]![across]
-      const next = rules.go(s, across, way)
       const heading = [0, 1, 2].map((i) => (i === axis ? way : 0)) as Three
-      const met = rules.beside(s.at, axis, way)
-      if (next === s) {
-        const pushed = s.lanterns.indexOf(met)
-        const far = pushed < 0 ? 1 : 2
-        const here = middle(s.at)
-        return bump(
-          heading,
-          here.map((v, i) => v + heading[i]! * far),
-          pushed < 0 ? undefined : pushed,
-        )
-      }
-      const pushed = s.lanterns.indexOf(met)
-      if (pushed < 0)
-        return make({ kind: 'walk', from: s, to: next, span: spans.walk + 0.07, path: [s.at, met] })
-      const over = rules.beside(met, axis, way)
-      const kind = rules.complete(next) ? 'end' : next.act !== s.act ? 'cross' : 'push'
-      if (kind === 'end') stood = met
-      make({ kind, from: s, to: next, span: spans[kind], pushed, met, over })
+      const pushed = s.lanterns.indexOf(rules.beside(s.at, axis, way))
+      const far = pushed < 0 ? 1 : 2
+      bump(
+        heading,
+        middle(s.at).map((v, i) => v + heading[i]! * far),
+        pushed < 0 ? undefined : pushed,
+      )
     },
     walk(to: number) {
-      const path = rules.route(state, to)
-      if (path.length < 2 || queue.length > 11) return false
-      const span = 0.1 + spans.walk * (path.length - 1)
-      make({ kind: 'walk', from: state, to: rules.walk(state, to), span, path })
+      const m = walking(state, to)
+      if (!m || queue.length > 11) return false
+      make(m)
       return true
     },
     turn(way: 0 | 1, lead = 0) {
       if (rules.complete(state) || queue.length > 11) return
-      const span = 0.35 + (1 - lead) * (spans.turn - 0.35)
-      make({ kind: 'turn', from: state, to: rules.turn(state, way), span, way, lead })
+      make(turned(state, way, lead))
     },
     back() {
       if (!past.length || rules.complete(state)) return false
@@ -309,7 +334,7 @@ export function play(hooks: {
       state = m.from
       const span = undone[m.kind] * (m.kind === 'walk' ? Math.min(4, m.path!.length + 1) : 1)
       run({ ...m, back: true, span, lead: 0 })
-      hooks.save(state)
+      save()
       return true
     },
     settle() {
