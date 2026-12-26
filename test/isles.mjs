@@ -22,7 +22,10 @@ export function screen(pos, viewport, opening, spec) {
 }
 // The view an island opens with for play, which can depend on how a phone is held.
 export const board = (opening, { width, height }) =>
-  (width < 0.7 * height && opening.tallView) || opening.playView || opening
+  (width < 0.7 * height && opening.tallView) ||
+  (height < 480 && width > 1.6 * height && opening.lowView) ||
+  opening.playView ||
+  opening
 export async function game(
   t,
   level,

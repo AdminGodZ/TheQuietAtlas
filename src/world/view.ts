@@ -88,7 +88,10 @@ export function controls(
     const span = Math.max(spec.height, spec.width / camera.aspect)
     return span / (2 * Math.tan((camera.fov * PI) / 360))
   }
-  const board = () => (camera.aspect < 0.7 && framing?.tallView) || framing?.playView
+  // A phone held sideways, as of the last fit.
+  let low = false
+  const board = () =>
+    (camera.aspect < 0.7 && framing?.tallView) || (low && framing?.lowView) || framing?.playView
   function fit() {
     const w = canvas.clientWidth || 1,
       h = canvas.clientHeight || 1
@@ -97,6 +100,7 @@ export function controls(
     const previousClose = free && before && framedRange(before)
     camera.clearViewOffset()
     camera.aspect = w / h
+    low = h < 480 && w > 1.6 * h
     const after = board()
     if (mode === 'play' && !zoomed && detail && before !== after) {
       // Turning the phone brings the other view of the board.
