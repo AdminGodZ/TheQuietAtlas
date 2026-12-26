@@ -2,6 +2,7 @@ import * as T from 'three'
 import { lids } from '../../world/lids'
 import type { Tailor, Weigh } from '../../world/tailor'
 import type { Models } from '../../world/models'
+import { shared } from './noon'
 import site from './layout.json' with { type: 'json' }
 
 const { smoothstep } = T.MathUtils
@@ -71,14 +72,42 @@ export function blend(a: Pose, b: Pose, f: number): Pose {
 
 // The coats differ in length and in how flat they lie.
 const coats = [
-  { body: 46000, head: 15000, rise: 0.42, locks: 0.034, above: 0xefe3cf, below: 0xf3e9d8 },
+  { body: 46000, head: 15000, rise: 0.42, locks: 0.034, above: 0xe9d3ae, below: 0xf0dfc2 },
   { body: 40000, head: 13000, rise: 0.55, locks: 0.022, above: 0x7a3f20, below: 0xa8653a },
   { body: 40000, head: 13000, rise: 0.4, locks: 0.026, above: 0x18151a, below: 0x18151a },
 ]
 const chain = { fore: 3, hind: 4 }
 
-export function goat(parts: Models, dress: Tailor, kind: number) {
-  const { size, lift } = site.herd[kind]!
+// Long hair streams in the wind, and more so when the goat flies through it.
+function flowing(hair: T.MeshStandardMaterial, rush: T.IUniform<T.Vector3>) {
+  const m = hair.clone()
+  m.customProgramCacheKey = () => 'cliffs-coat'
+  m.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, { rush, clock: shared.clock, noises: shared.noises })
+    s.vertexShader =
+      'attribute float slack;uniform vec3 rush;uniform float clock;uniform sampler2D noises;\n' +
+      s.vertexShader.replace(
+        '#include <project_vertex>',
+        `
+      vec3 stood=(modelMatrix*vec4(transformed,1.)).xyz;
+      float gust=textureLod(noises,stood.xz*.021-vec2(.019,.006)*clock,0.).r;
+      float lick=textureLod(noises,stood.xy*.31+stood.z*.17-vec2(.33,.05)*clock,0.).g-.5;
+      vec3 drift=rush+vec3(.10+.55*gust*gust+.5*lick,.12*lick,.22*lick);
+      // Turned into the space of this part. No hair is pressed into the skin.
+      drift=transpose(mat3(modelMatrix))*drift/length(modelMatrix[0].xyz);
+      drift-=objectNormal*min(0.,dot(objectNormal,drift));
+      transformed+=slack*.2*drift/max(1.,1.15*length(drift));
+      #include <project_vertex>
+      `,
+      )
+  }
+  return m
+}
+
+// A kid is the same goat, but less than half as large, and it wears nothing yet.
+export function goat(parts: Models, dress: Tailor, kind: number, kid = false) {
+  const { lift } = site.herd[kind]!
+  const size = site.herd[kind]!.size * (kid ? 0.46 : 1)
   const tag = 'Goat' + kind
   // The same change of proportions as in goats.py.
   const up = ([x, y, z]: readonly number[]) =>
@@ -89,6 +118,8 @@ export function goat(parts: Models, dress: Tailor, kind: number) {
   const nape = up(frame.neck),
     poll = up(frame.poll),
     bend = nape.clone().lerp(poll, 0.5),
+    // How far the neck leans forward when the model stands at rest.
+    lean = Math.atan2(poll.z - nape.z, poll.y - nape.y),
     middle = vec([0, 0.6 + lift, -0.05])
 
   // Flat bones under one root. Each frame places them all, no parent needed.
@@ -116,9 +147,9 @@ export function goat(parts: Models, dress: Tailor, kind: number) {
     const out: [number, number][] = []
     const front = smoothstep(z, -0.17, 0.08)
     // The neck begins above a slanting line from the withers to the breast.
-    const along = (y - nape.y) * 0.894 + (z - nape.z) * 0.447
+    const along = (y - nape.y) * Math.cos(lean) + (z - nape.z) * Math.sin(lean)
     const neck = smoothstep(along + 0.35 * Math.max(0, z - 0.3), -0.03, 0.13) * smoothstep(z, 0.12, 0.24)
-    const upper = smoothstep(along, 0.1, 0.28)
+    const upper = smoothstep(along, 0.07, 0.25)
     const right = smoothstep(x, -0.022, 0.022)
     let leg = 0
     for (const { end, side, joints, first } of legs) {
@@ -160,8 +191,12 @@ export function goat(parts: Models, dress: Tailor, kind: number) {
   }
 
   const look = coats[kind]!
+  const rush = { value: new T.Vector3() }
+  const material = flowing(dress.hair, rush)
   const fur = (hairs: number, seed: number, locks = look.locks) => ({
     fur: { hairs, seed, locks, rise: look.rise },
+    material,
+    loose: true,
   })
   // A skeleton remembers where its bones are when it is made.
   root.updateMatrixWorld(true)
@@ -179,8 +214,8 @@ export function goat(parts: Models, dress: Tailor, kind: number) {
     return part
   }
   wear('Head', look.head, head, 0.014)
-  parts.piece(tag + 'Horns', head)
-  const beard = wear('Beard', 1100, head, 0.012)
+  const horns = parts.piece(tag + 'Horns', head)
+  const beard = wear('Beard', kind ? 1100 : 2200, head, 0.012)
   beard.position.set(0, -0.084, 0.198)
   const ears = [-1, 1].map((side) => {
     const ear = wear(side < 0 ? 'EarL' : 'EarR', 1300, head, 0.01)
@@ -209,6 +244,10 @@ export function goat(parts: Models, dress: Tailor, kind: number) {
   const collar = parts.piece(tag + 'Collar', root),
     bell = parts.piece(tag + 'Bell', root),
     ribbon = parts.piece(tag + 'Ribbon', root)
+  if (kid) {
+    head.scale.setScalar(1.22)
+    for (const o of [horns, beard, collar, bell, ribbon]) o.visible = false
+  }
   const hooves = legs.map(() => parts.piece(tag + 'Hoof', root))
 
   const q = new T.Quaternion(),
@@ -258,8 +297,7 @@ export function goat(parts: Models, dress: Tailor, kind: number) {
     breast.setFromAxisAngle(X, pose.slope + pose.curl)
     place(pelvis, carry(rest[pelvis]!, pose, false, p), trunk)
     place(chest, carry(rest[chest]!, pose, true, p), breast)
-    // At rest the neck already leans forward by about 27 degrees.
-    const bow = pose.neck - 0.46
+    const bow = pose.neck - lean
     q.setFromEuler(e.set(bow * 0.55, pose.turn * 0.45, 0))
     first.copy(breast).multiply(q)
     place(low, carry(nape, pose, true, p), first)
@@ -337,6 +375,6 @@ export function goat(parts: Models, dress: Tailor, kind: number) {
   }
   draw(stance())
   root.scale.setScalar(size)
-  return { root, head, draw, size }
+  return { root, head, draw, size, rush: rush.value }
 }
 export type Goat = ReturnType<typeof goat>

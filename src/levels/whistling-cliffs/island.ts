@@ -1,3 +1,4 @@
+import { MathUtils } from 'three'
 import { chapter } from '../../world/isles/stage'
 import { prepare, type Library } from '../../world/isles/finishes'
 import { music } from '../../world/isles/sound'
@@ -6,15 +7,33 @@ import { action } from '../../world/craft'
 import { opening, views, light, orbit, tour } from './tour'
 import { finish } from './finishes'
 import { horizon, sea } from './sea'
-import { herd } from './herd'
+import { herd, shelf } from './herd'
+import { grotto } from './grotto'
 import { grove } from './plants'
 import { perch } from './perch'
 import { gulls } from './gulls'
 import { wind } from './wind'
 import { turtle } from './turtle'
-import { after, calls, complete, home, inhale, initial, pack, unpack, whistle, type Breath } from './rules'
+import { off, down, stamps } from './leap'
+import { scree } from './scree'
+import { finale, span } from './finale'
+import { beats, duration, homeward, type Beat } from './phrase'
+import {
+  after,
+  calls,
+  complete,
+  home,
+  inhale,
+  initial,
+  pack,
+  unpack,
+  whistle,
+  type Breath,
+  type Herd,
+} from './rules'
 import asset from '../../assets/whistling-cliffs/cliffs.glb?url'
 
+const { smoothstep } = MathUtils
 export const load = prepare(asset, makeIsland, finish)
 export function makeIsland(create: Library) {
   return chapter(create, function* (v) {
@@ -24,14 +43,16 @@ export function makeIsland(create: Library) {
     yield
     action(piece('Cliff'), 'cliff', 'White cliff')
     action(piece('Dripstone'), 'cave', 'Sea cave')
+    const cave = grotto(v)
     piece('Beach')
+    piece('Knives')
     piece('Shingle')
     const stones = calls.map((_, i) => action(piece('Stone' + i), 'stone-' + i, `Whistle stone ${i + 1}`))
     stones.forEach((stone, i) => {
       stone.rotation.y = [0.3, 0.1, 0.12, 0, -0.15, -0.2][i]!
     })
     yield
-    grove(v)
+    const trees = grove(v)
     yield
     for (const name of ['Hut', 'Thatch', 'Ropes', 'Yard']) action(piece(name), 'top', 'Hut of the goatherd')
     for (let i = 0; i < 4; i++) piece('Washing' + i)
@@ -62,17 +83,80 @@ export function makeIsland(create: Library) {
     yield
     const flock = gulls(v)
     const branch = perch(v),
-      air = wind(v)
-    const surface = sea(v, [dome, air.root, old.body, piece('GrainTile'), piece('RipplesTile')])
+      air = wind(v),
+      loose = scree(v),
+      party = finale(v, goats.cut)
+    const surface = sea(v, [
+      dome,
+      air.root,
+      loose.root,
+      party.root,
+      old.body,
+      cave,
+      piece('GrainTile'),
+      piece('RipplesTile'),
+    ])
 
-    const trip = journey<Breath>(v, { initial, pack, unpack, complete }, () => (v.world.still ? 0 : 0.8))
-    const stage = () => {
-      const { to } = trip
-      branch.set(to)
-      const now = after(to),
-        last = to.at(-1)
-      const waits = !complete(to) && (now.back || now.all)
-      air.hold(waits && last ? calls.indexOf(last as (typeof calls)[number]) : null, now.back)
+    const trip = journey<Breath>(v, { initial, pack, unpack, complete }, duration)
+    // Seconds since the last goat came home, 0 before that.
+    const joy = () => (v.ending || v.completed ? Math.max(0.001, v.celebration) : 0)
+    let glad = 0
+    let plan: Beat[] = [],
+      seen = 0,
+      quiet = 0
+    const seconds = () => trip.progress * (trip.from === trip.to ? 0 : duration(trip.from, trip.to))
+    const waits = (h: Herd) => (h.back || h.all ? h : null)
+    // A new move has begun, or the world has been put down somewhere else.
+    const begin = () => {
+      plan = trip.ready() ? [] : beats(trip.from, trip.to)
+      seen = 0
+    }
+    const show = () => {
+      branch.set(trip.state, true)
+      air.hold(complete(trip.state) ? null : waits(after(trip.state)), true)
+      loose.clear()
+      begin()
+    }
+    // What can be heard and what breaks loose on the way.
+    function notice(t: number) {
+      const passed = (at: number) => seen < at && t >= at
+      for (const beat of plan) {
+        if (passed(beat.voice + 0.001)) {
+          audio.play('whistle', beat.stone + (beat.echo ? 6 : 0))
+          for (const stone of [3, 4]) if (beat.stone === stone) quiet = 0
+        }
+        if (passed(beat.act)) air.hold(waits(beat.after), false)
+        for (const step of beat.steps) {
+          const span = beat.end - beat.act,
+            from = shelf(beat.before.at[step.goat]!)
+          if ('balks' in step) {
+            if (passed(beat.act + 0.26 * span)) loose.puff(from, 0.35)
+            if (passed(beat.act + 0.5 * span)) audio.play('voice', voices[step.goat]!)
+            for (const at of stamps)
+              if (passed(beat.act + at * span)) {
+                loose.puff(from, 0.2)
+                audio.play('strike', step.goat)
+              }
+          } else {
+            if (passed(beat.act + off * span)) audio.play('foot', step.goat + 1)
+            if (passed(beat.act + down * span)) {
+              loose.puff(shelf(step.to), 1)
+              audio.play('foot', step.goat + 1)
+            }
+          }
+        }
+      }
+      if (!trip.to && trip.from) {
+        const ways = homeward(after(trip.from).at)
+        ways.forEach(({ path, hop }, goat) => {
+          for (let i = 1; i < path.length; i++)
+            if (passed((i - 0.32) * hop)) {
+              loose.puff(shelf(path[i]!), 0.3)
+              audio.play('foot', goat + 1)
+            }
+        })
+      }
+      seen = t
     }
     return [
       {
@@ -83,6 +167,8 @@ export function makeIsland(create: Library) {
         tour,
         audio,
         probe: [0.5, 5.5, 9.5],
+        duration: span,
+        reveal: 0.9,
         submerged: true,
         ownHorizon: true,
         optics: { bloom: 0.3, defocus: 0.34, haze: 0.3 },
@@ -90,21 +176,61 @@ export function makeIsland(create: Library) {
       {
         reset(text) {
           trip.reset(text)
-          stage()
+          show()
         },
         tick(dt) {
-          const before = trip.to
-          trip.tick(dt)
-          if (before !== trip.to) stage()
+          const { to } = trip,
+            busy = !trip.ready()
+          // Calls can be made faster than goats can jump. Then they hurry.
+          const late = trip.state ? trip.state.length - to.length : to ? 2 : 0
+          trip.tick(dt * (1 + 0.8 * Math.max(0, late)))
+          if (busy) {
+            if (trip.ready() || trip.to !== to) {
+              notice(1e6)
+              begin()
+              if (trip.ready()) air.hold(complete(to) ? null : waits(after(to)), false)
+            }
+            notice(seconds())
+          }
+          // Small hooves, and the old ones have something to say about them.
+          const c = trip.ready() ? joy() : 0
+          if (c) {
+            const passed = (at: number) => glad < at && c >= at
+            for (const { time, at } of party.steps)
+              if (passed(time)) {
+                loose.puff(at, 0.16)
+                audio.play('foot', 3)
+              }
+            for (const [at, pitch] of bleats) if (passed(at)) audio.play('voice', pitch)
+          }
+          glad = c
+          // A call that nobody has used yet can still be heard.
+          if (air.held.length && trip.ready()) {
+            quiet -= dt
+            if (quiet < 0) {
+              quiet = 2.6
+              for (const stone of air.held) audio.play('whistle', stone + 12)
+            }
+          }
         },
         settle() {
           trip.settle()
-          stage()
+          show()
         },
         draw(t) {
-          goats.draw(after(trip.from), after(trip.to), trip.progress)
+          const s = seconds()
+          if (plan.length || !trip.ready()) v.world.invalidate(true)
+          const c = trip.ready() ? joy() : 0
+          goats.draw(trip.from, trip.to, s, t, c)
+          air.blow(plan, s)
+          if (c && !v.world.still) air.hymn(c)
+          trees.open(smoothstep(c, 1.1, 5), t)
+          party.draw(c, t)
+          branch.celebrate(smoothstep(c, 1, 4))
+          if (c && c < span) v.world.invalidate(true)
           branch.draw(t)
           air.draw(t)
+          loose.draw(t)
           old.draw(t)
           flock.draw(t)
           surface.draw(t)
@@ -112,11 +238,34 @@ export function makeIsland(create: Library) {
         },
         hit(key) {
           const [kind, n] = key.split('-')
-          if (kind === 'stone' && trip.change(whistle(trip.state, Number(n)))) stage()
-          if (kind === 'breath' && trip.change(inhale(trip.state))) stage()
+          const idle = trip.ready()
+          const next =
+            kind === 'stone'
+              ? whistle(trip.state, Number(n))
+              : kind === 'breath'
+                ? inhale(trip.state)
+                : trip.state
+          if (!trip.change(next)) return
+          // The birds answer the hand, the goats answer the wind.
+          branch.set(next, false)
+          audio.play(kind === 'breath' ? 'flap' : 'cloth')
+          if (v.world.still) show()
+          else if (idle) begin()
         },
+        after: () => trip.ready(),
         dispose: surface.dispose,
       },
     ]
   })
 }
+// The pitch of each goat's voice.
+const voices = [262, 196, 392]
+// Who calls in the finale, and when: the kids first, then the three on the cliff.
+const bleats = [
+  [2.3, 610],
+  [3.1, 690],
+  [3.5, 262],
+  [4.2, 196],
+  [4.9, 392],
+  [6.6, 640],
+] as const

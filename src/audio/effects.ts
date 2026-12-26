@@ -1,6 +1,7 @@
 import { type Clip, type Players, hz, midi } from './players'
 import { scores, harmony, type Place } from './scores'
 import { resolution } from './performance'
+import { bleat, hoof, stamp, whistle } from '../levels/whistling-cliffs/voices'
 
 export type Cue =
   | 'leaf'
@@ -115,6 +116,9 @@ function call(p: Players, place: Place, f: number, t: number, x: number) {
       for (const [i, r] of [1, 1.19, 0.93].entries())
         chirp(i * 0.109, f * r, 0.164, 0.048, [0.71, 1.24, 1.38, 0.92])
       break
+    case 'whistling-cliffs':
+      bleat(p, f, t, x)
+      break
     case 'paper-harbour':
       // A squeak as small as a crease: up when it is glad, down when it wonders.
       if (f > 1700) {
@@ -175,6 +179,10 @@ export function effect(
       break
     }
     case 'whistle':
+      if (place === 'whistling-cliffs') {
+        whistle(p, value, t, x)
+        break
+      }
       p.air(t, 3500, 1360, 1.45, 0.138, x, 0.114)
       for (const n of [67, 71, 74])
         p.tone(t, hz(n), 0.065, 1.47, x, 0.17, [0.93, 1, 1.004, 1.001, 0.93])
@@ -226,6 +234,10 @@ export function effect(
       }
       break
     case 'foot':
+      if (place === 'whistling-cliffs') {
+        hoof(p, hit, value - 1, t, x)
+        break
+      }
       if (place === 'paper-harbour') {
         hit('paper', 0.27, 1.76, 0, 0.1)
         hit('pin', 0.15, 1.38, 0.006)
@@ -311,6 +323,10 @@ export function effect(
       break
     case 'brass':
     case 'strike':
+      if (place === 'whistling-cliffs') {
+        stamp(hit)
+        break
+      }
       hit(deep ? 'iron' : forge ? 'anvil' : 'metal', 0.343, forge ? 0.694 : bright ? 1.14 : 0.839)
       hit(kind === 'strike' ? 'felt' : 'pin', 0.24, 0.68, 0.031)
       ring(value || hz(harmony(score, 0)[2]), 0.062, 1.07, [1, 2.72, 4.2])

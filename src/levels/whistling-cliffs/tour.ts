@@ -14,13 +14,15 @@ export const opening: Opening = {
     [11.5, 15.5, 9.5],
   ],
   playView: { target: [-0.35, 4.2, 2.6], width: 20.6, height: 13.4, yaw: 0.1, pitch: 0.2, distance: 34 },
+  // Upright, the stones, the branch and the ledges share the whole width.
+  tallView: { target: [-0.85, 5.0, 4], width: 18.3, height: 21, yaw: -0.03, pitch: 0.24, distance: 25 },
 }
 export const views: Record<string, Framing> = {
   cliff: { target: [-9.6, 5.6, 0.2], width: 15.5, height: 12.5, yaw: -0.42, pitch: 0.06 },
   stones: { target: [1.75, 1.35, 6.4], width: 12.2, height: 5.6, yaw: 0.06, pitch: 0.24 },
   goats: { target: [-1.6, 6.15, 1.4], width: 11.8, height: 8.6, yaw: 0.12, pitch: 0.12 },
   trees: { target: [-3.6, 14.4, -2.7], width: 11.5, height: 7.4, yaw: 0.52, pitch: 0.2 },
-  cave: { target: [-5.75, 0.8, 1.2], width: 4.9, height: 3.2, yaw: 0.02, pitch: 0.075 },
+  cave: { target: [-5.72, 1.08, -2], width: 4.5, height: 3, yaw: 0.03, pitch: 0.03, distance: 6.4 },
   cove: { target: [9.35, 0.7, 6.9], width: 6.4, height: 4.6, yaw: 0.4, pitch: 0.36 },
   top: { target: [8.2, 7.55, -2.6], width: 5.8, height: 4.2, yaw: 0.5, pitch: 0.3 },
 }

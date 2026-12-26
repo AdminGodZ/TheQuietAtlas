@@ -24,7 +24,7 @@ uniform float clock,tide;
 uniform vec3 sunward;
 // The sea cave. Light enters it under water and makes the water itself glow.
 float grotto(vec3 p){
-  vec3 q=(p-vec3(-5.6,.1,-.7))/vec3(2.8,2.9,4.1);
+  vec3 q=(p-vec3(-5.7,.2,-1.2))/vec3(3.0,2.9,4.2);
   return exp(-2.2*dot(q,q)*dot(q,q));
 }
 // Two nets of light that drift through each other. Only where both are bright
@@ -61,7 +61,13 @@ vec3 bounced(vec3 p,vec3 n){
   float net=shimmer(p.xz*1.15+n.xz*p.y*.7);
   float cave=grotto(p);
   vec3 c=vec3(.16,.50,.50)*(.34+3.4*net)*low*down*(1.-.75*cave);
-  return c+vec3(.0,.50,1.05)*cave*(.16+3.6*net)*exp(-1.15*max(0.,p.y));
+  // In the cave the light comes from below, through moving water, and draws on
+  // the roof what the waves are doing.
+  float roof=shimmer(p.xz*.62+vec2(.21,-.13)*p.y+.05*sin(clock*.4+p.zx*2.));
+  // The patch of sun on the little beach lights everything around it.
+  vec3 spot=p-vec3(-6.1,.35,-1.95);
+  c+=vec3(1.,.66,.36)*cave*.62*exp(-.62*dot(spot,spot));
+  return c+vec3(.05,.62,1.05)*cave*(.10+7.*roof*roof*(.35+.65*down))*exp(-.42*max(0.,p.y));
 }
 `
 

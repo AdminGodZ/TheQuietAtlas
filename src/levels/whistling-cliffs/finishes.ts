@@ -32,11 +32,10 @@ const shade = `
 float open=vColor.a;
 float cave=grotto(site);
 reflectedLight.indirectDiffuse*=open*(1.-.88*cave);
-reflectedLight.directDiffuse*=1.-.6*cave;
 reflectedLight.indirectSpecular*=open*open;
 reflectedLight.indirectDiffuse+=diffuseColor.rgb*bounced(site,face);
-// Pale ground lights the undersides of everything that stands on it.
-reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(.27,.235,.18)*clamp(.5-.5*face.y,0.,1.)*mix(.35,1.,open)*(1.-.9*cave);
+// The sea lights the undersides of everything, so shade is blue here.
+reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(.13,.21,.30)*clamp(.5-.5*face.y,0.,1.)*mix(.35,1.,open)*(1.-.9*cave);
 `
 const drown = `
 outgoingLight=below(outgoingLight,site,vColor.a);
@@ -64,13 +63,13 @@ function limestone(m: T.MeshStandardMaterial) {
       #include <normal_fragment_maps>
       vec3 face=transformDirectionByInverseViewMatrix(normal,viewMatrix);
       vec3 w=pow(abs(face),vec3(5.));w/=w.x+w.y+w.z;
-      float away=length(cameraPosition-site);
-      float close=1.-smoothstep(9.,34.,away);
-      vec3 bump=1.1*rough(site*.31,w)+.95*close*rough(site.yzx*1.17+.31,w.yzx).zxy;
-      float grit=cover(grain,site*.31,w).r*mix(1.,.38+.7*cover(grain,site*1.17+.31,w).r,close);
+      // Fine grain only where a pixel is small enough to hold it.
+      float close=1.-smoothstep(.004,.022,length(fwidth(site)));
+      vec3 bump=1.35*rough(site*.31,w)+.9*close*rough(site*1.13+.37,w);
+      float grit=cover(grain,site*.31,w).r*mix(1.,.38+.7*cover(grain,site*1.13+.37,w).r,close);
       face=normalize(face+.62*bump);
       normal=normalize((viewMatrix*vec4(face,0.)).xyz);
-      diffuseColor.rgb*=.42+.66*grit;
+      diffuseColor.rgb*=mix(.46,1.1,smoothstep(.5,.94,grit));
       float soak=1.-smoothstep(-.02,.2,site.y-tide);
       diffuseColor.rgb*=1.-.34*soak;
       roughnessFactor=mix(.94,.42,soak*step(tide,site.y));
@@ -197,13 +196,82 @@ function plain(m: T.MeshStandardMaterial, name: string) {
           '#include <aomap_fragment>',
           `
       #include <aomap_fragment>
-      reflectedLight.indirectDiffuse+=diffuseColor.rgb*(bounced(site,face)*.6+vec3(.25,.22,.17)*clamp(.5-.5*face.y,0.,1.));
+      float dim=1.-.85*grotto(site);
+      reflectedLight.indirectDiffuse*=dim;
+      reflectedLight.indirectDiffuse+=diffuseColor.rgb*(bounced(site,face)*.6+vec3(.25,.22,.17)*dim*clamp(.5-.5*face.y,0.,1.));
       `,
         )
         .replace(
           '#include <opaque_fragment>',
           'outgoingLight=below(outgoingLight,site,1.);\n#include <opaque_fragment>',
         )
+  })
+}
+
+// Everything that lives in the sea cave gets its light from the water.
+function dweller(m: T.MeshStandardMaterial, glows: boolean) {
+  m.envMapIntensity = 0.15
+  lit(m, glows ? 'glow' : 'dweller', (s) => {
+    s.vertexShader =
+      vary +
+      'uniform float clock;\n' +
+      s.vertexShader
+        .replace(
+          '#include <begin_vertex>',
+          glows
+            ? `
+      #include <begin_vertex>
+      here=position;
+      // The pale tips of the arms drift most.
+      float loose=smoothstep(.12,.85,dot(color.rgb,vec3(.33)));
+      transformed+=loose*vec3(.03,.008,.024)*sin(vec3(.9,1.3,.8)*clock+position.zxy*9.);
+      `
+            : `
+      #include <begin_vertex>
+      here=position;
+      // Bats sway a little in their sleep.
+      transformed.xz+=vec2(.022,.016)*smoothstep(2.3,1.7,position.y)*sin(vec2(.8,1.1)*clock+floor(position.zx*6.));
+      `,
+        )
+        .replace('#include <project_vertex>', whereabouts)
+    s.fragmentShader =
+      vary +
+      header +
+      s.fragmentShader
+        .replace(
+          '#include <aomap_fragment>',
+          `
+      #include <aomap_fragment>
+      vec3 face=transformDirectionByInverseViewMatrix(normal,viewMatrix);
+      reflectedLight.indirectDiffuse*=.4;
+      reflectedLight.indirectDiffuse+=diffuseColor.rgb*(1.6*bounced(site,face)+vec3(.16,.2,.22));
+      `,
+        )
+        .replace(
+          '#include <opaque_fragment>',
+          (glows
+            ? `
+      float breath=.75+.25*sin(clock*.7+here.x*2.+here.z*3.);
+      outgoingLight+=diffuseColor.rgb*(.35+1.5*dot(diffuseColor.rgb,vec3(.33)))*breath;
+      `
+            : '') + 'outgoingLight=below(outgoingLight,site,1.);\n#include <opaque_fragment>',
+        )
+  })
+}
+
+// Old paint has gone into the rock: it only takes light away from it.
+function stain(m: T.MeshStandardMaterial) {
+  m.transparent = true
+  m.depthWrite = false
+  m.blending = T.MultiplyBlending
+  m.premultipliedAlpha = true
+  m.polygonOffset = true
+  m.polygonOffsetFactor = m.polygonOffsetUnits = -2
+  lit(m, 'stain', (s) => {
+    s.fragmentShader = s.fragmentShader.replace(
+      '#include <opaque_fragment>',
+      'gl_FragColor=vec4(diffuseColor.rgb,1.);\n',
+    )
   })
 }
 
@@ -249,6 +317,8 @@ export function finish(m: T.MeshStandardMaterial) {
   else if (name === 'Banner') leafy(m, 'banner', 0.3, 0.55)
   else if (name === 'Salt') salt(m)
   else if (['Wood', 'Bark', 'Straw', 'Clay', 'Walling', 'Shell'].includes(name)) plain(m, name)
+  else if (name === 'Dweller' || name === 'Glow') dweller(m, name === 'Glow')
+  else if (name === 'Paint') stain(m)
   else if (name === 'Resin') m.roughness = 0.16
   else if (name === 'Plume') m.side = T.DoubleSide
 }
