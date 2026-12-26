@@ -90,13 +90,13 @@ export function hands(root: T.Object3D) {
     s.lanterns.forEach((c, i) => {
       if (visible(c)) meet(c, 0.72, tall.lantern, 'lantern-' + i, 'Stone lantern')
     })
-    meet(s.at, 0.62, tall.traveller, 'traveller', 'Traveller')
+    meet(s.at, 0.62, tall.traveller, 'pangolin', 'Pangolin')
     if (caster.ray.intersectPlane(flat, found) && Math.max(Math.abs(found.x), Math.abs(found.z)) < half) {
       const d = caster.ray.origin.distanceTo(found)
       if (d < near) {
         near = d
         best.copy(found)
-        what = mark('court', '')
+        what = mark('gravel', '')
       }
     }
     if (what) hits.push({ distance: near, point: best.clone(), object: what })

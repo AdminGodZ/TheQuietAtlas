@@ -56,7 +56,7 @@ export function garden(root: T.Object3D, piece: Models['piece']) {
       const skin = skinOf(o, model)
       const at = skin.getAttribute('position')
       for (let i = 0; i < at.count; i++) wide = Math.max(wide, Math.hypot(at.getX(i), at.getZ(i)))
-      const c = crowd(skin, m, room(name), box !== undefined)
+      const c = crowd(skin, m, room(name), box !== undefined, !flat.test(name + ' ' + stuff))
       c.mesh.name = name + ' ' + stuff
       root.add(c.mesh)
       crowds.push(c)
@@ -65,6 +65,8 @@ export function garden(root: T.Object3D, piece: Models['piece']) {
     kinds.set(name, made)
     return made
   }
+  // Inlays and stones in the gravel throw no shadow anybody could see.
+  const flat = /^(Seal|Paver|Step|Tide)|(Brass|Nacre|Water|Crystal)$/
   const room = (name: string) => (/Planter|Paver|Wall|Basin/.test(name) ? 260 : 90)
 
   let still: Thing[] = []

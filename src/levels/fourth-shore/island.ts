@@ -5,7 +5,7 @@ import { prepare, type Library } from '../../world/isles/finishes'
 import { music } from '../../world/isles/sound'
 import { cues } from './finale'
 import { gate } from './door'
-import { farewell, leaving, light, opening, orbit, tour, unfolded, views } from './tour'
+import { dreaming, farewell, leaving, light, opening, orbit, tour, unfolded, views } from './tour'
 import { expanse } from './void'
 import { frame } from './frame'
 import { garden } from './garden'
@@ -143,7 +143,13 @@ export function makeIsland(create: Library) {
       else if (at(cues.door)) audio.play('globe')
       seen = now
     }
+    // While the camera travels, the island dreams of a turn. It ends with the journey.
+    let dream = 0
     function step(dt: number) {
+      if (dream && (dream -= dt) <= 0) {
+        dream = 0
+        turning.release(v.world.still)
+      }
       game.tick(dt)
       turning.tick(dt)
       walker.tick(dt)
@@ -195,6 +201,7 @@ export function makeIsland(create: Library) {
           letGo()
           leash = undefined
           turning.reset()
+          dream = 0
           game.reset(text)
           if (rules.complete(game.state)) v.save(rules.pack(game.state), rules.pack(game.state, true))
           picture.reset()
@@ -222,14 +229,14 @@ export function makeIsland(create: Library) {
             return
           }
           if (id === 'back') return back()
-          if (id === 'traveller') {
+          if (id === 'pangolin') {
             if (!ran) back()
             ran = false
             return
           }
           if (turning.angle) return
           if (ways[id]) return game.step(...ways[id])
-          if (id === 'court' || id === 'planter') {
+          if (id === 'gravel' || id === 'planter') {
             const c = reach.cellAt(point.x, point.z)
             if (c >= 0) touch(c)
           } else if (id.startsWith('lantern-')) {
@@ -243,7 +250,7 @@ export function makeIsland(create: Library) {
           if (seen) walker.glance(Math.atan2(point.x - picture.x, point.z - picture.z))
         },
         normal(key) {
-          if (key === 'traveller') press()
+          if (key === 'pangolin') press()
           return up
         },
         key(code) {
@@ -264,6 +271,11 @@ export function makeIsland(create: Library) {
           v.world.invalidate(true)
           return true
         },
+        cue(_passed, seconds) {
+          if (v.ending || game.waiting || (turning.held && !dream)) return
+          dream = 0.25
+          turning.set(dreaming(seconds), 0)
+        },
         drag(h) {
           if (v.ending) return false
           const { x, z } = h.target ?? h.point
@@ -274,8 +286,8 @@ export function makeIsland(create: Library) {
             v.world.invalidate(true)
             return true
           }
-          if (h.key === 'traveller') letGo()
-          if (!/^(court|traveller|lantern-)/.test(h.key)) return false
+          if (h.key === 'pangolin') letGo()
+          if (!/^(gravel|pangolin|lantern-)/.test(h.key)) return false
           if (!turning.angle) lead(h.key, x, z, h.point)
           return true
         },

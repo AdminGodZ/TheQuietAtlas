@@ -7,6 +7,7 @@ import { clamp } from '../../world/motion'
 import { drop } from './frame'
 import { halos } from './halo'
 import { stones } from './stone'
+import { spot } from './tour'
 
 // The pangolin belongs to no slice. It is the one thing a turn leaves as it is, so
 // it is an ordinary model that stands in the middle of whatever is shown. Only the
@@ -219,8 +220,8 @@ export function traveller(root: T.Object3D, piece: Models['piece']) {
   // Everything that lies inside the ball while it is rolled up.
   const inside = model.children.filter((o) => !['Ball', 'Stick', 'Lamp'].includes(o.name))
   const luggage = ['Stick', 'Lamp'].map((name) => ({ o: part(name), at: part(name).position.clone() }))
-  let facing = 0.75,
-    aim = 0.75,
+  let facing = spot.facing,
+    aim = spot.facing,
     dream = 0,
     walked = 0,
     speed = 0,

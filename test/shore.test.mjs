@@ -1,13 +1,22 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { acts, along, cells, turn, views } from '../src/levels/fourth-shore/rules.ts'
+import { Vector3 } from 'three'
+import { withIsland } from '../art/fourth-shore/assembly.mjs'
+import { expedition } from './horizon.mjs'
+import { board, checkTrip, chromiumStart, screen, useCamera } from './isles.mjs'
+import * as rules from '../src/levels/fourth-shore/rules.ts'
+import * as camera from '../src/levels/fourth-shore/tour.ts'
 import { chord, cut, layers, pass, sliceAt } from '../src/levels/fourth-shore/space.ts'
 import { grown, lit } from '../src/levels/fourth-shore/places.ts'
 import { swing } from '../src/levels/fourth-shore/swing.ts'
 
+const id = 'fourth-shore'
+const { acts, along, cells, turn, views } = rules
+
 const near = (a, b, text, far = 1e-6) => assert.ok(Math.abs(a - b) < far, `${text}: ${a} and ${b}`)
 const reach = [0.5, 0.5, 0.5]
 const middle = (c) => [0, 1, 2].map((axis) => along(c, axis) + 0.5)
+const range = (n) => Array.from({ length: n }, (_, i) => i)
 const main = (s) => layers(s).find((l) => l.n === 0)
 
 test('a whole turn ends exactly in the picture of the next view', () => {
@@ -101,3 +110,406 @@ test('a turn can be held half way and falls to the nearer side', () => {
       if (swaps) near(through[0][1], held / (Math.PI / 2), 'lead')
     }
 })
+
+// One way through every court: right, left, away and forwards, and the two turns,
+// sideways and inwards.
+const courts = [
+  ['laaaiarfflfrrfrslaraiarslfslfifraaafflsllsllaraallfrrarfff'].join(''),
+  [
+    'raaalasrrsrffrsrfifllaaiallffifrfsrrifrslarrfraaslaiarflffrralflasralllialfslffrralflaarallfsrfrrria',
+    'lsraalffsrfllraaliallffifrfsrrliaarrrfslfifrrifraaslaiarflffrralflasralllialfslffrralflaaralrfsrrfsl',
+    'ialfrrsrffllslalsrrlaarrrfslfifrrifraaslaiarflffrralflasralllialfslffrralalf',
+  ].join(''),
+  [
+    'araiarrasrrfiflsraalfslfarrflsrrffllasliflalaarsrrfsrfslrasllasllffsralasrrfsrrraslllffrslflalaarrll',
+    'ffralarffrrslaarrarsllfiffrliffrrslaararrfallfrfiarffaliaarfsrflrfiflalfrfliflaalarrlffrrslaarrarsll',
+    'flffraiarrflrfsrfsllaaliffralaiarlffraiarsrfalslfliarfslsrralfliaarsrfslfifrrallialfrfslslfiariaalfr',
+    'araaslsrfrfllialslfrifrslarfralsraialrfiallsrffsrflalslasraialfsrflalfrfliflaalarrlffrrslaarrarfsrfl',
+    'lflalaifralarfiarsrfalsrffiall',
+  ].join(''),
+  [
+    'rrsrarrslalslrsraaslslfarsrfialllffrslrslaarrrfslfslflslafrsraraiaalslfarsrfriflaallslllslffrsraflsl',
+    'aararsrrrfsllffrslflarrslaarrrffiflrasraslslfiarrrfslllfifrrllslffrsraflslaarsrsrrfsrrfifflraalfslfi',
+    'frlasrsraiffrraarifflslalarfffliffrsraffrsraialfslfrfifrrasraiarrsrfalsrslfifrsrfflslaliffrslaflslaa',
+    'rsrffrrslaarlffrrsraiallaiaarslfsrflfslllaarrasllfifrfrallaalasllfsrsrasrrflaiaarslfalsrslfifrlliffr',
+    'rsraialslffsllsrraaslasllfiarsraalfrsrraiflialfsrfffsralaaifrffsllaalasllfiarsraalfaiaarslfarslffrff',
+    'slllaaarfffrraaslalliffrrfrsllaifrsrralrfsrraiflraslsllfflfsrsrralslaasrsllffrrslaasrfflaaiaarslfars',
+    'llsllfialarsllrfsrralrfsrraiflflslaarflfslfsrslafrslasrrfiallrriaalfrflalslasraialfrsrfiflialfrflifl',
+    'aaflslaarsrrifraasralialfflfraarsllffrrfrallsraasrrfslflslaarff',
+  ].join(''),
+]
+const ids = { r: 'go-right', l: 'go-left', a: 'go-away', f: 'go-near', s: 'turn-0', i: 'turn-1' }
+const steps = { r: [0, 1], l: [0, -1], a: [1, 1], f: [1, -1] }
+const apply = (s, move) =>
+  move === 's' ? rules.turn(s, 0) : move === 'i' ? rules.turn(s, 1) : rules.go(s, ...steps[move])
+const follow = (s, moves) => [...moves].reduce(apply, s)
+// The position with only the last push of a court still to come.
+const nearly = (court) => {
+  const s = follow(rules.initial(), courts.slice(0, court).join('') + courts[court].slice(0, -1))
+  return { s, text: rules.pack(s), push: courts[court].at(-1) }
+}
+const place = (s, c, high = 0) => {
+  const [x, y] = views[s.view]
+  return [(along(c, x) + 0.5) * 2 - 5, 3.36 + high, 5 - (along(c, y) + 0.5) * 2]
+}
+
+// The live island with its clock in our hands.
+const story = (visit, { still = false, saved = [] } = {}) =>
+  withIsland(
+    (root, scene) => {
+      let t = 0
+      const run = (seconds, each = () => {}, hz = 60) => {
+        for (let i = 0; i < Math.ceil(seconds * hz); i++) {
+          t += 1 / hz
+          scene.animate(t, 1 / hz)
+          each()
+        }
+        root.updateMatrixWorld(true)
+      }
+      const hit = (key, at = [0, 0, 0]) => scene.hit(key, new Vector3(...at))
+      const name = (text) => root.getObjectByName(text)
+      return visit({ root, scene, run, hit, name, saved })
+    },
+    still,
+    (text, done) => saved.push(done ? text + ' done' : text),
+  )
+// Which cells of the visible slice hold what, read from the lists the graphics card gets.
+function standing(name) {
+  const found = {}
+  let left = Infinity,
+    low = Infinity
+  for (const kind of [
+    'Lantern Granite',
+    'Seal Planter',
+    'Planter Planter',
+    'Basin Planter',
+    'PaverA Planter',
+    'PaverB Planter',
+    'PaverC Planter',
+  ]) {
+    const g = name(kind)?.geometry
+    for (let i = 0; i < (g?.instanceCount ?? 0); i++) {
+      if (Math.round(g.attributes.home.getW(i)) !== 5) continue
+      const { place, mark } = g.attributes
+      // Only what stands right in the slice is as large as it can be.
+      const round = !/^(Planter|Basin)/.test(kind)
+      if (round && kind.startsWith('Lantern') && mark.getZ(i) < 0.99) continue
+      const at = round ? [place.getX(i), place.getY(i)] : [place.getX(i), place.getZ(i)]
+      left = Math.min(left, at[0])
+      low = Math.min(low, at[1])
+      ;(found[kind.replace(/^Paver./, 'Paver').split(' ')[0]] ??= []).push(at)
+    }
+  }
+  return (kind) =>
+    (found[kind] ?? []).map(([a, b]) => Math.round(a - left) + ',' + Math.round(b - low)).sort()
+}
+
+test('the picture agrees with the rules after every kind of move, in every court', () =>
+  story(({ scene, run, hit, name }) => {
+    for (const [court, moves] of courts.entries()) {
+      let s = follow(rules.initial(), courts.slice(0, court).join('') + moves.slice(0, 40))
+      scene.open(rules.pack(s))
+      run(0.1)
+      for (const move of moves.slice(40, 58)) {
+        hit(ids[move])
+        const { act } = s
+        s = apply(s, move)
+        run(s.act === act ? 1.9 : 4.4, undefined, 30)
+        const at = name('Pangolin').getWorldPosition(new Vector3())
+        const [x, , z] = place(s, s.at)
+        assert.ok(Math.hypot(at.x - x, at.z - z) < 0.01, `traveller in court ${court}`)
+        const [across, into, h] = views[s.view]
+        const here = (list) =>
+          list
+            .filter((c) => along(c, h) === along(s.at, h))
+            .map((c) => along(c, across) + ',' + along(c, into))
+            .sort()
+        const seen = standing(name)
+        assert.deepEqual(seen('Lantern'), here(s.lanterns), `lanterns in court ${s.act}`)
+        assert.deepEqual(seen('Seal'), here(acts[s.act].seals), `seals in court ${s.act}`)
+        assert.deepEqual(
+          [...seen('Planter'), ...seen('Basin')].sort(),
+          here(acts[s.act].walls.flatMap((w, c) => (w ? [c] : []))),
+          `walls in court ${s.act}`,
+        )
+      }
+    }
+  }))
+
+test('all four courts can be walked from the first step to the last, and every move is kept at once', () =>
+  story(
+    ({ run, hit, saved }) => {
+      let s = rules.initial()
+      for (const move of courts.join('')) {
+        hit(ids[move])
+        s = apply(s, move)
+        assert.equal(saved.at(-1), rules.pack(s))
+        run(0.02, undefined, 50)
+      }
+      assert.ok(rules.complete(s))
+      run(0.1)
+      assert.equal(saved.at(-1), rules.pack(s, true) + ' done')
+      assert.equal(saved.filter((text) => text.endsWith('done')).length, 1)
+    },
+    { still: true },
+  ))
+
+test('fingers that are quicker than the traveller lose nothing, and every step can be taken back', () =>
+  story(({ run, hit, saved, name }) => {
+    const moves = courts[0].slice(0, -1)
+    const trail = [rules.initial()]
+    for (const move of moves) {
+      hit(ids[move])
+      trail.push(apply(trail.at(-1), move))
+      assert.equal(saved.at(-1), rules.pack(trail.at(-1)))
+      run(0.08)
+    }
+    // Back again, faster than it came, past the point where it began.
+    trail.pop()
+    for (const s of trail.reverse()) {
+      hit('back')
+      assert.equal(saved.at(-1), rules.pack(s))
+      run(0.05)
+    }
+    const kept = saved.length
+    hit('back')
+    assert.equal(saved.length, kept)
+    run(2)
+    const at = name('Pangolin').getWorldPosition(new Vector3())
+    const [x, , z] = place(rules.initial(), rules.initial().at)
+    assert.ok(Math.hypot(at.x - x, at.z - z) < 0.01)
+  }))
+
+test('what cannot be pushed stays, and a finished court can still be taken back', () =>
+  story(({ run, hit, saved, scene }) => {
+    // A planter stands beside the traveller, and the edge of the island before it.
+    let s = rules.initial()
+    for (const move of 'rlaf')
+      if (apply(s, move) === s) {
+        hit(ids[move])
+        run(1.2)
+        assert.deepEqual(saved, [])
+      }
+    const { s: before, text, push } = nearly(0)
+    scene.open(text)
+    run(0.1)
+    hit(ids[push])
+    s = apply(before, push)
+    assert.equal(s.act, 1)
+    assert.equal(saved.at(-1), rules.pack(s))
+    run(5)
+    hit('back')
+    assert.equal(saved.at(-1), text)
+    run(3)
+  }))
+
+test('a tap on a cell walks there, and a pulled lantern comes along', () =>
+  story(({ run, hit, saved, scene }) => {
+    let s = rules.initial()
+    const goal = range(cells).filter((c) => rules.route(s, c).length > 3)
+    for (const c of goal) {
+      s = rules.walk(s, c)
+      hit('gravel', place(s, c))
+      assert.equal(saved.at(-1), rules.pack(s))
+      run(1.5)
+    }
+    // A finger moves over the court: the traveller follows it cell by cell.
+    scene.open('')
+    run(0.1)
+    s = rules.initial()
+    const [move] = [...'rlaf'].filter((m) => apply(s, m) !== s)
+    const [across, way] = steps[move]
+    const from = place(s, s.at)
+    const target = new Vector3(...from)
+    target[across ? 'z' : 'x'] += (across ? -1 : 1) * way * 2.1
+    scene.drag({ key: 'gravel', point: new Vector3(...from), target }, 1, 0)
+    scene.release()
+    assert.equal(saved.at(-1), rules.pack(apply(s, move)))
+  }))
+
+test('somebody who leaves in the middle of the ending sees it again, and then it is kept', async () => {
+  const { s, text, push } = nearly(3)
+  const saved = []
+  await story(
+    ({ run, hit, scene }) => {
+      scene.open(text)
+      run(0.1)
+      hit(ids[push])
+      run(6)
+    },
+    { saved },
+  )
+  assert.deepEqual(saved, [rules.pack(apply(s, push))])
+  await story(
+    ({ run, scene, name, saved }) => {
+      scene.open(saved.at(-1))
+      run(4)
+      const door = name('Evening door')
+      assert.ok(!door.visible)
+      run(6)
+      assert.ok(door.visible)
+      run(3)
+      const seen = (o) => !o || (o.visible && seen(o.parent))
+      assert.ok(!seen(name('Pangolin')), 'it has gone through the door')
+      assert.ok(!saved.at(-1).endsWith('done'))
+      run(3)
+      assert.equal(saved.at(-1), rules.pack(apply(s, push), true) + ' done')
+      // And from the beginning.
+      scene.open('')
+      run(0.5)
+      assert.ok(!door.visible && seen(name('Pangolin')))
+    },
+    { saved },
+  )
+})
+
+test('seven views, the tour and the orbit stay clear of walls and trees', () => {
+  checkTrip(camera)
+  // The two walls, the island, everything that grows in the court, and the old tree.
+  const solid = [
+    [-5.6, 0, -5.95, 5.6, 5.95, -5.4],
+    [5.4, 0, -5.6, 5.95, 5.95, 5.6],
+    [-7.7, 0, -7.7, 7.7, 3.4, 7.7],
+    [-5, 0, -5, 5, 6.1, 5],
+    [3.4, 3, -8.4, 8.6, 10.2, -3.2],
+  ]
+  const { opening, tour, orbit, views } = camera
+  for (const aspect of [0.461, 1, 1.6, 2.16]) {
+    const clear = (view, name) => {
+      const eye = new Vector3()
+        .setFromSphericalCoords(
+          (opening.distance * Math.max(view.height, view.width / aspect)) /
+            Math.max(opening.height, opening.width / aspect),
+          Math.PI / 2 - view.pitch,
+          view.yaw,
+        )
+        .add(new Vector3(...view.target))
+        .toArray()
+      for (const box of solid)
+        assert.ok(
+          eye.some((n, i) => n < box[i] - 0.3 || n > box[i + 3] + 0.3),
+          `${name} at ${eye.map((n) => n.toFixed(1))}`,
+        )
+    }
+    for (let k = 0; k < 384; k++) clear(tour(k / 10), 'tour ' + k / 10)
+    for (let k = 0; k < 120; k++) clear(orbit(k / 10), 'orbit')
+    for (const name of ['court', 'across', 'above', 'garden', 'shore']) clear(views[name], name)
+  }
+})
+
+test('every cell is wide enough for a thumb, on a phone held either way', () => {
+  for (const [width, height] of [
+    [390, 844],
+    [844, 390],
+    [1232, 792],
+  ]) {
+    Object.assign(globalThis, { innerWidth: width, innerHeight: height })
+    const size = { width, height },
+      view = board(camera.opening, size)
+    const s = rules.initial()
+    const h = views[s.view][2]
+    const spots = range(cells)
+      .filter((c) => along(c, h) === along(s.at, h))
+      .map((c) => screen(place(s, c), size, camera.opening, view))
+    for (const [i, [x, y]] of spots.entries()) {
+      assert.ok(x > 16 && x < width - 16 && y > 60 && y < height - 40, `cell ${i} on ${width}: ${x}, ${y}`)
+      for (const [a, b] of spots.slice(0, i))
+        assert.ok(Math.hypot(a - x, b - y) >= 34, `two cells are too close on ${width}`)
+    }
+  }
+})
+
+// The cut edge of the island on the side that is nearest, and where a hand pulls it.
+const edge = {
+  s: [
+    [-6.4, 3.36, 0.6],
+    [-1.4, 3.36, 0.6],
+  ],
+  i: [
+    [-1.6, 3.36, 6.4],
+    [-1.6, 3.36, 1.4],
+  ],
+}
+const jump = async (a, text) => {
+  await a.page.evaluate(
+    ([key, state]) => {
+      const profile = JSON.parse(localStorage.getItem('quiet-atlas.v2') || '{}')
+      profile.entries = { ...profile.entries, [key]: { state, completed: false } }
+      localStorage.setItem('quiet-atlas.v2', JSON.stringify(profile))
+    },
+    [id, text],
+  )
+  await a.page.goto('about:blank')
+  await a.visit()
+}
+
+test('touch alone brings the lanterns home, on a phone held either way and after a reload', async (t) => {
+  const a = await expedition(t, id, camera)
+  const hold = async (innerWidth, innerHeight) => {
+    Object.assign(globalThis, { innerWidth, innerHeight })
+    await a.resize(innerWidth, innerHeight)
+  }
+  let s = rules.initial()
+  for (const [i, move] of [...courts[0]].entries()) {
+    if (i === 3) await hold(390, 844)
+    if (i === 20) await a.resume()
+    if (i === 30) await hold(844, 390)
+    const next = apply(s, move)
+    if (edge[move]) {
+      const [from, to] = edge[move].map((p) => a.aim(p))
+      await a.page.mouse.move(...from)
+      await a.page.mouse.down()
+      await a.page.mouse.move(...to, { steps: 8 })
+      await a.page.mouse.up()
+      await a.frame()
+    } else {
+      const [across, way] = steps[move]
+      const c = rules.beside(s.at, views[s.view][across], way)
+      await a.touch(place(s, c, s.lanterns.includes(c) ? 0.8 : 0))
+    }
+    s = next
+    assert.equal(await a.state(), rules.pack(s), `touch ${i}: ${move}`)
+  }
+  // One step back is a tap on the traveller itself.
+  const { s: before, text, push } = nearly(3)
+  await jump(a, text)
+  const [across, way] = steps[push]
+  const to = rules.beside(before.at, views[before.view][across], way)
+  const [step] = [...'rlaf'].filter((m) => {
+    const c = rules.beside(before.at, views[before.view][steps[m][0]], steps[m][1])
+    return c !== to && c >= 0 && apply(before, m) !== before && !before.lanterns.includes(c)
+  })
+  if (step) {
+    const aside = apply(before, step)
+    await a.touch(place(before, aside.at))
+    assert.equal(await a.state(), rules.pack(aside))
+    await a.touch(place(aside, aside.at, 0.9))
+    assert.equal(await a.state(), text)
+  }
+  await a.touch(place(before, to, 0.8))
+  await a.win()
+})
+
+test('tours change nothing, and the keyboard alone finishes the island, also while things move', async (t) => {
+  const a = await useCamera(t, id, camera.views, 'shore')
+  const label = (key) => rules.controls('').find((c) => c.id === key).label
+  let s = rules.initial()
+  const press = async (move) => {
+    const { label } = rules.controls(rules.pack(s)).find((c) => c.id === ids[move])
+    await a.press(label)
+    s = apply(s, move)
+    assert.equal(await a.state(), rules.pack(s))
+  }
+  for (const move of courts[0].slice(0, 12)) await press(move)
+  await a.press(label('back'))
+  await a.reload()
+  // Arrow keys walk as the picture shows it.
+  const { s: before, text, push } = nearly(3)
+  await jump(a, text)
+  assert.ok(apply(before, push) !== before)
+  await a.page.keyboard.press({ r: 'ArrowRight', l: 'ArrowLeft', a: 'ArrowUp', f: 'ArrowDown' }[push])
+  assert.equal(await a.state(), rules.pack(apply(before, push)))
+  await a.win()
+})
+
+test('The Fourth Shore opens in Chromium', async (t) => chromiumStart(t, id, []))

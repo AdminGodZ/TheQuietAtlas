@@ -362,7 +362,12 @@ export function crowd(shape: T.BufferGeometry, m: T.Material, room: number, box:
     },
     flush() {
       mesh.visible = g.instanceCount > 0
-      for (const a of [place, mark, home, glow]) a.needsUpdate = true
+      for (const a of [place, mark, home, glow]) {
+        // Only the part of the list that is in use goes to the graphics card.
+        a.clearUpdateRanges()
+        a.addUpdateRange(0, g.instanceCount * a.itemSize)
+        a.needsUpdate = true
+      }
     },
   }
 }

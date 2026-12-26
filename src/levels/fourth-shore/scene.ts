@@ -8,7 +8,7 @@ import type { hands } from './hands'
 import type { gate } from './door'
 import { ending, type Ending } from './finale'
 import { petal, station } from './mirages'
-import { thing, type Thing } from './places'
+import { gateOf, grown, thing, type Thing } from './places'
 import { middle, type play, type Pose } from './play'
 import * as rules from './rules'
 import { cell, layers, petals, slice, type Layer, type Slice, type Three } from './space'
@@ -114,6 +114,19 @@ export function stage(cast: {
     const at = s.pivot.map((p, i) => p + s.across[i]! * u + s.into[i]! * w) as Three
     return thing('Step', at, { size: size * 0.92, turn: sx })
   }
+  let trees = new Set<number>(),
+    wood = -1
+  spot.screened = (px, pz) => {
+    const { act, at, lanterns } = fitted ?? game.state
+    if (!rules.acts[act]) return false
+    if (act !== wood) {
+      wood = act
+      const tall = grown(act).filter((t) => t.name.endsWith('Tree'))
+      trees = new Set(tall.map((t) => rules.cellAt(t.at.map(Math.floor))))
+    }
+    const c = reach.cellAt(px, pz)
+    return c >= 0 && (c === at || trees.has(c) || lanterns.includes(c))
+  }
   // Whether a planter or a lantern stands at a place in the picture.
   spot.blocked = (px, pz) => {
     const { at, act, lanterns } = fitted ?? game.state
@@ -139,7 +152,7 @@ export function stage(cast: {
       door.draw(0, -1)
       fitted = undefined
       poked = undefined
-      walker.face(0.75, true)
+      walker.face(0.3, true)
     },
     tick(dt: number) {
       if (poked && (poked.power -= dt * 1.1) <= 0) poked = undefined
@@ -192,7 +205,11 @@ export function stage(cast: {
       walker.body.visible = !(over && pose.inside! > 0.25)
       const { kind } = game
       reach.shut(over || !!pose.angle || kind === 'cross')
-      if (fitted !== game.state) reach.fit((fitted = game.state))
+      if (fitted !== game.state) {
+        reach.fit((fitted = game.state))
+        const { at, view } = fitted
+        spot.gate = (gateOf(view, rules.along(at, rules.views[view]![2])) + 0.5) * cell - 5
+      }
       const look = [x, z, pose.effort, pose.curl, pose.spin, pose.sunk, pose.bow, walker.facing].join()
       if (again || look !== posed || struck || over) {
         posed = look

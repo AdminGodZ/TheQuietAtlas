@@ -110,6 +110,10 @@ export const finishes: Record<string, [Look, T.MeshStandardMaterialParameters?]>
         diffuseColor.rgb=vColor.rgb*(.66+.42*a.r)*(.80+.42*b.g);
         diffuseColor.rgb*=1.-.45*smoothstep(.62,.72,b.r);
         roughnessFactor=.8;lift=(b.g*.6+a.b*.4)*.012;
+        // A lantern is cut from a darker stone than everything around it, and rain
+        // has darkened its roof even more.
+        float lantern=step(.01,glowing);
+        diffuseColor.rgb*=mix(vec3(1.),mix(vec3(.62,.61,.66),vec3(.34,.35,.42),smoothstep(1.42,1.62,mine.y)),lantern);
         // The chamber warms the stone around it from within.
         float near=exp(-pow(abs(mine.y-1.29)/.34,2.)*1.4);
         lamp+=vec3(.42,.19,.06)*glowing*near;`,

@@ -1,4 +1,4 @@
-import { acts, along, beside, size } from './rules.ts'
+import { acts, along, beside, size, views } from './rules.ts'
 import type { Three } from './space.ts'
 
 // Where everything stands in the body of the island. Lengths in cells, heights in
@@ -56,6 +56,12 @@ export const openings = { gate: 1.06, window: 1.2, apart: 0.14, gateWide: 0.84, 
 export const outside = 0.7
 // Every row of a wall has one gate, two windows and two closed panels.
 export const kindOf = (j: number, k: number) => (((k - 2 * (j - 2)) % 5) + 5) % 5
+
+// Which cell of the wall at the back has the gate, in the row that is visible.
+export function gateOf(view: number, hidden: number) {
+  const [x, , h] = views[view]!
+  return [0, 1, 2, 3, 4].find((i) => !(x < h ? kindOf(i, hidden) : kindOf(hidden, i)))!
+}
 
 // The long low branch of each great tree points away from the court.
 const lean = [3.52, 3.44, 3.47, 0, 3.4]
