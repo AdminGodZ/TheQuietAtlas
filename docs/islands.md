@@ -192,6 +192,8 @@ Arcades of Elsewhere is a town of seven empty squares, a station where nobody ar
 
 Open `#/atlas/hare-hill` for the sixth page.
 
+Hare Hill is a green hill in a night sea, with a hare cut into its chalk and a ring of old stones on top. The moon crosses the sky, the shadow of the tallest stone walks with it, and a family of hares sleeps in the burrow below. Look for the barn owl, the dew pond and the rowing boat, and walk around to the quiet side.
+
 The Whistling Cliffs rise from a warm sea, with a natural arch, dragon trees on the crown and a painted cave at the foot. Three goats stand on the ledges, and six weathered stones on the beach whistle when the wind goes through them. Seven bee-eaters watch from a dead branch, and a turtle comes by.
 
 A Thousand Lamps is a monastery built into a mountain above the clouds. Butter lamps stand on its ledges, joined by strings of prayer flags, and a very old abbot waits beside a gong. The novices are busy everywhere, and somewhere above them a snow leopard is watching.

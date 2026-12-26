@@ -85,28 +85,114 @@ export const { pack, unpack, valid, solved } = records<Nights>(
   complete,
 )
 
-const details = objects({})
+const details = objects({
+  needle: 'Tall stone',
+  ring: 'Old stones',
+  sleepers: 'Sleeping hares',
+  dew: 'Dew pond',
+  owl: 'Barn owl',
+  boat: 'Rowing boat',
+})
 export const signs = ['Spiral', 'Ladder', 'Moon', 'Wheel', 'Fern']
+export const name = (i: number) =>
+  i === burrow
+    ? 'Burrow'
+    : i === summit
+      ? 'Hilltop'
+      : stones.includes(i)
+        ? signs[stones.indexOf(i)] + ' stone'
+        : 'Clearing ' + i
+const small = (i: number) => name(i).toLowerCase()
+// The night of one hare in words: where it is, and until which beat it stays there.
+function story(r: readonly number[]) {
+  const parts: string[] = []
+  for (let i = 0, from = 0; i < r.length; i++) {
+    if (r[i + 1] === r[i]) continue
+    parts.push(`${small(r[i]!)} ${from === i ? 'at beat ' + i : `from beat ${from} to ${i}`}`)
+    from = i + 1
+  }
+  return parts.join(', ') + '.'
+}
+// When the ghosts hold the gates of each sign open.
+function plan(s: Nights) {
+  const parts = stones.flatMap((place, sign) => {
+    const spans: string[] = []
+    for (let t = 0, from = -1; t <= beats + 1; t++) {
+      const here = t <= beats && ghosts(s, t).includes(place)
+      if (here && from < 0) from = t
+      if (here || from < 0) continue
+      spans.push(from === t - 1 ? `at beat ${from}` : `from beat ${from} to ${t - 1}`)
+      from = -1
+    }
+    return spans.length ? [`${signs[sign]} gates are open ${spans.join(' and ')}.`] : []
+  })
+  return parts.join(' ') || 'No ghost holds a gate open tonight.'
+}
+// Everything that can be seen on the hill, in words, for whoever plays without looking.
 export function controls(text: string): Control[] {
   const s = unpack(text),
-    open = choices(s)
-  const name = (i: number) =>
-    i === burrow
-      ? 'Burrow'
-      : i === summit
-        ? 'Hilltop'
-        : stones.includes(i)
-          ? signs[stones.indexOf(i)] + ' stone'
-          : 'Clearing ' + i
+    t = beat(s),
+    open = held(s, t),
+    at = run(s).at(-1)!,
+    free = choices(s)
+  const gate = (hedge: number) => signs[hedge]!.toLowerCase() + ' gate'
+  const shut = next[at]!.filter(({ hedge }) => hedge >= 0 && !open[hedge])
+  const others = ghosts(s, t).map((place, i) => `hare ${i + 1} at the ${small(place)}`)
+  const scene = [
+    `${name(at)}. Hare ${s.length} of ${hares}, beat ${t} of ${beats}.`,
+    others.length ? `Ghosts: ${others.join(', ')}.` : '',
+    ...shut.map(({ to, hedge }) => `The ${gate(hedge)} to the ${small(to)} is shut.`),
+  ]
+  const later = (i: number) => (i < s.length - 1 ? ` and all after it` : '')
   return [
     ...details,
-    ...open.map((to, i) => ({
-      id: 'hop-' + to,
-      label: i ? 'To the ' + name(to).toLowerCase() : 'Wait here',
-      description: i ? '' : `${name(to)}. Hare ${s.length} of ${hares}, beat ${beat(s)} of ${beats}.`,
+    ...free.map((to, i) => {
+      const hedge = i ? next[at]!.find((n) => n.to === to)!.hedge : -1
+      return {
+        id: i ? 'place-' + to : 'wait',
+        label: i ? 'To the ' + small(to) : 'Wait here',
+        description: i
+          ? hedge < 0
+            ? ''
+            : `Through the ${gate(hedge)}, which stands open.`
+          : scene.filter(Boolean).join(' '),
+      }
+    }),
+    ...(free.length
+      ? [
+          {
+            id: 'run',
+            label: 'Let the night run on',
+            description:
+              'A hare that has been called back runs as it did before, as long as the gates stand open. Any other one stays here until dawn.',
+          },
+        ]
+      : []),
+    { id: 'back', label: 'Take back one beat' },
+    ...(over(s)
+      ? [
+          {
+            id: 'dawn',
+            label: 'Begin the night again',
+            description: `The night is over. ${s.length < hares ? 'The next hare wakes up.' : 'All hares are out.'}`,
+          },
+        ]
+      : []),
+    {
+      id: 'moon',
+      label: 'Watch the night go by',
+      description: 'Shows the rest of the night. Nothing is lost.',
+    },
+    {
+      id: 'later',
+      label: 'Look one beat later',
+      description: `Shows where everybody will be, and plays nothing. ${plan(s)}`,
+    },
+    { id: 'earlier', label: 'Look one beat earlier', description: 'Takes nothing back.' },
+    ...s.map((r, i) => ({
+      id: 'recall-' + i,
+      label: `Call back hare ${i + 1}${later(i)}`,
+      description: `Its night: ${story(r)}`,
     })),
-    { id: 'back', label: 'One beat back' },
-    ...(over(s) && s.length < hares ? [{ id: 'dawn', label: 'Begin the night again' }] : []),
-    ...s.map((_, i) => ({ id: 'recall-' + i, label: 'Call back hare ' + (i + 1) })),
   ]
 }

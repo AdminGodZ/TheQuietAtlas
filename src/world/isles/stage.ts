@@ -49,6 +49,7 @@ export interface Performance {
   key?: Island['key']
   normal?: Island['dragNormal']
   notice?: Island['notice']
+  rest?: Island['rest']
   guard?: (eye: Vector3, target: Vector3, view: string) => void
   place?: (id: string) => void
   cue?: (passed: (t: number) => boolean, seconds: number) => void
@@ -203,6 +204,10 @@ export function chapter(library: Library, make: (v: Visit) => Act | Steps<Act>):
       },
       dragNormal: play.normal,
       notice: play.notice,
+      rest(id, point) {
+        world.invalidate(true)
+        return play.rest?.(id, point) ?? false
+      },
       drag(hit, dx, dy) {
         return play.drag?.(hit, dx, dy) ?? false
       },

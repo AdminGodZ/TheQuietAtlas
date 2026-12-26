@@ -24,6 +24,7 @@ export function controls(
     dragNormal,
     pressed,
     noticed,
+    rested,
   }: {
     touched: (hit: Hit) => void
     move: (hit: Hit, dx: number, dy: number) => boolean
@@ -34,6 +35,7 @@ export function controls(
     constrainCamera: (eye: T.Vector3, target: T.Vector3) => void
     dragNormal: (key: string) => T.Vector3 | undefined
     noticed?: (hit: Hit | undefined, held?: boolean) => void
+    rested?: (hit: Hit) => boolean
     pressed: (code: string) => boolean
   },
 ) {
@@ -309,7 +311,9 @@ export function controls(
     e.preventDefault()
     dolly(Math.exp(clamp(e.deltaY, -150, 150) * 0.00165))
   }
+  let resting = 0
   canvas.onpointerdown = (e) => {
+    window.clearTimeout(resting)
     canvas.setPointerCapture(e.pointerId)
     canvas.focus({ preventScroll: true })
     start.set(e.clientX, e.clientY)
@@ -325,6 +329,9 @@ export function controls(
         camera.getWorldDirection(dragPlane.normal)
       dragPlane.setFromNormalAndCoplanarPoint(dragPlane.normal, hold.point)
       press(hold)
+      resting = window.setTimeout(() => {
+        if (hold && !dragged && rested?.(hold)) dragged = true
+      }, 380)
     }
     // A finger cannot hover, but it can rest before it lifts.
     if (e.pointerType !== 'mouse' && mode !== 'atlas') noticed?.(hold, true)
@@ -370,18 +377,21 @@ export function controls(
     else if (!hold || !move(hold, dx, dy)) turn(dx, dy)
   }
   canvas.onblur = () => {
+    window.clearTimeout(resting)
     release()
     pointers.clear()
     hold = undefined
   }
   canvas.onpointerleave = () => noticed?.(undefined)
   canvas.onpointercancel = canvas.onlostpointercapture = (e) => {
+    window.clearTimeout(resting)
     release()
     pointers.delete(e.pointerId)
     hold = undefined
     canvas.style.cursor = 'grab'
   }
   canvas.onpointerup = (e) => {
+    window.clearTimeout(resting)
     if (!dragged && hold && !sameViewClick(e)) {
       const previous = detail
       touched(hold)

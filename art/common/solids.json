@@ -93,7 +93,11 @@
     "Snow",
     "Wood"
   ],
-  "hare-hill": [],
+  "hare-hill": [
+    "Lacquer",
+    "Quartz",
+    "Sarsen"
+  ],
   "ivory-fjord": [
     "Baleen",
     "Beacon",
