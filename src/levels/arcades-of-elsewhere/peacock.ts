@@ -2,13 +2,14 @@ import * as T from 'three'
 import type { Visit } from '../../world/isles/stage'
 import type { Painter, Pose } from './paint'
 import type { Shades } from './shade'
+import { skyTime } from '../../world/materials'
 
 // The white peacock. Its body is one piece with ten joints. The train is a
 // single feather, drawn a hundred times over: a shader lays them along the path
 // the bird has walked, or raises them to a wheel.
-const big = 1.95
+export const big = 1.95
 // The train was drawn for a bird of 1.3 and grows with it.
-const size = big / 1.3
+export const size = big / 1.3
 const at = (x: number, y: number, z: number) => new T.Vector3(x, y, z).multiplyScalar(big)
 // Where each joint sits in the resting bird, and the one it hangs on.
 const rest: [T.Vector3, number][] = [
@@ -23,7 +24,7 @@ const rest: [T.Vector3, number][] = [
   [at(-0.078, 0.275, -0.045), 7],
   [at(-0.078, 0.03, 0.012), 8],
 ]
-const links = 14,
+export const links = 14,
   link = 0.16
 
 const limbs = `
@@ -42,7 +43,7 @@ const trailing = `
 in vec4 own;
 uniform vec3 spine[${links}];
 uniform mat4 rump;
-uniform float open;
+uniform float open,rattle;
 vec3 line(float d){
   float f=clamp(d/${link},0.,${links - 2}.);
   int i=int(f);
@@ -60,7 +61,8 @@ vec3 cloak(float d,float a,float rank){
   vec3 low=c+side*sin(a*1.25)*wide*.92*${size.toFixed(3)};
   low.y+=(drape*(cos(a*1.75)-.55)+(.01+.07*rank)*smoothstep(0.,.25,d)*exp(-d*.5))*${size.toFixed(3)};
   if(open<=0.)return low;
-  float turn=a*1.95;
+  // Shaken, the whole wheel rustles.
+  float turn=a*1.95+rattle*.035*sin(time*71.+own.w*6.283)*d;
   vec4 q=vec4(vec3(sin(turn)*(d+.04),cos(turn)*(d+.04),-.1-.16*d+.1*d*d+.05*rank)*${size.toFixed(3)},1.);
   return mix(low,(rump*q).xyz,open);
 }`
@@ -121,6 +123,7 @@ export function peacock(v: Visit, painter: Painter, shades: Shades, small = fals
     spine: { value: spine },
     rump: { value: rump },
     open: { value: 0 },
+    rattle: { value: 0 },
   }
   const limb: Pose = { head: limbs, body: bend, uniforms }
   const fan: Pose = { head: trailing, body: lay, uniforms }
@@ -129,9 +132,10 @@ export function peacock(v: Visit, painter: Painter, shades: Shades, small = fals
   const cast = (pose: Pose) =>
     new T.ShaderMaterial({
       glslVersion: T.GLSL3,
-      uniforms,
+      uniforms: { ...uniforms, time: skyTime },
       side: T.DoubleSide,
-      vertexShader: `${pose.head}
+      vertexShader: `uniform float time;
+${pose.head}
 void main(){vec4 p=vec4(position,1.);vec3 n=normal;float dim=1.;{${pose.body}}
 gl_Position=projectionMatrix*viewMatrix*modelMatrix*p;}`,
       fragmentShader: 'out vec4 c;void main(){c=vec4(1.);}',
@@ -205,40 +209,27 @@ gl_Position=projectionMatrix*viewMatrix*modelMatrix*p;}`,
   }
   return {
     body,
+    quill,
+    bones,
     turns,
     uniforms,
-    // Stand here, facing that way, with the train laid out straight behind.
-    stand(world: number, x: number, y: number, z: number, turn: number, laden: boolean) {
-      body.position.set(x, y, z)
-      body.rotation.y = turn
-      body.updateMatrixWorld(true)
-      const fall = [0.75, 0.74, 0.665, 0.54, 0.39, 0.25, 0.145, 0.08, 0.045, 0.03]
-      let out = -0.17 * 1.3
-      spine.forEach((s, i) => {
-        const high = fall[Math.min(i, fall.length - 1)]!
-        if (i) out -= Math.sqrt(Math.max(0.004, link ** 2 - (fall[Math.min(i - 1, 9)]! - high) ** 2))
-        s.set(0.05 * Math.sin(i * 0.3), high, out).multiplyScalar(size).applyMatrix4(body.matrixWorld)
-      })
-      rump.makeTranslation(0, 0.61 * big, -0.2 * big).premultiply(body.matrixWorld)
-      skin.uniforms.worlds!.value = silk.uniforms.worlds!.value = 1 << world
+    spine,
+    rump,
+    // The feathers that hold a light part when one lies between them.
+    cradle(laden: boolean) {
       for (const m of cradle) m.visible = laden
-      // One foot a little ahead, the breast up, the head turned to whoever looks.
-      turns[4]!.set(-0.16, 0, 0)
-      turns[5]!.set(0.12, 0, 0)
-      turns[6]!.set(0.04, 0, 0)
-      turns[7]!.set(0.14, 0, 0)
-      turns[8]!.set(-0.1, 0, 0)
-      turns[9]!.set(-0.04, 0, 0)
-      turns[1]!.set(-0.06, -0.1, 0)
-      turns[2]!.set(0.05, -0.18, -0.03)
-      turns[3]!.set(0.04, -0.4, 0)
+    },
+    // The worlds it can be seen in.
+    get worlds() {
+      return skin.uniforms.worlds!.value as number
+    },
+    appear(bits: number) {
+      skin.uniforms.worlds!.value = silk.uniforms.worlds!.value = bits
+    },
+    bow() {
       bow()
       twin.matrix.copy(body.matrixWorld)
       twin.matrixWorldNeedsUpdate = true
-      const middle = p.set(0, 1.12, -1.27).applyMatrix4(body.matrixWorld)
-      shades.follow(world, middle, 2.9)
-      shades.uniforms.moving.value.set(x, y + 0.45, z, 1)
-      painter.shared.stand.value.set(middle.x, y, middle.z, 1)
     },
     dispose() {
       lace.dispose()

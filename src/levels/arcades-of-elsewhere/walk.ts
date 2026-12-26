@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { gates } from './elsewhere.ts'
+import { facing, gates, middle, reach, squares } from './gates.ts'
 import { beyond } from './rules.ts'
 import site from './layout.json' with { type: 'json' }
 
@@ -7,14 +7,6 @@ import site from './layout.json' with { type: 'json' }
 // the ones the model was built from.
 type Flight = [number, number, number, number, number, number, string]
 const flights = site.stairs as Flight[]
-const squares = site.squares as {
-  box: [number, number, number, number]
-  y: number
-  stand: [number, number]
-  turn: number
-  plinth: [number, number]
-}[]
-export const square = (n: number) => squares[n]!
 
 const flight = (x: number, z: number) =>
   flights.find(([x0, x1, z0, z1]) => x >= x0 && x <= x1 && z >= z0 && z <= z1)
@@ -24,8 +16,7 @@ function climb([x0, x1, z0, z1, low, high, to]: Flight, x: number, z: number) {
   return { share: Math.min(1, Math.max(0, share)), rise: (high - low) / steps, steps, low }
 }
 function flat(x: number, z: number) {
-  for (const { box, y } of squares)
-    if (x >= box[0] && x <= box[1] && z >= box[2] && z <= box[3]) return y
+  for (const { box, y } of squares) if (x >= box[0] && x <= box[1] && z >= box[2] && z <= box[3]) return y
   // The passages under the arcades belong to the upper square.
   let near = 9,
     y = 0.9
@@ -52,17 +43,14 @@ export function slope(x: number, z: number, over = 1) {
   return low + Math.min(rise * steps, rise * (share * steps + over))
 }
 
-const middle = (n: number) => {
-  const [x0, x1, z0, z1] = square(n).box
-  return new T.Vector2((x0 + x1) / 2, (z0 + z1) / 2)
-}
 // Which way leads out of an arcade on the side of a square.
 export function outward(arch: number, at: number) {
-  const { at: g, axis } = gates[arch]!
-  const n = new T.Vector2(axis === 'x' ? 1 : 0, axis === 'x' ? 0 : 1)
-  return n.multiplyScalar(Math.sign(n.dot(middle(at).sub(new T.Vector2(g[0], g[2])))))
+  const n = new T.Vector2(...facing(arch))
+  return n.multiplyScalar(Math.sign(reach(arch, ...middle(at))))
 }
-// The middle of an opening. An arcade with two offers the one on the way.
+// The middle of an opening. An arcade with two offers the one on the way, but
+// not the one with the basin of the fountain right behind it.
+const [basinX, , basinZ] = site.fountain as [number, number, number]
 export function opening(arch: number, from: T.Vector2, to: T.Vector2) {
   const { at, axis, bays, pitch } = gates[arch]!
   let best = new T.Vector2(),
@@ -70,7 +58,8 @@ export function opening(arch: number, from: T.Vector2, to: T.Vector2) {
   for (let k = 0; k < bays; k++) {
     const off = (k - (bays - 1) / 2) * pitch
     const p = new T.Vector2(at[0] + (axis === 'x' ? 0 : off), at[2] + (axis === 'x' ? off : 0))
-    const d = p.distanceTo(from) + p.distanceTo(to)
+    const basin = Math.max(0, 2.4 - Math.hypot(p.x - basinX, p.y - basinZ))
+    const d = p.distanceTo(from) + p.distanceTo(to) + 9 * basin
     if (d < least) [best, least] = [p, d]
   }
   return best
@@ -91,12 +80,24 @@ export interface Path {
 }
 export function path(arch: number, at: number, from: T.Vector2): Path {
   const to = beyond(arch, at)
-  const end = new T.Vector2(...square(to).stand)
+  const end = new T.Vector2(...squares[to]!.stand)
   const gate = opening(arch, from, end)
   const near = clear(gate, outward(arch, at)),
     far = clear(gate, outward(arch, to))
   // Halfway bits keep the line straight while it goes through the wall.
-  const stops = [from, near, near.clone().lerp(gate, 0.6), gate, far.clone().lerp(gate, 0.6), far, end]
+  const bend = (n: number) =>
+    site.bends.filter((b) => b.arch === arch && b.square === n).map((b) => new T.Vector2(b.at[0], b.at[1]))
+  const stops = [
+    from,
+    ...bend(at),
+    near,
+    near.clone().lerp(gate, 0.6),
+    gate,
+    far.clone().lerp(gate, 0.6),
+    far,
+    ...bend(to),
+    end,
+  ]
   const line = new T.CatmullRomCurve3(
     stops.map((p) => new T.Vector3(p.x, 0, p.y)),
     false,

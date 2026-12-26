@@ -4,6 +4,9 @@ import { cameras } from '../../world/isles/camera.ts'
 // An upright phone shows little to the sides, so there the picture comes closer
 // and looks down more steeply. The island then fills it from top to bottom.
 const upright = () => typeof innerWidth === 'number' && innerWidth < innerHeight
+// A phone lying on its side has little height, so there everything around the
+// squares is cut away while one plays.
+const lying = () => typeof innerWidth === 'number' && !upright() && innerHeight < 560
 export const opening: Opening = {
   get target(): [number, number, number] {
     return upright() ? [0, 2.2, -0.8] : [0.7, 2.0, -1.0]
@@ -19,20 +22,36 @@ export const opening: Opening = {
     return upright() ? 0.72 : 0.42
   },
   distance: 27,
-  flyover: 9,
+  // Closer and steeper for playing: the squares behind the long wall have to be
+  // seen, and the arches still show what lies behind them.
+  playView: {
+    get target(): [number, number, number] {
+      return upright() ? [0.25, 2.2, -0.9] : lying() ? [0, 2.3, -0.3] : [0.2, 2.3, -0.7]
+    },
+    get width() {
+      return upright() ? 15.8 : lying() ? 29 : 36.4
+    },
+    get height() {
+      return lying() ? 17.8 : 22.2
+    },
+    yaw: 0.5,
+    get pitch() {
+      return upright() ? 0.78 : lying() ? 0.74 : 0.62
+    },
+  },
   panBounds: [
     [-12, 0.1, -12],
     [12, 12, 11],
   ],
 }
 export const views: Record<string, Framing> = {
-  square: { target: [-1.2, 3.6, -3], width: 17, height: 10, yaw: 0.34, pitch: 0.1 },
-  tower: { target: [0.6, 7.4, -9.6], width: 11, height: 12, yaw: 0.5, pitch: 0.06 },
+  square: { target: [-0.7, 3.5, -3], width: 17, height: 10, yaw: 0.27, pitch: 0.13 },
+  tower: { target: [0.9, 7.35, -9.6], width: 11, height: 8.9, yaw: 0.5, pitch: 0.06 },
   fountain: { target: [1.9, 1.95, 4.9], width: 7, height: 4.4, yaw: 0.26, pitch: 0.24 },
-  station: { target: [0.7, 4.3, -6.4], width: 12, height: 7.6, yaw: 1.2, pitch: 0.42 },
+  station: { target: [-3.3, 5.2, -8.3], width: 10, height: 6.4, yaw: 0.06, pitch: 0.36 },
   stairs: { target: [4.9, 2.7, -1.2], width: 7.4, height: 5.6, yaw: 0.42, pitch: 0.3 },
   statue: { target: [6.95, 1.6, 5.15], width: 4.5, height: 3, yaw: 0.52, pitch: 0.2 },
-  peacock: { target: [0.25, 3.1, -0.05], width: 5.4, height: 3.5, yaw: 0.92, pitch: 0.2 },
+  peacock: { target: [0.25, 3.1, -0.05], width: 5.4, height: 3.5, yaw: 0.92, pitch: 0.27 },
 }
 // The island lights itself. The stage only grades the finished picture, so it
 // is asked to leave the colours alone.
@@ -57,8 +76,8 @@ export const { tour, orbit } = cameras(
     [0.4, 7.2, -9, 12, 11, 0.5, 0.12],
     [3.8, 3, -2, 10, 7.2, 0.5, 0.32],
     [7.2, 2, 4.8, 8, 5.4, 0.74, 0.3],
-    [3.2, 1.8, 5.2, 7.2, 4.8, 0.66, 0.36],
-    [0.9, 2.6, 1, 6.4, 4.4, 0.7, 0.34],
+    [3.1, 1.8, 5.2, 7.6, 5, 0.6, 0.47],
+    [0.8, 2.7, 0.6, 7, 4.7, 0.74, 0.45],
     [-3.6, 1.8, 5.6, 8, 5.4, 0.62, 0.42],
     [-6, 2.8, 0.4, 9.4, 6.4, 0.56, 0.44],
     [-1.4, 2.2, -0.4, 19, 12.4, 0.56, 0.5],

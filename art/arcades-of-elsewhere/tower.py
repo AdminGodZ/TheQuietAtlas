@@ -64,6 +64,8 @@ def pennant(x, z, y, long, turn_, seed):
     du, dv = np.gradient(p, axis=0), np.gradient(p, axis=1)
     n = unit(np.cross(du, dv))
     cloth = grid(p, n, "flag", 0.5).move((x + 0.015, y + 1.05, z), None)
+    # The wind needs to know how far it is to the pole.
+    cloth.v = np.repeat(np.linspace(0.3, 0.8, m + 1), 5)
     rot = turn((0, 1, 0), turn_)
     cloth.move((-x, 0, -z)).move((x, 0, z), rot)
     return pole, cloth
@@ -147,7 +149,7 @@ def build(dims):
         pole, cloth = pennant(x, z, y4 + 0.12, long, -0.25 + 0.1 * k, k * 1.7)
         flags.append(cloth.move(at))
         put(join(pole).move(at), "Fine")
-    put(flags, "Fine")
+    put(flags, "Fine", node="Flags")
 
 
 def top(dims):

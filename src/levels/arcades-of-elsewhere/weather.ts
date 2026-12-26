@@ -35,11 +35,12 @@ void main(){
   #else
     vec3 way=mat3(viewMatrix)*normalize(vec3(.17,1.,0.));
     vec2 up=normalize(way.xy+vec2(0.,1e-4));
-    float wide=.0055*max(1.,near*.075);
-    v.xy+=up*position.y*(.17+.12*fract(seed.z*37.))+vec2(up.y,-up.x)*position.x*wide;
+    // Never thinner than a dot of the screen, only paler.
+    float wide=max(.0055,near*.0007);
+    v.xy+=up*position.y*(.24+.2*fract(seed.z*37.))+vec2(up.y,-up.x)*position.x*wide;
   #endif
   vAt=position.xy;
-  vFade=smoothstep(1.5,4.,near)*smoothstep(0.,.05,s.y)*smoothstep(1.,.9,s.y);
+  vFade=smoothstep(1.5,4.,near)*mix(1.,.5,smoothstep(8.,30.,near))*smoothstep(0.,.05,s.y)*smoothstep(1.,.9,s.y);
   gl_Position=mine?projectionMatrix*v:vec4(2.,2.,2.,1.);
 }`
 const drop = `
@@ -57,11 +58,11 @@ void main(){
   #endif
 }`
 
-export function weather(root: T.Group, painter: Painter) {
+export function weather(root: T.Group, painter: Painter, bolt: T.Vector2) {
   const random = sequence(53)
   const made = (
     [
-      ['RAIN', 2, 4200],
+      ['RAIN', 2, 3000],
       ['SNOW', 3, 3600],
     ] as const
   ).map(([kind, world, count]) => {
@@ -93,7 +94,33 @@ export function weather(root: T.Group, painter: Painter) {
     root.add(m)
     return { m, world }
   })
+  // Now and then a flash far away, twice in a row like most of them, and long
+  // after it the thunder.
+  let wait = 3.4,
+    since = 9,
+    count = 0
   return {
+    tick(dt: number, seen: boolean, way: T.Vector3, rumble: () => void) {
+      const before = since
+      since += dt
+      if (before < 1.3 && since >= 1.3) rumble()
+      wait -= dt
+      if (wait < 0) {
+        wait = 6.5 + 8 * random()
+        if (seen) {
+          since = 0
+          count++
+          bolt.set(
+            (Math.atan2(way.x, -way.z) / (2 * Math.PI) + 0.07 * Math.sin(count * 2.4) + 1) % 1,
+            count % 7,
+          )
+        }
+      }
+      painter.shared.flash.value =
+        since < 1.2
+          ? 0.85 * Math.exp(-13 * since) + (since > 0.17 ? 0.6 * Math.exp(-5 * (since - 0.17)) : 0)
+          : 0
+    },
     show(seen: number) {
       for (const { m, world } of made) m.visible = ((seen >> world) & 1) === 1
     },

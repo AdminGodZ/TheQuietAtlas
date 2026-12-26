@@ -4,7 +4,6 @@ import type { Painter } from './paint'
 // The sky and the sea, five of each. Both ask the same question as the walls:
 // through which arch am I being looked at?
 const skyCode = `
-uniform float flash;
 uniform vec2 bolt;
 in vec3 way;
 out vec4 result;
@@ -102,7 +101,6 @@ void main(){
 const seaCode = `
 in vec3 vSite;
 out vec4 result;
-uniform float flash;
 float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 // Little angles in loose rows, the way a child draws waves, and a great painter
 // did. They come in groups, no two of the same length, with open water between.
@@ -131,8 +129,8 @@ float road(int w,vec3 p,vec3 r,vec3 from){
   float fine=smoothstep(.02,.13,fwidth(q.y));
   float wave=textureLod(cloud,vec2(q.x*.19+time*.006,q.y*.95-time*.02),mix(0.,3.,fine)).r+.3*rough(vec2(q.x*.8,q.y*2.6)+time*.05)*(1.-fine);
   float core=pow(max(turn,0.),150.);
-  float broken=mix(smoothstep(.6,.74,wave+.16*core),.34,fine);
-  return (core+.18*pow(max(turn,0.),24.))*rim*(.05+broken);
+  float broken=mix(smoothstep(.6,.74,wave+.16*core),.25,fine);
+  return (core+.075*pow(max(turn,0.),24.))*rim*(.05+broken);
 }
 vec3 water(int w,vec3 p){
   vec3 ray=normalize(p-cameraPosition);
@@ -182,7 +180,7 @@ vec3 water(int w,vec3 p){
     vec2 g=p.xz*3.6,id=floor(g);
     float h=hash(id),t=fract(time*1.2+h*9.);
     float ring=length(fract(g)-.5-.22*vec2(cos(h*40.),sin(h*40.)))-t*.26;
-    c+=vec3(.24,.24,.34)*exp(-ring*ring*1100.)*(1.-t)*step(.45,h)*(1.-smoothstep(12.,20.,far));
+    c+=vec3(.24,.24,.34)*exp(-ring*ring*1100.)*(1.-t)*step(.45,h)*(1.-smoothstep(9.,15.,far));
     c+=flash*vec3(.16,.16,.22)*(.4+rim);
   }
   c=developed(w,c);
@@ -197,10 +195,9 @@ void main(){
 }`
 
 export function horizon(root: T.Group, painter: Painter) {
-  // A distant flash, and where on the horizon it stands.
-  const flash = { value: 0 },
-    bolt = { value: new T.Vector2(0.4, 0) }
-  const uniforms = { ...painter.shared, flash, bolt }
+  // Where on the horizon the next flash stands.
+  const bolt = { value: new T.Vector2(0.4, 0) }
+  const uniforms = { ...painter.shared, bolt }
   const dome = new T.Mesh(
     new T.SphereGeometry(100, 48, 32),
     new T.ShaderMaterial({
@@ -234,5 +231,5 @@ void main(){vec4 s=modelMatrix*vec4(position,1.);vSite=s.xyz;gl_Position=project
   sea.name = 'Sea'
   sea.renderOrder = 4
   root.add(dome, sea)
-  return { sea, flash, bolt }
+  return { sea, bolt }
 }

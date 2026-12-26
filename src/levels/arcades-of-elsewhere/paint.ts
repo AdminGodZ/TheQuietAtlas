@@ -33,20 +33,29 @@ uniform float time;
 uniform vec4 lamps[6];
 uniform vec4 gems[3];
 uniform vec3 gemCol[3];
+// The worlds each light shines in, as bits.
 uniform int gemIn[3];
 // Where the peacock stands on both stages, and the squares around it.
 uniform vec4 stand,room[2];
-uniform int stride;
+uniform int stride,walker;
+// The arcade where something has just knocked on the stone, and how hard.
+uniform vec2 clash;
+// The bell of the station has struck, and the fountain is let go.
+uniform float struck,spurt;
+uniform float flash;
 float rough(vec2 p){return textureLod(cloud,p*.31,1.).r*2.-1.;}
 ${climateCode}
 ${elsewhereCode}
 // The front of the tide: a crest of light, and a thin dark line before it.
 vec3 surf(vec3 c,Place at,vec3 p){
-  if(tide.w<0.||at.e<-9.)return c;
-  float wide=.07+.022*tide.z;
+  if((tide.w<0.&&parted<=0.)||at.e<-9.)return c;
+  float wide=.07+.022*max(tide.z,parted);
   float crest=at.e>0.?exp(-at.e/wide*.9):0.;
   float ahead=at.e<0.?exp(at.e/wide*1.6):0.;
-  vec3 glow=mix(sunCol[int(tide.w)]*.5,horizon[int(tide.w)],.5)+vec3(.5,.34,.1);
+  int w=tide.w<0.?0:int(tide.w);
+  vec3 glow=mix(sunCol[w]*.5,horizon[w],.5)+vec3(.5,.34,.1);
+  // The cuts between the slices stay, thin and golden.
+  if(at.s==-2)c=mix(c,vec3(1.7,1.12,.42),.8*smoothstep(1.5,.4,cut/(.018+.0022*distance(p,cameraPosition))));
   return mix(c*(1.-.6*ahead),glow*1.25,crest*.85);
 }
 ${shadeCode}
@@ -64,7 +73,7 @@ in vec4 color;
 in vec2 uv1;
 out vec3 vSite,vNormal;
 out vec4 vTone,vBack;
-uniform float time;
+uniform float time,gale;
 ${pose.head}
 void main(){
   vec4 p=vec4(position,1.);
@@ -74,7 +83,12 @@ void main(){
   #ifdef SWAY
     vec3 at0=(modelMatrix*p).xyz;
     float gust=sin(time*1.1+at0.x*.9+at0.z*.6)+.5*sin(time*2.3+at0.y*2.+at0.x);
-    p.xyz+=vec3(.012,.004,.009)*gust*SWAY;
+    p.xyz+=vec3(.012,.004,.009)*gust*SWAY*(1.+2.5*gale);
+  #endif
+  #ifdef FLAG
+    float loose=clamp((color.a-.3)/.5,0.,1.);
+    float flap=sin(time*(5.+.5*floor(p.x))-loose*5.2)+.4*sin(time*9.7-loose*9.);
+    p.xyz+=n*loose*(.055+.09*gale)*flap+vec3(0.,.03*loose*flap,0.);
   #endif
   #ifdef USE_INSTANCING
     p=instanceMatrix*p;
@@ -92,7 +106,7 @@ const surface = `
 in vec3 vSite,vNormal;
 in vec4 vTone,vBack;
 out vec4 result;
-uniform float shut[60],ready[12];
+uniform vec4 shut[6],ready[3];
 uniform int worlds;
 struct Skin{int stage;vec3 n;int tin;float value,near,sky;vec4 back;vec4 s1,s2,hand;float dab;};
 Skin skin;
@@ -122,9 +136,9 @@ float staged(int w,vec3 p,float lit){
 // What a wet floor shows: the arches with another world behind them, and lamps.
 vec3 wetGlow(int w,vec3 p,vec3 r){
   vec3 sum=vec3(0.);
-  for(int i=0;i<12;i++){
-    float next=route[i*5+w];
-    if(next<0.||int(next)==w)continue;
+  if(skin.stage!=-2)for(int i=0;i<12;i++){
+    int next=leads(i,w,skin.stage);
+    if(next<0||next==w)continue;
     vec4 g=gate[i],s=span[i];
     float n=g.x*p.x+g.y*p.z-g.z,rn=g.x*r.x+g.y*r.z;
     float t=-n/rn;
@@ -135,7 +149,7 @@ vec3 wetGlow(int w,vec3 p,vec3 r){
     float v=h.y-s.x,x=abs(fract(b)-.5)*s.w;
     float edge=s.y-(v<s.z?x:length(vec2(x,v-s.z)));
     float dim=.03+.05*t;
-    sum+=(horizon[int(next)]*.55+glowCol[int(next)]*.6)*smoothstep(-dim,dim,edge)*smoothstep(-.1,.05,v)*exp(-.16*t);
+    sum+=(horizon[next]*.55+glowCol[next]*.6)*smoothstep(-dim,dim,edge)*smoothstep(-.1,.05,v)*exp(-.16*t);
   }
   for(int i=0;i<6;i++){
     vec3 d=lamps[i].xyz-p;
@@ -232,7 +246,7 @@ vec3 coat(int w,vec3 p){
   float near=skin.near;
   #ifndef FEATHER
   // Whatever stands here keeps some of the sky from the ground beneath it.
-  if(moving.w>0.&&skin.stage>=0){
+  if(moving.w>0.&&(skin.stage==stride||skin.stage==1-stride)){
     vec3 d=(p-moving.xyz)*vec3(1.,.8,1.);
     near*=1.-.5*exp(-dot(d,d)*4.5)*smoothstep(.1,.8,up);
   }
@@ -245,12 +259,12 @@ vec3 coat(int w,vec3 p){
       c=mix(c,vec3(.93,.98,1.),smoothstep(.45,.7,vein)*.7);
       gloss=.5;
     }else if(up>.7){
-      n=normalize(n+vec3(rough(p.xz*4.+time*.7),0.,rough(p.zx*4.3-time*.6))*.1);
+      n=normalize(n+vec3(rough(p.xz*4.+time*.7),0.,rough(p.zx*4.3-time*.6))*(.1+.12*min(1.,spurt)));
       mirror=.55;
       c*=.55+.5*smoothstep(-.2,.7,rough(p.xz*3.+time*.4));
     }else{
-      float run=textureLod(cloud,vec2(atan(n.x,n.z)*.55,p.y*.42+time*.55),0.).r;
-      c=mix(c*.75,vec3(1.)*(w==4?.75:.95),smoothstep(.42,.66,run));
+      float run=textureLod(cloud,vec2(atan(n.x,n.z)*.55,p.y*.42+time*(.55)+spurt),0.).r;
+      c=mix(c*.75,vec3(1.)*(w==4?.75:.95),smoothstep(.42,.66,run+.2*min(1.,spurt)));
       gloss=.45;
     }
   #endif
@@ -294,7 +308,7 @@ vec3 coat(int w,vec3 p){
   float lit=facing>0.?tile(w,p+skin.n*mix(.07,.03,facing)+off,1.7):0.;
   #ifndef NOMOVE
   if(skin.stage>=0)lit=staged(w,p,facing>0.?lit:0.);
-  if(lit>0.&&moving.w>0.&&skin.stage==stride&&distance(p,moving.xyz)<moving.w*9.)lit*=tile(5,p+skin.n*.012+off*.3,1.6);
+  if(lit>0.&&moving.w>0.&&skin.stage==stride&&(stride>=0||w==walker)&&distance(p,moving.xyz)<moving.w*9.)lit*=tile(5,p+skin.n*.012+off*.3,1.6);
   #endif
   float body=max(0.,facing);
   body=mix(body,smoothstep(0.,.75,body),.4)*(1.+.12*(skin.dab-.5));
@@ -314,6 +328,8 @@ vec3 coat(int w,vec3 p){
   // The square sends some of its light up into a sleeping face.
   light+=glowCol[w]*.16*(.55-.45*n.y);
   #endif
+  // For a moment a storm shows everything.
+  if(w==2)light+=flash*vec3(.62,.6,.86)*skin.sky*(.45+.55*max(0.,n.y));
   if(w==4||w==2){
     for(int i=0;i<6;i++){
       vec3 d=lamps[i].xyz-p;
@@ -321,11 +337,15 @@ vec3 coat(int w,vec3 p){
       light+=vec3(1.6,.86,.3)*(w==4?1.:.8)*lamps[i].w*max(0.,.25+.75*dot(n,d)*inversesqrt(r2))/(.35+r2*1.4);
     }
   }
-  for(int i=0;i<3;i++)if(gemIn[i]==w){
+  for(int i=0;i<3;i++)if(((gemIn[i]>>w)&1)==1){
     vec3 d=gems[i].xyz-p;
     float r2=dot(d,d);
     light+=gemCol[i]*gems[i].w*max(0.,.3+.7*dot(n,d)*inversesqrt(r2))/(.22+r2*1.3);
   }
+  #if defined(FEATHER)||defined(PLUMAGE)
+  // With all the worlds around it, it is lit by all of them.
+  if(skin.stage==-2)light+=vec3(.62,.55,.46)*(.62+.38*n.y+.3*dot(n,-eyeRay));
+  #endif
   light*=mix(.34,1.,near);
   vec3 col=gloss>.9?c*light*.3:c*light;
   if(gloss>.02){
@@ -337,7 +357,7 @@ vec3 coat(int w,vec3 p){
   #endif
   col=developed(w,col);
   if(skin.tin==PANETIN&&w==4)col=tin.rgb*(1.5+.35*rough(p.xy*2.+p.zy));
-  if(skin.tin==DIALTIN&&w==4)col=tin.rgb*.95;
+  if(skin.tin==DIALTIN){if(w==4)col=tin.rgb*.95;col+=tin.rgb*vec3(1.1,.8,.4)*struck;}
   #ifdef GLOW
     // Something that shines by itself still keeps its modelling.
     float front=smoothstep(0.,.8,-dot(eyeRay,n));
@@ -345,7 +365,9 @@ vec3 coat(int w,vec3 p){
   #endif
   #ifdef RIB
     int id=int(vTone.a*16.);
-    if(skin.stage==0&&ready[id]>0.)col+=vec3(1.5,.86,.22)*ready[id]*(.2+.05*sin(time*1.7+float(id)))*(.5+pow(1.-max(0.,-dot(eyeRay,n)),2.));
+    float eager=skin.stage==0?ready[id>>2][id&3]:skin.stage==-2?.6:0.;
+    if(int(clash.x)==id)eager+=2.6*clash.y;
+    if(eager>0.)col+=vec3(1.5,.86,.22)*eager*(.2+.05*sin(time*1.7+float(id)))*(.5+pow(1.-max(0.,-dot(eyeRay,n)),2.));
   #endif
   // The air between here and the horizon.
   float away=smoothstep(13.,36.,length(p.xz));
@@ -375,6 +397,9 @@ void main(){
   #endif
   skin.tin=int(vTone.b*64.);
   skin.value=vTone.a;
+  #ifdef FLAG
+    skin.value=.5;
+  #endif
   // At the rim of a triangle these can reach a little below nothing.
   skin.near=clamp(vTone.r,0.,1.);
   skin.sky=clamp(vTone.g,0.,1.);
@@ -386,8 +411,10 @@ void main(){
   #endif
   #ifdef FILL
     int gateId=int(vTone.a*16.);
-    if(shut[gateId*5+w]<.5)discard;
+    int brick=gateId+(at.s==1?12:0);
+    if(at.s==-2||((int(shut[brick>>2][brick&3])>>w)&1)==0)discard;
     skin.value=.42+.2*rough(floor(vSite.xy*vec2(4.,7.5)+vSite.z*4.)*.37);
+    if(int(clash.x)==gateId)skin.value+=.5*clash.y;
   #endif
   #ifdef RIB
     skin.value=.5;
@@ -418,13 +445,20 @@ export function painter(places: Elsewhere, shades: Shades) {
     time: skyTime,
     stand: { value: new T.Vector4(0, -50, 0, 0) },
     room: { value: [new T.Vector4(), new T.Vector4()] },
-    // The stage that has the shadow of the peacock.
+    // The stage that has the shadow of the peacock, and the world it stands in.
     stride: { value: 0 },
+    walker: { value: 0 },
+    clash: { value: new T.Vector2(-1, 0) },
+    struck: { value: 0 },
+    spurt: { value: 0 },
+    gale: { value: 0 },
+    // A distant flash in the storm.
+    flash: { value: 0 },
     // Six lamps that only burn at night: where they are and how bright.
     lamps: { value: Array.from({ length: 6 }, () => new T.Vector4(0, -50, 0, 0)) },
     // Sun, moon and star: where each one is, in which world, and its colour.
     gems: { value: Array.from({ length: 3 }, () => new T.Vector4(0, -50, 0, 0)) },
-    gemIn: { value: [-1, -1, -1] },
+    gemIn: { value: [0, 0, 0] },
     gemCol: {
       value: [new T.Vector3(1.9, 1.05, 0.28), new T.Vector3(1.0, 1.25, 1.4), new T.Vector3(0.35, 0.75, 1.9)],
     },
