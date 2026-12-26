@@ -129,8 +129,8 @@ export function hang(root: T.Group) {
   lines.forEach((line, i) => {
     // Where a string climbs steeply, its first flags would hang into the bowl below them.
     const rise = (places[line.b]!.y - places[line.a]!.y) / line.length
-    const first = rise > 0.5 ? 1.34 : 0.42,
-      last = rise < -0.5 ? 1.34 : 0.42
+    const first = rise > 0.5 ? 1.16 : 0.42,
+      last = rise < -0.5 ? 1.16 : 0.42
     const n = Math.max(2, Math.floor((line.length - first - last) / pitch))
     const start = (first + (line.length - first - last - (n - 1) * pitch) / 2) / line.length
     const shift = Math.floor(r() * 5)
@@ -148,7 +148,7 @@ export function hang(root: T.Group) {
       c.set(dyes[(k + shift) % 5]!).multiplyScalar(0.82 + 0.26 * r())
       dye.push(c.r, c.g, c.b)
     }
-    // A thin square cord. The flags hide most of it.
+    // A red cord, strong enough to be followed wherever no flag hangs on it.
     const steps = 26
     const base = cord.length / 3
     for (let k = 0; k <= steps; k++) {
@@ -160,7 +160,7 @@ export function hang(root: T.Group) {
         [0, -1],
         [-1, 0],
       ] as const) {
-        cord.push(p.x + x * 0.016, p.y + y * 0.016, p.z + x * 0.012)
+        cord.push(p.x + x * 0.028, p.y + y * 0.028, p.z + x * 0.02)
         mark.push(i, s, line.length)
       }
       if (k)
@@ -261,10 +261,10 @@ export function hang(root: T.Group) {
 
   const rope = panel(cord, faces)
   rope.setAttribute('mark', new T.Float32BufferAttribute(mark, 3))
-  const twine = new T.MeshStandardMaterial({ color: 0x4c4046, roughness: 0.9 })
+  const twine = new T.MeshStandardMaterial({ color: 0xa02c20, roughness: 0.9 })
   twine.customProgramCacheKey = () => 'lamps cord'
   twine.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, { clock: shared().clock, wind, fires, sound })
+    Object.assign(s.uniforms, { clock: shared().clock, late: shared().late, wind, fires, sound })
     s.vertexShader =
       `attribute vec3 mark;varying float warm;${sway}${heat}\n` +
       s.vertexShader.replace(
@@ -272,10 +272,10 @@ export function hang(root: T.Group) {
         'vec3 transformed=position+swing(mark.x,mark.y,position);warm=heat(mark.x,mark.y,mark.z);',
       )
     s.fragmentShader =
-      'varying float warm;\n' +
+      'varying float warm;uniform float late;\n' +
       s.fragmentShader.replace(
         '#include <opaque_fragment>',
-        'outgoingLight+=vec3(1.9,.66,.13)*warm;\n#include <opaque_fragment>',
+        'outgoingLight+=vec3(1.9,.66,.13)*warm+diffuseColor.rgb*vec3(.3,.42,.6)*late;\n#include <opaque_fragment>',
       )
   }
   const cords = new T.Mesh(rope, twine)

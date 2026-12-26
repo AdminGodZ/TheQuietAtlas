@@ -503,6 +503,10 @@ export function folk(
       }
       if (!many) gather()
       abbotAct(t, dt, m)
+      // A jug in the paws of somebody that small is less than a dot.
+      names.forEach((name, i) => {
+        if (held[name] && name !== 'sweeping') held[name].visible = size(many!.rigs[i]![0]!) > 20
+      })
       names.forEach((name, i) => (name === 'asleep' ? sleep(t, m, many!.rigs[i]!) : work(name, i, t, m)))
       help(m)
       animals(t, m)

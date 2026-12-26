@@ -24,7 +24,9 @@ export function copies(parts: Models, name: string, count: number, root: T.Objec
     if (!(o instanceof T.Mesh)) return
     const mesh = new T.InstancedMesh(o.geometry, o.material, count)
     mesh.name = name
-    mesh.castShadow = mesh.receiveShadow = true
+    // Only the bowls themselves throw a shadow that anybody could see.
+    mesh.castShadow = name === 'Clay' || o.material.name === 'Lotus'
+    mesh.receiveShadow = true
     mesh.frustumCulled = false
     root.add(mesh)
     meshes.push({ mesh, local: o.matrixWorld.clone() })
