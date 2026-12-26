@@ -104,10 +104,10 @@ function flowing(hair: T.MeshStandardMaterial, rush: T.IUniform<T.Vector3>) {
   return m
 }
 
-// A kid is the same goat, but less than half as large, and it wears nothing yet.
+// A kid is the same goat, but little more than half as large, and it wears nothing yet.
 export function goat(parts: Models, dress: Tailor, kind: number, kid = false) {
   const { lift } = site.herd[kind]!
-  const size = site.herd[kind]!.size * (kid ? 0.46 : 1)
+  const size = site.herd[kind]!.size * (kid ? 0.6 : 1)
   const tag = 'Goat' + kind
   // The same change of proportions as in goats.py.
   const up = ([x, y, z]: readonly number[]) =>

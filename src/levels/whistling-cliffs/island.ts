@@ -178,7 +178,8 @@ export function makeIsland(create: Library) {
         audio,
         probe: [0.5, 5.5, 9.5],
         duration: span,
-        reveal: 0.9,
+        // First what happens on the beach, then the whole cliff in flower.
+        reveal: 5.4,
         submerged: true,
         ownHorizon: true,
         optics: { bloom: 0.3, defocus: 0.34, haze: 0.3 },
@@ -234,9 +235,9 @@ export function makeIsland(create: Library) {
           goats.draw(trip.from, trip.to, s, t, c)
           air.blow(plan, s)
           if (c && !v.world.still) air.hymn(c)
-          trees.open(smoothstep(c, 1.1, 5), t)
+          trees.open(smoothstep(c, 4.4, 9), t)
           party.draw(c, t)
-          branch.celebrate(smoothstep(c, 1, 4))
+          branch.celebrate(smoothstep(c, 1.5, 6))
           if (c && c < span) v.world.invalidate(true)
           branch.draw(t)
           air.draw(t)
@@ -302,10 +303,10 @@ const lean = [0.3, 0.1, 0.12, 0, -0.15, -0.2]
 const voices = [262, 196, 392]
 // Who calls in the finale, and when: the kids first, then the three on the cliff.
 const bleats = [
-  [2.3, 610],
-  [3.1, 690],
-  [3.5, 262],
-  [4.2, 196],
-  [4.9, 392],
+  [1.4, 610],
+  [2.1, 690],
+  [2.95, 262],
+  [3.65, 196],
+  [4.35, 392],
   [6.6, 640],
 ] as const

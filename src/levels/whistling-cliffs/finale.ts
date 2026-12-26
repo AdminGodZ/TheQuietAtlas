@@ -8,10 +8,10 @@ import { mouth, petals } from './wind'
 
 const { sin, cos, PI, floor, min } = Math
 const { smoothstep, clamp } = T.MathUtils
-export const span = 9.5
+export const span = 10.5
 
 // The ways of the kids: out of the cave, over two steps in the water, and then
-// among the stones, each to a place of its own.
+// among the stones and the branch, each to a place of its own.
 const way = (...rest: [number, number, number][]) =>
   (
     [
@@ -19,19 +19,14 @@ const way = (...rest: [number, number, number][]) =>
       [-5.65, 0.08, -1.0],
       [-5.2, 0.24, 0.75],
       [-4.95, 0.22, 2.95],
-      [-4.5, 0.15, 5],
+      [-4.85, 0.1, 5.2],
       ...rest,
     ] as [number, number, number][]
   ).map((p) => new T.Vector3(...p))
 const kids = [
-  {
-    kind: 2,
-    from: 2.5,
-    yaw: 0.5,
-    path: way([-2.7, 0.24, 7.3], [-0.6, 0.21, 8.35], [1.0, 0.1, 8.95], [2.5, 0.19, 8.6]),
-  },
-  { kind: 0, from: 3.25, yaw: -0.35, path: way([-2.7, 0.24, 7.3], [-0.5, 0.21, 8.35]) },
-  { kind: 1, from: 4.0, yaw: 0.9, path: way([-3.1, 0.24, 7.0]) },
+  { kind: 2, from: 1.5, yaw: 0.5, path: way([-4.1, 0.15, 6.6], [-2.9, 0.28, 7.15], [-1.75, 0.22, 7.95]) },
+  { kind: 0, from: 2.2, yaw: -0.35, path: way([-4.0, 0.16, 6.75], [-2.5, 0.3, 6.95]) },
+  { kind: 1, from: 2.9, yaw: 0.8, path: way([-3.85, 0.16, 6.75]) },
 ]
 const hop = 0.4
 

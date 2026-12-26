@@ -209,10 +209,10 @@ export function herd(v: Visit) {
       goats.forEach((g, i) => {
         const m = moment(i, plan, from, to, t, v.world.still ? 0 : time + 1)
         // For a while they look up from the salt: who is that coming out there?
-        const look = smoothstep(joy, 2.4 + 0.3 * i, 3.1 + 0.3 * i) * (1 - smoothstep(joy, 8.2, 9.2))
+        const look = smoothstep(joy, 1.6 + 0.3 * i, 2.3 + 0.3 * i) * (1 - smoothstep(joy, 9.2, 10.2))
         if (look && !v.world.still) {
           const call =
-            Math.max(0, sin((joy - 3.4 - 0.7 * i) * 5)) * (joy > 3.4 + 0.7 * i && joy < 4 + 0.7 * i ? 1 : 0)
+            Math.max(0, sin((joy - 2.9 - 0.7 * i) * 5)) * (joy > 2.9 + 0.7 * i && joy < 3.5 + 0.7 * i ? 1 : 0)
           const down = stance({
             neck: 0.95,
             nod: 0.62 - 0.35 * call,

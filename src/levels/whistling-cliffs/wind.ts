@@ -257,7 +257,7 @@ export function wind(v: Visit) {
     hymn(c: number) {
       lines.forEach((line, k) => {
         const f = ((c - 0.2 - 0.32 * k) % 3.1) / 3.1
-        line.visible = c > 0.2 + 0.32 * k && c < 8.6
+        line.visible = c > 0.2 + 0.32 * k && c < 9.6
         if (!line.visible) return
         const u = line.material.uniforms
         crown.set(-6.4 + 2.5 * k, 12.6 + 0.7 * sin(2 * k), -1.2)
