@@ -172,7 +172,10 @@ export function chapter(library: Library, make: (v: Visit) => Act | Steps<Act>):
       constrainCamera(eye, target) {
         play.guard?.(eye, target, location)
       },
-      focus: guide.focus,
+      focus(id, enabled) {
+        const at = guide.focus(id, enabled)
+        play.notice?.(at ? id : '', at ?? new Vector3())
+      },
       overview() {
         film = -1
         previous = location = ''

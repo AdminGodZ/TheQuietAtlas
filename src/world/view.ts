@@ -32,7 +32,7 @@ export function controls(
     release: (over?: () => Hit | undefined) => void
     constrainCamera: (eye: T.Vector3, target: T.Vector3) => void
     dragNormal: (key: string) => T.Vector3 | undefined
-    noticed?: (hit: Hit) => void
+    noticed?: (hit: Hit | undefined, held?: boolean) => void
   },
 ) {
   let mode: View = 'title'
@@ -101,7 +101,7 @@ export function controls(
     camera.clearViewOffset()
     camera.aspect = w / h
     const after = board()
-    if (mode === 'play' && !zoomed && detail && before !== after) {
+    if (mode === 'play' && !zoomed && detail && detail !== after) {
       // Turning the phone brings the other view of the board.
       detail = after
       flight = undefined
@@ -314,6 +314,8 @@ export function controls(
       dragPlane.setFromNormalAndCoplanarPoint(dragPlane.normal, hold.point)
       press(hold)
     }
+    // A finger cannot hover, but it can rest before it lifts.
+    if (e.pointerType !== 'mouse' && mode !== 'atlas') noticed?.(hold, true)
   }
   canvas.onpointermove = (e) => {
     const p = pointers.get(e.pointerId)
@@ -322,7 +324,7 @@ export function controls(
       if (e.pointerType !== 'mouse') return
       const hit = pick(e)
       canvas.style.cursor = hit?.key && hit.key !== 'lake' ? 'pointer' : 'grab'
-      if (hit) noticed?.(hit)
+      noticed?.(hit)
       return
     }
     const dx = e.clientX - p.x,
@@ -333,6 +335,7 @@ export function controls(
       Math.hypot(e.clientX - start.x, e.clientY - start.y) < 4
     )
       return
+    if (!dragged) noticed?.(undefined)
     dragged = true
     if (flight) detail = undefined
     flight = undefined
@@ -359,6 +362,7 @@ export function controls(
     pointers.clear()
     hold = undefined
   }
+  canvas.onpointerleave = () => noticed?.(undefined)
   canvas.onpointercancel = canvas.onlostpointercapture = (e) => {
     release()
     pointers.delete(e.pointerId)
@@ -376,6 +380,7 @@ export function controls(
     release(dragged && hold && pointers.size === 1 ? () => pick(e) : undefined)
     hold = undefined
     pointers.delete(e.pointerId)
+    if (e.pointerType !== 'mouse') noticed?.(undefined)
     canvas.style.cursor = 'grab'
   }
   canvas.ondblclick = (e) => {

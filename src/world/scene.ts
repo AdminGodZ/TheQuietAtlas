@@ -403,7 +403,7 @@ export function makeStage(sound: Soundscape) {
     release: (over) => island?.release?.(over),
     constrainCamera: (eye, pivot) => island?.constrainCamera?.(eye, pivot),
     dragNormal: (key) => island?.dragNormal?.(key),
-    noticed: (hit) => island?.notice?.(hit.key, hit.point),
+    noticed: (hit, held) => island?.notice?.(hit?.key ?? '', hit?.point ?? new T.Vector3(), held),
   })
   let width = 0,
     height = 0
