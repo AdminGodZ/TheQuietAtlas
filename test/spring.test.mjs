@@ -73,7 +73,7 @@ function compass(page) {
   }
 }
 
-test('A fifth island, previous chapters, unfinished games and return navigation coexist', async (t) => {
+test('The Porcelain Spring, earlier islands, unfinished games and return navigation coexist', async (t) => {
   const { page, frame, base, load, inspect, press, state } = await game(t, fifth)
   await page.addInitScript(() => {
     if (localStorage.getItem('quiet-atlas.v2')) return
@@ -92,26 +92,15 @@ test('A fifth island, previous chapters, unfinished games and return navigation 
       }),
     )
   })
-  await page.setViewportSize({ width: 850, height: 390 })
   await page.goto(base + '#/atlas/velvet-tide')
   await page.waitForSelector('#atlas .loaded')
-  const viewable = () =>
-    page.evaluate(() => {
-      const index = document.querySelector('.index').getBoundingClientRect()
-      const nav = document.querySelector('.pagination').getBoundingClientRect()
-      return Array.from(document.querySelectorAll('.row')).every((o) => {
-        const rect = o.getBoundingClientRect()
-        return rect.top >= index.top - 1 && rect.bottom <= Math.min(index.bottom, nav.top) + 1
-      })
-    })
-  assert.ok(await viewable())
-  await page.locator('.row.current').press('ArrowRight')
+  await page.locator('.row.current').press('PageDown')
   await page.waitForURL(base + '#/atlas/' + fifth)
   await page.waitForSelector('#atlas .loaded')
   assert.equal(await page.locator('.row.current .name').textContent(), 'The Porcelain Spring')
-  await page.getByRole('button', { name: 'Previous page' }).click()
-  await page.waitForURL(base + '#/atlas/velvet-tide')
-  await page.getByRole('button', { name: 'Next page' }).click()
+  await page.getByRole('button', { name: 'Normal' }).click()
+  await page.waitForURL(base + '#/atlas/winter-quarters')
+  await page.getByRole('button', { name: 'Hard', exact: true }).click()
   await page.waitForURL(base + '#/atlas/' + fifth)
   await page.waitForSelector('.loaded canvas')
   await page.click('#enter')
@@ -152,7 +141,7 @@ test('A fifth island, previous chapters, unfinished games and return navigation 
   assert.equal(profile.entries['winter-quarters'].state, 'n10134')
   assert.equal(profile.entries['still-water'].completed, true)
   assert.equal(profile.volume, 41)
-  assert.equal(await page.locator('.tally').textContent(), '1 of 27 completed')
+  assert.equal(await page.locator('.tally').textContent(), '0 of 3 completed')
 })
 
 test('A full playthrough by touch, on a phone, on its side and on a desktop, with a reload in between', async (t) => {

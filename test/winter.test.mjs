@@ -96,8 +96,9 @@ async function session(t, browserType = webkit, motion = false) {
 
 test('Winter Quarters is reachable from the atlas with its own live preview', async (t) => {
   const { page, frame, ready, visit, url, input, save } = await session(t)
-  await page.goto(url + '#/atlas/blossom-line')
+  await page.goto(url + '#/atlas/paper-harbour')
   await page.waitForSelector('#atlas .loaded')
+  // The last island of one difficulty leads on to the first of the next.
   await page.locator('.row.current').press('ArrowDown')
   await page.waitForURL(url + '#/atlas/winter-quarters')
   await page.waitForSelector('#atlas .loaded')
@@ -218,7 +219,7 @@ test('A blind playthrough can recover, resume a partial attempt, finish muted an
   assert.match(await page.locator('#enter').innerText(), /replay/i)
   await page.setViewportSize({ width: 1366, height: 768 })
   await frame()
-  assert.equal(await page.locator('.tally').textContent(), '1 of 27 completed')
+  assert.equal(await page.locator('.tally').textContent(), '1 of 3 completed')
   await page.click('#enter')
   await ready()
   assert.equal(await save(), '')

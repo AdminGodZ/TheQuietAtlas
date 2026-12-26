@@ -19,8 +19,8 @@ Open the link from Vite with hardware acceleration and WebGL 2 enabled. The repo
 | [src/levels](../src/levels/) | Puzzle rules and scene builders |
 | [src/world](../src/world/) | Shared scene management |
 | [src/physics](../src/physics/) | Simulation helpers |
-| [src/assets](../src/assets/) | Models, previews, badges and rank masks |
-| [art](../art/) | Tools for [modelling islands](islands.md) and [building sound banks](credits.md) |
+| [src/assets](../src/assets/) | Models, previews, pages of the book, badges and the faces of the difficulties |
+| [art](../art/) | Tools for [modelling islands, drawing the pages](islands.md) and [building sound banks](credits.md) |
 | [test](../test/) | Browser and mechanics tests |
 
 ## Check your changes

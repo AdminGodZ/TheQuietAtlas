@@ -21,6 +21,16 @@ export function screen(pos, viewport, opening, spec) {
     h / 2 - k * (y * Math.cos(b) - forward * Math.sin(b)),
   ]
 }
+// Leafs to an island in the atlas the way a player does: first the bookmark of
+// its difficulty, then the island itself.
+export async function leaf(page, id) {
+  const bookmark = page.locator(`.bookmark[data-rank="${award({ id }).rank}"]`)
+  if (!(await bookmark.getAttribute('aria-current'))) await bookmark.click()
+  const row = page.locator(`.row[data-level="${id}"]`)
+  await row.waitFor()
+  if ((await row.getAttribute('aria-current')) !== 'true') await row.click()
+  await page.waitForSelector(`.row.current[data-level="${id}"]`)
+}
 // The view an island opens with for play, which can depend on how a phone is held.
 export const board = (opening, { width, height }) =>
   boardView(opening, width / height, height) ?? opening

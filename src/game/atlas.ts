@@ -24,6 +24,7 @@ import * as spring from '../levels/porcelain-spring/rules'
 import * as velvet from '../levels/velvet-tide/rules'
 import * as winter from '../levels/winter-quarters/rules'
 import * as blossom from '../levels/blossom-line/rules'
+import { award, ranks } from './honours'
 import type { Level, World } from './types'
 import { valid, solved, controls } from '../levels/still-water/rules'
 
@@ -33,8 +34,7 @@ export const observatory: World = {
   load: async () => (await import('../world/title')).build,
 }
 
-// Display order is independent of the permanent IDs used by saves and links.
-export const levels: readonly Level[] = [
+const charted: Level[] = [
   {
     id: 'still-water',
     name: 'Still Water',
@@ -507,15 +507,16 @@ export const levels: readonly Level[] = [
   },
 ]
 
-// Chapter boundaries are independent of how many entries fit on a screen.
-export const chapters = [
-  { numeral: 'I', title: 'Familiar Shores', levels: levels.slice(0, 4) },
-  { numeral: 'II', title: 'The Curious Isles', levels: levels.slice(4, 9) },
-  { numeral: 'III', title: 'Beyond the Horizon', levels: levels.slice(9, 14) },
-  { numeral: 'IV', title: 'The Uncharted', levels: levels.slice(14, 17) },
-  { numeral: 'V', title: 'The Second Voyage', levels: levels.slice(17, 22) },
-  { numeral: 'VI', title: 'Where Maps End', levels: levels.slice(22) },
-]
+// The book runs from Easy to Impossible, so a level's number follows from its
+// difficulty. Saves and links use the permanent IDs.
+export const levels: readonly Level[] = charted.sort((a, b) => award(a).rank - award(b).rank)
+
+// Every difficulty has two pages of its own.
+export const pages = ranks.map(({ name }, i) => ({
+  rank: i + 1,
+  name,
+  levels: levels.filter((level) => award(level).rank === i + 1),
+}))
 export { difficulty } from './honours'
 export function findLevel(id: unknown) {
   return levels.find((level) => level.id === id)

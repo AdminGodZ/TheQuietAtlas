@@ -19,7 +19,7 @@
       "shade": "#171850"
     },
     {
-      "name": "Very Hard",
+      "name": "Very hard",
       "gem": "#9646b6",
       "light": "#ffc6fb",
       "shade": "#411659"
@@ -56,9 +56,9 @@
     },
     {
       "name": "Impossible",
-      "gem": "#457dd1",
-      "light": "#e1ffff",
-      "shade": "#20145f"
+      "gem": "#6d7a88",
+      "light": "#ffffff",
+      "shade": "#1b222b"
     }
   ],
   "badges": {
@@ -70,12 +70,20 @@
       "title": "Cherry Blossom Express",
       "rank": 1
     },
+    "paper-harbour": {
+      "title": "Mouse of the Margins",
+      "rank": 1
+    },
     "winter-quarters": {
       "title": "Midnight Watch",
       "rank": 2
     },
     "velvet-tide": {
       "title": "Velvet Encore",
+      "rank": 2
+    },
+    "unseen-village": {
+      "title": "Warden of the Weather",
       "rank": 2
     },
     "porcelain-spring": {
@@ -86,12 +94,20 @@
       "title": "Mooncap Forager",
       "rank": 3
     },
+    "modelmakers-isle": {
+      "title": "Master of Small Things",
+      "rank": 3
+    },
     "sunloom": {
       "title": "Spun Gold",
       "rank": 4
     },
     "sounding-deep": {
       "title": "Pearl of the Deep",
+      "rank": 4
+    },
+    "silent-violin": {
+      "title": "Virtuoso of Silence",
       "rank": 4
     },
     "ember-archive": {
@@ -102,12 +118,20 @@
       "title": "Dawn Courier",
       "rank": 5
     },
+    "arcades-of-elsewhere": {
+      "title": "Citizen of Nowhere",
+      "rank": 5
+    },
     "rain-bell": {
       "title": "Orchid Sentinel",
       "rank": 6
     },
     "saffron-sphinx": {
       "title": "Crown of the Sun",
+      "rank": 6
+    },
+    "hare-hill": {
+      "title": "Herald of Dawn",
       "rank": 6
     },
     "ivory-fjord": {
@@ -118,53 +142,29 @@
       "title": "Astronomer Royal",
       "rank": 7
     },
+    "whistling-cliffs": {
+      "title": "Friend of the Herd",
+      "rank": 7
+    },
     "sunken-crown": {
       "title": "Sovereign of the Abyss",
+      "rank": 8
+    },
+    "thousand-lamps": {
+      "title": "Lamplighter of the Summit",
       "rank": 8
     },
     "verdant-rift": {
       "title": "The Emerald Oath",
       "rank": 9
     },
-    "diamond-phoenix": {
-      "title": "Wings of Eternity",
-      "rank": 10
-    },
-    "paper-harbour": {
-      "title": "Mouse of the Margins",
-      "rank": 1
-    },
-    "unseen-village": {
-      "title": "Warden of the Weather",
-      "rank": 2
-    },
-    "modelmakers-isle": {
-      "title": "Master of Small Things",
-      "rank": 3
-    },
-    "silent-violin": {
-      "title": "Virtuoso of Silence",
-      "rank": 4
-    },
-    "arcades-of-elsewhere": {
-      "title": "Citizen of Nowhere",
-      "rank": 5
-    },
-    "hare-hill": {
-      "title": "Herald of Dawn",
-      "rank": 6
-    },
-    "whistling-cliffs": {
-      "title": "Friend of the Herd",
-      "rank": 7
-    },
-    "thousand-lamps": {
-      "title": "Lamplighter of the Summit",
-      "rank": 8
-    },
     "fourth-shore": {
       "title": "Beyond All Compass",
       "rank": 9
+    },
+    "diamond-phoenix": {
+      "title": "Wings of Eternity",
+      "rank": 10
     },
     "mantis-court": {
       "title": "The Last Cut",

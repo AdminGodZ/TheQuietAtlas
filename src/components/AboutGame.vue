@@ -1,29 +1,22 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref } from 'vue'
-import { chapters, findLevel, levels } from '../game/atlas'
-import { difficulty } from '../game/honours'
+import { findLevel, levels, pages } from '../game/atlas'
 import { profile } from '../game/progress'
 import { panel, sound } from '../game/session'
 import type { Level } from '../game/types'
 import Icon from './Icon.vue'
 import { preview } from './previews'
+import RankMask from './RankMask.vue'
 import { medal } from './regalia'
 
 const dialog = ref<HTMLDialogElement>()
 const example = findLevel('still-water')!
 const photograph = preview(example.id)!
 const sharp = ref(false)
-// The island that stands for each chapter, in chapter order.
-const covers = [
-  'blossom-line',
-  'mooncap-hollow',
-  'cloudbreak-quay',
-  'sunken-crown',
-  'paper-harbour',
-  'thousand-lamps',
-]
 const solved = (group: readonly Level[]) =>
   group.filter((level) => profile.entries[level.id]?.completed).length
+const count = (group: readonly Level[]) =>
+  (solved(group) ? solved(group) + ' of ' : '') + group.length + (solved(group) ? ' solved' : ' islands')
 
 const close = () => {
   panel.value = null
@@ -73,8 +66,8 @@ onBeforeUnmount(() => dialog.value?.close())
         </ol>
       </div>
       <svg class="chart" viewBox="70 50 1040 836" aria-hidden="true">
-        <image v-if="!sharp" :href="photograph.small.wide" width="1107" height="902" />
-        <image :href="photograph.wide" width="1107" height="902" @load="sharp = true" />
+        <image v-if="!sharp" :href="photograph.small" width="1107" height="902" />
+        <image :href="photograph.full" width="1107" height="902" @load="sharp = true" />
         <g fill="none" stroke="#8f3022" stroke-linecap="round" stroke-linejoin="round">
           <path d="M226 748Q520 902 868 792" stroke-width="5" stroke-dasharray=".1 15" />
           <path d="m243 776-19-29 34-5M842 777l28 14-17 27" stroke-width="5" />
@@ -91,21 +84,15 @@ onBeforeUnmount(() => dialog.value?.close())
         </g>
       </svg>
     </div>
-    <section aria-labelledby="chapters-title">
-      <h2 id="chapters-title">Start anywhere</h2>
-      <p>All islands are open from the beginning. The first voyage climbs from Easy to Impossible, and so does the second.</p>
+    <section aria-labelledby="start-title">
+      <h2 id="start-title">Start anywhere</h2>
+      <p>All islands are open from the beginning. The book goes from Easy to Impossible.</p>
       <ul>
-        <li v-for="(chapter, index) in chapters" :key="chapter.numeral">
-          <RouterLink :to="{ name: 'atlas', params: { id: chapter.levels[0]!.id } }" @click="open">
-            <img :src="preview(covers[index]!)!.small.wide" alt="" decoding="sync" width="480" height="391" />
-            <strong>{{ chapter.title }}</strong>
-            <span
-              >{{ chapter.levels.length }} islands, {{ difficulty(chapter.levels[0]!) }} to
-              {{ difficulty(chapter.levels.at(-1)!) }}</span
-            >
-            <span v-if="solved(chapter.levels)" class="tally"
-              ><Icon name="check" />{{ solved(chapter.levels) }} solved</span
-            >
+        <li v-for="page in pages" :key="page.rank">
+          <RouterLink :to="{ name: 'atlas', params: { id: page.levels[0]!.id } }" @click="open">
+            <img :src="preview(page.levels[0]!.id)!.small" alt="" decoding="sync" width="480" height="391" />
+            <strong><RankMask :rank="page.rank" />{{ page.name }}</strong>
+            <span class="tally" :class="{ begun: solved(page.levels) }">{{ count(page.levels) }}</span>
           </RouterLink>
         </li>
       </ul>
@@ -141,7 +128,7 @@ onBeforeUnmount(() => dialog.value?.close())
   display: grid;
   grid-template-columns: 46fr 54fr;
   align-items: center;
-  padding: 26px 0 0 42px;
+  padding: 18px 0 0 42px;
 }
 h2 {
   font-size: 34px;
@@ -223,15 +210,15 @@ section > p {
 }
 ul {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 10px;
-  margin: 6px -12px 0;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 4px;
+  margin: 2px -12px 0;
 }
 ul a {
   /* Keep the picture's negative margin inside, or it pulls the whole link up. */
   display: flow-root;
   height: 100%;
-  padding: 0 12px 12px;
+  padding: 0 12px 6px;
   border-radius: 10px;
   text-align: center;
   transition: background 0.2s;
@@ -239,36 +226,33 @@ ul a {
 ul a:hover {
   background: #8a5a281f;
 }
-ul img {
+ul a > img {
   display: block;
-  width: 100%;
+  width: 86%;
   height: auto;
   /* The photographs have clear water above and below each island. */
-  margin: -7% 0 -5%;
+  margin: -6% auto -1%;
   transition: transform 0.3s;
 }
-ul a:hover img {
+ul a:hover > img {
   transform: translateY(-4px);
 }
 ul strong {
-  font-size: 19px;
-  margin: 0;
-}
-ul span {
-  display: block;
-  margin-top: 3px;
-  font-size: 15px;
-  color: var(--sepia);
-}
-ul .tally {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 0.35em;
+  font-size: 18px;
+}
+.tally {
+  font-size: 15px;
+  color: var(--sepia);
+}
+.begun {
   color: #1f6a55;
 }
 footer {
-  padding: 8px 42px 22px;
+  padding: 4px 42px 16px;
   font-size: 15px;
   color: var(--sepia);
 }
@@ -299,6 +283,9 @@ footer {
   }
   ul {
     grid-template-columns: repeat(2, 1fr);
+  }
+  ul a {
+    padding-inline: 2px;
   }
   footer {
     padding-inline: 24px;

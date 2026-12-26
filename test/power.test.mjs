@@ -67,7 +67,7 @@ async function metronome(page) {
 const about = (n, wanted) => assert.ok(Math.abs(n - wanted) <= 2, `${n} frames instead of ${wanted}`)
 
 test('An island draws 60 frames a second on any screen, and half of that once it is left alone', async (t) => {
-  const { page, url } = await game(t, ids[10], { motion: true })
+  const { page, url } = await game(t, 'rain-bell', { motion: true })
   await metronome(page)
   await page.goto(url)
   await page.waitForSelector('#gameplay .loaded canvas')
@@ -91,7 +91,7 @@ test('An island draws 60 frames a second on any screen, and half of that once it
 })
 
 test('Touching an island wakes it at once, and the setting keeps it at full speed', async (t) => {
-  const { page, url } = await game(t, ids[10], { motion: true })
+  const { page, url } = await game(t, 'rain-bell', { motion: true })
   await metronome(page)
   await page.addInitScript(() => {
     // The clock of the page follows the frames, so that input counts as recent.
@@ -141,7 +141,7 @@ test('A mouse passing over the atlas wakes nothing, and one that rests on the pi
   await image.evaluate((img) => img.decode())
   const picture = await page.locator('.preview .viewport').boundingBox()
   const row = async (id) => page.locator(`.row[data-level="${id}"]`).boundingBox()
-  const across = [await row(ids[0]), await row(ids[1]), await row(ids[2]), await row(ids[3]), picture]
+  const across = [await row(ids[0]), await row(ids[1]), await row(ids[2]), picture]
   for (const { x, y, width, height } of across)
     await page.mouse.move(x + width / 2, y + height / 2, { steps: 3 })
   await page.mouse.move(2, 2, { steps: 4 })

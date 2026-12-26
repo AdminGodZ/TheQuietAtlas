@@ -10,6 +10,7 @@ import {
   shelfZ,
 } from '../src/levels/blossom-line/mechanics.ts'
 import { opening, shots } from '../src/levels/blossom-line/tour.ts'
+import { leaf } from './isles.mjs'
 import { serve } from './site.mjs'
 
 async function session(t, engine = webkit, reduce = true) {
@@ -173,7 +174,7 @@ test('The second island opens from the atlas, supports touch, and keeps separate
   await page.click('#return')
   await page.waitForSelector('#atlas .loaded')
   assert.match(await page.locator('#enter').innerText(), /replay/i)
-  assert.equal(await page.locator('.tally').textContent(), '1 of 27 completed')
+  assert.equal(await page.locator('.tally').textContent(), '1 of 3 completed')
   await page.click('#enter')
   await ready()
   assert.equal(await pressed(), 0)
@@ -288,7 +289,7 @@ test('Historical saves and the existing completion seal survive a stop at the fi
   }
   await page.click('#home-button')
   await page.waitForSelector('#atlas .loaded')
-  await page.getByRole('button', { name: 'Next page' }).click()
+  await leaf(page, 'porcelain-spring')
   await page.waitForURL(site + '#/atlas/porcelain-spring')
   await page.waitForSelector('#atlas .loaded')
   await page.click('#enter')
