@@ -21,7 +21,7 @@ from mathutils import Vector as V
 from mathutils.geometry import delaunay_2d_cdt
 import studio
 from paint import linear
-from draw import area, bounds, holds, stock
+from draw import arc, area, bounds, brick, disc, figures, fill, hatch, holds, indigo, inside, line, moved, mustard, night, rect, red, slate, stock
 
 here = Path(__file__).resolve().parent
 cards = []
@@ -30,6 +30,9 @@ DENSITY = 178
 # The camera comes close to these, so they get a finer print.
 FINE = {"Mouse": 1.7, "Crane": 1.5, "Wing": 1.3, "Tip": 1.3, "Tower": 1.2, "Lantern": 1.3, "Gate": 1.22, "Door": 1.3, "Rows": 1.16, "Beacon": 1.4}
 STRIKE = 0.13
+# Seen from behind while the book is shut. A coarse print does for pencil marks.
+BEHIND = ("Gate", "Door", "Rows", "Crown", "Wheel", "Mill", "Awning", "Cottage", "Rock", "Hull", "Masts", "Quay", "Beacon", "Crane", "Wing", "Tip", "Sail", "Boat", "Tree")
+COARSE = 96
 
 
 def colour(c):
@@ -96,6 +99,8 @@ class Card:
         self.parts.append(("sheet", s))
         if s["printed"] and not plate:
             sheets.append(s)
+            if mat == "Card" and self.name.startswith(BEHIND):
+                verso(s)
         return s
 
     def tube(self, path, r, tone="#ffffff", mat="Thread", n=6, twist=0.0, strands=0, caps=True):
@@ -157,6 +162,58 @@ class Card:
         bpy.context.collection.objects.link(obj)
         obj.parent = root
         return obj
+
+
+_numbers = [0]
+
+
+def verso(s):
+    """The other side, as the maker left it: a number, the strip where the glue
+    goes with the crease above it, an arrow for the way it folds, and tabs."""
+    x0, y0, x1, y1 = bounds(s["outline"])
+    w, h = x1 - x0, y1 - y0
+    if w * h < 0.3 or min(w, h) < 0.32:
+        return
+    _numbers[0] += 1
+    n = _numbers[0] % 40 + 1
+    big = min(1.0, 0.45 + 0.28 * min(w, h))
+    cx, size = (x0 + x1) / 2, min(0.62, 0.3 * min(w, h) + 0.05)
+    glue = min(0.24, 0.14 * h + 0.04)
+    # Pattern paper, and the colours of the front come through a little.
+    wash = [fill(s["outline"], "#efe0bd"), '<g opacity=".13">%s</g>' % "".join(s["wash"])]
+    wash.append(fill(rect(x0, y0, w, glue), mustard, 0.5))
+    key = [line([(x0 + 0.3 * i, y0), (x0 + 0.3 * i, y1)], 0.012, slate, 0.42) for i in range(1, int(w / 0.3) + 1)]
+    key += [line([(x0, y0 + 0.3 * i), (x1, y0 + 0.3 * i)], 0.012, slate, 0.42) for i in range(1, int(h / 0.3) + 1)]
+    key.append(hatch(rect(x0, y0, w, glue), 0.9, 0.09, 0.022, brick, 0.6, n))
+    key.append(line([(x0, y0 + glue), (x1, y0 + glue)], 0.034, indigo, 0.9, dash=(0.12, 0.07)))
+    # A pencil line along the edge, as the knife follows it, and one through the middle.
+    key.append(line(s["outline"], 0.05 * big, slate, 0.5, True))
+    key.append(line([(cx, y0), (cx, y1)], 0.024 * big, brick, 0.75, dash=(0.2, 0.06, 0.03, 0.06)))
+    for i in range(int(w / 0.15) + 1):
+        key.append(line([(x0 + 0.15 * i, y0 + glue), (x0 + 0.15 * i, y0 + glue + (0.13 if i % 2 == 0 else 0.07))], 0.016, indigo, 0.7))
+    # From behind, left is right.
+    side = -1 if n % 2 else 1
+    wide = w > 1.4
+    nx, ny = (cx + side * w * 0.24 if wide else cx), y0 + glue + 0.16 + (0.42 if h > 1.2 else 0.3) * (h - glue)
+    ring = [line(disc(0, 0, size * 0.92, 30, size * 0.86), 0.034 * big, night, 0.8, True)]
+    key.append(moved(figures(n, 0, -size / 2, size, night, 0.058 * big, 0.9) + ring, nx, ny, 0.06 * side, flip=True))
+    if h > 0.7:
+        # It falls forward, towards the crease.
+        k = min(0.46, 0.2 * h)
+        ax, ay = (cx - side * w * 0.22, ny) if wide else (cx, min(y1 - 1.4 * k, ny + size + k + 0.1))
+        bow = arc(ax, ay, k, 0.5 * pi, -0.42 * pi, 14)
+        tip = bow[-1]
+        key.append(line(bow, 0.07 * big, red, 0.85))
+        key.append(line([(tip[0] + 0.2 * big, tip[1] + 0.17 * big), tip, (tip[0] + 0.24 * big, tip[1] - 0.12 * big)], 0.07 * big, red, 0.85))
+    if wide and h > 1.2:
+        # Three tabs to hold the next layer, cut on three sides.
+        for q in (0.14, 0.5, 0.86):
+            tx, ty = x0 + w * q, y0 + h * 0.62
+            tab = [(tx - 0.24, ty), (tx - 0.17, ty + 0.2), (tx + 0.17, ty + 0.2), (tx + 0.24, ty)]
+            wash.append(fill(tab, mustard, 0.55))
+            key += [hatch(tab, 0.9, 0.08, 0.018, brick, 0.6, n), line(tab, 0.026, night, 0.8), line([tab[0], tab[-1]], 0.026, indigo, 0.9, dash=(0.06, 0.04))]
+    s["verso"] = dict(outline=s["outline"], wash=wash, key=[inside(s["outline"], key)], dense=COARSE / DENSITY)
+    sheets.append(s["verso"])
 
 
 def _add(g, verts, tone, alpha, uvs, faces, smooth):
@@ -231,18 +288,19 @@ def _sheet(g, s):
     def put(p, h):
         return standing(s, p, h)[0]
 
-    def ink(p):
+    def ink(p, of=s):
         p = np.asarray(p, dtype=float)
         if not s["printed"]:
             return p * 0.31
         if s["plate"]:
             return s["plate"](p)
-        ox, oy, k, w, h = s["spot"]
+        ox, oy, k, w, h = of["spot"]
         return np.stack(((ox + p[:, 0] * k) / w, (oy + p[:, 1] * k) / h), axis=1)
 
     show = 1.0 if s["printed"] else 0.0
     _add(g, put(flatco, z), s["tone"], show, ink(flatco), tri, True)
-    _add(g, put(flatco, z - t), s["back"], show * s["strike"], ink(flatco), tri[:, ::-1], True)
+    back = s.get("verso")
+    _add(g, put(flatco, z - t), (1, 1, 1) if back else s["back"], show * (1 if back else s["strike"]), ink(flatco, back or s), tri[:, ::-1], True)
     for q, p in zip(loops, inner):
         q, p, n = np.asarray(q), np.asarray(p), len(q)
         way = np.roll(q, -1, 0) - q
