@@ -118,7 +118,7 @@ uniform sampler2D reflection;
 uniform mat4 hullSpace;
 uniform vec4 sections[${maxSections}];
 uniform vec2 vessel;
-uniform float terrain;
+uniform float terrain,glassy;
 uniform vec3 seaNear,seaFar,glitter;
 ${waveSource()}
 uniform float autumn,twilight,polar,sunset,morning,afternoon,animatedWater;
@@ -179,7 +179,7 @@ void main(){
  if(animatedWater>.5){
     coord=projection.xy/projection.w*.5+.5;
     vec2 slope=-vec2(dot(normalSlope,sideways),dot(normalSlope,d));
-    coord+=(.098*slope+vec2(.004*(a-.5)+.002*ripple,.012*wave+.008*ripple))*min(1.083,16./range);
+    coord+=(.098*slope+vec2(.004*(a-.5)+.002*ripple,.012*wave+.008*ripple)*(1.-glassy))*min(1.083,16./range);
  }
  vec3 mirrored=texture2D(reflection,clamp(coord,.001,.999)).rgb;
  float radial=length(p);

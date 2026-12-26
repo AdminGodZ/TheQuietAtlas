@@ -3,7 +3,7 @@
 //
 //   node art/previews/shrink.mjs
 //
-// The photographer in capture.mjs runs this too.
+// The photographer in capture.mjs runs this too, for the islands it has taken.
 import { readFile, readdir, writeFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright'
@@ -11,11 +11,11 @@ import { chromium } from 'playwright'
 const folder = new URL('../../src/assets/previews/', import.meta.url)
 const width = 480
 
-export async function shrink(browser) {
+export async function shrink(browser, chosen = []) {
   const page = await browser.newPage()
   for (const name of await readdir(folder)) {
     const [, id, layout] = name.match(/^(.+)-(wide|tall)\.webp$/) ?? []
-    if (!id || id.endsWith('-small')) continue
+    if (!id || id.endsWith('-small') || (chosen.length && !chosen.includes(id))) continue
     const photograph = (await readFile(new URL(name, folder))).toString('base64')
     const small = await page.evaluate(
       async ([photograph, width]) => {

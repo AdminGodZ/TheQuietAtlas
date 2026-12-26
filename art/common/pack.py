@@ -9,7 +9,7 @@ from pathlib import Path
 import studio
 
 
-def export(dest, draft=False, texture_bits=14, only=None):
+def export(dest, draft=False, texture_bits=14, only=None, tangents=True):
     """Write the scene, or "only" the combed animals with these root names."""
     chosen = list(bpy.context.scene.objects)
     if only:
@@ -34,7 +34,7 @@ def export(dest, draft=False, texture_bits=14, only=None):
             export_animations=False,
             export_vertex_color="ACTIVE",
             export_materials="EXPORT",
-            export_tangents=not only,
+            export_tangents=tangents and not only,
             use_selection=bool(only),
             export_cameras=False,
             export_lights=False,

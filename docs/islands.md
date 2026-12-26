@@ -170,7 +170,9 @@ npm run art:previews -- still-water sunken-crown
 
 Open `#/atlas/paper-harbour` for the fifth page. The ranks begin again at Easy.
 
-The Paper Harbour is a pop-up book the size of an island, lying open on a bright morning sea. A paper mouse in a striped jumper lives between its pages, among a folded town, a card ship on its quay and a lighthouse that has gone dark. Everything on it is cut, creased and glued, and the whole book really closes.
+The Paper Harbour is a pop-up book the size of an island, lying open on a bright morning sea. A paper mouse in a striped jumper lives between its pages, among a folded town, a card ship on its quay and a lighthouse that has gone dark. Everything on it is cut, creased and glued.
+
+The Silent Violin is a violin as large as an island. It has drifted out to sea and lies there without a sound, its strings rolled up on the neck and its tailpiece afloat behind it. Sand covers its belly, two small pines have taken root on its edge, and a fiddler crab in lacquer and ivory walks about on it, always sideways. In the evening light everything on it answers to a touch, from the hermit crab in its shell to the feather that sails a round of its own.
 
 | Level | Island | Rank | Badge | Route ID | Optional model build |
 | --- | --- | --- | --- | --- | --- |
@@ -183,6 +185,12 @@ The Paper Harbour is a pop-up book the size of an island, lying open on a bright
 ## Chapter VI · Where Maps End
 
 Open `#/atlas/hare-hill` for the sixth page.
+
+The Thousand Lamps is a monastery built into a mountain above the clouds. Butter lamps stand on its ledges, joined by strings of prayer flags, and a very old abbot waits beside a gong. The novices are busy everywhere, and somewhere above them a snow leopard is watching.
+
+The Mantis Court is a flooded glasshouse in the last light of the evening, with flowering vines hanging from its broken ribs. An orchid mantis with impeccable manners receives its guests on a giant lily pad, and a hummingbird carries the gilt scissors. Look around the gardener's bench, the pond and the dome, and come back after dark.
+
+The Fourth Shore is a garden cut from stone, afloat in a pearl-coloured nowhere. A pangolin in an indigo cloak walks its raked gravel among planters where every step is another season, and pale gardens drift in the distance like mirages of this one.
 
 | Level | Island | Rank | Badge | Route ID | Optional model build |
 | --- | --- | --- | --- | --- | --- |

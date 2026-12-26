@@ -135,6 +135,7 @@ export function makeStage(sound: Soundscape) {
     animatedWater.value = style ? 1 : 0
     const lighting = typeof style === 'object' ? style : undefined
     grading.terrain.value = lighting ? 1 : 0
+    grading.glassy.value = lighting?.glassy ?? 0
     const soft = style === 'afternoon',
       winter = style === 'twilight'
     morning.value = style === 'morning' ? 1 : 0
@@ -235,7 +236,17 @@ export function makeStage(sound: Soundscape) {
       scene.fog = new T.FogExp2(0x816475, 0.006)
     }
     if (lighting) {
-      const { key, edge, fill: ambient, sky: dome, fog, sea, shafts, shadows, saturation } = lighting
+      const {
+        key,
+        edge,
+        fill: ambient,
+        sky: dome,
+        fog,
+        sea,
+        shafts,
+        shadows,
+        saturation,
+      } = lighting
       sun.position.fromArray(key)
       sun.intensity = key[3]
       sun.color.set(key[4])
@@ -393,6 +404,7 @@ export function makeStage(sound: Soundscape) {
   const view = controls(canvas, camera, scene, {
     touched: hit,
     move: drag,
+    press: (hit) => island?.press?.(hit),
     invalidate() {
       turned = performance.now()
       request()
@@ -401,8 +413,9 @@ export function makeStage(sound: Soundscape) {
     release: (over) => island?.release?.(over),
     constrainCamera: (eye, pivot) => island?.constrainCamera?.(eye, pivot),
     dragNormal: (key) => island?.dragNormal?.(key),
-    noticed: (hit) => island?.notice?.(hit.key, hit.point),
+    noticed: (hit, held) => island?.notice?.(hit?.key ?? '', hit?.point ?? new T.Vector3(), held),
     rested: (hit) => island?.rest?.(hit.key, hit.point) ?? false,
+    pressed: (code) => island?.key?.(code) ?? false,
   })
   let width = 0,
     height = 0
@@ -472,7 +485,7 @@ export function makeStage(sound: Soundscape) {
       mode === 'title',
       !island.ownWeather,
       island.light === 'twilight',
-      island.light === 'autumn',
+      !!island.clearAir || island.light === 'autumn',
     )
     wind *= Math.exp(-dt * 1.02)
     island.animate(t, dt)
@@ -492,8 +505,7 @@ export function makeStage(sound: Soundscape) {
     const swift = dt > 0 && dt < 0.027 && !software
     const fresh = t - prevMirror < 1 / 30 - 0.004
     const near = 0.15 * camera.position.distanceTo(view.target)
-    const wanting =
-      changed || dirtyShadow || overdue || t - prevMirror > (software ? 0.821 : 0.077)
+    const wanting = changed || dirtyShadow || overdue || t - prevMirror > (software ? 0.821 : 0.077)
     const mirror = cruising
       ? !fresh
       : wanting && !(swift && fresh && camera.position.distanceTo(mirrored) < near)
