@@ -86,7 +86,7 @@ export function play(v: Visit, { places, brush, shade, bird, gems, litter, audio
   function rest(s: rules.Walk) {
     const { stand, turn, box } = squares[s.at]!
     places.show(s)
-    audio.mood(s.world)
+    audio.mood([s.world])
     shared.room.value[0]!.fromArray(box)
     shared.stride.value = 0
     shared.walker.value = s.world
@@ -108,7 +108,7 @@ export function play(v: Visit, { places, brush, shade, bird, gems, litter, audio
     shared.walker.value = to.world
     tide = 0
     if (from.world !== to.world) audio.play('tide', to.world)
-    audio.mood(to.world)
+    audio.mood([to.world])
     current = to
   }
   let current = trip.state

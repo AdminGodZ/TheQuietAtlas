@@ -128,6 +128,14 @@ function call(p: Players, place: Place, f: number, t: number, x: number) {
       chirp(0.021, f, 1.57, 0.1, [0.64, 1, 1.55, 1.94, 1.81, 1.73, 0.86])
       chirp(0.31, f * 1.498, 1.17, 0.063, [0.97, 1.61, 1.88, 1.76, 1.51])
       break
+    case 'unseen-village':
+      // A badger grumbles to himself. Everybody smaller has a rounder voice.
+      if (f < 300) {
+        for (const [i, r] of [1, 0.86, 1.08].entries())
+          chirp(i * 0.17, f * r, 0.15, 0.1, [0.9, 1.06, 1, 0.82])
+        p.air(t, 720, 310, 0.5, 0.05, x, 0.05)
+      } else chirp(0, f, 0.46, 0.08, [0.82, 1.2, 1.3, 1.12, 0.84])
+      break
     case 'silent-violin':
       // A crab has no voice. It drums with its claw on the wood.
       for (const at of [0, 0.075, 0.15, 0.31, 0.385]) {
