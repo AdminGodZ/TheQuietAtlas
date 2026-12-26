@@ -24,10 +24,9 @@ test('The Uncharted has three ranks, medals, and independent checkpoints after a
     rest: true,
     still: true,
     entries: Object.fromEntries(
-      Object.keys(catalog.badges).map((id, i) => [
-        id,
-        { state: i < 14 ? '' : partial[i - 14], completed: i < 14 },
-      ]),
+      Object.keys(catalog.badges)
+        .slice(0, 17)
+        .map((id, i) => [id, { state: i < 14 ? '' : partial[i - 14], completed: i < 14 }]),
     ),
   }
   assert.ok(partial.every(Boolean))
@@ -36,13 +35,11 @@ test('The Uncharted has three ranks, medals, and independent checkpoints after a
   await p.click('#settings')
   await p.click('.progress summary')
   const file = (data) =>
-    p
-      .locator('input[type=file]')
-      .setInputFiles({
-        name: 'islands.json',
-        mimeType: 'application/json',
-        buffer: Buffer.from(JSON.stringify(data)),
-      })
+    p.locator('input[type=file]').setInputFiles({
+      name: 'islands.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(JSON.stringify(data)),
+    })
   for (const [j, id] of levels.entries()) {
     await file({ ...transfer, entries: { [id]: { state: partial[j] + '!', completed: false } } })
     await p.getByText(/not a compatible/).waitFor()
@@ -58,7 +55,7 @@ test('The Uncharted has three ranks, medals, and independent checkpoints after a
   }
   await selected(levels[0])
   assert.match(await p.locator('.pagination').innerText(), /Chapter IV/)
-  assert.equal(await p.locator('.tally').textContent(), '14 of 17 completed')
+  assert.equal(await p.locator('.tally').textContent(), '14 of 27 completed')
   assert.deepEqual(
     await p.locator('.row').evaluateAll((list) => list.map((b) => b.dataset.level)),
     levels,

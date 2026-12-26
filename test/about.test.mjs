@@ -24,11 +24,11 @@ test('The title screen says what the game is and the overview leads to every cha
   const blurb = page.locator('#home .blurb')
 
   await page.goto(url)
-  assert.match(await blurb.innerText(), /17 miniature islands/)
+  assert.match(await blurb.innerText(), /27 miniature islands/)
   await page.click('#about')
   await about.waitFor()
   const chapters = about.locator('ul a')
-  assert.equal(await chapters.count(), 4)
+  assert.equal(await chapters.count(), 6)
   await page.waitForLoadState('networkidle')
   assert.ok((await photographs()).every((name) => name.startsWith('still-water-')), 'only the large one is full size')
   // Nothing may stick out sideways, and the text must clear the close button.
@@ -67,7 +67,7 @@ test('The title screen says what the game is and the overview leads to every cha
   )
   await page.goto('about:blank')
   await page.goto(url)
-  assert.equal(await blurb.innerText(), 'You left off on Still Water. 1 of 17 islands solved.')
+  assert.equal(await blurb.innerText(), 'You left off on Still Water. 1 of 27 islands solved.')
   // With both buttons there, the menu is at its tallest.
   for (const [width, height] of [
     [1440, 810],

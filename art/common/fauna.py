@@ -20,11 +20,13 @@ def iris(
     mat="Lacquer",
     count=36,
     glint=None,
+    shine=1,
 ):
     """A domed cornea with a radial iris, a dark limbal ring and two reflections.
 
     The pupil can be elliptical while the outer border remains round. All
-    highlights are on the dome so the eye also reads correctly in profile.
+    highlights are on the dome so the eye also reads correctly in profile. A smaller
+    shine makes an animal look wilder.
     """
     q = q or Q()
     centre = V(at)
@@ -61,7 +63,7 @@ def iris(
                 u, v = (j - 1) * count + k, (j - 1) * count + (k + 1) % count
                 faces.append((u, u + count, v + count, v) if j > 1 else (u, u + count, v + count))
     h.part(mat, pts, faces, colors=shades, at=at, rot=q, smooth=True)
-    for x, y, r in [(-0.321, 0.383, 0.142), (0.29, -0.196, 0.058)]:
+    for x, y, r in [(-0.321, 0.383, 0.142 * shine), (0.29, -0.196, 0.058 * shine)]:
         p = V((x, y * height, depth * ((1 - x * x - y * y) ** 0.5 + 0.018)))
         h.ball(
             centre + q @ p * radius,

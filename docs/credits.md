@@ -1,6 +1,6 @@
 # Music and recording credits
 
-Enable sound with the speaker control. The observatory, the open atlas and all 17 islands have separate scores. Each location has its own ensemble, rhythm, order of sections and closing phrase. The outgoing score and its reverb fade together before the next ensemble starts. Web Audio plays the parts from locally served MP3 files, one for each instrument. The recordings load only after sound is enabled, and each place loads only the ones it uses. Still Water also loads its own shore loop. The score softens during pitched clues, and turning pages keeps the atlas theme playing. Hidden tabs suspend audio.
+Enable sound with the speaker control. The observatory, the open atlas and all 27 islands have separate scores. Each location has its own ensemble, rhythm, order of sections and closing phrase. The outgoing score and its reverb fade together before the next ensemble starts. Web Audio plays the parts from locally served MP3 files, one for each instrument. The recordings load only after sound is enabled, and each place loads only the ones it uses. Still Water also loads its own shore loop. The score softens during pitched clues, and turning pages keeps the atlas theme playing. Hidden tabs suspend audio.
 
 ## Recordings
 

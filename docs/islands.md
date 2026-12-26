@@ -24,7 +24,7 @@ Try turning the island halfway around from the starting view. If that reveals an
 4. Call `world.checkpoint` on puzzle changes. The preview uses the same model, disables puzzle actions and hides the puzzle reflections. The stage owns the camera, input, animation loop and WebGL resources. Write the builder as a generator and `yield` between its larger parts, so the page stays responsive while it builds.
 5. Run `npm run art:previews -- <id>` to photograph the island for the atlas.
 
-The paintings in `src/art/` are concept references. The observatory and all 17 islands are rendered in real time. The simulation uses fixed 120 Hz steps. The islands combine Rapier rigid bodies, analytic motion and constrained animation according to the interaction.
+The paintings in `src/art/` are concept references. The observatory and all 27 islands are rendered in real time. The simulation uses fixed 120 Hz steps. The islands combine Rapier rigid bodies, analytic motion and constrained animation according to the interaction.
 
 ## Keep an island light
 
@@ -36,7 +36,7 @@ Every island runs at 60 frames a second and never more. These habits keep it the
 
 ## Badge and mask art
 
-The ten rank masks are hand-drawn SVG files in `src/assets/ranks`, named `rank-1.svg` to `rank-10.svg`. Each rank must look larger than the one before it, which a test checks. Adjust the `viewBox` of a file to change its size. The seventeen level medals are the SVG files in `src/assets/badges`, each designed after its own map and not its rank. They are drawn by the scripts in `art/badges`, one per level, with shared tools in `kit.mjs`.
+The ten rank masks are hand-drawn SVG files in `src/assets/ranks`, named `rank-1.svg` to `rank-10.svg`. Each rank must look larger than the one before it, which a test checks. Adjust the `viewBox` of a file to change its size. The twenty-seven level medals are the SVG files in `src/assets/badges`, each designed after its own map and not its rank. They are drawn by the scripts in `art/badges`, one per level, with shared tools in `kit.mjs`.
 
 ```sh
 npm run art:badges
@@ -165,3 +165,47 @@ The atlas shows a photograph of an island as soon as you pick it. Until it has a
 npm run art:previews
 npm run art:previews -- still-water sunken-crown
 ```
+
+## Chapter V · The Second Voyage
+
+Open `#/atlas/paper-harbour` for the fifth page. The ranks begin again at Easy.
+
+The Paper Harbour is a pop-up book the size of an island, lying open on a bright morning sea. A paper mouse in a striped jumper lives between its pages, among a folded town, a card ship on its quay and a lighthouse that has gone dark. Everything on it is cut, creased and glued.
+
+The Unseen Village stands on rosy rocks around a small canal, and nobody has ever seen it. Lamps hang in the air, washing dries on a line between nothing and nothing, and an orange cat sleeps on a windowsill that is not there. A badger in a top hat waits on the pier with a long lighter, next to a weather house whose four small lodgers take turns at the door.
+
+The Modelmaker's Isle belongs to a very old tortoise in brass spectacles, who has spent three hundred years on a single piece of work. On the table in front of the workshop stands a model of the whole island, with its tiled roof, its little harbour and its lighthouse. A mouse in yellow oilskins waits in a boat that has run dry, a mole with a lantern would like to go home, and a gull is convinced that the lighthouse is hers.
+
+The Silent Violin is a violin as large as an island. It has drifted out to sea and lies there without a sound, its strings rolled up on the neck and its tailpiece afloat behind it. Sand covers its belly, two small pines have taken root on its edge, and a fiddler crab in lacquer and ivory walks about on it, always sideways. In the evening light everything on it answers to a touch, from the hermit crab in its shell to the feather that sails a round of its own.
+
+Arcades of Elsewhere is a town of seven empty squares, a station where nobody arrives and a red tower, all in the long shadows of a painted morning. A white peacock lives there alone. Look through the arches before you walk under them: noon, a storm, winter and night are all at home behind them.
+
+| Level | Island | Rank | Badge | Route ID | Optional model build |
+| --- | --- | --- | --- | --- | --- |
+| 18 | The Paper Harbour | Easy | Mouse of the Margins | `paper-harbour` | `npm run art:paper` |
+| 19 | The Unseen Village | Normal | Warden of the Weather | `unseen-village` | `npm run art:village` |
+| 20 | The Modelmaker’s Isle | Hard | Master of Small Things | `modelmakers-isle` | `npm run art:model` |
+| 21 | The Silent Violin | Very Hard | Virtuoso of Silence | `silent-violin` | `npm run art:violin` |
+| 22 | Arcades of Elsewhere | Extreme | Citizen of Nowhere | `arcades-of-elsewhere` | `npm run art:arcades` |
+
+## Chapter VI · Where Maps End
+
+Open `#/atlas/hare-hill` for the sixth page.
+
+Hare Hill is a green hill in a night sea, with a hare cut into its chalk and a ring of old stones on top. The moon crosses the sky, the shadow of the tallest stone walks with it, and a family of hares sleeps in the burrow below. Look for the barn owl, the dew pond and the rowing boat, and walk around to the quiet side.
+
+The Whistling Cliffs rise from a warm sea, with a natural arch, dragon trees on the crown and a painted cave at the foot. Three goats stand on the ledges, and six weathered stones on the beach whistle when the wind goes through them. Seven bee-eaters watch from a dead branch, and a turtle comes by.
+
+A Thousand Lamps is a monastery built into a mountain above the clouds. Butter lamps stand on its ledges, joined by strings of prayer flags, and a very old abbot waits beside a gong. The novices are busy everywhere, and somewhere above them a snow leopard is watching.
+
+The Fourth Shore is a garden cut from stone, afloat in a pearl-coloured nowhere. A pangolin in an indigo cloak walks its raked gravel among planters where every step is another season, and pale gardens drift in the distance like mirages of this one.
+
+The Mantis Court is a flooded glasshouse in the last light of the evening, with flowering vines hanging from its broken ribs. An orchid mantis with impeccable manners receives its guests on a giant lily pad, and a hummingbird carries the gilt scissors. Look around the gardener's bench, the pond and the dome, and come back after dark.
+
+| Level | Island | Rank | Badge | Route ID | Optional model build |
+| --- | --- | --- | --- | --- | --- |
+| 23 | Hare Hill | Insane | Herald of Dawn | `hare-hill` | `npm run art:hare` |
+| 24 | The Whistling Cliffs | Nightmare | Friend of the Herd | `whistling-cliffs` | `npm run art:cliffs` |
+| 25 | A Thousand Lamps | Hell | Lamplighter of the Summit | `thousand-lamps` | `npm run art:lamps` |
+| 26 | The Fourth Shore | Godlike | Beyond All Compass | `fourth-shore` | `npm run art:shore` |
+| 27 | The Mantis Court | Impossible | The Last Cut | `mantis-court` | `npm run art:mantis` |

@@ -129,6 +129,46 @@
     "diamond-phoenix": {
       "title": "Wings of Eternity",
       "rank": 10
+    },
+    "paper-harbour": {
+      "title": "Mouse of the Margins",
+      "rank": 1
+    },
+    "unseen-village": {
+      "title": "Warden of the Weather",
+      "rank": 2
+    },
+    "modelmakers-isle": {
+      "title": "Master of Small Things",
+      "rank": 3
+    },
+    "silent-violin": {
+      "title": "Virtuoso of Silence",
+      "rank": 4
+    },
+    "arcades-of-elsewhere": {
+      "title": "Citizen of Nowhere",
+      "rank": 5
+    },
+    "hare-hill": {
+      "title": "Herald of Dawn",
+      "rank": 6
+    },
+    "whistling-cliffs": {
+      "title": "Friend of the Herd",
+      "rank": 7
+    },
+    "thousand-lamps": {
+      "title": "Lamplighter of the Summit",
+      "rank": 8
+    },
+    "fourth-shore": {
+      "title": "Beyond All Compass",
+      "rank": 9
+    },
+    "mantis-court": {
+      "title": "The Last Cut",
+      "rank": 10
     }
   }
 }

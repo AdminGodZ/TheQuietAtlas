@@ -152,7 +152,7 @@ test('A fifth island, previous chapters, unfinished games and return navigation 
   assert.equal(profile.entries['winter-quarters'].state, 'n10134')
   assert.equal(profile.entries['still-water'].completed, true)
   assert.equal(profile.volume, 41)
-  assert.equal(await page.locator('.tally').textContent(), '1 of 17 completed')
+  assert.equal(await page.locator('.tally').textContent(), '1 of 27 completed')
 })
 
 test('A full playthrough by touch, on a phone, on its side and on a desktop, with a reload in between', async (t) => {

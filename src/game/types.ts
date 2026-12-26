@@ -1,5 +1,5 @@
 import type { WaveField } from '../physics/waves'
-import type { Group, Vector3 } from 'three'
+import type { Camera, Group, Texture, Vector3, WebGLRenderer } from 'three'
 import type { Soundscape, SoundEnvironment } from '../sound'
 import type { Hit } from '../world/view'
 
@@ -15,11 +15,18 @@ export interface Framing {
   panBounds?: [[number, number, number], [number, number, number]]
   width: number
   height: number
+  // The camera stays with this target after it has arrived, wherever it moves.
+  follow?: boolean
 }
 
 export interface Opening extends Framing {
   // A closer home for play when the full island dwarfs its puzzle.
   playView?: Framing
+  // The same for a phone held upright, where a wide board leaves much of the
+  // height to fill. See board.ts for when it is used.
+  tallView?: Framing
+  // And for a phone held sideways, which has hardly any height.
+  lowView?: Framing
 }
 
 export interface WorldContext {
@@ -42,6 +49,8 @@ export interface WorldContext {
 // surface and the air. Color constants in a level are sRGB.
 export interface Lighting {
   extent?: number
+  // How far shadows are moved off a surface. A wide island needs a little more.
+  bias?: number
   key: [number, number, number, number, number]
   edge: [number, number, number, number, number]
   fill: [number, number]
@@ -51,6 +60,22 @@ export interface Lighting {
   shafts: number
   shadows: number
   saturation: number
+  // How far the finest ripples have died down, from 0 to 1. They tear the edges
+  // of what the water mirrors.
+  glassy?: number
+}
+
+// Something an island draws over its finished picture, with the depth at hand:
+// colour is added, and alpha tells how much of the scene still shines through.
+export interface Veil {
+  texture: Texture
+  draw: (
+    renderer: WebGLRenderer,
+    camera: Camera,
+    depth: Texture,
+    width: number,
+    height: number,
+  ) => boolean
 }
 
 export interface Island {
@@ -66,7 +91,9 @@ export interface Island {
   ownWeather?: boolean
   submerged?: boolean
   ownHorizon?: boolean
-  optics?: { bloom: number; defocus: number; haze: number }
+  // No drifting motes, where they could be taken for something that matters.
+  clearAir?: boolean
+  optics?: { bloom: number; defocus: number; haze: number; vignette?: number; veil?: Veil }
   dragNormal?: (key: string) => Vector3
   constrainCamera?: (eye: Vector3, target: Vector3) => void
   overview?: () => void
@@ -77,8 +104,17 @@ export interface Island {
   animate: (time: number, dt: number) => void
   hit: (key: string, point: Vector3) => void
   drag: (hit: Hit, dx: number, dy: number) => boolean
+  // A finger has come down on something. It may lift again, move, or stay there.
+  press?: (hit: Hit) => void
   release?: (over?: () => Hit | undefined) => void
   focus?: (key: string, visible: boolean) => void
+  // A mouse pointer or the keyboard rests on something without using it, or a finger
+  // is held on it. The key is empty when it leaves.
+  notice?: (key: string, point: Vector3, held?: boolean) => void
+  // A finger rests on something. Whoever answers true takes it, and it is no touch any more.
+  rest?: (key: string, point: Vector3) => boolean
+  // An island may answer to a key before the camera does.
+  key?: (code: string) => boolean
 }
 
 // Work that hands control back between its steps, so that the page can draw a

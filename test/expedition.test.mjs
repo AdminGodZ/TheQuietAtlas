@@ -57,7 +57,7 @@ test('The third chapter shows a named rank and distinct medal for each island, k
     await frame()
   }
   await selection(profile.last)
-  assert.equal(await page.locator('.tally').textContent(), '3 of 17 completed')
+  assert.equal(await page.locator('.tally').textContent(), '3 of 27 completed')
   assert.match(await page.locator('.pagination').innerText(), /Chapter III/)
   assert.deepEqual(
     await page.locator('.index .row').evaluateAll((rows) => rows.map((row) => row.dataset.level)),
@@ -69,7 +69,10 @@ test('The third chapter shows a named rank and distinct medal for each island, k
     await selection(id)
     assert.equal(await page.locator('.degree').textContent(), grade)
     assert.equal(await selected.locator('.rank-name').textContent(), grade)
-    assert.match(await selected.locator('.medallion').getAttribute('src'), new RegExp('/' + id + '-'))
+    assert.match(
+      await selected.locator('.medallion').getAttribute('src'),
+      new RegExp('/' + id + '-'),
+    )
     assert.equal(await page.locator('.grade .rank-scale i').count(), 10)
     assert.match(await page.locator('#enter').innerText(), /continue/i)
     for (const [width, height] of [
@@ -124,11 +127,15 @@ test('The third chapter shows a named rank and distinct medal for each island, k
   await selected.press('Home')
   await selection('still-water')
   await selected.press('End')
-  await selection('diamond-phoenix')
+  await selection('mantis-court')
   await selected.press('ArrowRight')
   await selection('still-water')
   await selected.press('ArrowLeft')
-  await selection('diamond-phoenix')
+  await selection('mantis-court')
+  for (const id of ['arcades-of-elsewhere', 'diamond-phoenix']) {
+    await page.getByRole('button', { name: 'Previous page' }).tap()
+    await selection(id)
+  }
   await page.getByRole('button', { name: 'Previous page' }).tap()
   await selection('last-meridian')
   await page.getByRole('button', { name: 'Previous page' }).tap()

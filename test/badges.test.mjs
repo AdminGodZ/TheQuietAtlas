@@ -25,8 +25,8 @@ async function drawing(path) {
   assert.doesNotMatch(art, /<(script|image|text|foreignObject)|href|NaN|undefined/, path)
   return art
 }
-test('Ten ordered ranks with their own masks, and an original medal for each of seventeen islands', async () => {
-  assert.equal(ids.length, 17)
+test('Ten ordered ranks with their own masks, and an original medal for each of twenty-seven islands', async () => {
+  assert.equal(ids.length, 27)
   assert.deepEqual(
     ranks.map((r) => r.name),
     names,
@@ -35,7 +35,7 @@ test('Ten ordered ranks with their own masks, and an original medal for each of 
     objects = new Set()
   for (const [i, id] of ids.entries()) {
     const { rank, title } = award({ id })
-    assert.equal(rank, i < 14 ? Math.floor(i / 2) + 1 : i - 6)
+    assert.equal(rank, i < 14 ? Math.floor(i / 2) + 1 : i < 17 ? i - 6 : i - 16)
     assert.equal(difficulty({ id }), names[rank - 1])
     designs.add(await drawing('badges/' + id))
     objects.add(title)

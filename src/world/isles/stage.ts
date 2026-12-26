@@ -12,15 +12,17 @@ interface Settings {
   opening: Opening
   views: Record<string, Framing>
   light: NonNullable<Island['light']>
-  probe: [number, number, number]
+  // Where reflections are photographed from. An island that paints its own has none.
+  probe?: [number, number, number]
   tour: NonNullable<Island['tour']>
   orbit: NonNullable<Island['orbit']>
-  audio: Song
+  audio: Omit<Song, 'mood'>
   indoor?: readonly string[]
   reveal?: number
   duration?: number
   submerged?: boolean
   ownHorizon?: boolean
+  clearAir?: boolean
   optics?: Island['optics']
 }
 export interface Visit {
@@ -42,8 +44,12 @@ export interface Performance {
   draw(time: number, dt: number): void
   hit: Island['hit']
   drag?: Island['drag']
+  press?: Island['press']
   release?: Island['release']
+  key?: Island['key']
   normal?: Island['dragNormal']
+  notice?: Island['notice']
+  rest?: Island['rest']
   guard?: (eye: Vector3, target: Vector3, view: string) => void
   place?: (id: string) => void
   cue?: (passed: (t: number) => boolean, seconds: number) => void
@@ -151,6 +157,7 @@ export function chapter(library: Library, make: (v: Visit) => Act | Steps<Act>):
         return s.submerged
       },
       ownHorizon: s.ownHorizon,
+      clearAir: s.clearAir,
       optics: s.optics,
       maxDelta: 0.25,
       cutaway,
@@ -168,7 +175,10 @@ export function chapter(library: Library, make: (v: Visit) => Act | Steps<Act>):
       constrainCamera(eye, target) {
         play.guard?.(eye, target, location)
       },
-      focus: guide.focus,
+      focus(id, enabled) {
+        const at = guide.focus(id, enabled)
+        play.notice?.(at ? id : '', at ?? new Vector3())
+      },
       overview() {
         film = -1
         previous = location = ''
@@ -193,10 +203,17 @@ export function chapter(library: Library, make: (v: Visit) => Act | Steps<Act>):
         world.invalidate(true)
       },
       dragNormal: play.normal,
+      notice: play.notice,
+      rest(id, point) {
+        world.invalidate(true)
+        return play.rest?.(id, point) ?? false
+      },
       drag(hit, dx, dy) {
         return play.drag?.(hit, dx, dy) ?? false
       },
+      press: play.press,
       release: play.release,
+      key: play.key,
       animate(t, dt) {
         cutaway.weight = world.still ? 0 : clamp(cutaway.weight - 1.847 * dt, 0, 1)
         if (world.still) {

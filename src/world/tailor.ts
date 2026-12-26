@@ -27,13 +27,30 @@ export function follow(coat: T.BufferGeometry, skin: T.BufferGeometry, roots: Ui
     coat.setAttribute(name, new T.BufferAttribute(to, 4, from.normalized))
   }
 }
+// How far each corner of a coat is from the root of its hair, in fifths of a
+// metre. A material can use it to let long hair stream in the wind.
+export function slacken(coat: T.BufferGeometry) {
+  const at = coat.getAttribute('position'),
+    index = coat.getIndex()!
+  const slack = new Uint8Array(at.count)
+  const far = (a: number, b: number) =>
+    Math.min(255, Math.hypot(at.getX(a) - at.getX(b), at.getY(a) - at.getY(b), at.getZ(a) - at.getZ(b)) * 1275)
+  for (let i = 0; i < index.count; ) {
+    const root = index.getX(i)
+    // Long hairs have five corners and three faces, short ones a single face.
+    const long = index.getX(i + 2) === root + 3
+    for (let k = 2; k < (long ? 5 : 3); k++) slack[root + k] = far(root + k, root)
+    i += long ? 9 : 3
+  }
+  coat.setAttribute('slack', new T.BufferAttribute(slack, 1, true))
+}
 // The size of the skin decides, which is known before the coat has grown.
 export function distant(skin: T.BufferGeometry, full: T.Object3D, plain: T.Object3D) {
   skin.computeBoundingSphere()
   const sphere = skin.boundingSphere!.clone()
   return new Detail([full], [plain], () => sphere.radius * 2, afar, () => sphere)
 }
-export type Style = Cut & { material?: T.Material }
+export type Style = Cut & { material?: T.Material; loose?: boolean }
 
 // Dresses the combed skins of a level in fur or feathers. Animals of one kind
 // share a coat, because each part is only grown once.
@@ -83,6 +100,7 @@ export function tailor() {
         if (by) weigh(skin, by)
         const coats = groom(skin, [style, ...sparse(style)], (coat, roots) => {
           if (by) follow(coat, skin, roots)
+          if (style.loose) slacken(coat)
         })
         cut.set(part.name, (model = { skin, coats, material: style.material ?? hair }))
       }

@@ -1,4 +1,5 @@
 {
+  "arcades-of-elsewhere": [],
   "blossom-line": [
     "Bronze",
     "Copper",
@@ -77,6 +78,26 @@
     "Wick",
     "Wool"
   ],
+  "fourth-shore": [
+    "Bark",
+    "Bed",
+    "Brass",
+    "Claw",
+    "Eye",
+    "Granite",
+    "Nacre",
+    "Paper",
+    "Planter",
+    "Rock",
+    "Skin",
+    "Snow",
+    "Wood"
+  ],
+  "hare-hill": [
+    "Lacquer",
+    "Quartz",
+    "Sarsen"
+  ],
   "ivory-fjord": [
     "Baleen",
     "Beacon",
@@ -112,6 +133,14 @@
     "Violet",
     "Wool"
   ],
+  "mantis-court": [],
+  "modelmakers-isle": [
+    "Cotton",
+    "Hide",
+    "Mud",
+    "OldBark",
+    "Wax"
+  ],
   "mooncap-hollow": [
     "Bronze",
     "Copper",
@@ -129,6 +158,7 @@
     "Timber",
     "Wick"
   ],
+  "paper-harbour": [],
   "porcelain-spring": [
     "Bamboo",
     "Fur",
@@ -167,6 +197,7 @@
     "Timber",
     "Wick"
   ],
+  "silent-violin": ["Glint", "Lamp", "Nacre", "Shore"],
   "sounding-deep": [
     "Basalt",
     "BlueGlass",
@@ -186,14 +217,7 @@
     "Wick",
     "Wool"
   ],
-  "still-water": [
-    "Inlay",
-    "Iron",
-    "Lacquer",
-    "OldBark",
-    "Reeds",
-    "Wool"
-  ],
+  "still-water": ["Inlay", "Iron", "Lacquer", "OldBark", "Reeds", "Wool"],
   "sunken-crown": [
     "Ballast",
     "Chromatophore",
@@ -221,6 +245,24 @@
     "Lime",
     "Pearl",
     "Stone"
+  ],
+  "thousand-lamps": [
+    "Butter",
+    "Cliff",
+    "Ice",
+    "Pane",
+    "Plank",
+    "Slab",
+    "Twigs"
+  ],
+  "unseen-village": [
+    "Brass",
+    "Fur",
+    "Glow",
+    "Lacquer",
+    "Rock",
+    "Rope",
+    "Wrought"
   ],
   "velvet-tide": [
     "Cornea",
@@ -253,6 +295,18 @@
     "Stone",
     "Verdigris",
     "Wick"
+  ],
+  "whistling-cliffs": [
+    "Bark",
+    "Chalk",
+    "Eye",
+    "Glint",
+    "Horn",
+    "Resin",
+    "Salt",
+    "Sand",
+    "Walling",
+    "Wood"
   ],
   "winter-quarters": [
     "Bronze",

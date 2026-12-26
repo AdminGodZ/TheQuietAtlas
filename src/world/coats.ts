@@ -1,5 +1,5 @@
 import type * as T from 'three'
-import { lids } from './lids'
+import { lids, type Lids } from './lids'
 import { plumage } from './plumage'
 import { tailor } from './tailor'
 import type { Models } from './models'
@@ -11,7 +11,14 @@ export function coats(parts: Models) {
   let feathers: ReturnType<typeof plumage> | undefined
   const mount = (host: T.Object3D) => parts.piece(host.name + 'Coat', host)
   return {
-    eye(eye: T.Object3D, side: number, radius: number, above: number, below: number) {
+    eye(
+      eye: T.Object3D,
+      side: number,
+      radius: number,
+      above: number,
+      below: number,
+      look: Partial<Lids> = {},
+    ) {
       eye.scale.setScalar(radius / 0.0382)
       return lids(eye, {
         side,
@@ -23,6 +30,7 @@ export function coats(parts: Models) {
         width: 0.034,
         gape: [0.028, 0.024],
         face: [0.013, -0.003, 0.001],
+        ...look,
       })
     },
     fur(host: T.Object3D, hairs: number, locks = 0.024) {

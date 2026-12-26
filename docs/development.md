@@ -9,7 +9,7 @@ npm ci
 npm run dev
 ```
 
-Open the link from Vite with hardware acceleration and WebGL 2 enabled. The repository includes the models and audio for all 17 islands.
+Open the link from Vite with hardware acceleration and WebGL 2 enabled. The repository includes the models and audio for all 27 islands.
 
 ## Where things live
 

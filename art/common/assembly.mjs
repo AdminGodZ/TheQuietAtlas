@@ -4,7 +4,8 @@ import { createServer } from 'vite'
 import * as T from 'three'
 import { geometry } from './geometry.mjs'
 
-export async function assemble(level, model, visit, still = true, checkpoint) {
+// Some islands need more than their model. "more" gets it, with the same module loader.
+export async function assemble(level, model, visit, still = true, checkpoint, more = () => []) {
   const vite = await createServer({
     configFile: false,
     appType: 'custom',
@@ -21,7 +22,7 @@ export async function assemble(level, model, visit, still = true, checkpoint) {
     source.traverse((o) => (o.userData.authored = true))
     await ready()
     const root = new T.Group()
-    const build = makeIsland((host) => ({
+    const library = (host) => ({
       piece(name, parent = host) {
         const model = source.getObjectByName(name).clone(true)
         model.userData.prefab = true
@@ -29,7 +30,8 @@ export async function assemble(level, model, visit, still = true, checkpoint) {
         return model
       },
       release() {},
-    }))
+    })
+    const build = makeIsland(library, ...(await more(vite)))
     const plan = build({
       root,
       lake: new WaveField(),

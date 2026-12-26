@@ -1,5 +1,5 @@
 import { effect, menu, type Cue, type MenuCue } from './effects'
-import { gain, Library, Players, type Clip, type Instrument } from './players'
+import { gain, hz, Library, Players, type Clip, type Field, type Instrument } from './players'
 import { callers, ensemble, measure } from './performance'
 import { scores, type Place, type Score } from './scores'
 
@@ -78,6 +78,7 @@ const dragSounds: Record<string, Clip> = {
   cart: 'chain',
   rocker: 'block',
   signal: 'bolt',
+  tuner: 'cog',
 }
 
 export class SceneAudio {
@@ -98,6 +99,9 @@ export class SceneAudio {
   private event = 0
   private lastMix = -1
   private panning: AudioParam[] = []
+  private beds: { key: Field; amp: AudioParam; level: number }[] = []
+  private feeling: readonly number[] = []
+  private swell: Partial<Record<Field, number>> = {}
   private last = new Map<string, number>()
   private pan = 0
   private close = false
@@ -178,7 +182,9 @@ export class SceneAudio {
             (start + (side === 1 ? 0.53 : 0.07)) % 1,
           )
           const trim = key === 'boat' ? this.waveGain : 1
-          amp.setTargetAtTime(level * 0.84 * trim, now, 0.53)
+          const full = level * 0.84 * trim
+          this.beds.push({ key, amp, level: full })
+          amp.setTargetAtTime(full * (this.swell[key] ?? 1), now, 0.53)
           if (i === 0) {
             this.panning.push(pan)
             pan.setTargetAtTime(side * 0.47 + 0.44 * this.pan, now, 0.19)
@@ -189,7 +195,7 @@ export class SceneAudio {
     if (now > this.musicDeadline) {
       this.next = Math.max(this.next, now + 0.018)
       while (this.next < until) {
-        measure(this.orchestra, this.score, this.bar++, this.next)
+        measure(this.orchestra, this.score, this.bar++, this.next, this.feeling)
         this.next += this.score.seconds
       }
     }
@@ -244,6 +250,30 @@ export class SceneAudio {
         p.air(t, 341, 1732, 2.74, 0.086, x, 0.64)
         p.clip('sand', t + 0.41, 0.059, x, 0.56)
         break
+      case 'whistling-cliffs':
+        // Somewhere up there the wind tries one of the small holes, and a
+        // bee-eater comments on it.
+        p.air(t, 640, 910, 2.3, 0.05, x, 0.9)
+        p.tone(
+          t + 0.3,
+          [587, 659, 880][Math.floor(Math.random() * 3)]!,
+          0.011,
+          1.9,
+          x,
+          0.7,
+          [0.985, 1, 1.004, 0.99],
+        )
+        for (let i = 0; i < 3; i++)
+          p.tone(
+            t + 1.6 + 0.17 * i,
+            1850 - 90 * i,
+            0.012,
+            0.13,
+            -x,
+            0.012,
+            [0.86, 1.16, 0.93, 1.12, 0.84],
+          )
+        break
       case 'ivory-fjord':
         p.clip('ice', t, 0.087, x, 0.31)
         p.tone(t + 0.11, 271, 0.029, 2.1, x, 0.021, [1.76, 0.73, 0.58, 0.36])
@@ -264,9 +294,112 @@ export class SceneAudio {
         p.clip('roll', t, 0.062, x, 1.41)
         p.air(t, 612, 132, 2.52, 0.119, -x, 0.428)
         break
+      case 'silent-violin':
+        // The breeze over an open string, and water under the wood.
+        for (const [i, f] of [146.8, 220, 440].entries())
+          p.tone(t + 0.2 * i, f, 0.012 / (1 + i), 4.2, x, 1.5, [0.997, 1, 1.002, 0.999])
+        p.clip('splash', t + 1.3, 0.05 * this.waveGain, -x, 0.52, 1.4)
+        break
       case 'porcelain-spring':
         p.air(t, 2509, 850, 1.97, 0.068, x, 0.39)
         break
+      case 'hare-hill':
+        // Surf, far below the cliffs, and now and then a curlew on the other shore.
+        p.air(t, 430, 150, 3.4, 0.08 * this.waveGain, x, 1.2)
+        if (Math.random() < 0.4)
+          for (let i = 0; i < 7; i++)
+            p.tone(t + 1.1 + 0.17 * i, 1120 + 74 * i, 0.0045, 0.21, -x, 0.03, [0.84, 1, 1.21])
+        break
+      case 'fourth-shore':
+        // A drop falls into a basin, and its mirror image answers from the other side.
+        p.tone(t, 988, 0.013, 0.42, x, 0.004, [1, 1.32, 1.5])
+        p.tone(t + 0.62, 988, 0.008, 0.42, -x, 0.004, [1.5, 1.32, 1])
+        break
+      case 'unseen-village': {
+        // Rain on roofs that are not there, drops from the eaves, and in the
+        // snow nothing but a soft weight that slips now and then.
+        const [, , rain = 0, snow = 0, fog = 0] = this.feeling
+        if (rain > 0.2) {
+          for (let i = 0; i < 16; i++) {
+            const at = t + Math.random() * 1.1,
+              pan = Math.random() * 1.7 - 0.85
+            p.air(at, 2100 + Math.random() * 3600, 1200, 0.09, 0.03 * rain, pan, 0.002)
+            if (i % 5 === 0)
+              p.tone(
+                at,
+                690 + Math.random() * 820,
+                0.011 * rain,
+                0.11,
+                pan,
+                0.004,
+                [0.84, 1.28, 1.6],
+              )
+          }
+          return 1.05
+        }
+        if (snow > 0.5) p.clip('snow', t, 0.07, x, 0.5)
+        else if (fog > 0.5) p.tone(t, 147, 0.02, 2.6, x, 0.7, [0.98, 1, 1, 0.99])
+        else p.clip('hinge', t, 0.032, x, 1.4)
+        return 5 + Math.random() * 7
+      }
+      case 'paper-harbour':
+        // A leaf stirs, and somewhere a thread takes the strain.
+        p.clip('paper', t, 0.047, x, 1.27, 0.34)
+        p.clip('hinge', t + 0.46, 0.021, -x, 1.71, 0.22)
+        break
+      case 'modelmakers-isle':
+        // Somebody files a tiny thing, sets it down, and looks at it.
+        for (let i = 0; i < 3; i++) p.clip('brush', t + 0.31 * i, 0.03, x, 1.9, 0.2)
+        p.clip('pin', t + 1.3, 0.033, x, 0.84)
+        break
+      case 'arcades-of-elsewhere': {
+        // What one hears in an empty square: at dawn a train far off, at noon
+        // the shutters, then drops, ice, and at night a drop into the basin.
+        const [world = 0] = this.feeling
+        if (world === 0) {
+          for (const n of [67, 70]) p.tone(t, hz(n), 0.007, 1.9, x, 0.3, [0.97, 1, 1, 0.98])
+          p.air(t + 0.2, 900, 300, 1.8, 0.02, x, 0.4)
+        } else if (world === 1) {
+          p.clip('hinge', t, 0.034, x, 0.83, 0.5)
+          p.clip('board', t + 0.52, 0.04, x, 0.92)
+        } else if (world === 2) {
+          for (let i = 0; i < 16; i++) {
+            const at = t + Math.random() * 1.6
+            p.air(
+              at,
+              1700 + Math.random() * 3000,
+              820,
+              0.11,
+              0.028,
+              Math.random() * 1.8 - 0.9,
+              0.002,
+            )
+          }
+          return 1.5
+        } else if (world === 3) {
+          p.clip('ice', t, 0.05, x, 0.46)
+          p.tone(t + 0.1, 1870, 0.006, 1.6, x, 0.01, [1, 0.99, 0.98])
+        } else {
+          p.tone(t, 720, 0.017, 0.2, x, 0.004, [0.8, 1.2, 1.7])
+          p.tone(t + 0.31, 910, 0.01, 0.17, x, 0.004, [0.8, 1.2, 1.7])
+        }
+        break
+      }
+      case 'mantis-court':
+        // Condensation comes off a pane, drop by drop, and somewhere the ironwork cools.
+        for (let i = 0; i < 3; i++) {
+          const at = t + 0.37 * i + 0.2 * Math.random()
+          p.tone(at, 940 + 260 * Math.random(), 0.013, 0.13, x, 0.003, [0.8, 1.3, 1.7])
+          p.clip('splash', at + 0.02, 0.012, x, 1.9, 0.2)
+        }
+        if (Math.random() < 0.4) p.clip('iron', t + 1.6, 0.024, -x, 0.6)
+        break
+      case 'thousand-lamps':
+        // A horn on another mountain, and a prayer wheel that reaches its bell.
+        p.tone(t, 73.4, 0.019, 5.2, x, 1.6, [0.96, 1, 1.002, 0.98])
+        p.tone(t + 0.4, 110.3, 0.008, 4.6, x, 1.7)
+        p.clip('bell', t + 2.6, 0.026, -x, 1.38, 0.9)
+        return 11 + Math.random() * 12
       default:
         return 10
     }
@@ -288,6 +421,16 @@ export class SceneAudio {
     )
   }
 
+  // For islands whose music and weather change while they are played: numbers
+  // for the score, and how loud each recording of the landscape is just now.
+  mood(feeling: readonly number[], swell: Partial<Record<Field, number>> = {}) {
+    this.feeling = feeling
+    this.swell = swell
+    const t = this.ctx.currentTime
+    for (const { key, amp, level } of this.beds)
+      amp.setTargetAtTime(level * (swell[key] ?? 1), t, 0.4)
+  }
+
   duck(duration: number, amount = 0.39) {
     const t = this.ctx.currentTime
     const control = this.focus.gain
@@ -307,10 +450,15 @@ export class SceneAudio {
     const t = this.ctx.currentTime
     const instrument = kind === 'wire' || kind === 'key'
     const pitched =
-      instrument || kind === 'chime' || kind === 'lantern' || kind === 'glass' || kind === 'horn'
+      instrument || ['chime', 'lantern', 'glass', 'horn', 'bow', 'overtone'].includes(kind)
     if (!pitched && t - (this.last.get(kind) ?? -1) < 0.041) return
     this.last.set(kind, t)
-    if (kind === 'finale') this.duck(4.22, 0.159)
+    // The score steps back for as long as the ending of the island lasts.
+    if (kind === 'finale')
+      this.duck(
+        Math.max(4.22, ...this.score.coda.map(([, , delay, seconds]) => delay + seconds)),
+        0.159,
+      )
     else if (pitched || kind === 'answer')
       this.duck(instrument ? 2.54 : 1.14, instrument ? 0.217 : 0.45)
     const pan = t < this.atPoint ? this.contactPan : this.pan * 0.38

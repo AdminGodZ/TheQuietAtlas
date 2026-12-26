@@ -1,5 +1,15 @@
 import type { Part } from './performance'
 import type { Field, Instrument } from './players'
+import { score as paper } from '../levels/paper-harbour/score.ts'
+import { score as unseen } from '../levels/unseen-village/score.ts'
+import { score as maker } from '../levels/modelmakers-isle/score.ts'
+import { score as violin } from '../levels/silent-violin/score.ts'
+import { score as hare } from '../levels/hare-hill/score.ts'
+import { score as cliffs } from '../levels/whistling-cliffs/score.ts'
+import { score as arcades } from '../levels/arcades-of-elsewhere/score.ts'
+import { score as mantis } from '../levels/mantis-court/score.ts'
+import { score as lamps } from '../levels/thousand-lamps/score.ts'
+import { score as shore } from '../levels/fourth-shore/score.ts'
 
 // Four pitches per harmony, low to high. A part can use just a single pitch,
 // invert a voicing, or leave it silent for an unaccompanied passage.
@@ -829,6 +839,17 @@ export const scores = {
       ['flute', 81, 1.31, 2.86, 0.23],
     ],
   },
+  // The second voyage. Each score lives with its island.
+  'paper-harbour': paper,
+  'unseen-village': unseen,
+  'modelmakers-isle': maker,
+  'silent-violin': violin,
+  'hare-hill': hare,
+  'whistling-cliffs': cliffs,
+  'arcades-of-elsewhere': arcades,
+  'mantis-court': mantis,
+  'thousand-lamps': lamps,
+  'fourth-shore': shore,
 } satisfies Record<string, Score>
 
 export type Place = keyof typeof scores
