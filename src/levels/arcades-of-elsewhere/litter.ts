@@ -44,8 +44,9 @@ export function litter(root: T.Group, painter: Painter, quill: T.BufferGeometry)
     m.frustumCulled = false
     const [x, z, a] = place(square)
     m.position.set(x, square.y + 0.035, z)
-    m.rotation.set(0.02, a + 0.7 + i, 0.05)
-    m.scale.setScalar(0.78 * size)
+    m.rotation.set(-0.06, a + 0.7 + i, 0.16, 'YXZ')
+    // One of the long ones is mostly shaft. Lying alone it needs a wider vane.
+    m.scale.set(2.7 * size, 0.8 * size, 0.7 * size)
     m.visible = false
     root.add(m)
     return { m, worlds: material.uniforms.worlds! }
