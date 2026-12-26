@@ -79,11 +79,24 @@ export function monuments(root: T.Group, parts: Models) {
   marks.name = 'Signs on the stones'
   marks.renderOrder = 1
   root.add(marks)
+  let since = 9
   return {
-    // Stones light up as the night goes by.
-    draw(hour: number) {
+    // A spark that runs once through all twelve.
+    chime: () => (since = 0),
+    tick(dt: number) {
+      since += dt
+    },
+    get busy() {
+      return since < 2.2
+    },
+    // Stones light up as the night goes by, and go out in the morning.
+    draw(hour: number, day = 0) {
       passed.forEach((attribute, kind) => {
-        for (let k = 0; k < 4; k++) attribute.setX(k, T.MathUtils.clamp(hour - (k * 3 + kind) + 1, 0, 1))
+        for (let k = 0; k < 4; k++) {
+          const n = k * 3 + kind
+          const spark = Math.exp(-(((since * 7.5 - n) / 0.8) ** 2)) * +(since < 2.2)
+          attribute.setX(k, Math.max(T.MathUtils.clamp(hour - n + 1, 0, 1), spark) * (1 - 0.95 * day))
+        }
         attribute.needsUpdate = true
       })
     },

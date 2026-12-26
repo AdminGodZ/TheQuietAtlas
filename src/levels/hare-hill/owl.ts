@@ -60,22 +60,39 @@ export function owl(root: T.Group, parts: Models, software = false) {
   }
   const now = new T.Vector3(),
     next = new T.Vector3()
-  return (t: number) => {
+  // When somebody touches it, it stoops towards the grass and swings up again.
+  let since = 9
+  const stoop = (s: number) => (s < 2.6 ? 2.1 * sin((s / 2.6) * Math.PI) ** 2 : 0)
+  const fly = (t: number) => {
     at(t, now)
     at(t + 0.05, next)
+    now.y -= stoop(since)
+    const dive = (stoop(since + 0.05) - stoop(since)) / 0.05
     bird.position.copy(now)
     const dx = next.x - now.x,
       dz = next.z - now.z
     // A few slow beats, then a long glide on wings held a little high.
-    const beat = Math.max(0, sin(t * 0.55)) ** 0.7,
+    const beat = Math.max(Math.max(0, sin(t * 0.55)) ** 0.7, Math.min(1, Math.max(0, -dive * 0.7))),
       flap = sin(t * 5.2) * beat
-    bird.rotation.set(-0.06 + 0.05 * flap, Math.atan2(dx, dz), 0.34 - 0.05 * sin(t * 0.8), 'YXZ')
+    bird.rotation.set(
+      -0.06 + 0.05 * flap + 0.24 * dive,
+      Math.atan2(dx, dz),
+      0.34 - 0.05 * sin(t * 0.8),
+      'YXZ',
+    )
     bird.position.y -= 0.05 * flap
     for (const { arm, hand } of sides) {
       arm.rotation.set(0.06 * flap, 0, 0.16 + 0.5 * flap)
       hand.rotation.set(0, 0.05 + 0.1 * beat, -0.05 + 0.42 * sin(t * 5.2 - 0.9) * beat - 0.07)
     }
     tail.rotation.set(0.1 + 0.06 * sin(t * 0.9), 0, 0.06 * sin(t * 0.7))
+  }
+  return {
+    fly,
+    startle: () => (since = Math.min(since, 9) < 2.6 ? since : 0),
+    tick(dt: number) {
+      since += dt
+    },
   }
 }
 const feather = new T.MeshStandardMaterial({

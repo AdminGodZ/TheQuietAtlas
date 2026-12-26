@@ -3,11 +3,12 @@ import { noiseMap, skyTime } from '../../world/materials'
 import { smooth } from '../../world/normals'
 import { den, doorstep, edge, foot, ground, middleX, middleZ, tilt } from './ground'
 import { low, reach, span, type Field } from './field'
+import { dawn } from './day'
 
 // The stream of ground.ts for the graphics card, and the gusts that run along it.
 export const airCode = `
 uniform sampler2D grain;
-uniform float clock, gale;
+uniform float clock, gale, dawn;
 vec2 stream(vec2 p) {
   vec2 q = p - vec2(${middleX.toFixed(3)}, ${middleZ.toFixed(3)});
   q = vec2(q.x * ${Math.cos(tilt).toFixed(5)} + q.y * ${Math.sin(tilt).toFixed(5)}, q.y * ${Math.cos(tilt).toFixed(5)} - q.x * ${Math.sin(tilt).toFixed(5)});
@@ -21,7 +22,7 @@ float gust(vec2 s) {
   return smoothstep(.44, .82, .6 * a + .4 * b + .16 * gale);
 }
 `
-export const air = { grain: { value: noiseMap }, clock: skyTime, gale: { value: 0 } }
+export const air = { grain: { value: noiseMap }, clock: skyTime, gale: { value: 0 }, dawn }
 
 // Colours of the grass, root to tip and calm to bent, for the turf and its blades.
 export const grassCode = `
@@ -42,7 +43,9 @@ vec3 meadow(vec2 p, vec2 s, float wave) {
   line = mix(line, .3 * ink, smoothstep(.25, .7, thin));
   c = mix(c, vec3(.27, .325, .30), line * (.34 + .5 * wave));
   c = mix(c, vec3(.33, .39, .37), wave * (.08 + .5 * smoothstep(.4, .8, comb)));
-  return c;
+  // The moon had taken all its green away.
+  vec3 fresh = c * mix(vec3(1.35, 1.5, .62), vec3(1.7, 1.5, .55), smoothstep(.4, .75, broad)) + vec3(.008, .016, 0.);
+  return mix(c, fresh, dawn);
 }
 `
 
@@ -139,10 +142,11 @@ export function turf(root: T.Group, field: Field) {
   smooth(shape)
   const m = new T.MeshStandardMaterial({ roughness: 1 })
   m.name = 'Turf'
-  const glow = { value: 1 }
+  const glow = { value: 1 },
+    gone = { value: 0 }
   m.customProgramCacheKey = () => 'hare-turf'
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, air, { field: { value: field.map }, glow })
+    Object.assign(s.uniforms, air, { field: { value: field.map }, glow, gone })
     s.vertexShader =
       'attribute float slip;\nvarying vec3 here; varying float further;\n' +
       s.vertexShader.replace(
@@ -152,7 +156,7 @@ export function turf(root: T.Group, field: Field) {
     s.fragmentShader =
       `varying vec3 here; varying float further;
 uniform sampler2D field;
-uniform float glow;
+uniform float glow, gone;
 ${airCode}${grassCode}
 float chalk, spark;
 vec4 survey(vec2 p) { return texture2D(field, (p - vec2(${low.join(',')})) / vec2(${span.join(',')})); }
@@ -170,6 +174,9 @@ vec4 survey(vec2 p) { return texture2D(field, (p - vec2(${low.join(',')})) / vec
   float path = (plan.g - .5) * ${(2 * reach).toFixed(3)} + rag * .7 + (mid.r - .5) * .05;
   float soft = .5 * fwidth(plan.r) * ${(2 * reach).toFixed(3)} + .006;
   float cut = smoothstep(-soft, soft, figure);
+  // Where the hare has got up, only its form stays behind in the grass.
+  float left = smoothstep(0., 1., gone * 1.7 - .7 * clamp(-(p.x + .5) / 11. + .5, 0., 1.)), print = cut * left;
+  cut *= 1. - left;
   float worn = smoothstep(-soft - .006, soft + .006, path);
   // Every resting place is an old cup and ring mark, trodden smooth.
   float ragged = (mid.r - .5) * .1 + (small.g - .5) * .06, thin = fwidth(plan.b) + .01;
@@ -201,9 +208,10 @@ vec4 survey(vec2 p) { return texture2D(field, (p - vec2(${low.join(',')})) / vec
   vec3 trail = mix(vec3(.20, .22, .225), vec3(.38, .405, .40), tread) * (.78 + .36 * mid.r + .1 * close.g);
   chalk = cut;
   spark = max(cut * (.8 + .22 * wide_.r) * (1. - flint) * (1. - .3 * crack), .1 * max(worn, dust) * tread);
+  grass = mix(grass, vec3(.24, .275, .15) * (.7 + .5 * small.g) * (.5 + .5 * dawn), .62 * print);
   diffuseColor.rgb = mix(grass, trail, max(worn, dust));
   // The cut turf shows a dark line of soil above the chalk.
-  diffuseColor.rgb *= 1. - .66 * smoothstep(-.07, -.01, figure) * (1. - cut);
+  diffuseColor.rgb *= 1. - .66 * smoothstep(-.07, -.01, figure) * (1. - cut) * (1. - left);
   diffuseColor.rgb = mix(diffuseColor.rgb, white, cut);
   // The mat of roots at the edge of the cliff.
   float torn = smoothstep(${(foot + 0.0).toFixed(3)}, ${(foot - 0.06).toFixed(3)}, here.y);
@@ -219,7 +227,7 @@ vec4 survey(vec2 p) { return texture2D(field, (p - vec2(${low.join(',')})) / vec
   // Slope of the little step from the turf down to the chalk, and of the lie of the grass.
   vec2 e = vec2(.02, 0.);
   float edgeX = survey(p + e.xy).r - survey(p - e.xy).r, edgeZ = survey(p + e.yx).r - survey(p - e.yx).r;
-  float bank = exp(-pow((figure - .012) / .034, 2.)) * 3.4;
+  float bank = exp(-pow((figure - .012) / .034, 2.)) * 3.4 * (1. - .8 * left);
   vec3 tip = vec3(edgeX, 0., edgeZ) * bank * ${(reach / 0.04).toFixed(2)} * .32;
   vec3 rough = vec3(small.r - .5, 0., small.g - .5) * mix(.5, .12, max(cut, max(worn, dust)));
   rough += vec3(mid.r - .5, 0., mid.g - .5) * .3 * max(cut, max(worn, dust));
@@ -229,7 +237,7 @@ vec4 survey(vec2 p) { return texture2D(field, (p - vec2(${low.join(',')})) / vec
         .replace(
           '#include <opaque_fragment>',
           `
-  outgoingLight += spark * glow * vec3(.19, .212, .226);
+  outgoingLight += spark * glow * mix(vec3(.19, .212, .226), vec3(.05, .045, .04), dawn);
   #include <opaque_fragment>`,
         )
   }
@@ -238,5 +246,5 @@ vec4 survey(vec2 p) { return texture2D(field, (p - vec2(${low.join(',')})) / vec
   hill.name = 'Turf'
   hill.receiveShadow = hill.castShadow = true
   root.add(hill)
-  return { hill, glow }
+  return { hill, glow, gone }
 }

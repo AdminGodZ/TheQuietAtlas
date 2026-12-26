@@ -23,6 +23,9 @@ export function traces(root: T.Group) {
     strength: { value: 1 },
     calm: { value: 0 },
     tints: { value: tints },
+    // A ghost whose whole night is shown, and the first one that is about to be called back.
+    chosen: { value: -1 },
+    called: { value: -1 },
   }
   const common = {
     uniforms,
@@ -52,7 +55,7 @@ void main() {
   tone = tints[int(time.y + .5)];
   gl_Position = projectionMatrix * p;
 }`,
-      fragmentShader: `uniform float hour, clock, strength, calm;
+      fragmentShader: `uniform float hour, clock, strength, calm, chosen, called;
 varying vec2 at; varying vec2 t; varying vec3 tone;
 void main() {
   float strands = t.y + 1.;
@@ -67,8 +70,15 @@ void main() {
   float ahead = age <= 0. ? .03 + .3 * next : 0.;
   // A glint runs ahead to the next place, to show what the coming beat will bring.
   float glint = next * mix(exp(-pow((fract(clock * .42) * 1.5 - .2 + age) / .13, 2.)), .35, calm);
-  vec3 c = mix(tone, vec3(1.), .45 * clamp(past + glint, 0., 1.));
-  gl_FragColor = vec4(c * line * (past + ahead + glint) * strength, 1.);
+  float power = past + ahead + glint;
+  // The night of one ghost, from dusk to dawn, with a spark that runs through it.
+  float mine = step(abs(t.y - chosen), .5);
+  power = mix(power, .34 + mix(1.1 * exp(-pow((mod(clock * 3.6, 13.) - 1. - t.x) / .5, 2.)), .3, calm), mine);
+  // Threads that are about to be lost run back into the burrow.
+  float lost = step(-.5, called) * step(called - .5, t.y);
+  power = mix(power, .16 + mix(exp(-pow((12. - mod(clock * 6.5, 13.) - t.x) / .9, 2.)), .1, calm), lost);
+  vec3 c = mix(tone, vec3(1.), .45 * clamp(power, 0., 1.));
+  gl_FragColor = vec4(c * line * power * strength, 1.);
   #include <colorspace_fragment>
 }`,
     }),
@@ -83,15 +93,18 @@ void main() {
   m = mark; st = side; tone = mark.y < 0. ? vec3(.7, .8, 1.) : tints[int(mark.y + .5)];
   gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
 }`,
-      fragmentShader: `uniform float hour, strength;
+      fragmentShader: `uniform float hour, strength, chosen, called;
 varying vec3 m, tone; varying vec2 st;
 void main() {
   vec2 d = abs(st);
-  float body = smoothstep(1., .72, d.x) * smoothstep(1., .55, d.y);
+  // A pearl on the ground for each hour. Hours that follow each other lie side by side.
+  float body = smoothstep(1., .72, length(d));
   float now = smoothstep(.55, .3, abs(m.x - hour));
   float past = step(m.x + .5, hour);
   // z is 1 for a visit and 0 for the faint ticks in between.
   float power = m.z > .5 ? mix(mix(.34, .1, past), 1.25, now) : mix(.045, .26, now);
+  float mine = step(abs(m.y - chosen), .5) * step(.5, m.z), lost = step(-.5, called) * step(called - .5, m.y) * step(.5, m.z);
+  power = mix(max(power, .85 * mine), .12, lost);
   vec3 c = mix(tone, vec3(1.), .4 * now);
   gl_FragColor = vec4(c * body * power * strength, 1.);
   #include <colorspace_fragment>
@@ -212,8 +225,11 @@ void main() {
       weave(s)
       lay(s)
     },
-    draw(hour: number, still: boolean) {
+    draw(hour: number, still: boolean, chosen: number, called: number, strength: number) {
       uniforms.hour.value = hour
+      uniforms.chosen.value = chosen
+      uniforms.called.value = called
+      uniforms.strength.value = strength
       uniforms.tall.value = picture.height
       uniforms.calm.value = +still
     },

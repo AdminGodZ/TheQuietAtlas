@@ -5,6 +5,7 @@ import { action } from '../../world/craft'
 import site from './layout.json' with { type: 'json' }
 import { moonFace } from './moon'
 import { river, starList } from './stars'
+import { dawn, morningSky, sunAt } from './day'
 
 const { sin, cos, PI } = Math
 const { lerp } = T.MathUtils
@@ -35,7 +36,8 @@ export function moonAt(hour: number, to = new T.Vector3()) {
   const { across, low, high } = site.moon
   const f = (hour / 11) * 2 - 1,
     a = f * across * rad,
-    up = (low + high * cos((f * PI) / 2)) * rad
+    // Past the end of the night it sinks into the sea.
+    up = (low + high * cos((f * PI) / 2) - 30 * Math.max(0, Math.abs(f) - 1)) * rad
   return to.set(sin(a) * cos(up), sin(up), -cos(a) * cos(up))
 }
 export function lightFrom(hour: number, to = new T.Vector3()) {
@@ -76,13 +78,15 @@ export function heaven(root: T.Group, software = false) {
     face: { value: moonFace(software ? 256 : 768) },
     clock: skyTime,
     turned: { value: 0 },
+    hail: { value: 0 },
     trail: { value: 0 },
     tall: { value: 900 },
     moon: { value: moonAt(0) },
     pole: { value: pole },
     over: { value: over },
     aside: { value: aside },
-    dawn: { value: 0 },
+    dawn,
+    sun: { value: sunAt(0) },
   }
   const show = (o: T.Mesh | T.Points, name: string, order: number) => {
     o.name = name
@@ -104,8 +108,9 @@ ${away}
 void main() { way = position; small = breadth() / projectionMatrix[1][1]; gl_Position = aloft(position); }`,
         fragmentShader: `varying vec3 way; varying float small;
 ${shoreless}uniform sampler2D grain;
-uniform float turned;
-uniform vec3 moon, pole, over, aside;
+uniform float turned, dawn, hail;
+uniform vec3 moon, sun, pole, over, aside;
+${morningSky}
 void main() {
   vec3 n = normalize(way);
   // Clear and almost black, with a breath of light along the sea.
@@ -124,7 +129,11 @@ void main() {
   // Only close around the moon does the sky grow light.
   float off = acos(clamp(dot(n, moon), -1., 1.)) / small;
   c += vec3(.092, .112, .142) * exp(-max(0., off - 1.) * 2.6) + vec3(.017, .024, .038) * exp(-off * .36);
-  c = mix(vec3(.0057, .0097, .0193), c, clearOf(n));
+  // A ring around the moon, when it waits to be touched.
+  c += vec3(.30, .36, .46) * hail * exp(-pow((off - 1.34) / .085, 2.));
+  vec3 sea = vec3(.0057, .0097, .0193);
+  if (dawn > 0.) morning(n, above(n), c, sea);
+  c = mix(sea, c, clearOf(n));
   gl_FragColor = vec4(c, 1.);
   #include <colorspace_fragment>
 }`,
@@ -140,7 +149,7 @@ void main() {
   g.setAttribute('position', new T.BufferAttribute(new Float32Array((list.length / 4) * 3), 3))
   g.setAttribute('star', new T.BufferAttribute(list, 4))
   const common = { transparent: true, depthWrite: false, blending: T.AdditiveBlending, uniforms }
-  const turning = `uniform float clock, turned, trail, tall;
+  const turning = `uniform float clock, turned, trail, tall, dawn;
 uniform vec3 pole, over, aside, moon;
 ${away}${horizon}
 vec3 at(float far, float a) { return pole * cos(far) + sin(far) * (over * cos(a) + aside * sin(a)); }
@@ -148,7 +157,7 @@ vec3 warmth(float w) { return mix(mix(vec3(.60, .74, 1.), vec3(.96, .97, 1.), sm
 // The bright sky around the moon drowns the small ones.
 float seen(vec3 d, float bright) {
   float off = acos(clamp(dot(d, moon), -1., 1.)) * projectionMatrix[1][1] / breadth();
-  return smoothstep(.0, .1, above(d)) * smoothstep(1., 1. + 1.6 * (1. - bright), off);
+  return smoothstep(.55 + .3 * bright, .1 + .4 * bright, dawn) * smoothstep(.0, .1, above(d)) * smoothstep(1., 1. + 1.6 * (1. - bright), off);
 }`
   show(
     new T.Points(
@@ -214,7 +223,7 @@ void main() {
 }`,
         fragmentShader: `varying vec3 tint; varying vec2 st;
 void main() {
-  gl_FragColor = vec4(tint * (1. - st.y * st.y) * pow(1. - st.x, .7), 1.);
+  gl_FragColor = vec4(tint * (1. - st.y * st.y) * pow(max(0., 1. - st.x), .7), 1.);
   #include <colorspace_fragment>
 }`,
       }),
@@ -244,7 +253,7 @@ void main() {
   gl_Position = p;
 }`,
         fragmentShader: `varying vec2 st; varying vec3 way;
-${shoreless}uniform sampler2D face;
+${shoreless}uniform sampler2D face; uniform float dawn;
 void main() {
   float r = length(st), soft = fwidth(r);
   if (r > 1. + soft) discard;
@@ -253,7 +262,7 @@ void main() {
   vec3 c = texture2D(face, p * .5 + .5).rgb;
   c *= c * 1.2;
   c *= vec3(1.42, 1.42, 1.38) * (1. - .16 * pow(r, 5.));
-  gl_FragColor = vec4(c, smoothstep(1., 1. - 1.5 * soft, r) * clearOf(way));
+  gl_FragColor = vec4(c, smoothstep(1., 1. - 1.5 * soft, r) * clearOf(way) * (1. - .8 * dawn));
   #include <colorspace_fragment>
 }`,
       }),
@@ -274,6 +283,7 @@ void main() {
   return {
     uniforms,
     moon: uniforms.moon.value,
+    sun: uniforms.sun.value,
     // The hour can lie between two beats. A trail is the time that has just rushed by.
     draw(hour: number, trail = 0) {
       moonAt(hour, uniforms.moon.value)

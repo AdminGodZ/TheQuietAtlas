@@ -2,6 +2,7 @@ import * as T from 'three'
 import { sequence } from '../../world/random'
 import { smooth } from '../../world/normals'
 import { noiseMap, skyTime } from '../../world/materials'
+import { dawn } from './day'
 import { bunch, sprig } from './foliage'
 import { trails } from './rules'
 
@@ -137,7 +138,7 @@ export class Hawthorn {
 
   finish(root: T.Group) {
     const { wood, leaves, may } = this
-    const uniforms = { wide, shiver, clock: skyTime, grain: { value: noiseMap } }
+    const uniforms = { wide, shiver, clock: skyTime, grain: { value: noiseMap }, dawn }
     const wire = (
       m: T.Material,
       name: string,
@@ -157,9 +158,14 @@ export class Hawthorn {
             .replace('#include <begin_vertex>', place)
         if (paint)
           s.fragmentShader =
-            'varying vec4 tone; varying vec3 spot;\nuniform sampler2D grain;\n' +
+            'varying vec4 tone; varying vec3 spot;\nuniform sampler2D grain; uniform float dawn;\n' +
             s.fragmentShader
               .replace('#include <map_fragment>', paint[0])
+              // Between the twigs single pixels would glint like snow.
+              .replace(
+                '#include <lights_fragment_end>',
+                '#include <lights_fragment_end>\n  reflectedLight.directSpecular *= .15;',
+              )
               .replace('#include <opaque_fragment>', paint[1] + '\n  #include <opaque_fragment>')
       }
       return m
@@ -189,7 +195,7 @@ export class Hawthorn {
   float fibre = texture2D(grain, vec2(spot.x + spot.z, spot.y) * 5.3).g;
   diffuseColor.rgb *= mix(.5 + .95 * fibre, .8 + .36 * fibre, step(.5, tone.x));`,
           // Peeled branches keep a little light of their own, and more of it once they are called.
-          `outgoingLight += diffuseColor.rgb * mix(vec3(.10, .12, .16), mix(vec3(.34, .38, .44), vec3(1.2, 1.3, 1.4), tone.y), step(.5, tone.x));`,
+          `outgoingLight += diffuseColor.rgb * mix(vec3(.10, .12, .16), mix(vec3(.34, .38, .44), mix(vec3(1.2, 1.3, 1.4), vec3(.3), dawn), tone.y), step(.5, tone.x));`,
         ],
       ),
     )
@@ -273,7 +279,8 @@ mat3 set_(float turn, float chance) {
       '1.',
       [
         `float vein = texture2D(grain, spot.xy * 3. + tone.z).g;
-  diffuseColor.rgb = mix(mix(vec3(.022, .040, .033), vec3(.085, .125, .085), tone.z * tone.z), vec3(.07, .06, .05), step(.5, tone.x)) * (.7 + .6 * vein);`,
+  diffuseColor.rgb = mix(mix(vec3(.022, .040, .033), vec3(.085, .125, .085), tone.z * tone.z), vec3(.07, .06, .05), step(.5, tone.x)) * (.7 + .6 * vein);
+  diffuseColor.rgb *= mix(vec3(1.), vec3(2.1, 2.3, 1.15), dawn);`,
         'outgoingLight += diffuseColor.rgb * vec3(.16, .19, .23);',
       ],
     )
@@ -285,7 +292,7 @@ mat3 set_(float turn, float chance) {
       'mix(.62, 1., ripe)',
       [
         `float kind_ = floor(tone.x + .5);
-  vec3 petal_ = mix(vec3(.42, .48, .40), vec3(.90, .91, .89), smoothstep(.02, .10, tone.w) * tone.y + .3 * (1. - tone.y));
+  vec3 petal_ = mix(vec3(.15, .20, .14), mix(vec3(.42, .48, .40), vec3(.90, .91, .89), smoothstep(.02, .10, tone.w)), tone.y);
   vec3 rest_ = kind_ > 3.5 ? vec3(.40, .46, .25) : kind_ > 2.5 ? vec3(.42, .10, .12) : vec3(.10, .14, .09);
   diffuseColor.rgb = kind_ > 1.5 && kind_ < 2.5 ? petal_ : rest_;`,
         'outgoingLight += diffuseColor.rgb * mix(vec3(.14, .17, .21), vec3(.40, .43, .47), tone.y);',

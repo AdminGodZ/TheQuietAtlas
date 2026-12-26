@@ -70,6 +70,11 @@ export function fur(ear: Rings, tint: number, base: boolean, head: boolean) {
           `#include <color_fragment>
   ${head ? 'diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.92, .92, .88), .9 * ringed(bare));' : ''}`,
         )
+        // Single pixels between two locks would glint in the moon like snow.
+        .replace(
+          '#include <lights_fragment_end>',
+          '#include <lights_fragment_end>\n  reflectedLight.directSpecular *= .08;\n  reflectedLight.directDiffuse = min(reflectedLight.directDiffuse, vec3(.8));',
+        )
         .replace(
           '#include <opaque_fragment>',
           `float rim = pow(1. - abs(dot(normalize(vViewPosition), normal)), 2.4);

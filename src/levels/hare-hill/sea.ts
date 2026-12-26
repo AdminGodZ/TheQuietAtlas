@@ -5,14 +5,17 @@ import type { WorldContext } from '../../game/types'
 import site from './layout.json' with { type: 'json' }
 import { middleX, middleZ } from './ground'
 import { brink } from './heaven'
+import { dawn, morningGlow } from './day'
 
 const { side, front, back, lobes } = site.hill
 const f = (x: number) => x.toFixed(4)
 // What lies on the dark water: one long broken path under the moon, and a thin line of
 // surf along the cliffs and around the rocks. The water itself belongs to the lake.
-export function sea(root: T.Group, world: WorldContext, moon: T.Vector3, rocks: T.Vector4[]) {
+export function sea(root: T.Group, world: WorldContext, moon: T.Vector3, sun: T.Vector3, rocks: T.Vector4[]) {
   const uniforms = {
     moon: { value: moon },
+    sun: { value: sun },
+    dawn,
     grain: { value: noiseMap },
     time: { value: 0 },
     rocks: { value: rocks },
@@ -33,12 +36,13 @@ void main() {
   p.xyz *= 1. - .12 / length(p.xyz);
   gl_Position = projectionMatrix * p;
 }`,
-    fragmentShader: `uniform float time;
-uniform vec3 moon;
+    fragmentShader: `uniform float time, dawn;
+uniform vec3 moon, sun;
 uniform vec4 rocks[${rocks.length}];
 uniform sampler2D grain;
 varying vec3 site;
 ${waveSource()}
+${morningGlow}
 float edge(float a) {
   float x = sin(a), z = cos(a), k = 1.;
   ${(lobes as [number, number, number][]).map(([s, n, p]) => `k += ${f(s)} * sin(${f(n)} * a + ${f(p)});`).join('\n  ')}
@@ -49,7 +53,9 @@ void main() {
   vec2 p = site.xz, from = p - cameraPosition.xz;
   float range = length(from);
   // The path lies under the moon and widens towards the eye.
-  vec2 way = normalize(moon.xz);
+  // In the morning it is the sun that lays it.
+  float day = step(.42, dawn), power = day > .5 ? smoothstep(.55, 1., dawn) : smoothstep(.4, .1, dawn);
+  vec2 way = normalize(mix(moon.xz, sun.xz, day));
   float ahead = dot(from, way), off = dot(from, vec2(-way.y, way.x));
   float drift = texture2D(grain, vec2(ahead * .021, .3 + time * .004)).r - .5;
   float wide = .5 + .034 * ahead * (.55 + .45 * smoothstep(20., 60., ahead));
@@ -67,7 +73,7 @@ void main() {
   float shine = path * mix(glint * (1.1 + 1.2 * path), .3 + .3 * smoothstep(.36, .6, crest), far * .85);
   // A few lost sparks to both sides.
   shine += .16 * exp(-d * d * .09) * smoothstep(.66, .74, crest) * (1. - far) * step(0., ahead);
-  vec3 light = vec3(.86, .95, 1.) * shine * .95;
+  vec3 light = mix(vec3(.86, .95, 1.), vec3(1.5, .92, .5), day) * shine * power * .95;
   // Surf: three thin rims that come in one after the other, broken here and there.
   vec2 h = p - vec2(${f(middleX)}, ${f(middleZ)});
   float shore = length(h) - edge(atan(h.x, h.y)) - .74;
@@ -83,10 +89,17 @@ void main() {
       float t = fract(time * .055 + float(i) / 3.);
       foam += line(shore, 2.1 - 1.95 * t, .05 + .03 * t) * smoothstep(0., .3, t) * (1. - .4 * t) * smoothstep(.47, .62, s * .5 + .5 * (k + .5) + .1 * t);
     }
-    light += vec3(.30, .345, .39) * min(1., foam);
+    light += mix(vec3(.30, .345, .39), vec3(.6, .56, .52), dawn) * min(1., foam);
   }
   // The path runs on to the horizon.
-  light *= smoothstep(${f(brink)}, ${f(brink - 6)}, dot(site - cameraPosition, -normalize(vec3(viewMatrix[0][2], 0., viewMatrix[2][2]))));
+  float front = dot(site - cameraPosition, -normalize(vec3(viewMatrix[0][2], 0., viewMatrix[2][2])));
+  light *= smoothstep(${f(brink)}, ${f(brink - 6)}, front);
+  // In the morning haze lies on the water, thickest where it meets the sky.
+  if (dawn > 0. && front > 1.) {
+    float late = smoothstep(.45, 1., dawn), near = .5 + .5 * dot(normalize(from), normalize(sun.xz));
+    float haze = .75 * exp(cameraPosition.y * 30. * (1. / ${f(brink)} - 1. / front)) * smoothstep(0., .5, dawn);
+    light = mix(light, max(vec3(0.), glowing(near, late) - faraway(late)), haze * step(front, ${f(brink)} + 1.5 * fwidth(front)));
+  }
   gl_FragColor = vec4(light, 1.);
   #include <colorspace_fragment>
 }`,

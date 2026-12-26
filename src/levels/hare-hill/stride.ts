@@ -55,7 +55,8 @@ function seat(s: Nights, hare: number, k: number) {
   const here = s.flatMap((r, i) => (placeAt(r, k) === place ? [i] : []))
   // The latest hare sits in front, the ghosts make room for it.
   const [x, z] = seats[here.length - 1]![here.length - 1 - here.indexOf(hare)]!
-  const tight = top(place) ? 0.86 : 1
+  // At the burrow, where a touch calls one of them back, there is room between them.
+  const tight = top(place) ? 0.86 : place ? 1 : 1.55
   return [x * tight, z * tight] as const
 }
 const lines = tracks.map((line) => {

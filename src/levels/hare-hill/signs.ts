@@ -2,6 +2,7 @@ import * as T from 'three'
 import site from './layout.json' with { type: 'json' }
 import { noiseMap } from '../../world/materials'
 import { thread } from './ground'
+import { dawn } from './day'
 
 // Every sign is drawn once, in layout.json, as a few strokes with a width. The stones
 // carry it as a groove, the hedges as bent branches, and both glow along these ribbons.
@@ -59,7 +60,7 @@ export class Ribbons {
 export const lit = { value: new Float32Array(signCount) }
 export function signLight(calm: number, bright: number, soft: number, additive = false) {
   return new T.ShaderMaterial({
-    uniforms: { lit, grain: { value: noiseMap } },
+    uniforms: { lit, dawn, grain: { value: noiseMap } },
     side: T.DoubleSide,
     transparent: true,
     depthWrite: false,
@@ -74,7 +75,7 @@ void main() {
   gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
 }`,
     fragmentShader: `varying float shine; varying vec2 st; varying vec3 site;
-uniform sampler2D grain;
+uniform sampler2D grain; uniform float dawn;
 void main() {
   float edge = 1. - pow(abs(st.x), ${soft.toFixed(2)});
   // Chalk rammed into a groove: crumbly, dark under the upper lip, bright on the lower.
@@ -84,6 +85,8 @@ void main() {
   float chalk = (.66 + .34 * broad.r + .42 * (fine.g - .5)) * (1. - .42 * hollow) * (1. - .3 * smoothstep(.55, 1., abs(st.x)));
   chalk *= 1. - .16 * smoothstep(.6, .74, fine.r);
   vec3 c = mix(vec3(.62, .66, .74) * ${calm.toFixed(3)} * chalk * 1.12, vec3(1.25, 1.33, 1.42) * ${bright.toFixed(3)} * mix(.62, 1.02, chalk * (.8 + .4 * fine.r)), shine);
+  // In daylight they are nothing but chalk and peeled wood.
+  c = mix(c, vec3(.80, .75, .68) * chalk, smoothstep(.3, .9, dawn));
   gl_FragColor = vec4(c, edge);
   #include <colorspace_fragment>
 }`,

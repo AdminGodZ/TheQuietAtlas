@@ -2,7 +2,7 @@ import type { Framing, Lighting, Opening } from '../../game/types'
 import { cameras } from '../../world/isles/camera.ts'
 
 const home: Framing = { target: [0.2, 6.8, 0], width: 29, height: 18.4, yaw: 0, pitch: 0.17 }
-const upright: Framing = { target: [0.1, 7.6, 0], width: 24.5, height: 18.4, yaw: 0, pitch: 0.45 }
+export const upright: Framing = { target: [0.1, 7.6, 0], width: 25.2, height: 18.4, yaw: 0, pitch: 0.45 }
 export const opening: Opening = {
   target: [0, 7.4, 0],
   width: 43,

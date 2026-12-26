@@ -93,7 +93,8 @@ export function warren(parts: Models, software = false) {
 
   function hare(number: number, ghost = false) {
     const root = new T.Group()
-    root.scale.setScalar(grown * [1, 0.95, 1.02, 0.98, 0.93][number]!)
+    const size = grown * [1, 0.95, 1.02, 0.98, 0.93][number]!
+    root.scale.setScalar(size)
     const alpha = { value: 1 }
     const ear = { value: number + 1 }
     const layers = (kind: Posture | 'Head') =>
@@ -154,6 +155,7 @@ export function warren(parts: Models, software = false) {
     blinks.forEach((f) => f(1))
     return {
       root,
+      size,
       head,
       ears,
       alpha,

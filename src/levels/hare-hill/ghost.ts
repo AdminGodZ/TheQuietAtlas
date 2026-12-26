@@ -2,10 +2,11 @@ import * as T from 'three'
 import { noiseMap, skyTime } from '../../world/materials'
 import type { Posture } from './rig'
 import { rings, type Rings } from './coat'
+import { dawn } from './day'
 
 // A ghost is drawn like the hare in the hill: a few running lines of light around a
 // soft, even body. Each has a breath of a colour of its own, and its thread has the same.
-export const tints = [0xaecbff, 0xa4efd2, 0xf3e9b8, 0xf0c4e6].map((c) => new T.Color(c))
+export const tints = [0xaecbff, 0xa4efd2, 0xf3e9b8, 0xf0c4e6, 0xffd6b0].map((c) => new T.Color(c))
 
 // Lines over the haunch and the shoulder, seen from the side: along, up, breadth.
 type Line = [number, number, number]
@@ -80,6 +81,7 @@ export function moonlight(kind: Posture | 'Head', number: number, alpha: { value
     tall: air.tall,
     grain: { value: noiseMap },
     clock: skyTime,
+    dawn,
   }
   const shared = { uniforms, transparent: true, depthWrite: false } as const
   // Its own depth first, so that it never shows its far side.
@@ -96,7 +98,7 @@ void main() {${bend}
 }`,
     fragmentShader: `${body}uniform sampler2D grain;
 uniform vec3 tint, lines[${most}];
-uniform float clock, alpha;
+uniform float clock, alpha, dawn;
 ${rings}${drift}
 float stroke(vec2 p) {
   float near = 0.;
@@ -120,6 +122,9 @@ void main() {
   vec3 c = mix(tint, vec3(.62, .78, 1.), .55) * (.07 + .20 * pow(edge, 3.) + .10 * wander);
   c = mix(c, mix(tint, vec3(1.), .5) * 1.25, line * (.55 + .6 * wander));
   float cover = .42 + .3 * edge;
+  // Against a bright sky a ghost is a breath of white, never a dark shape.
+  c = mix(c, mix(tint, vec3(1.), .55) * (.30 + .42 * edge + .16 * wander + .55 * line), dawn);
+  cover = mix(cover, .24 + .3 * edge + .4 * line, dawn);
   gl_FragColor = vec4(c, cover) * alpha;
   #include <colorspace_fragment>
 }`,

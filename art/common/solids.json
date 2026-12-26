@@ -79,7 +79,11 @@
     "Wool"
   ],
   "fourth-shore": [],
-  "hare-hill": [],
+  "hare-hill": [
+    "Lacquer",
+    "Quartz",
+    "Sarsen"
+  ],
   "ivory-fjord": [
     "Baleen",
     "Beacon",
