@@ -6,7 +6,7 @@ from studio import V, Q, Model, bez, scale, tint
 from house import dome, ruin
 from iron import GOLD, IRON, WHITE, bar, finial, leaf, ring, scroll, sweep, worn
 from masonry import STONE, tone
-from petals import curve, mixed, oval, shaded, sheet, stalk
+from petals import curve, lance, mixed, oval, shaded, sheet, stalk
 
 WOOD, CLAY, STEEL, STRAW, CLOTH, PAPER = "Bench", "Terracotta", "Steel", "Straw", "Cloth", "Paper"
 UP = Q((1, 0, 0), -pi / 2)
@@ -208,20 +208,7 @@ def tools(h, y):
         d = V((sin(a), 0, cos(a)))
         stalk(h, "FloraLeaf", curve(seedling, seedling + V((0, 0.05, 0)), seedling + V((0, 0.08, 0)) + d * 0.02, seedling + V((0, 0.085, 0)) + d * 0.05, 5), 0.002, 0.0015, 0xA9C7B2, 4)
         sheet(h, "FloraLeaf", seedling + V((0, 0.085, 0)) + d * 0.05, Q((0, 1, 0), a) @ Q((1, 0, 0), 1.2), 0.05, 0.016, outline=lambda t: oval(t), bend=-0.7, cup=0.2, paint=lambda t, x: mixed(0x7FAE98, 0xD5E6D4, t), n=5, k=5)
-    # A watering can of ivory enamel with a long spout.
-    c = V((0.72, y, z + 0.0))
-    enamel, chip = 0xF7ECE2, 0x5A3440
-    h.turn("Enamel", c, [(0.0, 0.0), (0.1, 0), (0.105, 0.012), (0.105, 0.15), (0.1, 0.165), (0.07, 0.19), (0.066, 0.21), (0.072, 0.216), (0.062, 0.214), (0.058, 0.19)], enamel, UP, 30)
-    for q in (0.012, 0.15):
-        h.pipe(c + V((0, q, 0)), 0.105, 0.0045, WHITE, GOLD, UP, n=30, k=5)
-    side = V((-0.86, 0, 0.5)).normalized()
-    spout = curve(c + side * 0.09 + V((0, 0.035, 0)), c + side * 0.17 + V((0, 0.05, 0)), c + side * 0.2 + V((0, 0.16, 0)), c + side * 0.31 + V((0, 0.255, 0)), 14)
-    h.tube(spout, [0.021 - 0.011 * j / 14 for j in range(15)], enamel, "Enamel", 10)
-    tip = (spout[-1] - spout[-2]).normalized()
-    q = V((0, 0, 1)).rotation_difference(tip)
-    h.turn(GOLD, spout[-1], [(0.009, -0.01), (0.012, 0), (0.032, 0.03), (0.034, 0.036), (0.0, 0.04)], WHITE, q, 18)
-    for a, b, d, e in (((0.07, 0.2), (0.02, 0.34), (-0.1, 0.33), (-0.103, 0.12)),):
-        h.tube(curve(*[c + side * p[0] + V((0, p[1], 0)) for p in (a, b, d, e)], 18), 0.0072, enamel, "Enamel", 7)
+    watering_can(h, V((0.72, y, z)), 0xF7ECE2, "Enamel")
     # Trowel, dibber and a rake no longer than a hand.
     q = Q((0, 1, 0), 0.5)
     t = V((-0.2, y + 0.012, z + 0.1))
@@ -301,6 +288,108 @@ def bell_jar():
     h.finish()
 
 
+def watering_can(h, c, tone, skin):
+    """Round and low, with a long swan's neck of a spout."""
+    h.turn(skin, c, [(0.0, 0.0), (0.1, 0), (0.105, 0.012), (0.105, 0.15), (0.1, 0.165), (0.07, 0.19), (0.066, 0.21), (0.072, 0.216), (0.062, 0.214), (0.058, 0.19)], tone, UP, 30)
+    for q in (0.012, 0.15):
+        h.pipe(c + V((0, q, 0)), 0.105, 0.0045, WHITE, GOLD, UP, n=30, k=5)
+    side = V((-0.86, 0, 0.5)).normalized()
+    spout = curve(c + side * 0.09 + V((0, 0.035, 0)), c + side * 0.17 + V((0, 0.05, 0)), c + side * 0.2 + V((0, 0.16, 0)), c + side * 0.31 + V((0, 0.255, 0)), 14)
+    h.tube(spout, [0.021 - 0.011 * j / 14 for j in range(15)], tone, skin, 10)
+    q = V((0, 0, 1)).rotation_difference((spout[-1] - spout[-2]).normalized())
+    h.turn(GOLD, spout[-1], [(0.009, -0.01), (0.012, 0), (0.032, 0.03), (0.034, 0.036), (0.0, 0.04)], WHITE, q, 18)
+    h.tube(curve(*[c + side * x + V((0, y, 0)) for x, y in ((0.07, 0.2), (0.02, 0.34), (-0.1, 0.33), (-0.103, 0.12))], 18), 0.0072, tone, skin, 7)
+
+
+def can():
+    """The mantis's own, all of gold. It keeps it by its side and gives a lost court new water."""
+    h = Model("Can")
+    watering_can(h, V((0, 0, 0)), WHITE, GOLD)
+    for i in range(9):
+        a = tau * i / 9
+        out = V((cos(a), 0, sin(a)))
+        leaf(h, out * 0.106 + V((0, 0.03, 0)), out * 0.107 + V((0, 0.135, 0)), out, 0.022, WHITE, GOLD, n=6)
+    h.finish()
+
+
+def sword():
+    """A single thorn as long as a foreleg, bound in golden vine. It lies along y."""
+    from stems import GOLD as VINE, HONEY, WOOD as BARK, strand
+
+    h = Model("Sword")
+    n, k = 34, 16
+    vs, fs, tones = [], [], []
+    for j in range(n + 1):
+        t = j / n
+        # Broad at the foot, hooked like the thorn it is, flat enough for an edge.
+        wide = 0.052 * (1 - t) ** 0.72 * (1 + 0.25 * (1 - t) ** 6) + 0.0008
+        thick = 0.017 * (1 - t) ** 0.6 + 0.0006
+        z = 0.15 * t**2.3 - 0.02 * sin(pi * t)
+        for i in range(k):
+            a = tau * i / k
+            edge = abs(cos(a)) ** 0.8 * (1 if cos(a) > 0 else -1)
+            vs.append((thick * sin(a), 0.7 * t, z + wide * edge))
+            tone = shaded([(0, 0x5B0A1E), (0.22, 0xA8143A), (0.6, 0xDE3F5F), (0.88, 0xF79AA4), (1, 0xFFE9E2)], t)
+            tones.append(mixed(tone, 0xFFC9C6, 0.55 * max(0, abs(cos(a)) - 0.8) * 5))
+            if j:
+                p, q = (j - 1) * k + i, (j - 1) * k + (i + 1) % k
+                fs.append((p, p + k, q + k, q))
+    h.part(BARK, vs, fs, colors=tones, smooth=True)
+    # The grip: bark, three strands of gold, and a bell for a pommel.
+    grip = [V((0, -0.02 - 0.2 * j / 12, 0.012 * sin(pi * j / 12))) for j in range(13)]
+    h.tube(grip, [0.0165 + 0.0025 * sin(pi * j / 12) for j in range(13)], 0x6B0D24, BARK, 10)
+    for s in range(3):
+        pts = [V((0.0205 * cos(tau * (s / 3 + 1.6 * j / 40)), -0.02 - 0.2 * j / 40, 0.0205 * sin(tau * (s / 3 + 1.6 * j / 40)) + 0.012 * sin(pi * j / 40))) for j in range(41)]
+        h.tube(pts, 0.0052, 0xFFC95A, VINE, 6)
+    h.turn(HONEY, (0, -0.222, 0), [(0.0, -0.008), (0.018, 0), (0.026, 0.02), (0.027, 0.036), (0.036, 0.052), (0.031, 0.052), (0.02, 0.034), (0.0, 0.03)], 0xF2A83A, Q((1, 0, 0), pi / 2), 18)
+    h.pipe((0, 0.0, 0), 0.034, 0.0085, 0xFFC95A, VINE, UP, n=28, k=8)
+    for s in (-1, 1):
+        for k_, (long, lift) in enumerate(((0.15, 0.95), (0.1, 0.35))):
+            sheet(h, VINE, (0, 0.0, 0.026 * s), Q((0, 1, 0), 0 if s > 0 else pi) @ Q((1, 0, 0), pi / 2 - lift + 0.5), long, 0.026 - 0.006 * k_, outline=lambda t: oval(t, 0.3, 0.4, 0.8), bend=-0.7, fold=0.35, colour=0xF7BE55, n=9, k=5)
+    h.finish()
+
+
+def night_moth():
+    """A pale moth of the evening. The wing is hinged on the y axis and turns out along x."""
+    h = Model("NightMoth")
+    r = Random(4)
+    rows = [(-0.05, 0.004), (-0.042, 0.0095), (-0.02, 0.0125), (-0.004, 0.011), (0.006, 0.0145), (0.02, 0.0155), (0.031, 0.0105), (0.038, 0.011), (0.046, 0.008), (0.05, 0.002)]
+    n = 12
+    vs, fs, tones = [], [], []
+    for j, (y, q) in enumerate(rows):
+        for i in range(n):
+            a = tau * i / n
+            vs.append((q * cos(a), y, q * sin(a) * 0.9))
+            tones.append(mixed(0xF7E6DC, 0xC98FA6, (0.6 if j % 2 else 0.1) * (y < 0) + 0.12 * r.random()))
+            if j:
+                p, s = (j - 1) * n + i, (j - 1) * n + (i + 1) % n
+                fs.append((p, p + n, s + n, s))
+    h.part("StemStar", vs, fs, colors=tones, smooth=True)
+    for s in (-1, 1):
+        h.ball((s * 0.0085, 0.042, 0.003), (0.0038,) * 3, 0x2B0E22, "StemStar", None, 7, 5)
+        # Feelers like small ferns.
+        root, tip = V((s * 0.004, 0.047, 0.004)), V((s * 0.036, 0.082, 0.012))
+        h.tube([root, root.lerp(tip, 0.5) + V((0, 0.006, 0)), tip], 0.0011, 0xE8C7B4, "StemStar", 4)
+        for i in range(7):
+            p = root.lerp(tip, 0.25 + 0.1 * i)
+            sheet(h, "StemStar", p, Q((0, 0, 1), -s * 0.2), 0.013 - 0.001 * i, 0.0011, outline=lance, colour=0xF6DFD0, n=2, k=3)
+    h.finish()
+
+    h = Model("NightWing")
+
+    def paint(dark, spot):
+        def tone(t, x):
+            c = shaded([(0, 0xE7B5BF), (0.3, 0xFBEFE6), (0.78, 0xFFF6EE), (0.9, 0xD992A6), (0.95, 0xF7D9D2), (1, dark)], t)
+            c = mixed(c, 0xC98FA6, 0.35 * max(0, cos(x * 13)) ** 8)
+            d = (((t - spot) / 0.085) ** 2 + ((x - 0.05) / 0.3) ** 2) ** 0.5
+            return mixed(shaded([(0, 0x35102C), (0.4, 0x7A2448), (0.62, 0xE9A748), (0.85, 0xFFE9BE), (1.2, 0xFBEFE6)], d), c, max(0, min(1, (d - 1) * 4)))
+        return tone
+
+    sheet(h, "StemStar", (0.006, 0.014, 0.002), Q((0, 0, 1), -1.12), 0.135, 0.05, outline=lambda t: 0.16 + 0.84 * min(1, t * 1.25) ** 1.1 if t < 0.8 else max(0.03, 1 - ((t - 0.8) / 0.2) ** 2.2), bend=0.12, paint=paint(0x9C4A68, 0.6), n=14, k=11, crowd=1.4, tip=0.25)
+    sheet(h, "StemStar", (0.006, 0.002, -0.001), Q((0, 0, 1), -2.1), 0.105, 0.047, outline=lambda t: oval(t, 0.2, 0.62, 0.55), bend=0.15, ruffle=0.05, waves=2, paint=paint(0xB55E7C, 0.62), n=12, k=11, crowd=1.6)
+    h.finish()
+
+
 def scissors():
     """The hummingbird's own: gold, no longer than its wing."""
     for name, s in (("ShearsL", -1), ("ShearsR", 1)):
@@ -319,7 +408,7 @@ def scissors():
         h.finish()
 
 
-NAMES = ("BellJar", "BellGlass", "ShearsL", "ShearsR", "GateLeaf", "LoosePetal")
+NAMES = ("BellJar", "BellGlass", "ShearsL", "ShearsR", "GateLeaf", "LoosePetal", "Can", "Sword", "NightMoth", "NightWing")
 
 
 def build():
@@ -329,6 +418,9 @@ def build():
     scissors()
     gate()
     petal()
+    can()
+    sword()
+    night_moth()
 
 
 def extras(surface):

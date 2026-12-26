@@ -431,17 +431,29 @@ def caladium(name, seed, count, tones):
 
 def ivy(name, seed, dark, light):
     """One leaf of the creeper, lying flat against what it climbs. z is its face."""
+    from sculpt import curve as smooth
+
     h = Model(name)
     r = Random(seed)
-    k = 15
-    vs, tones = [V((0, 0.02, 0.018))], [tint(mixed(light, 0xF0B0A0, 0.25))]
-    tips = (0.36, 0.62, 0.54, 0.84, 0.66, 0.92, 1.08, 0.92, 0.66, 0.84, 0.54, 0.62, 0.36)
-    m = len(tips)
-    for i, l in enumerate(tips):
-        a = -2.45 + 4.9 * i / (m - 1)
-        vs.append(V((0.075 * l * sin(a), 0.02 + 0.078 * l * cos(a), 0.004 - 0.02 * l * l + r.uniform(-0.004, 0.004))))
-        tones.append(mixed(dark, light, 0.75 * (l < 0.6) + r.uniform(0, 0.25)))
-    fs = [(0, i + 1, i) for i in range(1, m)]
+    # Five lobes with soft bays between them, from one side of the stalk to the other.
+    tips = [(-2.62, 0.3), (-2.2, 0.55), (-1.86, 0.7), (-1.5, 0.52), (-1.05, 0.84), (-0.86, 0.9), (-0.52, 0.6), (-0.13, 1.02), (0, 1.12)]
+    tips += [(-a, l) for a, l in reversed(tips[:-1])]
+    line = [(l * sin(a), l * cos(a), 0) for a, l in tips]
+    edge = smooth(line, 27)
+    vs, tones = [V((0, 0.02, 0.016))], [tint(mixed(light, 0xF0B0A0, 0.4))]
+    wave = r.uniform(0, tau)
+    # One ring half way out gives the leaf its bulge between the veins.
+    for share in (0.52, 1.0):
+        for i, (x, y, _) in enumerate(edge):
+            l = (x * x + y * y) ** 0.5
+            a = tau * i / len(edge)
+            vein = max(0, cos(a * 5 + pi)) ** 4
+            z = 0.004 - 0.02 * (l * share) ** 2 + (0.004 * sin(a * 3 + wave) if share == 1 else 0.0085 - 0.004 * vein)
+            vs.append(V((0.075 * x * share, 0.02 + 0.078 * y * share, z)))
+            tones.append(mixed(dark, light, (0.62 if share < 1 else 0.14) - 0.3 * (l > 0.8) * share + 0.35 * vein * (share < 1) + r.uniform(-0.06, 0.06)))
+    m = len(edge)
+    fs = [(0, i + 2, i + 1) for i in range(m - 1)]
+    fs += [(1 + i, 2 + i, 2 + m + i, 1 + m + i) for i in range(m - 1)]
     h.part(LEAF, vs, fs, colors=tones, smooth=True)
     return h.finish()
 

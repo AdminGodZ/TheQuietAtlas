@@ -67,7 +67,7 @@ def vines():
         d = min(abs(t - q) for q in joint)
         return 0.94 + 0.55 * max(0, 1 - d / 0.022) ** 2
 
-    strand(h, GREEN, 0.029, 0, 0, 0, 0x6DB596, n=110, k=9, swell=swell)
+    strand(h, GREEN, 0.034, 0, 0, 0, 0x2C8468, n=110, k=9, swell=swell)
     h.finish()
 
 
@@ -162,8 +162,8 @@ def bloom():
             a = tau * (i + layer * 0.5) / count + r.uniform(-0.1, 0.1)
             sheet(
                 h, VELVET, c + V((0, 0, 0.006 * layer)), around(None, a, open_ + r.uniform(-0.09, 0.09)),
-                length * r.uniform(0.93, 1.05), width, outline=lambda t: oval(t, 0.2, 0.66, 0.62),
-                bend=bend, cup=0.34 - 0.05 * layer, ruffle=0.13, waves=2, paint=paint, n=11, k=9, seed=r.random(),
+                length * r.uniform(0.93, 1.05), width, outline=lambda t: oval(t, 0.22, 0.6, 0.5),
+                bend=bend, cup=0.34 - 0.05 * layer, ruffle=0.07, waves=1.5, paint=paint, n=13, k=11, seed=r.random(), crowd=2.1, tip=-0.22,
             )
     for i in range(16):
         a = tau * i / 16 + r.uniform(-0.2, 0.2)
@@ -182,7 +182,7 @@ def bloom():
     for layer, size in enumerate((0.085, 0.092)):
         for i in range(4):
             sheet(h, VELVET, c, q @ Q((0, 1, 0), tau * (i + 0.5 * layer) / 4) @ Q((1, 0, 0), 0.42 + 0.1 * layer), size, 0.036, outline=lambda t: oval(t, 0.4, 0.42, 0.9),
-                  bend=-0.85, cup=0.55, paint=lambda t, x: shaded([(0, 0x4B0616), (0.6, 0xA0132F), (1, 0xDB4562)], t), n=8, k=6)
+                  bend=-0.85, cup=0.55, paint=lambda t, x: shaded([(0, 0x4B0616), (0.6, 0xA0132F), (1, 0xDB4562)], t), n=9, k=7, crowd=1.8, tip=-0.12)
     for i in range(5):
         sheet(h, WOOD, c, q @ Q((0, 1, 0), tau * i / 5) @ Q((1, 0, 0), 0.7), 0.06, 0.013, outline=lance, bend=-0.4, colour=0x7A1530, n=5, k=3)
     h.finish()
@@ -200,14 +200,14 @@ def shoots():
         else:
             u = (t - 0.22) / 0.78
             a = tau * 4.3 * u
-            k = 0.034 * (1 - 0.72 * u)
-            pts.append(V((0.02 + k * sin(a) , 0.03 + k * (1 - cos(a)), 0.075 + 0.17 * u)))
-        rad.append(0.0092 * (1 - 0.72 * t))
-    h.tube(pts, rad, 0xA3DCC0, GREEN, 6)
+            k = 0.043 * (1 - 0.7 * u)
+            pts.append(V((0.02 + k * sin(a), 0.03 + k * (1 - cos(a)), 0.075 + 0.2 * u)))
+        rad.append(0.0122 * (1 - 0.66 * t))
+    h.tube(pts, rad, 0x2F8F70, GREEN, 6)
     h.finish()
 
     h = Model("Bud")
-    stalk(h, GREEN, curve((0, 0, 0), (0, 0.015, 0.03), (0, 0.02, 0.045), (0, 0.0, 0.07), 6), 0.009, 0.007, 0x63A98A, 6)
+    stalk(h, GREEN, curve((0, 0, 0), (0, 0.015, 0.03), (0, 0.02, 0.045), (0, 0.0, 0.07), 6), 0.0105, 0.008, 0x2C8468, 6)
     q = Q((1, 0, 0), pi / 2 + 0.35)
     c = V((0, 0.0, 0.07))
     n, k = 13, 20
@@ -219,24 +219,24 @@ def shoots():
             a = tau * i / k + t * 1.5
             f = 1 + 0.075 * cos(5 * tau * i / k)
             vs.append(c + q @ V((r * f * cos(a), 0.15 * t, r * f * sin(a))))
-            tones.append(mixed(shaded([(0, 0x55A386), (0.4, 0xB5E3C8), (0.75, 0xF6FBEE), (1, 0xDDF3E2)], t), 0x6FB898, 0.45 * (0.5 - 0.5 * cos(5 * tau * i / k))))
+            tones.append(mixed(shaded([(0, 0x1F6B55), (0.34, 0x5DB08C), (0.7, 0xD9F0D2), (1, 0xF4FBE6)], t), 0x2C7F63, 0.55 * (0.5 - 0.5 * cos(5 * tau * i / k))))
             if j:
                 p, s = (j - 1) * k + i, (j - 1) * k + (i + 1) % k
                 fs.append((p, p + k, s + k, s))
     h.part(GREEN, vs, fs, colors=tones, smooth=True)
     for i in range(4):
-        sheet(h, GREEN, c, q @ Q((0, 1, 0), tau * i / 4) @ Q((1, 0, 0), 0.42), 0.075, 0.021, outline=lambda t: oval(t, 0.5, 0.35, 1), bend=-0.5, cup=0.5, colour=0x4C9478, n=6, k=5)
+        sheet(h, GREEN, c, q @ Q((0, 1, 0), tau * i / 4) @ Q((1, 0, 0), 0.42), 0.075, 0.021, outline=lambda t: oval(t, 0.5, 0.35, 1), bend=-0.5, cup=0.5, colour=0x175443, n=6, k=5)
     h.finish()
 
     h = Model("GreenLeaf")
 
     def paint(t, x):
         vein = 0.5 + 0.5 * cos((t * 7 - abs(x) * 3) * tau * 0.8)
-        tone = mixed(0x46907A, 0x9AD6B8, 0.25 + 0.55 * t + 0.14 * vein)
-        return mixed(tone, 0xDDF5E2, max(0, 1 - abs(x) * 9) * 0.8 + 0.35 * abs(x) ** 9)
+        tone = mixed(0x0F4A3C, 0x3C9A78, 0.12 + 0.5 * t + 0.2 * vein)
+        return mixed(tone, 0xB9E8C6, max(0, 1 - abs(x) * 10) * 0.75 + 0.4 * abs(x) ** 12)
 
-    stalk(h, GREEN, curve((0, 0, 0), (0, 0.01, 0.02), (0, 0.02, 0.035), (0, 0.022, 0.055), 5), 0.0085, 0.006, 0x6FB697, 5)
-    sheet(h, GREEN, (0, 0.022, 0.053), Q((1, 0, 0), 1.0), 0.16, 0.066, outline=lambda t: oval(t, 0.3, 0.4, 0.85), bend=0.85, fold=0.2, cup=0.1, ruffle=0.05, paint=paint, n=11, k=9)
+    stalk(h, GREEN, curve((0, 0, 0), (0, 0.01, 0.02), (0, 0.02, 0.035), (0, 0.022, 0.055), 5), 0.0095, 0.007, 0x2C8468, 5)
+    sheet(h, GREEN, (0, 0.022, 0.053), Q((1, 0, 0), 1.0), 0.172, 0.073, outline=lambda t: oval(t, 0.3, 0.4, 0.85), bend=0.85, fold=0.2, cup=0.1, ruffle=0.05, paint=paint, n=13, k=9, crowd=1.35)
     h.finish()
 
 

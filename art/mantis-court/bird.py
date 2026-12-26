@@ -6,7 +6,7 @@ from studio import V, Q, Model, tint
 from flora import facing
 from petals import curve, lance, mixed, oval, shaded, sheet
 
-GEM, DOWN = "BirdGem", "BirdDown"
+GEM, SATIN, DOWN = "BirdGem", "BirdSatin", "BirdDown"
 JADE, TEAL, GOLDEN, ROSE, IVORY, DUSK = 0x2FA88C, 0x1F7F9C, 0xC9B45A, 0xE03A78, 0xFBEFE6, 0x4B3950
 
 
@@ -78,20 +78,34 @@ def build():
                 b, d = (j - 1) * k + i, (j - 1) * k + (i + 1) % k
                 fs.append((b, d, d + k, b + k))
     h.part(DOWN, vs, fs, colors=tones, smooth=True)
-    rows = 52
+    # Small and tight on the head, long and loose below. No two lie quite alike.
+    # Each row starts somewhere else and wanders, so that they never line up.
+    rows = 58
     for j in range(rows):
-        t = 0.02 + 0.955 * j / (rows - 1)
-        size = 0.0215 - 0.009 * t
-        count = max(7, round(tau * girth(t) / (size * 0.56)))
+        t0 = 0.015 + 0.965 * (j / (rows - 1)) ** 0.94
+        start = r.uniform(0, tau)
+        mean = 0.0235 - 0.0135 * t0**0.8
+        count = max(7, round(tau * girth(t0) / (mean * 0.5)))
         for i in range(count):
-            a = tau * (i + 0.5 * (j % 2)) / count + r.uniform(-0.05, 0.05)
+            a = start + tau * (i + r.uniform(-0.3, 0.3)) / count
+            t = max(0.0, min(0.985, t0 + r.uniform(-0.55, 0.55) / rows + 0.006 * sin(a * 3 + j)))
             p, out, way = skin(t, a)
             front = 0.5 - 0.5 * cos(a)
-            gem = front < 0.42 or t > 0.69
-            tone = mixed(coat(t, a), 0xFFFFFF, r.uniform(0, 0.12))
-            # They lie back along the body, each over the root of the next.
-            turn = facing(out, -way) @ Q((1, 0, 0), -0.16)
-            sheet(h, GEM if gem else DOWN, p + way * size * 0.4, turn, size * r.uniform(0.95, 1.12), size * 0.4, outline=lambda u: oval(u, 0.5, 0.55, 0.55), bend=0.1, cup=-0.35, paint=lambda u, x: mixed(mixed(tone, 0x120A18, 0.5 * max(0, 0.4 - u) * 2.5), 0xFFFFFF, 0.1 * u), n=3, k=3)
+            throat = t > 0.69 and front > 0.36
+            low = max(0, min(1, (front - 0.4) * 3)) * (not throat)
+            size = mean * (1 + 0.45 * low) * r.uniform(0.78, 1.28)
+            shade = coat(t, a)
+            tone = mixed(shade, 0xFFFFFF, r.uniform(0, 0.16)) if r.random() < 0.7 else mixed(shade, 0x1D1420, r.uniform(0, 0.2))
+            # They lie back along the body, each over the root of the next, and stray a little.
+            stray = Q(out, r.gauss(0, 0.13 + 0.08 * low))
+            turn = stray @ facing(out, -way) @ Q((1, 0, 0), -0.1 - r.uniform(0, 0.1) * (1 - low))
+            root = 0.34 if throat else 0.4 - 0.32 * low
+            slim = 0.42 if not low else 0.42 - 0.12 * low
+            sheet(
+                h, GEM if throat else DOWN if low > 0.35 else SATIN, p + way * size * 0.42 + out * r.uniform(-0.0006, 0.0008), turn, size, size * slim,
+                outline=lambda u: oval(u, 0.55, 0.45, 0.5 + 0.35 * low), bend=0.14, cup=-0.38, crowd=2.0, tip=-0.12 * (1 - low),
+                paint=lambda u, x: mixed(mixed(tone, 0x120A18, root * max(0, 0.45 - u) * 2.2), 0xFFFFFF, (0.08 + 0.1 * low) * u), n=4 if low > 0.35 else 5, k=3,
+            )
     # Bill, eyes and a white fleck behind each.
     tip, _, way = skin(1.0, 0)
     tip = spine(1.0) - way * 0.006
@@ -120,7 +134,7 @@ def build():
         f = (i - 4.5) / 4.5
         long = 0.135 + 0.055 * abs(f) ** 1.5
         turn = Q((1, 0, 0), -pi / 2 - 0.1 + 0.05 * abs(f)) @ Q((0, 0, 1), -f * 0.62) @ Q((0, 1, 0), 0.12 * f)
-        sheet(h, GEM, (f * 0.012, 0.0014 * (5 - abs(f) * 5), 0), turn, long, 0.0145, outline=lambda u: 0.5 + 0.5 * min(1, u * 2.2) if u < 0.88 else max(0.05, 1 - ((u - 0.88) / 0.12) ** 2), bend=0.22, cup=0.15, paint=lambda u, x: mixed(shaded([(0, JADE), (0.55, TEAL), (0.82, DUSK), (0.92, 0x2A1430), (1, IVORY)], u), 0xF7E9D8, 0.7 * max(0, 1 - abs(x) * 9)), n=9, k=5)
+        sheet(h, SATIN, (f * 0.012, 0.0014 * (5 - abs(f) * 5), 0), turn, long, 0.0145, outline=lambda u: 0.5 + 0.5 * min(1, u * 2.2) if u < 0.88 else max(0.05, 1 - ((u - 0.88) / 0.12) ** 2), bend=0.22, cup=0.15, paint=lambda u, x: mixed(shaded([(0, JADE), (0.55, TEAL), (0.82, DUSK), (0.92, 0x2A1430), (1, IVORY)], u), 0xF7E9D8, 0.7 * max(0, 1 - abs(x) * 9)), n=9, k=5)
     h.finish()
 
     # A wing, spread, with its joint at the origin. x is out, y the way it faces.
@@ -142,16 +156,16 @@ def build():
             j = f * 8
             c = arm[min(7, int(j))].lerp(arm[min(8, int(j) + 1)], j - int(j))
             p = c + V((0, 0.0105 - 0.0021 * abs(row - 1), 0.009 - 0.009 * row))
-            a = -1.3 + 1.1 * f
-            sheet(h, GEM, p, facing((0, 1, 0.2), (cos(a), 0, sin(a))), 0.021 + 0.0055 * row, 0.0072, outline=lambda u: oval(u, 0.5, 0.55, 0.55), bend=0.1, cup=-0.3, paint=lambda u, x: mixed(shaded([(0, 0x1B5C5A), (0.6, JADE), (1, 0x9ED8B0)], u), GOLDEN, 0.3 * (row == 0)), n=4, k=3)
+            a = -1.3 + 1.1 * f + r.gauss(0, 0.07)
+            sheet(h, SATIN, p, facing((0, 1, 0.2), (cos(a), 0, sin(a))), 0.021 + 0.0055 * row, 0.0072, outline=lambda u: oval(u, 0.5, 0.55, 0.55), bend=0.1, cup=-0.3, paint=lambda u, x: mixed(shaded([(0, 0x1B5C5A), (0.6, JADE), (1, 0x9ED8B0)], u), GOLDEN, 0.3 * (row == 0)), n=4, k=3)
     # The same feathers line it from below, so that no bone shows.
     for row in range(4):
         for i in range(12):
             f = (i + 0.5 * (row % 2)) / 12
             j = f * 8
             c = arm[min(7, int(j))].lerp(arm[min(8, int(j) + 1)], j - int(j))
-            a = -1.3 + 1.1 * f
-            sheet(h, GEM, c + V((0, -0.0072 + 0.0012 * row, 0.007 - 0.009 * row)), facing((0, -1, 0.3), (cos(a), 0, sin(a))), 0.02 + 0.005 * row, 0.0072, outline=lambda u: oval(u, 0.5, 0.55, 0.55), bend=0.1, cup=-0.3, paint=lambda u, x: mixed(shaded([(0, 0x2A6F78), (0.6, 0x67B7A6), (1, 0xD8E9CE)], u), IVORY, 0.25), n=4, k=3)
+            a = -1.3 + 1.1 * f + r.gauss(0, 0.07)
+            sheet(h, SATIN, c + V((0, -0.0072 + 0.0012 * row, 0.007 - 0.009 * row)), facing((0, -1, 0.3), (cos(a), 0, sin(a))), 0.02 + 0.005 * row, 0.0072, outline=lambda u: oval(u, 0.5, 0.55, 0.55), bend=0.1, cup=-0.3, paint=lambda u, x: mixed(shaded([(0, 0x2A6F78), (0.6, 0x67B7A6), (1, 0xD8E9CE)], u), IVORY, 0.25), n=4, k=3)
     h.finish()
 
 
@@ -160,5 +174,6 @@ NAMES = ("BirdBody", "BirdTail", "BirdWing")
 
 def extras(surface):
     surface(GEM, 0xFFFFFF, 0.35, 0.34)
+    surface(SATIN, 0xFFFFFF, 0.1, 0.5)
     surface(DOWN, 0xFFFFFF, 0.0, 0.7)
     surface("BirdVane", 0xFFFFFF, 0.0, 0.5)
