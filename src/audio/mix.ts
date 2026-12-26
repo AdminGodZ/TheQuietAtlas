@@ -267,6 +267,13 @@ export class SceneAudio {
       case 'porcelain-spring':
         p.air(t, 2509, 850, 1.97, 0.068, x, 0.39)
         break
+      case 'hare-hill':
+        // Surf, far below the cliffs, and now and then a curlew on the other shore.
+        p.air(t, 430, 150, 3.4, 0.08 * this.waveGain, x, 1.2)
+        if (Math.random() < 0.4)
+          for (let i = 0; i < 7; i++)
+            p.tone(t + 1.1 + 0.17 * i, 1120 + 74 * i, 0.0045, 0.21, -x, 0.03, [0.84, 1, 1.21])
+        break
       default:
         return 10
     }

@@ -113,6 +113,12 @@ function call(p: Players, place: Place, f: number, t: number, x: number) {
       for (const [i, r] of [1, 1.19, 0.93].entries())
         chirp(i * 0.109, f * r, 0.164, 0.048, [0.71, 1.24, 1.38, 0.92])
       break
+    case 'hare-hill':
+      // A barn owl does not hoot. It hisses, long and hoarse.
+      p.air(t, 2900, 1700, 1.12, 0.17, x, 0.14)
+      p.air(t + 0.06, 4300, 2500, 0.92, 0.055, x, 0.2)
+      p.tone(t + 0.05, 1480, 0.009, 0.98, x, 0.22, [0.88, 1.03, 1.1, 1.04, 0.79])
+      break
     default:
       chirp(0, f, 0.327, 0.073, [0.74, 1.18, 1.34, 0.99, 0.76])
       chirp(0.241, f * 1.13, 0.28, 0.056, [0.92, 1.24, 0.95, 0.76])
@@ -133,6 +139,7 @@ export function effect(
   const forge = place === 'ember-archive'
   const deep = place === 'verdant-rift'
   const bright = place === 'diamond-phoenix'
+  const turf = place === 'hare-hill'
   const rate = 0.947 + 0.106 * Math.random()
   const hit = (name: Clip, v: number, speed = 1, delay = 0, span = Infinity, where = x) => {
     if (!p.clip(name, t + delay, v * strength, where, speed * rate, span))
@@ -224,9 +231,11 @@ export function effect(
             ? 'snow'
             : place === 'last-meridian'
               ? 'rock'
-              : 'step',
-        0.283,
-        0.89,
+              : turf
+                ? 'felt'
+                : 'step',
+        turf ? 0.17 : 0.283,
+        turf ? 1.3 : 0.89,
       )
       if (place === 'sunloom') hit('board', 0.211, 1.12, 0.061)
       break
@@ -253,6 +262,20 @@ export function effect(
       hit('paper', 0.28, 0.92)
       break
     case 'shuttle':
+      if (turf) {
+        // A whole night runs back: wind that turns round, and a string that unwinds.
+        p.air(t, 420, 2700, 1.75, 0.12 * strength, x, 0.85)
+        for (const [i, n] of [81, 79, 77, 74, 72, 69, 67, 65, 62].entries())
+          p.play(
+            'harp',
+            n,
+            t + 0.1 + 1.5 * (i / 8) ** 0.8,
+            1.2,
+            0.09 + 0.008 * i,
+            x - 0.3 + 0.07 * i,
+          )
+        break
+      }
       hit('swish', 0.241, 1.29)
       hit('board', 0.24, 1.27, 0.16)
       break
