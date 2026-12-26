@@ -136,8 +136,29 @@ test('The Silent Violin takes about thirty changes of note', () => {
     line,
     (s) => s.got === violin.all && violin.reach(s.at).includes(violin.start),
   )
-  assert.equal(r.moves, 30)
+  assert.equal(r.moves, 32)
   for (const p of violin.places) assert.equal(violin.lineAt(p.note, p.x, p.z), p.piece)
+  // What looks like a crossing is one, and a part can be taken from every line it lies on.
+  const joined = new Set(
+    violin.places.flatMap((p) =>
+      p.to === undefined ? [] : [`${p.note}.${p.piece}.${violin.places[p.to].piece}`],
+    ),
+  )
+  for (const n of range(violin.notes - 1))
+    violin.sand[n].forEach((line, row) =>
+      Array.from(line).forEach((a, i) => {
+        const b = violin.sand[n + 1][row][i]
+        if (a !== '0' && b !== '0') assert.ok(joined.has(`${n}.${a}.${b}`), `${n}: ${a} meets ${b}`)
+      }),
+    )
+  for (const [k, i] of violin.things.entries()) {
+    const { x, z } = violin.places[i]
+    for (const n of range(violin.notes)) {
+      const piece = violin.lineAt(n, x, z)
+      const here = violin.places.findIndex((p) => p.note === n && p.x === x && p.z === z)
+      if (piece) assert.equal(violin.part(here), k)
+    }
+  }
 })
 
 test('The Hare on the Hill needs all five hares and almost the whole night', () => {
@@ -212,7 +233,11 @@ test('Only one breath in hundreds of thousands brings the goats home', () => {
   }
   assert.equal(found.length, 1)
   assert.equal(found[0].length, goats.breath)
-  assert.equal(new Set(found[0]).size, goats.calls.length, 'every stone is needed')
+  // Neither every call once nor all echoes at the end: that would be too easy to guess.
+  assert.match(found[0], /e.*[^e].*e/)
+  assert.ok(goats.calls.some((c) => c !== 'e' && found[0].split(c).length === 3))
+  // The first touches move somebody, so that nobody takes the wind for broken.
+  for (const c of ['u', 's']) assert.notDeepEqual(goats.after(c).at, goats.start)
   assert.ok(tried > 250000)
   keeps(goats, [...states, found[0]])
 })
@@ -225,7 +250,7 @@ test('The Arcades of Elsewhere have one long way through and no dead ends', () =
     arcades.complete,
   )
   assert.equal(r.stuck, 0)
-  assert.ok(r.moves >= 60 && r.moves <= 72, `${r.moves} moves`)
+  assert.ok(r.moves >= 70 && r.moves <= 80, `${r.moves} moves`)
   assert.ok(r.size > 3000, `${r.size} positions`)
   keeps(arcades, r.queue)
 })

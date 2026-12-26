@@ -11,6 +11,9 @@ export const { sand, step, left, far, start } = site
 export const notes = sand.length
 export const things = site.things // the bridge, the soundpost and the rosin
 export const all = (1 << things.length) - 1
+// The part that lies at a place, or -1. Whichever line runs under it will do.
+export const part = (at: number) =>
+  things.findIndex((i) => places[i]!.x === places[at]?.x && places[i]!.z === places[at]?.z)
 
 export type Air = { at: number; got: number }
 export const initial = (): Air => ({ at: start, got: 0 })
@@ -25,7 +28,7 @@ export const reach = (at: number) =>
   places.flatMap((p, i) => (p.note === places[at]!.note && p.piece === places[at]!.piece ? [i] : []))
 export function walk(s: Air, to: number): Air {
   if (to === s.at || complete(s) || !places[to] || !reach(s.at).includes(to)) return s
-  const k = things.indexOf(to)
+  const k = part(to)
   return { at: to, got: k < 0 ? s.got : s.got | (1 << k) }
 }
 export function tune(s: Air, way: 1 | -1): Air {
@@ -48,7 +51,7 @@ export const { pack, unpack, valid, solved } = records<Air>(
   (key) => {
     if (!/^[0-7][0-9a-z]{2}$/.test(key)) return null
     const s = { got: Number(key[0]), at: parseInt(key.slice(1), 36) }
-    const k = things.indexOf(s.at)
+    const k = part(s.at)
     return places[s.at] && (k < 0 || s.got & (1 << k)) ? s : null
   },
   complete,
@@ -68,7 +71,7 @@ export function controls(text: string): Control[] {
       .filter((i) => i !== s.at)
       .map((i) => {
         const p = places[i]!,
-          k = things.indexOf(i),
+          k = part(i),
           m = meets(i)
         const what =
           k >= 0
