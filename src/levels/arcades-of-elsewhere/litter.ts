@@ -1,20 +1,49 @@
 import * as T from 'three'
 import type { Painter } from './paint'
 import { squares } from './gates'
+import { ground } from './walk'
 import { size } from './peacock'
+import site from './layout.json' with { type: 'json' }
+
+const { sin, cos, min, hypot, PI } = Math
+const things = [
+  ...squares.map(({ plinth: [x, z] }) => [x, z, 0.4]),
+  ...site.trees.map(([x, , z]) => [x, z, 0.5]),
+  ...site.lanterns.map(([x, , z]) => [x, z, 0.2]),
+  [site.fountain[0], site.fountain[2], 1.2],
+  [site.statue[0], site.statue[2], 1.6],
+] as [number, number, number][]
+// A free place on the floor beside the one where it stood, towards whoever
+// looks on, and never where the next train will lie.
+function place({ stand: [x, z], turn, box: [x0, x1, z0, z1], y }: (typeof squares)[number]) {
+  let best = [x, z, 0],
+    most = -9
+  for (let k = 0; k < 24; k++) {
+    const a = (k * PI) / 12,
+      px = x + 1.05 * sin(a),
+      pz = z + 1.05 * cos(a)
+    if (cos(a - turn - PI) > 0.6) continue
+    let free = min(px - x0, x1 - px, pz - z0, z1 - pz)
+    for (const [ox, oz, r] of things) free = min(free, hypot(px - ox, pz - oz) - r)
+    for (let i = 0; i < 8; i++)
+      if (ground(px + 0.4 * sin((i * PI) / 4), pz + 0.4 * cos((i * PI) / 4)) !== y) free = -1
+    const good = min(free, 0.5) + 0.12 * cos(a - 0.5)
+    if (good > most) [best, most] = [[px, pz, a], good]
+  }
+  return best as [number, number, number]
+}
 
 // A white feather stays behind in every room the peacock has left: one for
 // every square, in the worlds where it was lost. Only this visit remembers it.
 export function litter(root: T.Group, painter: Painter, quill: T.BufferGeometry) {
-  const all = squares.map(({ stand, y, turn }, i) => {
+  const all = squares.map((square, i) => {
     const material = painter.material('Feather', 0, { THIN: '.5', WALKER: 1 })
     const m = new T.Mesh(quill, material)
     m.name = 'Lost feather'
     m.raycast = () => {}
     m.frustumCulled = false
-    // Beside the place where it stood, never where the next train will lie.
-    const a = turn + (i % 2 ? 1.25 : -1.25)
-    m.position.set(stand[0] + 0.95 * Math.sin(a), y + 0.035, stand[1] + 0.95 * Math.cos(a))
+    const [x, z, a] = place(square)
+    m.position.set(x, square.y + 0.035, z)
     m.rotation.set(0.02, a + 0.7 + i, 0.05)
     m.scale.setScalar(0.78 * size)
     m.visible = false

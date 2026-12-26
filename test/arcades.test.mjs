@@ -448,14 +448,16 @@ test('Tours change nothing. The keyboard finds every toy and every step, also wh
   const a = await useCamera(t, id, camera.views, 'arcades')
   for (const { id, label } of rules.controls('')) if (!/^(arch|pedestal)/.test(id)) await a.press(label)
   assert.equal(await a.state(), '')
-  await a.page.emulateMedia({ reducedMotion: 'reduce' })
+  // The page asks once, when it opens, whether things may move.
+  const moving = async (reducedMotion) => {
+    await a.page.emulateMedia({ reducedMotion })
+    await a.reload()
+  }
+  await moving('reduce')
   let s = rules.initial()
   for (const [i, move] of path.entries()) {
-    if (i === 8) await a.page.emulateMedia({ reducedMotion: 'no-preference' })
-    if (i === 14) {
-      await a.page.emulateMedia({ reducedMotion: 'reduce' })
-      await a.reload()
-    }
+    if (i === 8) await moving('no-preference')
+    if (i === 14) await moving('reduce')
     await a.press(rules.controls(rules.pack(s)).find((c) => c.id === move).label)
     s = apply(s, move)
     if (i % 6 === 0) assert.equal(await a.state(), rules.pack(s))
