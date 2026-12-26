@@ -24,7 +24,7 @@ Try turning the island halfway around from the starting view. If that reveals an
 4. Call `world.checkpoint` on puzzle changes. The preview uses the same model, disables puzzle actions and hides the puzzle reflections. The stage owns the camera, input, animation loop and WebGL resources. Write the builder as a generator and `yield` between its larger parts, so the page stays responsive while it builds.
 5. Run `npm run art:previews -- <id>` to photograph the island for the atlas.
 
-The paintings in `src/art/` are concept references. The observatory and all 17 islands are rendered in real time. The simulation uses fixed 120 Hz steps. The islands combine Rapier rigid bodies, analytic motion and constrained animation according to the interaction.
+The paintings in `src/art/` are concept references. The observatory and all 27 islands are rendered in real time. The simulation uses fixed 120 Hz steps. The islands combine Rapier rigid bodies, analytic motion and constrained animation according to the interaction.
 
 ## Keep an island light
 
@@ -36,7 +36,7 @@ Every island runs at 60 frames a second and never more. These habits keep it the
 
 ## Badge and mask art
 
-The ten rank masks are hand-drawn SVG files in `src/assets/ranks`, named `rank-1.svg` to `rank-10.svg`. Each rank must look larger than the one before it, which a test checks. Adjust the `viewBox` of a file to change its size. The seventeen level medals are the SVG files in `src/assets/badges`, each designed after its own map and not its rank. They are drawn by the scripts in `art/badges`, one per level, with shared tools in `kit.mjs`.
+The ten rank masks are hand-drawn SVG files in `src/assets/ranks`, named `rank-1.svg` to `rank-10.svg`. Each rank must look larger than the one before it, which a test checks. Adjust the `viewBox` of a file to change its size. The twenty-seven level medals are the SVG files in `src/assets/badges`, each designed after its own map and not its rank. They are drawn by the scripts in `art/badges`, one per level, with shared tools in `kit.mjs`.
 
 ```sh
 npm run art:badges

@@ -7,7 +7,7 @@
 
 <p align="center"><strong>Seventeen miniature islands. Each one is a puzzle.</strong><br>Peek inside a clockwork giant, slip backstage at a floating theatre or visit a bathhouse built into a teapot. Play in any order in your browser.</p>
 
-<p align="center"><a href="docs/atlas.md">All 17 islands</a> &nbsp; · &nbsp; <a href="docs/field-guide.md">Controls</a> &nbsp; · &nbsp; <a href="docs/development.md">Development</a> &nbsp; · &nbsp; <a href="docs/credits.md">Credits</a></p>
+<p align="center"><a href="docs/atlas.md">All 27 islands</a> &nbsp; · &nbsp; <a href="docs/field-guide.md">Controls</a> &nbsp; · &nbsp; <a href="docs/development.md">Development</a> &nbsp; · &nbsp; <a href="docs/credits.md">Credits</a></p>
 
 ## Play locally
 
@@ -37,7 +37,7 @@ Choose **Explore → Boathouse** to step inside. Press **Space** or tap the cros
 
 Solve an island to earn its medal. Your browser saves the collection. To move your collection to another device, use **Settings → Transfer progress** on the title screen.
 
-[Explore all four chapters and their medals](docs/atlas.md)
+[Explore all six chapters and their medals](docs/atlas.md)
 
 ## Behind the islands
 

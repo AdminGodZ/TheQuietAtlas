@@ -173,7 +173,7 @@ test('The second island opens from the atlas, supports touch, and keeps separate
   await page.click('#return')
   await page.waitForSelector('#atlas .loaded')
   assert.match(await page.locator('#enter').innerText(), /replay/i)
-  assert.equal(await page.locator('.tally').textContent(), '1 of 17 completed')
+  assert.equal(await page.locator('.tally').textContent(), '1 of 27 completed')
   await page.click('#enter')
   await ready()
   assert.equal(await pressed(), 0)

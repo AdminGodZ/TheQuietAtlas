@@ -1,3 +1,13 @@
+import * as shore from '../levels/fourth-shore/rules'
+import * as lamps from '../levels/thousand-lamps/rules'
+import * as mantis from '../levels/mantis-court/rules'
+import * as arcades from '../levels/arcades-of-elsewhere/rules'
+import * as cliffs from '../levels/whistling-cliffs/rules'
+import * as hare from '../levels/hare-hill/rules'
+import * as violin from '../levels/silent-violin/rules'
+import * as maker from '../levels/modelmakers-isle/rules'
+import * as unseen from '../levels/unseen-village/rules'
+import * as paper from '../levels/paper-harbour/rules'
 import * as phoenix from '../levels/diamond-phoenix/rules'
 import * as rift from '../levels/verdant-rift/rules'
 import * as coral from '../levels/sunken-crown/rules'
@@ -322,6 +332,179 @@ export const levels: readonly Level[] = [
     ],
     load: async () => (await import('../levels/diamond-phoenix/island')).load(),
   },
+  {
+    id: 'paper-harbour',
+    name: 'The Paper Harbour',
+    valid: paper.valid,
+    solved: paper.solved,
+    controls: paper.controls,
+    views: [
+      { id: 'book', label: 'Open book' },
+      { id: 'town', label: 'Paper town' },
+      { id: 'harbour', label: 'Harbour' },
+      { id: 'light', label: 'Lighthouse' },
+      { id: 'mouse', label: 'Paper mouse' },
+      { id: 'fold', label: 'The fold' },
+      { id: 'desk', label: 'Bookmark' },
+    ],
+    load: async () => (await import('../levels/paper-harbour/island')).load(),
+  },
+  {
+    id: 'unseen-village',
+    name: 'The Unseen Village',
+    valid: unseen.valid,
+    solved: unseen.solved,
+    controls: unseen.controls,
+    views: [
+      { id: 'house', label: 'Weather house' },
+      { id: 'pier', label: 'Pier' },
+      { id: 'canal', label: 'Canal' },
+      { id: 'square', label: 'Square' },
+      { id: 'roofs', label: 'Rooftops' },
+      { id: 'lamps', label: 'Lamplighter' },
+      { id: 'tower', label: 'Lighthouse' },
+    ],
+    load: async () => (await import('../levels/unseen-village/island')).load(),
+  },
+  {
+    id: 'modelmakers-isle',
+    name: 'The Modelmaker’s Isle',
+    valid: maker.valid,
+    solved: maker.solved,
+    controls: maker.controls,
+    views: [
+      { id: 'table', label: 'Model table' },
+      { id: 'bench', label: 'Workbench' },
+      { id: 'garden', label: 'Garden' },
+      { id: 'harbour', label: 'Harbour' },
+      { id: 'tower', label: 'Lighthouse' },
+      { id: 'well', label: 'Old well' },
+      { id: 'maker', label: 'Modelmaker' },
+    ],
+    load: async () => (await import('../levels/modelmakers-isle/island')).load(),
+  },
+  {
+    id: 'silent-violin',
+    name: 'The Silent Violin',
+    valid: violin.valid,
+    solved: violin.solved,
+    controls: violin.controls,
+    views: [
+      { id: 'belly', label: 'Belly' },
+      { id: 'neck', label: 'Neck' },
+      { id: 'scroll', label: 'Scroll' },
+      { id: 'left', label: 'West lagoon' },
+      { id: 'right', label: 'East lagoon' },
+      { id: 'tail', label: 'Tailpiece' },
+      { id: 'crab', label: 'Crab' },
+    ],
+    load: async () => (await import('../levels/silent-violin/island')).load(),
+  },
+  {
+    id: 'hare-hill',
+    name: 'Hare Hill',
+    valid: hare.valid,
+    solved: hare.solved,
+    controls: hare.controls,
+    views: [
+      { id: 'hill', label: 'Hilltop' },
+      { id: 'chalk', label: 'Chalk hare' },
+      { id: 'stones', label: 'Stone circle' },
+      { id: 'burrow', label: 'Burrow' },
+      { id: 'hedges', label: 'Thorn hedges' },
+      { id: 'pond', label: 'Dew pond' },
+      { id: 'sky', label: 'Night sky' },
+    ],
+    load: async () => (await import('../levels/hare-hill/island')).load(),
+  },
+  {
+    id: 'whistling-cliffs',
+    name: 'The Whistling Cliffs',
+    valid: cliffs.valid,
+    solved: cliffs.solved,
+    controls: cliffs.controls,
+    views: [
+      { id: 'cliff', label: 'White cliff' },
+      { id: 'stones', label: 'Whistle stones' },
+      { id: 'goats', label: 'Goats' },
+      { id: 'trees', label: 'Dragon trees' },
+      { id: 'cave', label: 'Sea cave' },
+      { id: 'cove', label: 'Cove' },
+      { id: 'top', label: 'Clifftop' },
+    ],
+    load: async () => (await import('../levels/whistling-cliffs/island')).load(),
+  },
+  {
+    id: 'arcades-of-elsewhere',
+    name: 'Arcades of Elsewhere',
+    valid: arcades.valid,
+    solved: arcades.solved,
+    controls: arcades.controls,
+    views: [
+      { id: 'square', label: 'Long shadows' },
+      { id: 'tower', label: 'Red tower' },
+      { id: 'fountain', label: 'Fountain' },
+      { id: 'station', label: 'Station' },
+      { id: 'stairs', label: 'Stairs' },
+      { id: 'statue', label: 'Statue' },
+      { id: 'peacock', label: 'Peacock' },
+    ],
+    load: async () => (await import('../levels/arcades-of-elsewhere/island')).load(),
+  },
+  {
+    id: 'mantis-court',
+    name: 'The Mantis Court',
+    valid: mantis.valid,
+    solved: mantis.solved,
+    restart: mantis.restart,
+    controls: mantis.controls,
+    views: [
+      { id: 'house', label: 'Glasshouse' },
+      { id: 'court', label: 'Hanging court' },
+      { id: 'mantis', label: 'Mantis' },
+      { id: 'bench', label: 'Gardener’s bench' },
+      { id: 'pond', label: 'Lily pond' },
+      { id: 'dome', label: 'Dome' },
+      { id: 'orchids', label: 'Orchids' },
+    ],
+    load: async () => (await import('../levels/mantis-court/island')).load(),
+  },
+  {
+    id: 'thousand-lamps',
+    name: 'A Thousand Lamps',
+    valid: lamps.valid,
+    solved: lamps.solved,
+    restart: lamps.restart,
+    controls: lamps.controls,
+    views: [
+      { id: 'mountain', label: 'Mountain' },
+      { id: 'gong', label: 'Great gong' },
+      { id: 'hall', label: 'Prayer hall' },
+      { id: 'stairs', label: 'Long stairs' },
+      { id: 'flags', label: 'Prayer flags' },
+      { id: 'kitchen', label: 'Tea kitchen' },
+      { id: 'summit', label: 'Summit' },
+    ],
+    load: async () => (await import('../levels/thousand-lamps/island')).load(),
+  },
+  {
+    id: 'fourth-shore',
+    name: 'The Fourth Shore',
+    valid: shore.valid,
+    solved: shore.solved,
+    restart: shore.restart,
+    controls: shore.controls,
+    views: [
+      { id: 'court', label: 'Courtyard' },
+      { id: 'across', label: 'Side view' },
+      { id: 'above', label: 'From above' },
+      { id: 'gate', label: 'Gate' },
+      { id: 'garden', label: 'Garden' },
+      { id: 'shore', label: 'Shore' },
+      { id: 'traveller', label: 'Traveller' },
+    ],
+    load: async () => (await import('../levels/fourth-shore/island')).load(),
+  },
 ]
 
 // Chapter boundaries are independent of how many entries fit on a screen.
@@ -329,7 +512,9 @@ export const chapters = [
   { numeral: 'I', title: 'Familiar Shores', levels: levels.slice(0, 4) },
   { numeral: 'II', title: 'The Curious Isles', levels: levels.slice(4, 9) },
   { numeral: 'III', title: 'Beyond the Horizon', levels: levels.slice(9, 14) },
-  { numeral: 'IV', title: 'The Uncharted', levels: levels.slice(14) },
+  { numeral: 'IV', title: 'The Uncharted', levels: levels.slice(14, 17) },
+  { numeral: 'V', title: 'The Second Voyage', levels: levels.slice(17, 22) },
+  { numeral: 'VI', title: 'Where Maps End', levels: levels.slice(22) },
 ]
 export { difficulty } from './honours'
 export function findLevel(id: unknown) {

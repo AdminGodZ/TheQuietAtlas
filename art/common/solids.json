@@ -1,4 +1,5 @@
 {
+  "arcades-of-elsewhere": [],
   "blossom-line": [
     "Bronze",
     "Copper",
@@ -77,6 +78,8 @@
     "Wick",
     "Wool"
   ],
+  "fourth-shore": [],
+  "hare-hill": [],
   "ivory-fjord": [
     "Baleen",
     "Beacon",
@@ -112,6 +115,8 @@
     "Violet",
     "Wool"
   ],
+  "mantis-court": [],
+  "modelmakers-isle": [],
   "mooncap-hollow": [
     "Bronze",
     "Copper",
@@ -129,6 +134,7 @@
     "Timber",
     "Wick"
   ],
+  "paper-harbour": [],
   "porcelain-spring": [
     "Bamboo",
     "Fur",
@@ -167,6 +173,7 @@
     "Timber",
     "Wick"
   ],
+  "silent-violin": [],
   "sounding-deep": [
     "Basalt",
     "BlueGlass",
@@ -222,6 +229,8 @@
     "Pearl",
     "Stone"
   ],
+  "thousand-lamps": [],
+  "unseen-village": [],
   "velvet-tide": [
     "Cornea",
     "Glass",
@@ -254,6 +263,7 @@
     "Verdigris",
     "Wick"
   ],
+  "whistling-cliffs": [],
   "winter-quarters": [
     "Bronze",
     "Crystal",

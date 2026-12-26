@@ -1,6 +1,6 @@
 # Field guide
 
-All 17 islands are open from the start. At the observatory, choose **Open atlas**, turn to a chapter, then select any island. You can rotate the miniature before pressing **Play**.
+All 27 islands are open from the start. At the observatory, choose **Open atlas**, turn to a chapter, then select any island. You can rotate the miniature before pressing **Play**.
 
 ## Look around
 

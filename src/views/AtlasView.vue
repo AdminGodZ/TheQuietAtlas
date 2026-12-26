@@ -26,8 +26,13 @@ const rows = ref<HTMLDivElement>()
 const chapter = computed(() => chapters.find((c) => c.levels.includes(selected.value))!)
 const selectedIndex = computed(() => numberOf(selected.value) - 1)
 const shown = computed(() => chapter.value.levels)
-const uncharted = computed(() => chapter.value.numeral === 'IV')
-const expedition = computed(() => chapter.value.numeral === 'III' || uncharted.value)
+const paper: Record<string, string> = {
+  III: 'expedition',
+  IV: 'expedition uncharted',
+  V: 'voyage',
+  VI: 'expedition beyond',
+}
+const sheet = computed(() => paper[chapter.value.numeral])
 // The level a turn of the page leads to: the end of the last chapter, or the start of the next.
 const beyond = (way: number) => {
   const edge = shown.value.at(way < 0 ? 0 : -1)!
@@ -109,7 +114,7 @@ function step(e: KeyboardEvent) {
         }"
       ></i>
     </div>
-    <div class="volume" :class="{ expedition, uncharted }">
+    <div class="volume" :class="sheet">
       <div class="sheets">
         <div class="page verso" :class="{ full: shown.length > 4 }">
           <div class="marker" aria-hidden="true">
@@ -117,7 +122,7 @@ function step(e: KeyboardEvent) {
           </div>
           <header>
             <svg
-              v-if="uncharted"
+              v-if="chapter.numeral === 'IV'"
               class="sigil myth"
               viewBox="0 0 180 100"
               fill="none"
@@ -136,7 +141,53 @@ function step(e: KeyboardEvent) {
               <use href="#wing-crest" transform="translate(180 0)scale(-1 1)" />
             </svg>
             <svg
-              v-else-if="expedition"
+              v-else-if="chapter.numeral === 'V'"
+              class="sigil"
+              viewBox="0 0 180 100"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.6"
+              stroke-linejoin="round"
+              stroke-linecap="round"
+              aria-hidden="true"
+            >
+              <path d="M52 62 90 14 128 62ZM90 14V62M90 14 76 62M36 62H144L124 84H58ZM76 62 58 84M104 62 124 84" />
+              <path
+                d="M8 90q8-8 16 0t16 0 16 0 16 0 16 0 16 0 16 0 16 0 16 0 16 0M22 98q8-8 16 0t16 0 16 0 16 0 16 0 16 0 16 0 16 0"
+                stroke-width="1.8"
+              />
+              <path
+                d="m150 18 3 9 9 3-9 3-3 9-3-9-9-3 9-3zM28 30l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"
+                fill="currentColor"
+                stroke="none"
+              />
+            </svg>
+            <svg
+              v-else-if="chapter.numeral === 'VI'"
+              class="sigil"
+              viewBox="0 0 180 100"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.4"
+              stroke-linejoin="round"
+              stroke-linecap="round"
+              aria-hidden="true"
+            >
+              <circle cx="90" cy="48" r="25" />
+              <path d="M75 28a25 25 0 0 0 30 40A29 29 0 0 1 75 28Z" fill="currentColor" stroke="none" />
+              <path
+                d="M90 8v7M90 81v7M50 48h7M123 48h7M62 20l5 5M113 71l5 5M118 20l-5 5M67 71l-5 5"
+                stroke-width="3.2"
+              />
+              <path d="M6 72q18-16 34 0-10 12-22 4M174 72q-18-16-34 0 10 12 22 4M46 92h88" stroke-width="2" />
+              <path
+                d="m22 26 3 8 8 3-8 3-3 8-3-8-8-3 8-3zM158 26l3 8 8 3-8 3-3 8-3-8-8-3 8-3z"
+                fill="currentColor"
+                stroke="none"
+              />
+            </svg>
+            <svg
+              v-else-if="chapter.numeral === 'III'"
               class="sigil"
               aria-hidden="true"
               viewBox="0 0 180 100"
@@ -1053,6 +1104,14 @@ h2 {
   background: linear-gradient(90deg, #452a14, #bf802e 23%, #dbac54 52%, #90531b 91%, #57341b);
   color: #fff8dc;
 }
+.voyage .marker {
+  background: linear-gradient(90deg, #0d4a50, #1f8085 14%, #7cc7be 17%, #2c8d90 20%, #1c7378 74%, #7cc7be 86%, #0f5359);
+  color: #fdf6dd;
+}
+.beyond .marker {
+  background: linear-gradient(90deg, #3c1230, #a4456f 21%, #f2b48c 50%, #a4456f 82%, #42163a);
+  color: #fff3df;
+}
 .uncharted .marker {
   background: linear-gradient(90deg, #161638, #6b74b0 23%, #afe6f2 48%, #b789b6 82%, #392d54);
   color: #fff;
@@ -1116,6 +1175,76 @@ h2 {
   }
 }
 
+@media (min-aspect-ratio: 1.001/1) {
+  .voyage .verso {
+    background:
+      linear-gradient(90deg, #2c6b6b2b 0%, transparent 9% 64%, #23636412 81%, #1a58592e 94%, #10484a6b 100%),
+      radial-gradient(ellipse at 40% 28%, #f6fbf0, #d3e8dc 60%, #9cc6bb);
+    --ink: #123f45;
+    color: var(--ink);
+  }
+  .voyage .verso::before {
+    border-color: #2f7d7c77;
+    outline-color: #2f7d7c4d;
+  }
+  .voyage .index .row {
+    color: #14444a;
+    border-color: #3a85836b;
+  }
+  .voyage .index .row.current {
+    background: linear-gradient(90deg, #fffdf066, #1d74753d 45%, #fffdf059);
+    border-color: #1f7173;
+  }
+  .voyage .index .row:hover {
+    background-color: #1c74741f;
+  }
+  .voyage .index .row:focus-visible {
+    outline-color: #1c5f63;
+  }
+  .voyage .seal {
+    background: #17606a;
+    color: #f7efcf;
+    box-shadow:
+      inset 0 0 0 2px #0f454d,
+      inset 0 0 0 3px #a9dccf;
+  }
+  .voyage .current .seal {
+    background: #b8462f;
+    box-shadow:
+      inset 0 0 0 2px #8c2f1f,
+      inset 0 0 0 3px #ffdcae;
+  }
+  .voyage .sigil,
+  .voyage .tally,
+  .voyage .entry small,
+  .voyage .rank-name,
+  .voyage .verso .folio,
+  .voyage .verso .pagination,
+  .voyage .verso .turn {
+    color: #1d5a5e;
+  }
+  .voyage .pagination .turn {
+    border-color: #2f7d7c80;
+  }
+  .voyage .pagination .turn:last-child {
+    border-color: transparent;
+    color: #ffeccb;
+  }
+}
+@media (min-aspect-ratio: 1.001/1) {
+  .beyond .verso {
+    background:
+      linear-gradient(93deg, #12051f8a, transparent 7% 86%, #0c0518c4),
+      radial-gradient(ellipse at 56% 26%, #6b3a63 0%, #432455 38%, #1c1236 92%);
+  }
+  .beyond .current .seal {
+    background: #ffc9a3;
+  }
+  .beyond .index .row.current {
+    background: linear-gradient(94deg, #a2456b2c, #e08a7a63 51%, #ffb58c1e);
+    border-color: #ffbf9a;
+  }
+}
 @media (min-aspect-ratio: 1.001/1) {
   .uncharted .verso {
     background:

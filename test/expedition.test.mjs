@@ -57,7 +57,7 @@ test('The third chapter shows a named rank and distinct medal for each island, k
     await frame()
   }
   await selection(profile.last)
-  assert.equal(await page.locator('.tally').textContent(), '3 of 17 completed')
+  assert.equal(await page.locator('.tally').textContent(), '3 of 27 completed')
   assert.match(await page.locator('.pagination').innerText(), /Chapter III/)
   assert.deepEqual(
     await page.locator('.index .row').evaluateAll((rows) => rows.map((row) => row.dataset.level)),

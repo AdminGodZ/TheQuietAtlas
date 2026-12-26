@@ -2,7 +2,7 @@
 
 # The atlas
 
-Four chapters, in order of difficulty. Follow the dotted route or start on any island.
+Six chapters. The first four climb from Easy to Impossible, and the last two do it once more. Follow the dotted route or start on any island.
 
 The mask beside each name is its rank. There are ten, from Easy to Impossible, and they get less friendly as you go.
 

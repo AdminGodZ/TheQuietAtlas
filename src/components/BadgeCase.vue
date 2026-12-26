@@ -36,7 +36,7 @@ function handle(e: PointerEvent) {
 }
 const levelsAt = (rank: number) => {
   const list = levels.filter((item) => award(item).rank === rank).map(numberOf)
-  return (list.length > 1 ? 'Levels ' : 'Level ') + list.join(' – ')
+  return (list.length > 1 ? 'Levels ' : 'Level ') + list.join(', ')
 }
 const chapterCount = (group: readonly Level[]) => medals.value.filter((l) => group.includes(l)).length
 const close = () => {
@@ -195,7 +195,8 @@ function outside(e: MouseEvent) {
 #badge-case {
   width: min(1012px, 94vw);
   max-width: 100vw;
-  height: min(732px, 92dvh);
+  --tall: min(860px, 92dvh);
+  height: var(--tall);
   max-height: 96dvh;
   overflow: auto;
   padding: 0;
@@ -277,7 +278,10 @@ header .round {
   border-bottom-color: var(--ribbon);
 }
 .showpiece {
-  position: relative;
+  position: sticky;
+  top: clamp(58px, 8.9vh, 81px);
+  align-self: start;
+  height: calc(var(--tall) - clamp(58px, 8.9vh, 81px));
   display: flex;
   align-items: center;
   justify-content: center;
@@ -373,9 +377,11 @@ header .round {
   margin-inline: auto;
 }
 .counters {
+  /* Six chapters fill the height below the tabs. */
+  --pin: clamp(56px, calc((var(--tall) - 167px) / 6 - 36px), 84px);
   flex: 1;
   display: grid;
-  grid-template-rows: repeat(4, minmax(91px, 1fr));
+  grid-auto-rows: minmax(auto, 1fr);
   align-content: space-evenly;
   row-gap: 8px;
 }
@@ -415,7 +421,7 @@ header .round {
   min-width: 0;
   border-radius: 50%;
   width: 100%;
-  max-width: 106px;
+  max-width: var(--pin);
 }
 .token::before {
   content: '';
@@ -430,7 +436,7 @@ header .round {
 }
 .token .medallion {
   width: 100%;
-  max-height: clamp(62px, 11.9vh, 112px);
+  max-height: var(--pin);
   transition:
     opacity 0.21s,
     transform 0.21s;
@@ -495,6 +501,10 @@ header .round {
     flex-direction: column;
   }
   .showpiece {
+    position: relative;
+    top: 0;
+    align-self: auto;
+    height: auto;
     padding: 13px 8px;
     gap: 9px;
   }
@@ -544,14 +554,9 @@ header .round {
     justify-content: center;
   }
   .counters {
+    --pin: min(17vw, 8.3dvh, 78px);
     row-gap: 5px;
-    grid-template-rows: repeat(4, minmax(63px, 1fr));
-  }
-  .token {
-    max-width: 78px;
-  }
-  .token .medallion {
-    max-height: min(17vw, 8.3dvh);
+    grid-auto-rows: minmax(63px, 1fr);
   }
 }
 @media (max-height: 465px) and (orientation: landscape) {
@@ -572,6 +577,7 @@ header .round {
     position: sticky;
     top: 44px;
     align-self: start;
+    height: auto;
     gap: 4px;
     padding: 8px;
   }
@@ -599,10 +605,8 @@ header .round {
     padding: 0 16px 11px;
   }
   .counters {
-    grid-template-rows: repeat(4, 81px);
-  }
-  .token .medallion {
-    max-height: 62px;
+    --pin: 60px;
+    grid-auto-rows: 85px;
   }
 }
 @media (min-width: 721px) and (orientation: landscape) and (max-height: 640px) {

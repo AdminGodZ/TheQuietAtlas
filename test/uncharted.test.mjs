@@ -58,7 +58,7 @@ test('The Uncharted has three ranks, medals, and independent checkpoints after a
   }
   await selected(levels[0])
   assert.match(await p.locator('.pagination').innerText(), /Chapter IV/)
-  assert.equal(await p.locator('.tally').textContent(), '14 of 17 completed')
+  assert.equal(await p.locator('.tally').textContent(), '14 of 27 completed')
   assert.deepEqual(
     await p.locator('.row').evaluateAll((list) => list.map((b) => b.dataset.level)),
     levels,

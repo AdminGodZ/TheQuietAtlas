@@ -14,7 +14,14 @@ const example = findLevel('still-water')!
 const photograph = preview(example.id)!
 const sharp = ref(false)
 // The island that stands for each chapter, in chapter order.
-const covers = ['blossom-line', 'mooncap-hollow', 'cloudbreak-quay', 'sunken-crown']
+const covers = [
+  'blossom-line',
+  'mooncap-hollow',
+  'cloudbreak-quay',
+  'sunken-crown',
+  'paper-harbour',
+  'thousand-lamps',
+]
 const solved = (group: readonly Level[]) =>
   group.filter((level) => profile.entries[level.id]?.completed).length
 
@@ -86,7 +93,7 @@ onBeforeUnmount(() => dialog.value?.close())
     </div>
     <section aria-labelledby="chapters-title">
       <h2 id="chapters-title">Start anywhere</h2>
-      <p>All islands are open from the beginning. Later chapters are harder.</p>
+      <p>All islands are open from the beginning. The first voyage climbs from Easy to Impossible, and so does the second.</p>
       <ul>
         <li v-for="(chapter, index) in chapters" :key="chapter.numeral">
           <RouterLink :to="{ name: 'atlas', params: { id: chapter.levels[0]!.id } }" @click="open">
@@ -216,7 +223,7 @@ section > p {
 }
 ul {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(3, 1fr);
   gap: 10px;
   margin: 6px -12px 0;
 }
