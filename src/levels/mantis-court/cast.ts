@@ -158,7 +158,8 @@ export function cast(v: Visit, copies: Growth['copies'], flying: Bursts, heard: 
       const { room, ...at } = stands[court]!,
         { u, s, size } = at[shape]
       const [, , scale] = perch(court)
-      bird.move(room.site(u + 1.05 * size, 1.5 * size, s + 0.1), room.face - 1.1, scale)
+      const aside = shape === 'tall' ? 0.78 : 1.05
+      bird.move(room.site(u + aside * size, 1.55 * size, s + 0.1), room.face - 1.1, scale)
       bird.home(1.3)
     },
     part(way: number) {
