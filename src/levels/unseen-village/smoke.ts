@@ -42,8 +42,8 @@ void main(){
   float age=fract(clock*.17+from.w+from.x*.61);
   vec3 c=from.xyz+vec3(.55*age*age+.12*sin(clock*.6+from.x*3.+age*5.)*age,1.75*age-.35*age*age,.1*age);
   vec4 v=viewMatrix*vec4(c,1.);
-  v.xy+=position.xy*mix(.16,.95,pow(age,.8));
-  cover=awake*smoothstep(0.,.08,age)*pow(1.-age,1.5);
+  v.xy+=position.xy*mix(.24,1.25,pow(age,.8));
+  cover=awake*smoothstep(0.,.08,age)*pow(1.-age,1.2);
   gl_Position=awake>0.?projectionMatrix*v:vec4(2.,2.,2.,1.);
 }`,
       fragmentShader: `varying vec2 p;varying float seed,cover;
@@ -51,8 +51,9 @@ uniform sampler2D grain;uniform vec4 weather;uniform float clock;
 void main(){
   float d=length(p);
   float curl=texture2D(grain,p*.055+seed*7.3+clock*.004).r+.5*(texture2D(grain,p*.13+seed*3.1-clock*.007).g-.5);
-  float a=cover*.62*smoothstep(1.,.15,d+.9*(.55-curl));
-  vec3 lit=mix(vec3(.78,.74,.90),vec3(1.06,.96,.92),smoothstep(.6,-.7,p.x-p.y));
+  float a=cover*.85*smoothstep(1.,.2,d+1.1*(.5-curl));
+  // Darker than the sky behind it on one side, or nobody would see it.
+  vec3 lit=mix(vec3(.43,.41,.57),vec3(1.02,.93,.90),smoothstep(.5,-.8,p.x-p.y+.5*(curl-.5)));
   gl_FragColor=vec4(lit*dot(weather,vec4(1.,.55,.92,.85))*a,a);
   #include <colorspace_fragment>
 }`,
