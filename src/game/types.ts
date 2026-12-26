@@ -25,6 +25,8 @@ export interface Opening extends Framing {
   // The same for a phone held upright, where a wide board leaves much of the
   // height to fill. See board.ts for when it is used.
   tallView?: Framing
+  // And for a phone held sideways, which has hardly any height.
+  lowView?: Framing
 }
 
 export interface WorldContext {

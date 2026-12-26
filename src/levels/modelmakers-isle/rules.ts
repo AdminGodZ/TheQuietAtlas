@@ -124,7 +124,7 @@ export const { pack, unpack, valid, solved } = records<Desk>(
   complete,
 )
 
-const details = objects({})
+const details = objects({ tortoise: 'Modelmaker' })
 export const thingNames = ['Drinking glass', 'Key', 'Teapot', 'Candle', 'Biscuit', 'Ruler']
 export const placeNames = [
   'on the bench',
@@ -138,10 +138,65 @@ export const placeNames = [
   'on the lighthouse',
   'across the gap',
 ]
+// What there is to see at every place, for somebody who can't see it.
+function sights(s: Desk): Record<number, string> {
+  const there = s.at[candle] === tower
+  return {
+    [lock]: opened(s)
+      ? 'The cabinet stands open.'
+      : 'The cabinet is locked. A teapot and a biscuit stand behind its glass.',
+    [pump]: `The hose from the well lies here, ${s.at[glass] === well ? 'as flat as a ribbon' : 'round and full'}.`,
+    [stove]: 'A fire burns in it.',
+    [harbour]: s.sea
+      ? 'The dock is full of water and its gates are open.'
+      : 'The dock is dry. A boat lies in the mud.',
+    [tower]: gull(s)
+      ? 'A gull sits up here and lets nothing come near.'
+      : there && s.lit
+        ? 'A flame burns up here, safe from the wind.'
+        : 'The wind blows hard up here.',
+    [gap]: 'Deep water lies between the island and the rock of the lighthouse.',
+  }
+}
+function crew(s: Desk): Control[] {
+  const missing = [
+    s.at[teapot] === harbour && 'the giant teapot on its chain',
+    !bridged(s) && 'the gap before the lighthouse',
+    !beacon(s) && 'the dark top of the lighthouse',
+  ].filter(Boolean)
+  return [
+    {
+      id: 'gull',
+      label: 'Gull',
+      description:
+        s.at[biscuit] === pier
+          ? 'It is on the pier and eats a biscuit.'
+          : gull(s)
+            ? 'It sits on the lighthouse and looks at the pier.'
+            : 'It is on the pier and looks hungry.',
+    },
+    {
+      id: 'skipper',
+      label: 'Skipper',
+      description: !s.sea
+        ? 'A mouse in a boat on dry ground, looking at the mud through a telescope.'
+        : missing.length
+          ? `The boat is afloat. The telescope points at ${missing.join(', then at ')}.`
+          : 'The telescope points out to sea.',
+    },
+    {
+      id: 'keeper',
+      label: 'Lighthouse keeper',
+      description: bridged(s)
+        ? 'A mole with a lamp, home at the lighthouse.'
+        : 'A mole with a lamp stands at the edge and cannot get across to the lighthouse.',
+    },
+  ]
+}
 export function controls(text: string): Control[] {
   const s = unpack(text)
+  const sight = sights(s)
   return [
-    ...details,
     ...thingNames.flatMap((label, i) => {
       const at = s.at[i]!
       if (at > gap) return []
@@ -161,7 +216,10 @@ export function controls(text: string): Control[] {
     ...placeNames.map((name, i) => ({
       id: 'place-' + i,
       label: (giant(i) ? 'In the model: ' : '') + name,
+      description: sight[i],
     })),
     { id: 'cover', label: s.covered ? 'Take the glass off the candle' : 'Glass over the candle' },
+    ...crew(s),
+    ...details,
   ]
 }

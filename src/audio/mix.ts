@@ -324,6 +324,11 @@ export class SceneAudio {
         p.clip('paper', t, 0.047, x, 1.27, 0.34)
         p.clip('hinge', t + 0.46, 0.021, -x, 1.71, 0.22)
         break
+      case 'modelmakers-isle':
+        // Somebody files a tiny thing, sets it down, and looks at it.
+        for (let i = 0; i < 3; i++) p.clip('brush', t + 0.31 * i, 0.03, x, 1.9, 0.2)
+        p.clip('pin', t + 1.3, 0.033, x, 0.84)
+        break
       case 'arcades-of-elsewhere': {
         // What one hears in an empty square: at dawn a train far off, at noon
         // the shutters, then drops, ice, and at night a drop into the basin.
