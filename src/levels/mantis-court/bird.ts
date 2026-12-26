@@ -3,11 +3,13 @@ import type { Models } from '../../world/models'
 import { skinOf } from '../../world/pelt'
 import { thin } from './growth'
 import { steady } from './finishes'
+import { single } from './spare'
 
 const { sin, PI } = Math
 const kinds: Record<string, number> = {
   BirdGem: 1,
   BirdDown: 0,
+  BirdSatin: 6,
   BirdVane: 2,
   FloraWax: 3,
   StemGreen: 3,
@@ -15,7 +17,7 @@ const kinds: Record<string, number> = {
   Gilding: 5,
 }
 
-// The small feathers are mirrors. Their colour comes from the angle, not from a dye.
+// The feathers of the throat are mirrors. Their colour comes from the angle, not from a dye.
 function plumes() {
   const m = new T.MeshStandardMaterial({
     vertexColors: true,
@@ -33,7 +35,7 @@ function plumes() {
       s.fragmentShader
         .replace(
           '#include <roughnessmap_fragment>',
-          'int kind=int(vKind+.5);float roughnessFactor=kind==1?.36:kind==3?.1:kind==5?.24:.72;',
+          'int kind=int(vKind+.5);float roughnessFactor=kind==1?.36:kind==3?.1:kind==5?.24:kind==6?.46:.8;',
         )
         .replace('#include <metalnessmap_fragment>', 'float metalnessFactor=kind==5?.9:kind==1?.25:0.;')
         .replace(
@@ -49,6 +51,8 @@ function plumes() {
           }else if(kind==2){
             outgoingLight+=own*.42+vec3(.3,.42,.42)*pow(1.-facing,2.5)*.4;
           }else if(kind==4)outgoingLight+=own;
+          // Only the throat is a mirror. The coat has the quiet gloss of satin.
+          else if(kind==6)outgoingLight=outgoingLight*.9+own*(.26+.55*facing*facing)+own*vec3(.5,1.,1.1)*.35*pow(1.-facing,2.);
           else if(kind==5)outgoingLight+=own*(.22+.9*pow(max(0.,reflect(-eye,normal).y),6.));
           else outgoingLight+=own*vec3(.36,.3,.27);
           #include <opaque_fragment>`,
@@ -107,7 +111,7 @@ export function hummingbird(models: Models, parent: T.Object3D) {
     mesh.customDepthMaterial = thin
     mesh.raycast = () => {}
     mesh.name = name
-    host.add(mesh)
+    host.add(single(mesh, 7, 20))
     return mesh
   }
   part('BirdBody', [0, 0, 0])

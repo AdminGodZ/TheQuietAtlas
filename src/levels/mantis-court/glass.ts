@@ -230,24 +230,33 @@ function glazeDome() {
 }
 
 export function glass(root: T.Object3D) {
-  const uniforms = { ...shared, heal: { value: 0 } }
-  const material = new T.ShaderMaterial({
-    uniforms,
-    side: T.DoubleSide,
-    transparent: true,
-    depthWrite: false,
-    blending: T.CustomBlending,
-    blendSrc: T.OneFactor,
-    blendDst: T.OneMinusSrcAlphaFactor,
-    vertexShader: `attribute vec4 pane;varying vec4 own;varying vec3 site,up;varying vec2 flat_;
+  const uniforms = { ...shared, heal: { value: 0 }, source: { value: new T.Vector3() } }
+  // The panes as they are, and once more all of them whole, which only the end shows.
+  const paint = (healed: boolean) =>
+    new T.ShaderMaterial({
+      uniforms,
+      defines: healed ? { HEALED: 1 } : {},
+      side: T.DoubleSide,
+      transparent: true,
+      depthWrite: false,
+      blending: T.CustomBlending,
+      blendSrc: T.OneFactor,
+      blendDst: T.OneMinusSrcAlphaFactor,
+      vertexShader: `attribute vec4 pane;varying vec4 own;varying vec3 site,up;varying vec2 flat_;
     void main(){
       own=pane;up=normal;flat_=uv;
       vec4 p=modelMatrix*vec4(position,1.);site=p.xyz;
       gl_Position=projectionMatrix*viewMatrix*p;
     }`,
-    fragmentShader: `${dusk}
-    varying vec4 own;varying vec3 site,up;varying vec2 flat_;
+      fragmentShader: `${dusk}
+    varying vec4 own;varying vec3 site,up;varying vec2 flat_;uniform float heal;uniform vec3 source;
     void main(){
+      // A wave of light goes out from the sword. Behind it the glass is whole again.
+      float behind=heal*25.-distance(site,source)-.5*own.x;
+      float passed=smoothstep(0.,1.1,behind),flash=heal>0.?exp(-sq((behind-.7)*1.15)):0.;
+      #ifdef HEALED
+        if(passed<=0.)discard;
+      #endif
       // Seen from its edge a sheet is thinner than a pixel, and what is
       // interpolated across it runs past both ends.
       float broken=clamp(own.z,0.,2.),rim=clamp(min(min(flat_.x,own.w-flat_.x),flat_.y),0.,2.);
@@ -273,7 +282,7 @@ export function glass(root: T.Object3D) {
       vec3 dust=heaven(vec3(-eye.x,.12,-eye.z))*(.4+1.5*through)+vec3(.05,.04,.05);
       // The thicker one looks through it, the more of its sea green it shows.
       float depth=.075+.04*own.x+.1*(1.-facing)+.2*exp(-rim*34.)+.4*exp(-rim*150.);
-      vec3 body=vec3(.12,.62,.56)*(.42+1.2*through+.4*own.y);
+      vec3 body=vec3(.12,.62,.56)*(.42+1.2*through+.4*own.y)*(1.-.75*night);
       float cover=clamp(depth+dirt*.5,0.,.8);
       vec3 c=body*depth+dust*dirt*.5+mirrored*shine*1.1+vec3(.72,.62,.66)*gleam*.15;
       // A break shows the green heart of the glass and splits the light.
@@ -285,10 +294,18 @@ export function glass(root: T.Object3D) {
       c+=split*fringe*(.035+.34*through);
       c=mix(c,vec3(.42,.8,.76)*(.5+1.3*through)+.3*split+mirrored*.2,cut*.75);
       cover=max(cover*(1.-.3*fringe),cut*.6);
+      #ifdef HEALED
+        c*=passed;cover*=passed;
+      #endif
+      // At night the warm damp air behind them holds the light of the lamps.
+      c+=vec3(1.,.5,.27)*night*passed*(.06+.58*exp(-.27*site.y))*(.45+1.1*slow.r);
+      c+=vec3(1.,.66,.46)*flash*(.55+.7*slow.g);
       gl_FragColor=vec4(c,cover);
       #include <colorspace_fragment>
     }`,
-  })
+    })
+  const material = paint(false),
+    healing = paint(true)
   const house = [
     glaze(halls[0]!, 311, (i, a) => 0.17 + 0.0052 * Math.max(0, a - 40) + (i < 0 ? 0.2 : 0)),
     glaze(halls[1]!, 523, (_i, a) => 0.12 + 0.0052 * Math.max(0, a - 46), halls[1]!.ribs - 1),
@@ -296,11 +313,21 @@ export function glass(root: T.Object3D) {
     // The far hall keeps a few panes in its wall, where there are bars to hold them.
     glaze(ruin as unknown as Hall, 77, (i, a) => (i < 0 || i > 1 || a > 0 ? 2 : 0.4), 2),
   ]
-  for (const part of house) {
-    const mesh = new T.Mesh(geometry(part.now), material)
+  const sheetsOf = (b: Batch, m: T.Material, order: number) => {
+    const mesh = new T.Mesh(geometry(b), m)
     mesh.name = 'Panes'
-    mesh.renderOrder = 3
+    mesh.renderOrder = order
     mesh.raycast = () => {}
     root.add(mesh)
+    return mesh
+  }
+  const mended = house.map((part) => {
+    sheetsOf(part.now, material, 3)
+    return sheetsOf(part.whole, healing, 3.5)
+  })
+  return (share: number, from: T.Vector3) => {
+    uniforms.heal.value = share
+    uniforms.source.value.copy(from)
+    for (const m of mended) m.visible = share > 0
   }
 }

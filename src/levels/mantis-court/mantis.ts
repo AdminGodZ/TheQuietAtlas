@@ -4,6 +4,7 @@ import { skinOf } from '../../world/pelt'
 import { skyTime } from '../../world/materials'
 import { sunset } from './dusk'
 import { steady } from './finishes'
+import { single } from './spare'
 
 const { sin, min, max } = Math
 const v = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z)
@@ -19,7 +20,8 @@ function aimed(way: T.Vector3, closing: T.Vector3) {
   return new T.Quaternion().setFromRotationMatrix(basis.makeBasis(x, y, x.clone().cross(y)))
 }
 
-// How the animal holds itself. Ways are given for its left side and mirrored.
+// How the animal holds itself. An arm is the way its four parts point: shoulder, blade,
+// shin and foot. Ways are given for the left side and mirrored for the right.
 export interface Stance {
   height: number
   // Pitch of the body and of the long chest, and how tightly the tail curls.
@@ -27,35 +29,48 @@ export interface Stance {
   chest: number
   curl: number
   lean: number
-  coxa: number[]
-  femur: number[]
-  tibia: number[]
-  tarsus: number[]
+  // The head nods and tilts on top of wherever it looks.
+  nod: number
+  tilt: number
+  turn: number
+  // In the air the legs are drawn up and the four petals on its back stand out like wings.
+  tuck: number
+  wings: number
+  left: number[]
+  right: number[]
 }
+const folded = [0.24, -0.78, 0.58, -0.17, 0.72, 0.7, -0.1, -0.93, 0.26, -0.12, -0.72, 0.62]
 export const waiting: Stance = {
   height: 0.94,
   body: 0.16,
   chest: 0.92,
   curl: 0.3,
   lean: 0,
-  coxa: [0.24, -0.78, 0.58],
-  femur: [-0.17, 0.72, 0.7],
-  tibia: [-0.1, -0.93, 0.26],
-  tarsus: [-0.12, -0.72, 0.62],
+  nod: 0,
+  tilt: 0,
+  turn: 0,
+  tuck: 0,
+  wings: 0,
+  left: folded,
+  right: folded,
 }
 export function between(a: Stance, b: Stance, f: number): Stance {
   const mix = (p: number, q: number) => p + (q - p) * f
-  return Object.fromEntries(
-    Object.entries(a).map(([k, p]) => {
-      const q = b[k as keyof Stance]
-      return [
-        k,
-        typeof p === 'number'
-          ? mix(p, q as number)
-          : p.map((n: number, i: number) => mix(n, (q as number[])[i]!)),
-      ]
-    }),
-  ) as unknown as Stance
+  const both = (p: number[], q: number[]) => p.map((n, i) => mix(n, q[i]!))
+  return {
+    height: mix(a.height, b.height),
+    body: mix(a.body, b.body),
+    chest: mix(a.chest, b.chest),
+    curl: mix(a.curl, b.curl),
+    lean: mix(a.lean, b.lean),
+    nod: mix(a.nod, b.nod),
+    tilt: mix(a.tilt, b.tilt),
+    turn: mix(a.turn, b.turn),
+    tuck: mix(a.tuck, b.tuck),
+    wings: mix(a.wings, b.wings),
+    left: both(a.left, b.left),
+    right: both(a.right, b.right),
+  }
 }
 
 const lengths = {
@@ -153,6 +168,8 @@ function porcelain() {
             outgoingLight+=own*rim*(.1+.2*behind);
             if(petal)outgoingLight+=own*own*vec3(1.,.74,.72)*(.1+.3*behind);
             else outgoingLight+=vec3(1.,.93,.88)*.5*pow(glint,90.);
+            // The low sun draws its outline from behind.
+            outgoingLight+=vec3(1.5,.78,.46)*pow(1.-facing,3.)*clamp(dot(normal,sun)+.45,0.,1.)*(.35+behind);
           }
           #include <opaque_fragment>`,
         )
@@ -246,7 +263,7 @@ export function mantis(models: Models, parent: T.Object3D) {
   shell.castShadow = shell.receiveShadow = true
   shell.frustumCulled = false
   shell.raycast = () => {}
-  root.add(shell)
+  root.add(single(shell, 9, 30, [0.4, 0.07]))
   const skeleton = new T.Skeleton(
     bones,
     bones.map(() => new T.Matrix4()),
@@ -262,7 +279,7 @@ export function mantis(models: Models, parent: T.Object3D) {
     neck = new T.Quaternion()
   let look = 0,
     nod = 0
-  // The head turns to whoever watches it, as far as a neck may turn.
+  // The head turns to whoever watches it, or to whatever it watches, as far as a neck may turn.
   function regard(eye: T.Vector3, share: number) {
     gaze.copy(root.worldToLocal(want.copy(eye))).sub(head.position)
     const yaw = Math.atan2(gaze.x, gaze.z),
@@ -270,7 +287,7 @@ export function mantis(models: Models, parent: T.Object3D) {
     look += (T.MathUtils.clamp(yaw, -1.25, 1.25) - look) * share
     nod += (T.MathUtils.clamp(-Math.atan2(gaze.y, flat), -0.6, 0.5) - nod) * share
   }
-  function hold(s: Stance, time = 0, tilt = 0) {
+  function hold(s: Stance, time = 0) {
     const breath = sin(time * 1.1),
       sway = sin(time * 0.62) * 0.5 + sin(time * 0.27 + 1) * 0.5
     const Bp = v(s.lean + 0.022 * sway, s.height + 0.006 * breath, -0.04 + 0.012 * sin(time * 0.41))
@@ -281,7 +298,7 @@ export function mantis(models: Models, parent: T.Object3D) {
     const Cp = on(Bp, Bq, 0, 0.012, 0.165),
       Cq = Bq.clone().multiply(turned(across, -s.chest + 0.012 * breath))
     set(chest, Cp, Cq)
-    neck.setFromEuler(new T.Euler(nod + 0.05, look, tilt - 0.02 * sway, 'YXZ'))
+    neck.setFromEuler(new T.Euler(nod + 0.05 + s.nod, look + s.turn, s.tilt - 0.02 * sway, 'YXZ'))
     set(head, on(Cp, Cq, 0, 0.012, 0.5), neck)
     // The tail curls over itself, ring by ring.
     let at = on(Bp, Bq, 0, -0.004, -0.2)
@@ -298,21 +315,29 @@ export function mantis(models: Models, parent: T.Object3D) {
       )
       set(antenna, on(head.position, neck, side * 0.036, 0.086, 0.136), neck.clone().multiply(feeler))
       pads.forEach((pad, k) => {
-        const way = own([0.27 + 0.2 * k, 0.4 - 0.12 * k, -1]).applyQuaternion(Bq)
+        // Spread, they beat faster than the eye can follow.
+        const beat = s.wings * (0.12 + 0.2 * s.tuck) * sin(time * 58 + 1.3 * k)
+        const way = own([
+          0.27 + 0.2 * k + s.wings * (1.25 - 0.1 * k),
+          0.4 - 0.12 * k + s.wings * (0.35 - 0.5 * k) + beat,
+          -1 + 0.35 * s.wings,
+        ]).applyQuaternion(Bq)
         set(
           pad,
           on(Bp, Bq, side * (0.04 + 0.035 * k), 0.088 - 0.012 * k, 0.03 - 0.07 * k),
-          aimed(way, own([0.55 + 0.3 * k, 1, 0]).applyQuaternion(Bq)),
+          aimed(way, own([(0.55 + 0.3 * k) * (1 - s.wings), 1, 0]).applyQuaternion(Bq)),
         )
       })
       // An arm: shoulder, blade, the shin that closes on it, and a small foot.
       let p = on(Cp, Cq, side * 0.092, -0.045, 0.31)
       const front = v(0, -0.35, 1)
-      ;[s.coxa, s.femur, s.tibia, s.tarsus].forEach((way, k) => {
+      const held = side > 0 ? s.left : s.right
+      const ways = [0, 3, 6, 9].map((i) => held.slice(i, i + 3))
+      ways.forEach((way, k) => {
         const w = own(way).normalize()
         const closing =
           k === 2
-            ? own(s.femur)
+            ? own(ways[1]!)
                 .multiplyScalar(-1)
                 .add(v(0, 0, -0.6))
             : front
@@ -323,6 +348,9 @@ export function mantis(models: Models, parent: T.Object3D) {
         const h = hips[k]!,
           hip = on(Bp, Bq, side * h.x, h.y, h.z),
           foot = v(side * feet[k]!.x, 0.022, feet[k]!.z)
+        // Drawn up in a leap, they trail behind the body.
+        if (s.tuck > 0)
+          foot.lerp(v(side * (0.5 - 0.12 * k), s.height - 0.62 - 0.1 * k, k ? -0.95 : -0.12), s.tuck)
         const out = foot.clone().sub(hip).setY(0).normalize()
         const first = out
           .clone()
@@ -350,6 +378,7 @@ export function mantis(models: Models, parent: T.Object3D) {
     }
   }
   hold(waiting)
-  return { root, hold, regard, head, shell }
+  const blade = (side: number) => sides[side > 0 ? 0 : 1]!.arm[3]!
+  return { root, hold, regard, head, shell, blade }
 }
 export type Mantis = ReturnType<typeof mantis>

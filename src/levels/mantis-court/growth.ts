@@ -3,8 +3,9 @@ import type { Models } from '../../world/models'
 import { skinOf } from '../../world/pelt'
 import { sequence } from '../../world/random'
 import { skyTime } from '../../world/materials'
+import { picture } from '../../world/detail'
 import { swell, uniforms } from './dusk'
-import { plainer } from './plainer'
+import { flock, graded, shepherd, sized } from './spare'
 import { steady } from './finishes'
 
 // Stems are drawn straight and bent on the graphics card. A vertex knows its place
@@ -93,7 +94,11 @@ const bending = `
 attribute vec2 root;attribute vec4 p0,p1,p2,p3;attribute vec3 aim,drop;uniform float clock;${swell}
 vec3 bentAt,bentUp;
 void bend(){
-  float t=root.x,s=1.-t;
+  // A young stem reaches only so far. Its tip is thin, and what it bears opens behind the tip.
+  // Below zero it grows from its other end.
+  float young=min(1.,abs(p0.w))*1.35,from=step(p0.w,0.),own=mix(root.x,1.-root.x,from);
+  float full=smoothstep(0.,.35,young-own);
+  float reach=min(own,young),t=mix(reach,1.-reach,from),s=1.-t;
   vec3 c=p0.xyz*(s*s*s)+p1.xyz*(3.*s*s*t)+p2.xyz*(3.*s*t*t)+p3.xyz*(t*t*t);
   vec3 way=(p1.xyz-p0.xyz)*(s*s)+(p2.xyz-p1.xyz)*(2.*s*t)+(p3.xyz-p2.xyz)*(t*t);
   vec3 y=normalize(way+vec3(0.,1e-5,0.));
@@ -103,8 +108,8 @@ void bend(){
   }
   vec3 z=normalize(aim-y*dot(aim,y));
   mat3 m=mat3(cross(y,z),y,z);
-  bentAt=c+m*(position*p0.w);
-  if(p3.w>.5)bentAt.y+=swellAt(c.xz,tide);
+  bentAt=c+m*(position*full);
+  bentAt.y+=p3.w*swellAt(c.xz,tide);
   bentUp=m*normal;
 }
 `
@@ -191,19 +196,45 @@ function dress(m: T.MeshStandardMaterial, bent: boolean, waving = false) {
   return m
 }
 
+// "grown" runs from 0 to 1, or from 0 to -1 for a stem that grows from its far end.
+// "lying" is 1 on the water, where the waves carry it.
 export interface Pose {
   curve: readonly T.Vector3[]
   aim: T.Vector3
   drop: T.Vector3
-  grown?: number
-  glow?: number
-  phase?: number
-  lying?: number
+  grown: number
+  glow: number
+  phase: number
+  lying: number
 }
 const back = { side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: 5.5, polygonOffsetUnits: 12 }
 export const thin = new T.MeshDepthMaterial(back)
 export function growth(models: Models) {
   const string = parts(models)
+  // What fell in the game before lies on the bottom, bleached. Only a pale shape of it
+  // still shows through the dark water.
+  const drowned = new T.ShaderMaterial({
+    uniforms: { clock: skyTime, tide: uniforms.tide },
+    transparent: true,
+    side: T.DoubleSide,
+    vertexShader: `attribute vec3 color;varying vec3 tone;varying float own;varying vec2 site;${bending}
+    void main(){
+      bend();
+      vec3 p=bentAt;
+      p.y=.0125+.05*(p.y-swellAt(p.xz,tide))+swellAt(p.xz,tide);
+      p.xz+=.016*vec2(sin(clock*1.1+p.x*7.+p.z*3.),cos(clock*.9+p.z*6.));
+      tone=color;own=p1.w;site=p.xz;
+      gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
+    }`,
+    fragmentShader: `varying vec3 tone;varying float own;varying vec2 site;uniform float clock;
+    void main(){
+      float light=max(0.,dot(tone,vec3(.3,.59,.11)));
+      float caught=.5+.5*sin(site.x*5.+clock*.5+2.*sin(site.y*4.-clock*.4));
+      vec3 c=mix(vec3(.34,.25,.42),vec3(.8,.66,.78),sqrt(light))+tone*.12;
+      gl_FragColor=vec4(c*(.75+.35*caught),(.4+.1*caught)*own);
+      #include <colorspace_fragment>
+    }`,
+  })
   const base = { vertexColors: true, side: T.DoubleSide, envMapIntensity: 0.8 }
   const bent = dress(new T.MeshStandardMaterial(base), true)
   const plain = dress(new T.MeshStandardMaterial(base), false)
@@ -295,41 +326,50 @@ export function growth(models: Models) {
     ])
   const shapes = [gold, crimson, green].map((make) => [make(0), make(1)])
 
-  // Up to "room" stems of one kind, drawn at once.
-  function bundle(root: T.Object3D, shape: T.BufferGeometry, room: number) {
-    const [g, far] = [shape, plainer(shape, 0.3)].map((s) => {
-      const g = new T.InstancedBufferGeometry()
-      g.setIndex(s.index)
-      for (const [name, a] of Object.entries(shape.attributes)) g.setAttribute(name, a)
-      return g
-    }) as [T.InstancedBufferGeometry, T.InstancedBufferGeometry]
+  // Up to "room" stems of one kind, drawn at once around "middle". "put" writes one of
+  // them, "done" tells how many there are.
+  function bundle(root: T.Object3D, shape: T.BufferGeometry, room: number, middle: T.Vector3, sunk = false) {
+    graded(shape, [0.22, 0.05])
+    const g = new T.InstancedBufferGeometry()
+    g.setIndex(shape.index)
+    g.userData.parts = shape.userData.parts
+    for (const [name, a] of Object.entries(shape.attributes)) g.setAttribute(name, a)
     const slots = (['p0', 'p1', 'p2', 'p3', 'aim', 'drop'] as const).map((name, i) => {
       const a = new T.InstancedBufferAttribute(new Float32Array(room * (i < 4 ? 4 : 3)), i < 4 ? 4 : 3)
       a.setUsage(T.DynamicDrawUsage)
       g.setAttribute(name, a)
-      far.setAttribute(name, a)
       return a
     })
     g.instanceCount = 0
-    const mesh = new T.Mesh(g, bent)
+    const mesh = new T.Mesh<T.BufferGeometry, T.Material>(g, sunk ? drowned : bent)
     mesh.customDepthMaterial = shadow
     mesh.castShadow = mesh.receiveShadow = true
     mesh.frustumCulled = false
     mesh.raycast = () => {}
     mesh.name = 'Hanging stems'
-    root.add(mesh)
-    // Courts that are only seen from afar are drawn with fewer triangles.
-    return (poses: Pose[], distant = false) => {
-      mesh.geometry = distant ? far : g
-      mesh.geometry.instanceCount = poses.length
-      mesh.visible = poses.length > 0
-      poses.forEach(({ curve, aim, drop, grown = 1, glow = 0, phase = 0, lying = 0 }, i) => {
-        const extra = [grown, glow, phase, lying]
-        for (let k = 0; k < 4; k++) slots[k]!.setXYZW(i, curve[k]!.x, curve[k]!.y, curve[k]!.z, extra[k]!)
+    if (sunk) {
+      mesh.name = 'Drowned stems'
+      mesh.castShadow = false
+      mesh.renderOrder = -3
+      const [, plain] = shape.userData.parts as [number, number][]
+      mesh.onBeforeRender = (_r, _s, camera) =>
+        g.setDrawRange(plain![0], camera === picture.eye ? plain![1] : 0)
+      root.add(mesh)
+    } else root.add(sized(mesh, [middle], 9, 21))
+    return {
+      put(i: number, { curve, aim, drop, grown, glow, phase, lying }: Pose) {
+        slots[0]!.setXYZW(i, curve[0]!.x, curve[0]!.y, curve[0]!.z, grown)
+        slots[1]!.setXYZW(i, curve[1]!.x, curve[1]!.y, curve[1]!.z, glow)
+        slots[2]!.setXYZW(i, curve[2]!.x, curve[2]!.y, curve[2]!.z, phase)
+        slots[3]!.setXYZW(i, curve[3]!.x, curve[3]!.y, curve[3]!.z, lying)
         slots[4]!.setXYZ(i, aim.x, aim.y, aim.z)
         slots[5]!.setXYZ(i, drop.x, drop.y, drop.z)
-      })
-      for (const a of slots) a.needsUpdate = true
+      },
+      done(count: number) {
+        g.instanceCount = count
+        mesh.visible = count > 0
+        for (const a of slots) a.needsUpdate = true
+      },
     }
   }
   const sitting = {
@@ -341,39 +381,41 @@ export function growth(models: Models) {
     end: () => string([{ part: 'KnotEnd', t: 0, turn: 0, size: 1.15 }]),
     basket: () => string([{ part: 'Basket', t: 0, turn: 0, size: 1 }]),
     gate: () => string([{ part: 'GateLeaf', t: 0, turn: 0, size: 1 }]),
+    sword: () => string([{ part: 'Sword', t: 0, turn: 0, size: 1 }]),
+    pad: () => string([{ part: 'Victoria', t: 0, turn: 0, size: 1 }]),
   }
   // Knots and baskets keep their shape, so ordinary copies will do.
-  function copies(root: T.Object3D, kind: keyof typeof sitting, room: number) {
-    const shape = sitting[kind]()
+  function copies(root: T.Object3D, kind: keyof typeof sitting, room: number, middle: T.Vector3) {
+    const shape = graded(sitting[kind](), kind === 'pad' ? [0.7, 0.3] : [0.26, 0.07])
     const mesh = new T.InstancedMesh(shape, plain, room)
-    mesh.userData.shapes = [shape, plainer(shape, 0.3)]
     mesh.castShadow = mesh.receiveShadow = true
     mesh.customDepthMaterial = cast
     mesh.frustumCulled = false
     mesh.raycast = () => {}
     mesh.name = 'Knots'
     mesh.count = 0
-    root.add(mesh)
+    root.add(sized(mesh, [middle], 9, 21))
     return mesh
   }
   // Whole plants, by the dozen.
   const nodding = dress(new T.MeshStandardMaterial({ ...base, envMapIntensity: 0.7 }), false, true)
   const still = new Map<string, T.BufferGeometry>()
-  function sown(root: T.Object3D, name: string, places: T.Matrix4[], tints?: T.Color[], small = false) {
+  const watch = shepherd()
+  // Too small or too flat to matter in a shadow or in the water.
+  const slight = /^(LoosePetal|Pad|Lily|Grass|Slipper)/
+  function sown(root: T.Object3D, name: string, places: T.Matrix4[], tints?: T.Color[]) {
     let shape = still.get(name)
     if (!shape) still.set(name, (shape = string([{ part: name, t: 0, turn: 0, size: 1 }])))
-    if (small) shape = plainer(shape, 0.4)
-    const mesh = new T.InstancedMesh(shape, nodding, places.length)
-    places.forEach((m, i) => mesh.setMatrixAt(i, m))
-    tints?.forEach((c, i) => mesh.setColorAt(i, c))
-    mesh.computeBoundingSphere()
-    mesh.castShadow = mesh.receiveShadow = true
-    mesh.customDepthMaterial = cast
-    mesh.raycast = () => {}
-    mesh.name = name
-    root.add(mesh)
-    return mesh
+    const share = slight.test(name) ? 0 : name.startsWith('Ivy') ? 0.45 : 1
+    const bed = flock(shape, nodding, places, tints, { shadow: share, mirror: share })
+    for (const m of bed.meshes) {
+      m.name = name
+      m.customDepthMaterial = cast
+    }
+    watch.add(bed)
+    root.add(...bed.meshes)
+    return bed.all
   }
-  return { shapes, bundle, copies, sown }
+  return { shapes, bundle, copies, sown, look: watch.look }
 }
 export type Growth = ReturnType<typeof growth>

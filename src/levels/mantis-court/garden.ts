@@ -1,17 +1,11 @@
 import * as T from 'three'
 import type { Growth } from './growth'
 import { dome, halls, ruin, type Frame } from './house'
-import { stands } from './stands'
+import { pad, shapes, stands } from './stands'
 import { sower, type Bank } from './sow'
 
 const [first, second] = halls as [(typeof halls)[0], (typeof halls)[0]]
-const pads: [T.Vector3, number][] = [
-  ...stands.map(({ room, u, s, r }): [T.Vector3, number] => [room.site(u, 0, s), r]),
-  [first.site(-1.5, 0, 5.0), 0.86],
-  [second.site(-0.9, 0, 6.0), 0.95],
-  [dome.site(1.9, 0, 6.3), 1.0],
-  [dome.site(4.2, 0, 6.9), 0.72],
-]
+const pads: [T.Vector3, number][] = [[dome.site(4.2, 0, 6.9), 0.72]]
 const { sin, cos, PI } = Math
 
 // Everything that grows here on its own. Behind the three courts it stays low.
@@ -74,21 +68,18 @@ export function garden(root: T.Object3D, sown: Growth['sown'], bank: Bank) {
     [
       ['MothIvory', 0.1, 0.08, -0.06, 1.5, -0.5],
       ['MothBlush', -0.1, 0.08, 0.02, 1.42, 0.55],
-      ['MothBlush', 0.02, 0.09, 0.1, 1.05, -0.15],
       ['Cattleya', 0.2, 0, 0.1, 0.85, 0.5],
       ['Slipper', -0.18, 0.09, 0.1, 0.85, -0.4],
-      ['Nepenthes', -0.16, 0.1, -0.14, 0.95, -0.7],
-      ['CaladiumIvory', 0.05, -0.02, -0.18, 0.9, 0.2],
       ['FernSilver', 0, 0.16, 0, 0.5],
     ],
-    13,
+    9,
   )
   filled(pier(second, 1, 1.35), second.face, 0.95, [
     ['MothIvory', 0, 0.1, 0.02, 1.15, 0],
     ['MothBlush', 0.08, 0.1, -0.08, 0.9, 1.1],
     ['FernBronze', 0, 0.16, 0, 0.42],
   ])
-  // The queen of the night. All year she is a few flat stems and three shut buds.
+  // The queen of the night is a few flat stems. Her buds are in queen.ts.
   const queen = dome.site(2.15, 1.0, 2.45)
   filled(
     queen,
@@ -96,7 +87,6 @@ export function garden(root: T.Object3D, sown: Growth['sown'], bank: Bank) {
     1,
     [
       ['NightCactus', 0, 0, 0, 1],
-      ['NightBud', 0, 0, 0, 1],
       ['FernSilver', 0, 0.15, 0, 0.3],
     ],
     5,
@@ -165,10 +155,7 @@ export function garden(root: T.Object3D, sown: Growth['sown'], bank: Bank) {
   earth(wild(1.35, 0.3, -0.3), ruin.face, 0.6, 0.9, 0.6)
 
   // Pitchers and grasses at the edge of the open floor.
-  for (const [u, s, size] of [
-    [-1.55, first.half + 0.32, 0.82],
-    [0.55, first.half + 0.32, 0.62],
-  ] as const)
+  for (const [u, s, size] of [[0.55, first.half + 0.32, 0.62]] as const)
     put('Trumpets', first.site(u, 0.06, s), size)
   put('Trumpets', second.site(-1.0, 0.06, second.half + 0.3), 0.78)
   put('GrassBronze', second.site(-0.62, 0.06, second.half + 0.4), 0.9)
@@ -181,16 +168,22 @@ export function garden(root: T.Object3D, sown: Growth['sown'], bank: Bank) {
   // Pads and lilies on the black water.
   for (const [at, size] of pads) put('Victoria', at.clone().setY(0.035), size, vary(0, 6))
   const taken: [number, number, number][] = pads.map(([p, r]) => [p.x, p.z, r + 0.08])
+  // The mantis brings its own pad. Around it the water stays open.
+  for (const { room, ...at } of stands)
+    for (const k of shapes) {
+      const p = room.site(at[k].u, 0, at[k].s)
+      taken.push([p.x, p.z, pad * at[k].size + (k === 'wide' ? 0.45 : 0.1)])
+    }
   const free = (x: number, z: number, r: number) =>
     taken.every(([a, b, q]) => Math.hypot(x - a, z - b) > (r + q) * 0.93)
   const rafts: [T.Vector3, number, number][] = [
-    [first.site(-2.6, 0, 3.6), 1.5, 12],
-    [first.site(1.6, 0, 4.6), 1.6, 13],
+    [first.site(-3.4, 0, 3.4), 1.3, 7],
+    [first.site(1.9, 0, 4.9), 1.5, 11],
     [first.site(0.3, 0, 0.6), 1.9, 9],
-    [second.site(-1.4, 0, 4.4), 1.7, 13],
+    [second.site(-1.9, 0, 4.2), 1.3, 8],
     [second.site(2.4, 0, 6.0), 2.0, 15],
     [second.site(0.6, 0, 0.9), 2.1, 9],
-    [dome.site(-0.6, 0, 6.6), 2.1, 16],
+    [dome.site(0.9, 0, 6.4), 2.0, 14],
     [dome.site(1.4, 0, 1.6), 2.4, 11],
     [dome.site(5.6, 0, 5.2), 1.7, 12],
     [ruin.site(2.6, 0, 3.4), 1.6, 10],
@@ -235,8 +228,8 @@ export function garden(root: T.Object3D, sown: Growth['sown'], bank: Bank) {
     })
   climb(legs(first, -0.54, 1, -1, 74), first.u.clone().negate().add(first.n), 300, 0.2)
   climb(legs(first, -0.54, -1, -1, 42), first.u.clone().negate(), 170, 0.2)
-  climb(legs(first, 4.54, 1, -0.6, 36), first.n, 130, 0.16)
-  climb(legs(second, -0.54, 1, -0.6, 66), second.n, 170, 0.17)
+  climb(legs(first, 4.54, 1, -0.6, 36), first.n, 60, 0.13)
+  climb(legs(second, -0.54, 1, -0.6, 66), second.n, 90, 0.14)
   climb(legs(second, 5, -1, -0.9, 60), second.n, 170, 0.17)
   climb(legs(second, 5, -1, 60, 140), second.u, 110, 0.13)
   for (const [i, end, n] of [
@@ -273,10 +266,7 @@ export function garden(root: T.Object3D, sown: Growth['sown'], bank: Bank) {
   perch(second.arch(-0.54, 158).addScaledVector(second.n, 0.12), 'MothIvory', second.face - 0.2, 0.95)
   perch(first.site(first.across(4.54), first.eaves + 0.12, 0.3), 'Cattleya', first.face - 0.4, 0.95)
   const seam = (hall: typeof first, i: number, y: number) => hall.site(hall.across(i), y, hall.half + 0.12)
-  perch(seam(first, 4.54, 3.15), 'MothBlush', 1.35, 1.2)
-  perch(seam(second, -0.54, 2.75), 'Nepenthes', 0.95, 0.95)
   perch(seam(second, -0.54, 3.85), 'MothIvory', 0.75, 1.15)
-  perch(seam(first, 4.54, 4.1).addScaledVector(first.n, -0.35), 'Cattleya', 1.2, 0.8)
   perch(first.arch(-0.54, 140).addScaledVector(first.n, 0.12), 'MothIvory', first.face - 0.5, 0.95)
   perch(
     dome.skin(6, 0.33).addScaledVector(outwards(dome.skin(6, 0.33)), 0.1),

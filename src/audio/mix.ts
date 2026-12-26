@@ -272,6 +272,15 @@ export class SceneAudio {
         p.clip('paper', t, 0.047, x, 1.27, 0.34)
         p.clip('hinge', t + 0.46, 0.021, -x, 1.71, 0.22)
         break
+      case 'mantis-court':
+        // Condensation comes off a pane, drop by drop, and somewhere the ironwork cools.
+        for (let i = 0; i < 3; i++) {
+          const at = t + 0.37 * i + 0.2 * Math.random()
+          p.tone(at, 940 + 260 * Math.random(), 0.013, 0.13, x, 0.003, [0.8, 1.3, 1.7])
+          p.clip('splash', at + 0.02, 0.012, x, 1.9, 0.2)
+        }
+        if (Math.random() < 0.4) p.clip('iron', t + 1.6, 0.024, -x, 0.6)
+        break
       default:
         return 10
     }

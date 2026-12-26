@@ -8,15 +8,18 @@ import { named } from '../../world/isles/shapes'
 import { ready } from '../../physics/world'
 import { surface } from './finishes'
 import { music } from '../../world/isles/sound'
-import { opening, views, light, orbit, tour, enter } from './tour'
+import { opening, views, light, orbit, tour } from './tour'
 import { heavens, uniforms } from './dusk'
 import { glass } from './glass'
 import { gardens } from './plants'
 import { garden } from './garden'
 import { cast } from './cast'
 import { air } from './air'
-import { unpack } from './rules'
+import { memory } from './memory'
+import { finale, span } from './finale'
+import { duel } from './duel'
 import { simplifier } from './plainer'
+import { single } from './spare'
 import asset from '../../assets/mantis-court/mantis.glb?url'
 
 export const load = keep(async () => {
@@ -64,7 +67,12 @@ export function makeIsland(create: Library) {
     const audio = music([-4, 3, 4])
     heavens(root)
     yield
-    for (const name of pieces) piece(name)
+    for (const name of pieces) {
+      piece(name).traverse((o) => {
+        if (o instanceof T.Mesh && o.geometry.index!.count > 6000) single(o, 8, 26, [0.32, 0.1])
+      })
+      yield
+    }
     const bench = named(root, 'Workbench')
     for (const name of ['BellJar', 'BellGlass']) {
       const jar = piece(name, bench)
@@ -72,7 +80,7 @@ export function makeIsland(create: Library) {
       if (name === 'BellGlass') jar.traverse((o) => (o.castShadow = false))
     }
     yield
-    glass(root)
+    const heal = glass(root)
     yield
     const beds = gardens(v)
     yield
@@ -89,9 +97,21 @@ export function makeIsland(create: Library) {
       root.add(heap, ground)
     })
     yield
-    const actors = cast(v, beds.copies)
+    const actors = cast(v, beds.copies, beds.flying, () => audio.play('land'))
+    // What reaches the water in the same moment is one splash.
+    let wet = -1
+    beds.listen((speed) => {
+      const now = v.world.lake.time
+      if (now >= wet && now < wet + 0.075) return
+      wet = now
+      audio.play('plunge', speed)
+    })
+    yield
+    const past = memory(root, beds)
     air(root)
     yield
+    const end = finale(v, beds.copies, actors, heal, audio)
+    const play = duel(v, beds, actors, past, end, audio)
     return [
       {
         opening,
@@ -103,21 +123,19 @@ export function makeIsland(create: Library) {
         probe: [-3, 3.4, 5.5],
         ownHorizon: true,
         optics: { bloom: 0.8, defocus: 0.3, haze: 0.45 },
+        duration: span,
+        reveal: 0.5,
       },
       {
-        reset(text) {
-          const s = unpack(text)
-          enter(s.court)
-          beds.show(s)
-          actors.enter(s.court)
-        },
-        settle() {},
-        tick() {},
-        draw(time) {
+        ...play,
+        tick(dt) {
           uniforms.tide.value = v.world.lake.time
-          actors.draw(time, uniforms.tide.value)
+          play.tick(dt)
         },
-        hit() {},
+        draw(time, dt) {
+          uniforms.tide.value = v.world.lake.time
+          play.draw(time, dt)
+        },
       },
     ]
   })

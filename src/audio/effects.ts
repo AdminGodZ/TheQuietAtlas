@@ -41,6 +41,18 @@ export type Cue =
   | 'splash'
   | 'gear'
   | 'thunder'
+  | 'blade'
+  | 'fall'
+  | 'plunge'
+  | 'leap'
+  | 'land'
+  | 'bow'
+  | 'gate'
+  | 'grow'
+  | 'slip'
+  | 'lay'
+  | 'heal'
+  | 'flutter'
 
 export type MenuCue =
   'open' | 'close' | 'page' | 'medal' | 'press' | 'reset' | 'travel' | 'focus' | 'preview'
@@ -121,6 +133,17 @@ function call(p: Players, place: Place, f: number, t: number, x: number) {
         chirp(0, f, 0.084, 0.062, [0.82, 1.24, 1.31, 1.12])
         chirp(0.105, f * 1.16, 0.066, 0.045, [0.9, 1.28, 1.1])
       } else chirp(0, f, 0.15, 0.054, [1.22, 1.3, 1.02, 0.86])
+      break
+    case 'mantis-court':
+      // The hummingbird chatters. The mantis only ticks, dry and thin like a cup.
+      if (f > 1700)
+        for (let i = 0; i < 5; i++)
+          chirp(i * 0.052, f * (1 + 0.07 * (i % 3)), 0.043, 0.035, [0.86, 1.31, 0.92])
+      else
+        for (const [i, wait] of [0, 0.071, 0.122, 0.298].entries()) {
+          p.clip('pin', t + wait, 0.105 - 0.016 * i, x, 2.05 - 0.17 * i, 0.09)
+          p.tone(t + wait, f * (3.1 - 0.23 * i), 0.026, 0.085, x, 0.002, [1.05, 1, 0.97])
+        }
       break
     default:
       chirp(0, f, 0.327, 0.073, [0.74, 1.18, 1.34, 0.99, 0.76])
@@ -330,6 +353,125 @@ export function effect(
         bright ? 0.87 : 1.12,
       )
       if (value) ring(value, 0.063, 0.33, [1, 2.69])
+      break
+    case 'blade':
+      // A foreleg as thin as porcelain: the air, a clean edge, and a ring that stays.
+      hit('swish', 0.17, 2.1, 0, 0.16)
+      hit('glass', 0.13, 1.72, 0.035, 0.1)
+      hit('click', 0.2, 1.93, 0.038, 0.08)
+      ring(2350, 0.043, 0.92, [1, 1.51, 2.41, 3.3], 0.036)
+      break
+    case 'fall': {
+      // The more hangs by the cut stem, the deeper the sigh of it.
+      const much = Math.min(1, value / 5)
+      hit('fabric', 0.13 + 0.12 * much, 0.88 - 0.3 * much, 0.02)
+      if (much > 0.3) hit('brush', 0.05 + 0.1 * much, 0.71, 0.12)
+      p.air(
+        t + 0.03,
+        1500 - 700 * much,
+        260,
+        0.55 + 0.5 * much,
+        (0.07 + 0.1 * much) * strength,
+        x,
+        0.12,
+      )
+      break
+    }
+    case 'plunge': {
+      // Leaves on a pond. Slow ones only lie down on it.
+      const deepness = Math.min(1, value / 6)
+      hit('splash', 0.07 + 0.21 * deepness, 1.05 - 0.42 * deepness)
+      hit('felt', 0.05 + 0.2 * deepness, 0.62, 0.004)
+      p.air(t, 620, 150, 0.5 + 0.5 * deepness, (0.04 + 0.13 * deepness) * strength, x, 0.03)
+      for (let i = 0; i < 4; i++)
+        p.tone(
+          t + 0.12 + Math.random() * 0.5,
+          420 + 500 * Math.random(),
+          0.009 * strength,
+          0.15,
+          x,
+          0.008,
+          [0.8, 1.2, 1.5],
+        )
+      break
+    }
+    case 'leap':
+      hit('felt', 0.1, 1.3)
+      hit('fabric', 0.09, 1.86, 0.03, 0.2)
+      p.air(t + 0.02, 640, 1900, 0.34, 0.12 * strength, x, 0.14)
+      break
+    case 'land':
+      hit('felt', 0.19, 0.93)
+      hit('splash', 0.075, 0.8, 0.03)
+      break
+    case 'bow':
+      hit('fabric', 0.1, 1.12)
+      hit('hinge', 0.026, 1.9, 0.12, 0.3)
+      ring(1175, 0.027, 0.8, [1, 2.02, 3.1], 0.3)
+      break
+    case 'gate':
+      hit('hinge', 0.12, 0.52)
+      hit('leather', 0.09, 0.6, 0.4)
+      hit('glass', 0.05, 0.86, 0.62, 0.2)
+      p.air(t + 0.15, 380, 1150, 1.7, 0.1 * strength, x, 0.6)
+      break
+    case 'grow':
+      // One thorn creaks. A whole garden rustles and stretches.
+      if (value) {
+        hit('hinge', 0.06, 1.62, 0, 0.5)
+        p.tone(t, 392, 0.035 * strength, 0.9, x, 0.3, [0.75, 0.9, 1.12, 1.5])
+        break
+      }
+      hit('fabric', 0.1, 0.74)
+      hit('brush', 0.075, 1.16, 0.14)
+      p.air(t, 330, 1900, 1.05, 0.12 * strength, x, 0.5)
+      for (let i = 0; i < 7; i++)
+        p.tone(
+          t + 0.12 * i,
+          294 * [1, 1.2, 1.5, 1.8, 2, 2.4, 3][i]!,
+          0.017 * strength,
+          0.34,
+          x,
+          0.05,
+          [0.94, 1, 1],
+        )
+      break
+    case 'slip':
+      hit('metal', 0.19, 1.94, 0, 0.1)
+      hit('click', 0.2, 1.68, 0.045)
+      hit('leather', 0.08, 1.7, 0.02)
+      break
+    case 'lay':
+      hit('oak', 0.15, 1.22)
+      hit('cup', 0.07, 1.4, 0.02, 0.4)
+      hit('leather', 0.07, 1.1, 0.11)
+      break
+    case 'heal':
+      // From pane to pane, away through the house.
+      for (let i = 0; i < 14; i++) {
+        const wait = 0.095 * i + 0.05 * Math.random()
+        const f = 587 * [1, 1.25, 1.5, 2, 2.5, 3, 4][(i + 2 * value) % 7]!
+        hit(
+          'glass',
+          0.055 * (1 - i / 20),
+          1.5 + 0.05 * i,
+          wait,
+          0.09,
+          x + (i % 2 ? 0.05 : -0.05) * i,
+        )
+        p.tone(t + wait, f, 0.026 * strength, 1.7, x, 0.01)
+      }
+      break
+    case 'flutter':
+      for (let i = 0; i < 9; i++)
+        hit(
+          'fabric',
+          0.052 * (1 - i / 14),
+          2 + 0.3 * Math.random(),
+          0.07 * i + 0.04 * Math.random(),
+          0.09,
+          x * (1 - i / 5),
+        )
       break
     case 'thunder':
       hit('felt', 0.167, 0.43)

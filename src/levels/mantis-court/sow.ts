@@ -2,6 +2,7 @@ import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { sequence } from '../../world/random'
 import type { Growth } from './growth'
+import { single } from './spare'
 
 const { sin, cos, PI } = Math
 export type Bank = (places: T.Matrix4[], beds: T.BufferGeometry) => void
@@ -19,10 +20,8 @@ export function sower(seed: number) {
     place.rotation.set(lean, yaw, roll)
     place.scale.setScalar(size)
     place.updateMatrix()
-    // What is small in the picture is drawn with fewer triangles.
-    const kind = size < 0.6 && !name.startsWith('Ivy') ? name + '/plain' : name
-    if (!lists.has(kind)) lists.set(kind, [])
-    lists.get(kind)!.push(place.matrix.clone())
+    if (!lists.has(name)) lists.set(name, [])
+    lists.get(name)!.push(place.matrix.clone())
   }
   const banks: T.Matrix4[] = []
   function earth(at: T.Vector3, yaw: number, long: number, wide = long, high = 1) {
@@ -188,8 +187,13 @@ export function sower(seed: number) {
   }
   function finish(root: T.Object3D, sown: Growth['sown'], bank: Bank) {
     const drift = new T.Color()
-    for (const [kind, places] of lists) {
-      const [name, plain] = kind.split('/') as [string, string?]
+    for (const [name, places] of lists) {
+      // Any part of the list has to stand for the whole of it.
+      if (name.startsWith('Ivy'))
+        for (let i = places.length - 1; i > 0; i--) {
+          const j = Math.floor(random() * (i + 1))
+          ;[places[i], places[j]] = [places[j]!, places[i]!]
+        }
       const ivy = name.startsWith('Ivy')
       // No two leaves are quite the same colour.
       const tints = places.map(() =>
@@ -198,7 +202,7 @@ export function sower(seed: number) {
           .setHSL(ivy ? vary(-0.03, 0.05) : 0.03, ivy ? 0.35 : 0.12, ivy ? vary(0.55, 0.98) : vary(0.82, 1))
           .multiplyScalar(ivy ? 1.25 : 1),
       )
-      sown(root, name, places, tints, !!plain)
+      sown(root, name, places, tints)
     }
     bank(banks, mergeGeometries(beds))
     const wood = new T.Mesh(
@@ -208,6 +212,7 @@ export function sower(seed: number) {
     wood.name = 'Creepers'
     wood.castShadow = wood.receiveShadow = true
     wood.raycast = () => {}
+    single(wood, 8, 24, [0.5, 0.2])
     root.add(wood)
   }
   return { random, vary, put, earth, soil, litter, filled, climb, finish }

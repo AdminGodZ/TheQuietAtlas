@@ -3,7 +3,7 @@ import { sequence } from '../../world/random.ts'
 import site from './layout.json' with { type: 'json' }
 import { courts, type Stem } from './rules.ts'
 import { rooms } from './house.ts'
-import { stands } from './stands.ts'
+import { pad, shapes, stands } from './stands.ts'
 
 // How the plants of a court hang. The drawing in layout.json is the shape with
 // every stem in place. When something is cut, the rest gives a little, leans
@@ -19,6 +19,27 @@ export const plants: Court[] = courts.map((c, i) => ({
   nodes: new Map(Object.entries(site.courts[i]!.nodes).map(([k, p]) => [Number(k), p as Point])),
 }))
 export const holds = (court: number, node: number) => node < plants[court]!.columns
+
+// How many stems lie between a knot and the nearest rib, and with it which end of a
+// stem is the upper one: where it is cut and where it grows from.
+export const steps = plants.map(({ columns, stems }) => {
+  const far = new Map<number, number>()
+  for (let i = 0; i < columns; i++) far.set(i, 0)
+  for (const at of far.keys())
+    for (const [a, b] of stems)
+      for (const [p, q] of [
+        [a, b],
+        [b, a],
+      ] as const)
+        if (p === at && !far.has(q)) far.set(q, far.get(at)! + 1)
+  return far
+})
+export function upper(court: number, stem: number) {
+  const [a, b] = plants[court]!.stems[stem]!,
+    far = steps[court]!
+  const d = far.get(a)! - far.get(b)! || plants[court]!.nodes.get(b)![1] - plants[court]!.nodes.get(a)![1]
+  return d <= 0 ? 0 : 1
+}
 
 interface Link {
   a: number
@@ -88,28 +109,40 @@ export function settled(court: number, left: number) {
 }
 
 export type Curve = [Vector3, Vector3, Vector3, Vector3]
-const bows = plants.map(({ stems }, c) => {
+export const curve = (): Curve => [new Vector3(), new Vector3(), new Vector3(), new Vector3()]
+const way = new Vector3(),
+  side = new Vector3()
+const bows = plants.map(({ stems, nodes }, c) => {
   const random = sequence(1200 + 7 * c)
-  return stems.map(() => [random() - 0.5, random() - 0.5, random() - 0.5, random() - 0.5] as const)
+  const { u, n, site } = rooms[c]!
+  const at = (k: number) => site(...(nodes.get(k) as Point))
+  return stems.map(([a, b]) => {
+    const [p, q, r, s] = [random() - 0.5, random() - 0.5, random() - 0.5, random() - 0.5]
+    way.copy(at(b!)).sub(at(a!)).normalize()
+    const level = Math.abs(way.dot(u))
+    // Level stems sag, upright ones sway aside. Which way is settled once, so that
+    // a stem that swings through the plumb line does not jump to its other side.
+    const under = side.crossVectors(way, n).y > 0 ? -1 : 1
+    return { q, r, s, bend: (0.1 + 0.1 * level) * under * (level > 0.5 ? 1 : Math.sign(p) || 1) }
+  })
 })
-// A living line between two knots. Level stems sag, upright ones sway aside.
-export function bow(court: number, stem: number, a: Vector3, b: Vector3): Curve {
-  const { u, n } = rooms[court]!
-  const [p, q, r, s] = bows[court]![stem]!
-  const way = b.clone().sub(a),
-    length = way.length()
-  way.divideScalar(length)
-  const side = new Vector3().crossVectors(way, n).normalize()
-  if (side.y > 0) side.negate()
-  const level = Math.abs(way.dot(u))
-  const bend = length * (0.1 + 0.1 * level)
-  const off = (k: number, lean: number, deep: number) =>
-    a
-      .clone()
-      .lerp(b, k)
-      .addScaledVector(side, bend * (level > 0.5 ? 1 : Math.sign(p) || 1) + length * 0.17 * lean)
+// A living line between two knots, written into "to".
+export function bow(court: number, stem: number, a: Vector3, b: Vector3, to: Curve = curve()) {
+  const { n } = rooms[court]!
+  const { q, r, s, bend } = bows[court]![stem]!
+  way.copy(b).sub(a)
+  const length = way.length()
+  side.crossVectors(way.divideScalar(length || 1), n).normalize()
+  const off = (p: Vector3, k: number, lean: number, deep: number) =>
+    p
+      .lerpVectors(a, b, k)
+      .addScaledVector(side, length * (bend + 0.17 * lean))
       .addScaledVector(n, length * 0.24 * deep)
-  return [a, off(0.32, q, r), off(0.68, -q, s), b]
+  off(to[1], 0.32, q, r)
+  off(to[2], 0.68, -q, s)
+  to[0].copy(a)
+  to[3].copy(b)
+  return to
 }
 
 export interface Rest {
@@ -147,11 +180,15 @@ export const afloat: Rest[][] = plants.map(({ stems, nodes }, c) => {
       p.s *= 4.1 / r
     }
     // Nothing falls where the mantis stands.
-    const [u, s] = [p.u - stand.u, p.s - stand.s],
-      d = Math.hypot(u, s) || 1
-    if (d < 1.75) {
-      p.u += (u / d) * (1.75 - d)
-      p.s += (s / d) * (1.75 - d)
+    for (const { u: a, s: b, size } of shapes.map((k) => stand[k])) {
+      const u = p.u - a,
+        s = p.s - b,
+        d = Math.hypot(u, s) || 1,
+        clear = pad * size + 0.6
+      if (d < clear) {
+        p.u += (u / d) * (clear - d)
+        p.s += (s / d) * (clear - d)
+      }
     }
   }
   for (let k = 0; k < 220; k++)

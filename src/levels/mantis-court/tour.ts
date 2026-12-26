@@ -1,31 +1,30 @@
 import type { Framing, Lighting, Opening } from '../../game/types'
 import { cameras } from '../../world/isles/camera.ts'
 import { dome, halls } from './house.ts'
-import { stands } from './stands.ts'
+import { screen, stands } from './stands.ts'
 
 // Each court is played from straight in front of its bay.
 const [first, second] = halls as [(typeof halls)[0], (typeof halls)[0]]
 const wide: Framing[] = [
-  { target: first.site(0.2, 2.8, 0).toArray(), width: 7.5, height: 9.1, yaw: first.face, pitch: 0.085 },
-  { target: second.site(-0.1, 3.3, 0).toArray(), width: 7.9, height: 9.3, yaw: second.face, pitch: 0.085 },
-  { target: dome.site(0, 3.5, -1.6).toArray(), width: 7.9, height: 10, yaw: dome.face, pitch: 0.085 },
+  { target: first.site(0.1, 2.9, 0).toArray(), width: 7.5, height: 9.2, yaw: first.face, pitch: 0.075 },
+  { target: second.site(-0.1, 3.35, 0).toArray(), width: 7.9, height: 9.4, yaw: second.face, pitch: 0.075 },
+  { target: dome.site(0, 3.5, -1.6).toArray(), width: 7.9, height: 10, yaw: dome.face, pitch: 0.075 },
 ]
-// On a phone the stems come closer, so that a finger can tell them apart.
-const near: Framing[] = [
-  { ...wide[0]!, target: first.site(0.05, 3.45, 0).toArray(), width: 6, height: 7 },
-  { ...wide[1]!, target: second.site(-0.3, 4.05, 0).toArray(), width: 6.7, height: 7.3 },
-  { ...wide[2]!, target: dome.site(0, 4.2, -1.6).toArray(), width: 7.1, height: 8 },
+// A phone lies low and wide. It looks up a little, so that the stems fill the height and
+// the mantis rises into the picture beside them.
+const low: Framing[] = [
+  { ...wide[0]!, target: first.site(0, 3.45, 0).toArray(), width: 6, height: 6.2, pitch: -0.1 },
+  { ...wide[1]!, target: second.site(-0.3, 4.05, 0).toArray(), width: 6.7, height: 7.0, pitch: -0.1 },
+  { ...wide[2]!, target: dome.site(0, 4.3, -1.6).toArray(), width: 7.1, height: 7.4, pitch: -0.1 },
 ]
 // Held upright there is room below the stems, and the water and the mantis get it.
-const low = [1.1, 1.35, 1.9]
-const upright: Framing[] = near.map((f, i) => ({
-  ...f,
-  target: [f.target[0]!, f.target[1]! - low[i]!, f.target[2]!],
-}))
-export function courts(n: number) {
-  const { innerWidth: w = 1200, innerHeight: h = 800 } = globalThis
-  return (Math.min(w, h) >= 520 ? wide : h > w ? upright : near)[n]!
-}
+const tall: Framing[] = [
+  { ...wide[0]!, target: first.site(0.05, 2.35, 0).toArray(), width: 6, height: 7, pitch: 0.085 },
+  { ...wide[1]!, target: second.site(-0.3, 2.7, 0).toArray(), width: 6.7, height: 7.3, pitch: 0.085 },
+  { ...wide[2]!, target: dome.site(0, 2.3, -1.6).toArray(), width: 7.1, height: 8, pitch: 0.085 },
+]
+const framings = { wide, low, tall }
+export const courts = (n: number) => framings[screen()][n]!
 let court = 0
 export const enter = (n: number) => (court = Math.min(n, 2))
 
@@ -52,11 +51,12 @@ export const views: Record<string, Framing> = {
   },
   // It is met wherever it stands at the moment.
   get mantis() {
-    const { room, u, s } = stands[court]!
+    const { room, ...at } = stands[court]!,
+      { u, s, size } = at[screen()]
     return {
-      target: room.site(u, 1.08, s).toArray(),
-      width: 2.5,
-      height: 2.45,
+      target: room.site(u, 1.08 * size, s).toArray(),
+      width: 2.5 * size,
+      height: 2.45 * size,
       yaw: room.face + 0.34,
       pitch: 0.05,
     }
@@ -77,6 +77,30 @@ export const light: Lighting = {
   shadows: 0xefe6fa,
   shafts: 0x3f2c33,
   saturation: 1.17,
+}
+// The same house an hour after sunset, for the end.
+export const evening: Lighting = {
+  ...light,
+  key: [-11, 17, 15.5, 2.5, 0xb9b4f0],
+  edge: [9, 7, -13, 1.9, 0xd98aa8],
+  fill: [0.4, 0x8f86cf],
+  sky: [0x8f86c4, 0x3b2f55, 0.72],
+  fog: [0x3a2c52, 0.0024],
+  sea: [0x07050f, 0x120c1c, 0x1c1220],
+  shadows: 0xcfc6f2,
+  shafts: 0x161320,
+}
+// The mantis at the end, with room in front of its feet.
+export const thanks = (): Framing => {
+  const { room, ...at } = stands[2]!,
+    { u, s, size } = at[screen()]
+  return {
+    target: room.site(u, 0.86 * size, s).toArray(),
+    width: 3.1 * size,
+    height: 2.75 * size,
+    yaw: room.face + 0.24,
+    pitch: 0.2,
+  }
 }
 export const { tour, orbit } = cameras(
   opening,

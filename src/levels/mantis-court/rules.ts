@@ -11,7 +11,11 @@ export const anybody = 2
 export type Stem = [number, number, number]
 export const courts = site.courts.map(({ columns, stems }) => ({ columns, stems: stems as Stem[] }))
 export const whole = (court: number) => (1 << courts[court]!.stems.length) - 1
-export type Duel = { court: number; stems: number }
+// The house remembers. Every game played in a court leaves one mark there, as long as
+// that game was, and ten of them become a big one. "cuts" are the stems that were cut in
+// this game, by either side, and "last" those of the game before.
+export type Past = { tens: number; few: number[] }
+export type Duel = { court: number; stems: number; cuts?: number; last?: number; past?: Past[] }
 export const initial = (): Duel => ({ court: 0, stems: whole(0) })
 export const complete = (s: Duel) => s.court === courts.length
 
@@ -89,6 +93,14 @@ export function answer({ court, stems }: Duel) {
   return best
 }
 export const lost = (s: Duel) => !complete(s) && !garden(s.court).cuts(s.stems, ours).length
+const pasts = (s: Duel): Past[] => s.past ?? courts.slice(0, s.court + 1).map(() => ({ tens: 0, few: [] }))
+function played(s: Duel): Past[] {
+  const length = Math.ceil(count(s.cuts ?? 0) / 2)
+  return pasts(s).map((p, i) => {
+    if (i !== s.court || !length) return p
+    return p.few.length < 9 ? { ...p, few: [...p.few, length] } : { tens: p.tens + 1, few: [] }
+  })
+}
 export type Exchange = { cut: number; between: number; reply: number; next: Duel }
 // Our cut, and everything that follows from it.
 export function exchange(s: Duel, cut: number): Exchange | null {
@@ -97,31 +109,74 @@ export function exchange(s: Duel, cut: number): Exchange | null {
   const between = g.hanging(s.stems & ~(1 << cut))
   const reply = answer({ court: s.court, stems: between })
   if (reply < 0) {
-    const court = s.court + 1
-    return { cut, between, reply, next: { court, stems: court < courts.length ? whole(court) : 0 } }
+    const court = s.court + 1,
+      past = played({ ...s, cuts: (s.cuts ?? 0) | (1 << cut) })
+    if (court === courts.length)
+      return { cut, between, reply, next: { court, stems: 0, cuts: 0, last: 0, past } }
+    past.push({ tens: 0, few: [] })
+    return { cut, between, reply, next: { court, stems: whole(court), cuts: 0, last: 0, past } }
   }
-  return { cut, between, reply, next: { court: s.court, stems: g.hanging(between & ~(1 << reply)) } }
+  const next = {
+    ...s,
+    stems: g.hanging(between & ~(1 << reply)),
+    cuts: (s.cuts ?? 0) | (1 << cut) | (1 << reply),
+    last: s.last ?? 0,
+    past: pasts(s),
+  }
+  return { cut, between, reply, next }
 }
 export const cut = (s: Duel, stem: number) => exchange(s, stem)?.next ?? s
-export const again = (s: Duel): Duel => (complete(s) ? s : { court: s.court, stems: whole(s.court) })
+export const again = (s: Duel): Duel =>
+  complete(s) || !s.cuts
+    ? s
+    : { court: s.court, stems: whole(s.court), cuts: 0, last: s.cuts, past: played(s) }
 
 export const { pack, unpack, valid, solved } = records<Duel>(
   'mc',
   initial,
-  (s) => s.court + s.stems.toString(36),
+  (s) =>
+    [
+      s.court + s.stems.toString(36),
+      ...(s.past
+        ? [
+            (s.cuts ?? 0).toString(36),
+            (s.last ?? 0).toString(36),
+            ...s.past.map((p) => p.tens.toString(36) + '.' + p.few.map((n) => n.toString(36)).join('')),
+          ]
+        : []),
+    ].join('_'),
   (code) => {
-    if (!/^[0-3][0-9a-z]+$/.test(code)) return null
-    const court = Number(code[0]),
-      stems = parseInt(code.slice(1), 36)
-    if (court === courts.length) return stems === 0 ? { court, stems } : null
-    return stems <= whole(court) && garden(court).hanging(stems) === stems ? { court, stems } : null
+    if (!/^[0-3][0-9a-z]+(_[0-9a-z]+_[0-9a-z]+(_[0-9a-z]{1,3}\.[1-9a-z]{0,9}){1,3})?$/.test(code)) return null
+    const [now, cuts, last, ...past] = code.split('_') as [string, ...string[]]
+    const court = Number(now[0]),
+      stems = parseInt(now.slice(1), 36),
+      all = court < courts.length ? whole(court) : 0
+    if (stems > all || (all && garden(court).hanging(stems) !== stems)) return null
+    if (!cuts || !last) return { court, stems }
+    const memory = {
+      cuts: parseInt(cuts, 36),
+      last: parseInt(last, 36),
+      past: past.map((p) => {
+        const [tens, few] = p.split('.') as [string, string]
+        return { tens: parseInt(tens, 36), few: Array.from(few, (n) => parseInt(n, 36)) }
+      }),
+    }
+    if (memory.cuts > all || memory.last > all || memory.cuts & stems) return null
+    return past.length === Math.min(court + 1, courts.length) ? { court, stems, ...memory } : null
   },
   complete,
 )
 // A court that has been won stays won.
 export const restart = (text: string) => pack(again(unpack(text)))
 
-const details = objects({})
+export const games = (s: Duel) => {
+  const p = s.past?.[s.court]
+  return p ? 10 * p.tens + p.few.length : 0
+}
+const details = objects({
+  bird: 'Hummingbird',
+  queen: 'Queen of the night',
+})
 export const colours = ['Golden', 'Crimson', 'Green']
 export function controls(text: string): Control[] {
   const s = unpack(text)
@@ -136,7 +191,10 @@ export function controls(text: string): Control[] {
             {
               id: 'stem-' + i,
               label: `${colours[colour]} stem`,
-              description: `From ${at(a)} to ${at(b)}.${colour === theirs ? ' Only the mantis may cut it.' : ''}`,
+              description:
+                `From ${at(a)} to ${at(b)}.` +
+                (colour === theirs ? ' Only the mantis may cut it.' : '') +
+                (s.last && s.last & (1 << i) ? ' It was cut in the last game.' : ''),
             },
           ]
         : [],
@@ -144,7 +202,10 @@ export function controls(text: string): Control[] {
     {
       id: 'again',
       label: 'Plant the court again',
-      description: `Court ${s.court + 1} of ${courts.length}.${lost(s) ? ' The mantis has won this one.' : ''}`,
+      description:
+        `Court ${s.court + 1} of ${courts.length}.` +
+        (lost(s) ? ' The mantis has won this one.' : '') +
+        (games(s) ? ` Games played here so far: ${games(s)}.` : ''),
     },
   ]
 }
