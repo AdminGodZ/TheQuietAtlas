@@ -142,6 +142,16 @@ export function controls(text: string): Control[] {
           : scene.filter(Boolean).join(' '),
       }
     }),
+    ...(free.length
+      ? [
+          {
+            id: 'run',
+            label: 'Let the night run on',
+            description:
+              'A hare that has been called back runs as it did before, as long as the gates stand open. Any other one stays here until dawn.',
+          },
+        ]
+      : []),
     { id: 'back', label: 'One beat back' },
     ...(over(s)
       ? [

@@ -21,6 +21,7 @@ export function controls(
     constrainCamera,
     dragNormal,
     noticed,
+    rested,
   }: {
     touched: (hit: Hit) => void
     move: (hit: Hit, dx: number, dy: number) => boolean
@@ -30,6 +31,7 @@ export function controls(
     constrainCamera: (eye: T.Vector3, target: T.Vector3) => void
     dragNormal: (key: string) => T.Vector3 | undefined
     noticed?: (hit: Hit) => void
+    rested?: (hit: Hit) => boolean
   },
 ) {
   let mode: View = 'title'
@@ -282,7 +284,9 @@ export function controls(
     e.preventDefault()
     dolly(Math.exp(clamp(e.deltaY, -150, 150) * 0.00165))
   }
+  let resting = 0
   canvas.onpointerdown = (e) => {
+    window.clearTimeout(resting)
     canvas.setPointerCapture(e.pointerId)
     canvas.focus({ preventScroll: true })
     start.set(e.clientX, e.clientY)
@@ -297,6 +301,9 @@ export function controls(
       if (Math.abs(dragPlane.normal.dot(ray.ray.direction)) < 0.14)
         camera.getWorldDirection(dragPlane.normal)
       dragPlane.setFromNormalAndCoplanarPoint(dragPlane.normal, hold.point)
+      resting = window.setTimeout(() => {
+        if (hold && !dragged && rested?.(hold)) dragged = true
+      }, 380)
     }
   }
   canvas.onpointermove = (e) => {
@@ -339,17 +346,20 @@ export function controls(
     else if (!hold || !move(hold, dx, dy)) turn(dx, dy)
   }
   canvas.onblur = () => {
+    window.clearTimeout(resting)
     release()
     pointers.clear()
     hold = undefined
   }
   canvas.onpointercancel = canvas.onlostpointercapture = (e) => {
+    window.clearTimeout(resting)
     release()
     pointers.delete(e.pointerId)
     hold = undefined
     canvas.style.cursor = 'grab'
   }
   canvas.onpointerup = (e) => {
+    window.clearTimeout(resting)
     if (!dragged && hold && !sameViewClick(e)) {
       const previous = detail
       touched(hold)

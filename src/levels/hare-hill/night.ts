@@ -7,6 +7,7 @@ import {
   back,
   beat,
   beats,
+  choices,
   complete,
   dawn,
   hares,
@@ -24,6 +25,7 @@ import {
 } from './rules'
 import { lit } from './signs'
 import { look } from './look'
+import { habits } from './habits'
 import type { Voice } from './voice'
 
 const { smoothstep, lerp, clamp } = T.MathUtils
@@ -40,14 +42,18 @@ const turn = (from: Nights, to: Nights): Turn =>
 const spans: Record<Turn, (from: Nights) => number> = {
   hop: () => 0.86,
   back: () => 0.5,
-  dawn: () => 2.7,
-  recall: (from) => 1.1 + 0.13 * beat(from),
+  dawn: () => 2.3,
+  recall: (from) => 0.8 + 0.08 * beat(from),
 }
+// Somebody who taps ahead does not want to watch, and neither does somebody whose finger
+// rests on a hare: the night runs on until it is lifted.
+const hurry = 2.4,
+  gallop = 4.6
 // The last part of the way back belongs to the hares at the burrow.
 const home = (kind: Turn) => (kind === 'dawn' ? 0.68 : 0.6)
 // The night stays over for a moment, in case the player wants the last beat back.
-const pause = 1.9
-// How long it stays clear which hares a second touch would call back.
+const pause = 1.2
+// How long the night of a ghost stays drawn on the hill.
 const patience = 5.5
 
 export interface Moment {
@@ -59,8 +65,8 @@ export interface Moment {
   out: (hare: number) => number
   // Whether a hare runs as a ghost, 0, or in the flesh, 1.
   flesh: (hare: number) => number
-  // The first hare that a second touch would call back, or -1, and whether the ones that
-  // would go to sleep show themselves in their nests right now.
+  // The first hare that would be called back, or -1, and whether the ones that would go to
+  // sleep show themselves in their nests right now.
   from: number
   blink: boolean
   // A ghost whose whole night is drawn on the hill, or -1.
@@ -71,11 +77,20 @@ export interface Moment {
 export function night(v: Visit, voice: Voice) {
   let rest = 0,
     // A move that is already on the screen when it is made.
-    done = false
+    done = false,
+    // Seconds since the night has begun to run on by itself, or -1.
+    running = -1,
+    pace = 1,
+    // The move that has been heard last.
+    heard: Nights | undefined
+  const old = habits()
   const trip = journey<Nights>(
     v,
     { initial, pack, unpack, complete },
-    (from, to) => (done ? 0 : spans[turn(from, to)](from)),
+    (from, to) => {
+      const kind = turn(from, to)
+      return done ? 0 : spans[kind](from) * (kind === 'dawn' && old.knows(to.length - 1) ? 0.62 : 1)
+    },
     () => (rest = 0),
   )
   const watch = look(v, voice, () => beat(trip.state))
@@ -83,25 +98,43 @@ export function night(v: Visit, voice: Voice) {
   const alarm = new Float32Array(hedges.length),
     asked = new Float32Array(stones.length)
   const mark = { hare: -1, age: 0 },
-    study = { hare: -1, age: 0 }
+    study = { hare: -1, age: 0, over: -1 }
   // The place that nobody can reach from here, since when.
   const lost = { age: 9 }
 
   function quiet() {
     watch.leave()
-    mark.hare = study.hare = -1
+    mark.hare = study.hare = study.over = -1
     lost.age = 9
+    running = -1
     if (v.world.still) {
       alarm.fill(0)
       asked.fill(0)
     }
   }
-  function change(next: Nights) {
+  function change(next: Nights, silent = false) {
     const from = trip.state
+    if (turn(from, next) === 'recall' && next !== from) old.keep(from, next.length - 1)
     if (!trip.change(next)) return false
-    voice.move(turn(from, next), from, next)
+    // What waits behind another move is heard when its turn has come.
+    if (v.world.still && !silent) voice.move(turn(from, next), from, next)
     rest = 0
     return true
+  }
+  // One more beat, along the way the hare ran before, or else it stays where it is.
+  function onward(silent = false) {
+    const s = trip.state,
+      at = run(s).at(-1)!,
+      to = old.next(s.length - 1, run(s)) ?? at
+    if (complete(s) || over(s)) return false
+    if (choices(s).includes(to)) return change(hop(s, to), silent)
+    go(to)
+    return false
+  }
+  function start() {
+    if (!v.world.still) return void (running = 0)
+    while (onward(true));
+    voice.hour(beat(trip.state))
   }
   function go(to: number) {
     const s = trip.state,
@@ -126,7 +159,8 @@ export function night(v: Visit, voice: Voice) {
   }
   function moment(): Moment {
     const { from, to, progress } = trip
-    const common = { from: -1, blink: false, chosen: study.hare }
+    const chosen = study.over >= 0 ? study.over : study.hare
+    const common = { from: -1, blink: false, chosen }
     if (progress >= 1) {
       const { hour, rush } = watch.now(beat(to))
       return {
@@ -135,7 +169,7 @@ export function night(v: Visit, voice: Voice) {
         rush,
         out: (i) => +(i < to.length),
         flesh: (i) => +(i === to.length - 1),
-        chosen: study.hare,
+        chosen,
         from: mark.hare,
         blink: v.world.still ? mark.hare >= 0 : mark.age % 1 > 0.5,
       }
@@ -188,6 +222,8 @@ export function night(v: Visit, voice: Voice) {
     get state() {
       return trip.state
     },
+    // Where the hare that is awake would run if the night ran on by itself.
+    habit: (s: Nights) => old.ahead(s.length - 1, run(s)),
     // Seconds since the night has ended.
     waited: () => rest,
     // All gates open and all signs shine when the night is won.
@@ -197,13 +233,21 @@ export function night(v: Visit, voice: Voice) {
       rest = 0
       alarm.fill(0)
       asked.fill(0)
-      mark.hare = study.hare = -1
+      mark.hare = study.hare = study.over = running = -1
       lost.age = 9
+      heard = undefined
+      old.forget()
       watch.reset()
     },
     settle: () => trip.settle(),
     tick(dt: number) {
-      trip.tick(dt)
+      if (running >= 0) running += dt
+      const queued = trip.to !== trip.state,
+        slow = trip.to.length !== trip.from.length
+      // The first beat passes in peace, so that a slow touch is still a single one.
+      const wanted = running >= 0 ? Math.min(gallop, 1.5 + 2.6 * running) : queued ? hurry : 1
+      pace += (Math.min(slow ? 1.7 : 9, wanted) - pace) * Math.min(1, dt * 12)
+      trip.tick(dt * pace)
       const down = (list: Float32Array, speed: number) => {
         for (let i = 0; i < list.length; i++) list[i] = Math.max(0, list[i]! - dt * speed)
       }
@@ -212,13 +256,21 @@ export function night(v: Visit, voice: Voice) {
       lost.age += dt
       mark.age += dt
       study.age += dt
-      if (mark.age > patience) mark.hare = -1
       if (study.age > patience) study.hare = -1
-      if (!trip.ready()) return
-      watch.tick(dt)
-      if (watch.busy || !over(trip.state)) return
-      rest += dt
-      if (rest > pause && trip.state.length < hares) change(dawn(trip.state))
+      if (trip.ready()) {
+        watch.tick(dt)
+        const s = trip.state
+        if (running >= 0 && !watch.busy && !over(s) && !onward()) running = -1
+        // It ends with the night, unless the next hare knows its way as well.
+        else if (over(s) && !old.knows(s.length)) running = -1
+        if (!watch.busy && over(s)) {
+          rest += dt
+          if (rest > (running < 0 ? pause : 0.45) && s.length < hares) change(dawn(s))
+        }
+      }
+      if (trip.ready() || trip.from === heard) return
+      heard = trip.from
+      voice.move(turn(trip.from, trip.to), trip.from, trip.to, pace)
     },
     // How far each hedge stands open, and how brightly its sign shines.
     open({ s, hour }: Moment, won: number, day: number) {
@@ -243,26 +295,35 @@ export function night(v: Visit, voice: Voice) {
       asked[sign] = 1
       voice.sign(sign)
     },
-    // The first touch shows which hares would go, the second one lets them go.
-    call(hare: number) {
-      const s = trip.state
-      if (hare >= s.length || complete(s)) return
-      if (mark.hare === hare && (v.world.still || mark.age > 0.3)) {
-        mark.hare = -1
-        change(recall(s, hare))
-      } else {
-        quiet()
-        mark.hare = hare
-        mark.age = 0
-        voice.mark()
-      }
+    // The night runs on by itself until quiet() ends it, or a gate, or the dawn.
+    start,
+    stop: () => (running = -1),
+    get running() {
+      return running >= 0
+    },
+    // Shows which hares would go, while a finger rests on one of them or a mouse is over it.
+    warn(hare: number) {
+      if (mark.hare === hare) return false
+      mark.hare = hare
+      mark.age = 0
+      return true
+    },
+    over(hare: number) {
+      if (study.over === hare) return false
+      study.over = hare
+      return true
     },
     study(hare: number) {
       study.hare = study.hare === hare ? -1 : hare
       study.age = 0
       voice.mark()
     },
-    recall: (hare: number) => change(recall(trip.state, hare)),
+    // It and all that came after it go back to sleep.
+    call(hare: number) {
+      const s = trip.state
+      quiet()
+      if (hare < s.length - 1 || beat(s) > 0) change(recall(s, hare))
+    },
     back: () => change(back(trip.state)),
     // The night begins again, for the next hare or, if all are out, for the last one.
     again() {
@@ -274,8 +335,11 @@ export function night(v: Visit, voice: Voice) {
       let s = trip.state
       while (beat(s) > hour && back(s) !== s) s = back(s)
       if (s === trip.state) return
-      done = true
       const from = trip.state
+      // Only one beat back is a slip. Whoever goes back further may want the rest again.
+      if (beat(from) - beat(s) > 1) old.keep(from, from.length - 1)
+      done = true
+      heard = from
       if (trip.change(s)) voice.move('back', from, s)
       done = false
       rest = 0

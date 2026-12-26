@@ -402,6 +402,7 @@ export function makeStage(sound: Soundscape) {
     constrainCamera: (eye, pivot) => island?.constrainCamera?.(eye, pivot),
     dragNormal: (key) => island?.dragNormal?.(key),
     noticed: (hit) => island?.notice?.(hit.key, hit.point),
+    rested: (hit) => island?.rest?.(hit.key, hit.point) ?? false,
   })
   let width = 0,
     height = 0

@@ -8,7 +8,7 @@ import { ground, spots } from './ground'
 import { seatTop } from './stones'
 import { around } from './circle'
 import { bearing } from './traces'
-import { placeAt } from './stride'
+import { placeAt, stance } from './stride'
 import { beat, beats, burrow, choices, complete, hares, name, over, run, stones, trails } from './rules'
 import type { Voice } from './voice'
 
@@ -35,18 +35,32 @@ interface Things {
 export function touch(v: Visit, play: Night, { hares: crowd, voice, startle, ripple, chime }: Things) {
   const ray = new T.Ray(),
     middle = new T.Vector3()
-  const away = (o: T.Object3D) => ray.distanceToPoint(middle.copy(o.position).setY(o.position.y + 0.45))
+  // A ghost that is held, and goes home when the finger is lifted.
+  let gripped = -1
 
   function hare(place: number, point: T.Vector3) {
     const s = play.state,
-      last = s.length - 1
+      hour = beat(s)
     ray.origin.copy(v.world.camera)
     ray.direction.copy(point).sub(ray.origin).normalize()
-    const here = s.flatMap((r, i) => (placeAt(r, beat(s)) === place ? [i] : []))
+    const here = s.flatMap((r, i) => (placeAt(r, hour) === place ? [i] : []))
     if (!here.length) return -1
     // The hare that is awake has the first word.
-    const near = (i: number) => (i === last ? away(crowd.live[i]!.root) - 0.16 : away(crowd.ghosts[i]!.root))
+    const near = (i: number) => {
+      const { x, y, z } = stance(s, i, hour)
+      return ray.distanceToPoint(middle.set(x, y + 0.45, z)) - (i === s.length - 1 ? 0.2 : 0)
+    }
     return here.reduce((a, b) => (near(b) < near(a) ? b : a))
+  }
+  const split = (key: string) => [key.replace(/-\d+$/, ''), Number(key.match(/\d+$/)?.[0] ?? -1)] as const
+  // The hare that somebody points at, or -1.
+  function whom(key: string, point: T.Vector3) {
+    const s = play.state,
+      [what, number] = split(key)
+    if (what === 'nest') return v.view === 'burrow' && number < s.length ? number : -1
+    if (what === 'place') return hare(number, point)
+    if (what === 'hare' || what === 'ghost') return hare(placeAt(s[number] ?? [burrow], beat(s)), point)
+    return -1
   }
   // Whoever moves on has seen enough of what was shown.
   function go(to: number) {
@@ -56,7 +70,7 @@ export function touch(v: Visit, play: Night, { hares: crowd, voice, startle, rip
   function meet(i: number) {
     const s = play.state
     if (i === s.length - 1) go(run(s).at(-1)!)
-    // At nightfall a touch calls hares back. Later in the night it shows what lies ahead.
+    // At nightfall a touch calls it back. Later in the night it shows what lies ahead.
     else if (beat(s) === 0) play.call(i)
     else play.study(i)
   }
@@ -69,14 +83,14 @@ export function touch(v: Visit, play: Night, { hares: crowd, voice, startle, rip
     go(n)
     if (n !== at && stones.includes(n)) play.beckon(stones.indexOf(n))
   }
-  return (key: string, point: T.Vector3) => {
+  function tap(key: string, point: T.Vector3) {
     if (v.ending) {
       if (key === 'owl') (startle(), voice.owl())
       return
     }
-    const s = play.state
-    const [what, number] = [key.replace(/-\d+$/, ''), Number(key.match(/\d+$/)?.[0] ?? -1)]
-    // A second touch on a hare must still find what the first one has marked.
+    const s = play.state,
+      [what, number] = split(key)
+    // Ghosts and the moon decide for themselves what to end.
     if (!['place', 'hare', 'ghost', 'nest', 'moon'].includes(what)) play.quiet()
     // Nobody has to wait for the next night. Only the last hare asks the moon for another one.
     if (over(s) && s.length < hares && /^(place|hare|gate|wait)/.test(what)) return play.again()
@@ -106,10 +120,12 @@ export function touch(v: Visit, play: Night, { hares: crowd, voice, startle, rip
         return voice.lost()
       case 'wait':
         return play.go(run(s).at(-1)!)
+      case 'run':
+        return play.start()
       case 'back':
         return play.back()
       case 'recall':
-        return play.recall(number)
+        return play.call(number)
       case 'dawn':
         return play.again()
       case 'moon':
@@ -134,6 +150,58 @@ export function touch(v: Visit, play: Night, { hares: crowd, voice, startle, rip
         startle()
         return voice.owl()
     }
+  }
+  return {
+    tap,
+    // A finger rests on something. On the hare that is awake, or on a place that it can reach,
+    // it lets the night run on. On a ghost it shows what lifting it will do.
+    rest(key: string, point: T.Vector3) {
+      const s = play.state,
+        at = run(s).at(-1)!,
+        [what, number] = split(key)
+      if (v.ending || over(s) || complete(s)) return false
+      if (what === 'place' && number !== at && choices(s).includes(number)) {
+        go(number)
+        play.start()
+        return true
+      }
+      const who = whom(key, point)
+      if (who === s.length - 1 && what !== 'nest') {
+        play.quiet()
+        play.start()
+        return true
+      }
+      if (who < 0 || (what !== 'nest' && beat(s) > 0)) return false
+      play.quiet()
+      play.warn((gripped = who))
+      voice.mark()
+      return true
+    },
+    // A finger that slides away takes nobody with it.
+    slide() {
+      if (play.running) return true
+      if (gripped < 0) return false
+      gripped = -1
+      play.warn(-1)
+      return false
+    },
+    lift(over: boolean) {
+      play.stop()
+      if (gripped >= 0 && over) play.call(gripped)
+      else if (gripped >= 0) play.warn(-1)
+      gripped = -1
+    },
+    // A mouse shows the night of a ghost, and at nightfall who would go home with it.
+    notice(key: string, point: T.Vector3) {
+      if (v.ending || !play.ready() || gripped >= 0) return
+      const s = play.state,
+        who = whom(key, point),
+        ghost = who < s.length - 1 ? who : -1
+      const home = beat(s) === 0 || key.startsWith('nest')
+      const warned = play.warn(home ? ghost : -1),
+        seen = play.over(home ? -1 : ghost)
+      if (warned || seen) v.world.invalidate(true)
+    },
   }
 }
 function from(point: T.Vector3, hour: number) {

@@ -15,6 +15,7 @@ import { poppies } from './flowers'
 import { owl } from './owl'
 import { cast } from './cast'
 import { traces } from './traces'
+import { crowns } from './crowns'
 import { ways } from './ways'
 import { night } from './night'
 import { places, touch } from './touch'
@@ -69,6 +70,7 @@ export function makeIsland(create: Library) {
     const hares = cast(root, v.parts, software)
     yield
     const lights = traces(root),
+      above = crowns(root),
       prints = ways(root)
     places(root)
     const last = ending.finale(leap(root), sky.sun, sound)
@@ -94,7 +96,11 @@ export function makeIsland(create: Library) {
       const day = ending.day(won),
         hour = won ? ending.lateHour(now.hour, won) : now.hour,
         rush = won && !still ? ending.rushing(won) : now.rush
-      if (now.s !== shown) lights.show((shown = now.s))
+      if (now.s !== shown) {
+        shown = now.s
+        lights.show(shown, play.habit(shown))
+        above.show(shown)
+      }
       if (hour !== late || rush || day !== lit || stones.busy) {
         if (hour !== late || day !== lit) {
           v.world.setLight?.(daylight(light, lightFrom(Math.min(11, hour), key), day))
@@ -115,7 +121,9 @@ export function makeIsland(create: Library) {
       flowers.value = smoothstep(day, 0.55, 1)
       if (won) hares.rise(now.s, won, t, still)
       else hares.draw(now, t, still)
-      lights.draw(hour, still, now.chosen, now.from, 1 - smoothstep(won, 0.8, 2.4))
+      const bright = 1 - smoothstep(won, 0.8, 2.4)
+      lights.draw(hour, still, now.chosen, now.from, bright)
+      above.draw(hour, now.chosen, now.from, bright)
       prints(now.s, won ? 9 : play.lost.age, still)
       hill.gone.value = last.draw(won, t, still)
       bird.fly(still ? 3.4 : t)
@@ -153,14 +161,17 @@ export function makeIsland(create: Library) {
           water.ring.value += dt
         },
         draw: show,
-        hit: answer,
+        hit: answer.tap,
+        rest: answer.rest,
+        notice: answer.notice,
         // Only the moon can be dragged. It hangs in front of the sky, so the plane faces the eye.
         normal(id) {
           if (id !== 'moon') return new T.Vector3(0, 1, 0)
           return way.copy(sky.moon).negate().clone()
         },
         drag(grip) {
-          if (grip.key !== 'moon' || v.ending) return false
+          if (v.ending) return false
+          if (grip.key !== 'moon') return answer.slide()
           if (!play.ready()) return true
           if (play.watch.held === undefined) {
             play.quiet()
@@ -169,7 +180,8 @@ export function makeIsland(create: Library) {
           if (grip.target) play.watch.turn(grip.target)
           return true
         },
-        release() {
+        release(over) {
+          answer.lift(!!over)
           const drop = play.watch.drop()
           if (!drop) return
           play.rewind(drop.at)

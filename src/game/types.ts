@@ -81,6 +81,8 @@ export interface Island {
   focus?: (key: string, visible: boolean) => void
   // A mouse pointer rests on something without touching it.
   notice?: (key: string, point: Vector3) => void
+  // A finger rests on something. Whoever answers true takes it, and it is no touch any more.
+  rest?: (key: string, point: Vector3) => boolean
 }
 
 // Work that hands control back between its steps, so that the page can draw a

@@ -27,21 +27,23 @@ export function voice(song: Song) {
     after,
     sign,
     hour,
-    move(kind: 'hop' | 'back' | 'dawn' | 'recall', from: Nights, to: Nights) {
+    // When time runs faster, everything is heard sooner, and fewer steps of it.
+    move(kind: 'hop' | 'back' | 'dawn' | 'recall', from: Nights, to: Nights, pace = 1) {
       if (kind === 'dawn' || kind === 'recall') {
         song.play('shuttle')
-        after(kind === 'dawn' ? 2.1 : 1.2, () => song.play('foot'))
+        after((kind === 'dawn' ? 1.8 : 0.9) / pace, () => song.play('foot'))
         return
       }
+      const soon = (seconds: number, what: () => void) => after(seconds / pace, what)
       const at = run(to).at(-1)!
       if (kind === 'hop' && placeAt(run(to), beat(to) - 1) !== at)
-        for (const t of [0.05, 0.31, 0.56, 0.8]) after(t, () => song.play('foot'))
-      after(kind === 'hop' ? 0.62 : 0.3, () => hour(beat(to)))
+        for (const t of pace > 2 ? [0.05, 0.6] : [0.05, 0.31, 0.56, 0.8]) soon(t, () => song.play('foot'))
+      soon(kind === 'hop' ? 0.62 : 0.3, () => hour(beat(to)))
       const before = held(from, beat(from)),
         now = held(to, beat(to))
       stones.forEach((_, i) => {
-        if (now[i] && !before[i]) after(0.66 + 0.09 * i, () => sign(i))
-        if (!now[i] && before[i]) after(0.7, () => song.play('wood'))
+        if (now[i] && !before[i]) soon(0.66 + 0.09 * i, () => sign(i))
+        if (!now[i] && before[i]) soon(0.7, () => song.play('wood'))
       })
     },
     shut: () => song.play('leaf'),

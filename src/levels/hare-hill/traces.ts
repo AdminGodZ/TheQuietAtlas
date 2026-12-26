@@ -34,7 +34,8 @@ export function traces(root: T.Group) {
     blending: T.AdditiveBlending,
     side: T.DoubleSide,
   }
-  // time: hour of passing, and which hare. side: across the thread, and metres along it.
+  // time: hour of passing, and which hare, or minus one minus the hare for the way it ran
+  // before it was called back. side: across the thread, and metres along it.
   const thread = new T.Mesh(
     new T.BufferGeometry(),
     new T.ShaderMaterial({
@@ -48,16 +49,25 @@ void main() {
   vec3 across = normalize(cross(d, normalize(p.xyz)));
   // At least a few pixels wide, however far away.
   float pixel = -p.z * 2. / (projectionMatrix[1][1] * tall);
-  float strands = time.y + 1.;
+  float who = time.y < -.5 ? -1. - time.y : time.y;
+  float strands = time.y < -.5 ? 1.6 : who + 1.;
   float wide = max(.021 * strands, pixel * (.7 + .55 * strands));
   p.xyz += across * side.x * wide;
   at = vec2(side.x * strands, side.y); t = time;
-  tone = tints[int(time.y + .5)];
+  tone = tints[int(who + .5)];
   gl_Position = projectionMatrix * p;
 }`,
       fragmentShader: `uniform float hour, clock, strength, calm, chosen, called;
 varying vec2 at; varying vec2 t; varying vec3 tone;
 void main() {
+  // The old way of the hare that is awake is no more than a dotted line.
+  if (t.y < -.5) {
+    float dot_ = smoothstep(.62, .5, length(vec2(at.x / 1.6, (fract(at.y / .46) - .5) * 3.)));
+    float run = mix(exp(-pow((fract((hour - t.x) * .12 + clock * .55) - .5) / .13, 2.)), .4, calm);
+    gl_FragColor = vec4(mix(tone, vec3(1.), .3) * dot_ * (.3 + .6 * run) * step(hour - .02, t.x) * strength, 1.);
+    #include <colorspace_fragment>
+    return;
+  }
   float strands = t.y + 1.;
   // Even strands with dark between them, until they are too fine to tell apart.
   float u = (at.x + strands) * .5, f = abs(fract(u) - .5) * 2.;
@@ -123,7 +133,7 @@ void main() {
     root.add(mesh)
   }
 
-  function weave(s: Nights) {
+  function weave(s: Nights, old: readonly number[]) {
     const at: number[] = [],
       way: number[] = [],
       time: number[] = [],
@@ -131,16 +141,18 @@ void main() {
       index: number[] = []
     const line: T.Vector3[] = [],
       when: number[] = []
-    s.slice(0, -1).forEach((run, hare) => {
-      for (let k = 0; k < run.length - 1; k++) {
+    const last = s.length - 1,
+      all = [...s.slice(0, -1), old]
+    all.forEach((run, hare) => {
+      for (let k = hare === last ? s[last]!.length - 1 : 0; k < run.length - 1; k++) {
         const a = placeAt(run, k),
           b = placeAt(run, k + 1)
         if (a === b) continue
         const track = between(a, b),
           n = Math.ceil(track.long / 0.09),
           stitches = bounds(track.long)
-        const start = stance(s, hare, k),
-          end = stance(s, hare, k + 1)
+        const start = stance(all, hare, k),
+          end = stance(all, hare, k + 1)
         const [ax, az] = spots[a]!,
           [bx, bz] = spots[b]!
         line.length = when.length = 0
@@ -164,7 +176,7 @@ void main() {
           for (const e of [-1, 1]) {
             at.push(p.x, p.y, p.z)
             way.push(d.x, d.y, d.z)
-            time.push(when[i]!, hare)
+            time.push(when[i]!, hare === last ? -1 - hare : hare)
             side.push(e, (i / n) * track.long)
           }
           if (i) {
@@ -208,7 +220,8 @@ void main() {
     s.slice(0, -1).forEach((run, hare) => {
       for (let hour = 0; hour <= beats; hour++) {
         const place = placeAt(run, hour)
-        if (place === 0) continue
+        // The hours at the stones hang over them.
+        if (place === 0 || stones.includes(place)) continue
         visited.add(place)
         const r = inner(place) + 0.13 * hare
         tile(place, hour, r, r + 0.105, placeAt(run, hour + 1) === place && hour < beats ? 1.08 : 0.86, hare)
@@ -221,8 +234,9 @@ void main() {
   }
   return {
     uniforms,
-    show(s: Nights) {
-      weave(s)
+    // The old way is what the hare that is awake would do if the night ran on by itself.
+    show(s: Nights, old: readonly number[]) {
+      weave(s, old)
       lay(s)
     },
     draw(hour: number, still: boolean, chosen: number, called: number, strength: number) {
