@@ -9,6 +9,8 @@ from joinery import BRICK, IRON, PAINT, ROPE, STONE, WOOD, arch, blossom, leaf, 
 from sculpt import Clay, bell, curve, noise, ramp
 from studio import Q, UP, V, X, Y, Z, Model, dims, scale, white
 from houses import stream
+import traces
+from hide import strip
 from snowfall import settle
 
 INK = 0x23262E
@@ -56,10 +58,20 @@ def grid_distance(p, line):
     return best.reshape(p.shape[:3])
 
 
+# Lower terraces at the foot of the bigger rocks: middle, size, height, turn.
+shelves = (
+    ((3.6, 8.15), (2.3, 0.62), 0.92, 0.1), ((-2.2, 7.85), (1.9, 0.5), 1.12, 0.2), ((9.5, 6.35), (1.05, 0.62), 1.55, 0.28),
+    ((13.35, 4.1), (1.0, 0.55), 1.2, -0.12), ((-10.9, 5.0), (1.5, 0.42), 0.62, 0.1), ((-7.55, 0.9), (0.55, 1.7), 1.25, 0.2),
+    ((14.6, -3.4), (0.55, 1.9), 1.5, 0.1), ((-6.6, -5.0), (0.6, 1.3), 1.9, 0.12), ((-11.7, -2.6), (0.55, 1.3), 1.35, -0.2),
+)
+# The stair that comes up from the sea: middle, first step, height.
+landing = (1.3, 6.95, 1.92)
+
+
 def rocks(way):
-    """One skerry of pale stone, split along its joints. A low shelf that the
-    tide washes over still holds the pieces together."""
-    c = Clay((-15.2, -0.9, -10.8), (16.0, 3.9, 9.8), 0.088)
+    """One skerry of pale stone, split along its joints. Its tops have been
+    levelled for building, and a low shelf holds the pieces together."""
+    c = Clay((-15.2, -0.9, -10.8), (16.0, 3.9, 9.8), 0.082)
     p = c.p
     x, y, z = p[..., 0], p[..., 1], p[..., 2]
     flat = p.reshape(-1, 3)
@@ -75,37 +87,42 @@ def rocks(way):
     tilt = y + 0.045 * x - 0.03 * z + 0.1 * ripple
     # A bed that stands out here is worn smooth a little further on.
     worn = 0.25 + 0.95 * ramp(-0.35, 0.45, noise(flat * (1, 0.5, 1), 2.1, 21).reshape(x.shape))
-    pans = ramp(0.35, 0.75, noise(flat * (1, 0.2, 1), 1.15, 33).reshape(x.shape))
     ledge = np.zeros_like(x)
     for lo, hi, out in edges:
         ledge += out * ramp(lo - 0.02, lo + 0.05, tilt) * ramp(hi + 0.02, hi - 0.05, tilt)
         # A dark seam between one bed and the next.
         ledge -= 0.075 * bell(tilt, lo, 0.034)
-    joint = np.minimum(
-        np.abs(np.mod(x * 0.83 + z * 0.55 + 0.5 * swell + 1.3, 3.1) - 1.55),
-        np.abs(np.mod(x * -0.42 + z * 0.9 + 0.4 * ripple + 0.7, 2.6) - 1.3),
-    )
-    for i, r in enumerate(dims["rocks"]):
-        (cx, cz), (rx, rz), top, turn = r["at"], r["size"], r["top"], r["turn"]
+
+    def terrace(centre, size, top, turn, lean, blend):
+        (cx, cz), (rx, rz) = centre, size
         a, b = x - cx, z - cz
         u, v = a * cos(turn) - b * sin(turn), a * sin(turn) + b * cos(turn)
-        lean = 0.12 * np.clip(top - y, 0, 3) - 0.16 * bell(y, 0.42, 0.24)
-        k = ((np.abs(u) / rx) ** 3.1 + (np.abs(v) / rz) ** 3.1) ** (1 / 3.1)
-        side = (k - 1) * min(rx, rz) - lean - 0.2 * swell - 0.06 * fine - ledge * worn
-        roof = y - top + 0.09 * np.clip(k, 0, 1.2) ** 6 + 0.05 * swell + 0.016 * fine + 0.06 * pans
-        soft = 0.17
+        k = ((np.abs(u) / rx) ** 5 + (np.abs(v) / rz) ** 5) ** (1 / 5)
+        # Right under the edge the beds keep still, so that it stays one line.
+        calm = ramp(0.04, 0.3, top - y)
+        side = (k - 1) * min(rx, rz) - lean - 0.13 * swell - (0.05 * fine + ledge * worn) * calm
+        # Level, with an edge as crisp as this stone allows.
+        roof = y - top + 0.02 * np.clip(k, 0, 1.2) ** 10
+        soft = 0.05
         h = np.maximum(soft - np.abs(side - roof), 0) / soft
-        body = np.maximum(side, roof) + h * h * soft / 4
-        c.add(body, 0.14)
+        c.add(np.maximum(side, roof) + h * h * soft / 4, blend)
+        return k
+
+    for r in dims["rocks"]:
+        top = r["top"]
+        lean = 0.1 * np.clip(top - y, 0, 3) - 0.16 * bell(y, 0.42, 0.24)
+        k = terrace(r["at"], r["size"], top, r["turn"], lean, 0.05)
         # What the tide has worn down lies just above the calm water.
-        reach = (k - 1.24) * min(rx, rz) - 0.3 * swell - 0.1 * fine
+        reach = (k - 1.24) * min(r["size"]) - 0.3 * swell - 0.1 * fine
         flatly = y - 0.1 - 0.1 * ripple - 0.05 * fine
         h = np.maximum(0.2 - np.abs(reach - flatly), 0) / 0.2
         c.add(np.maximum(reach, flatly) + h * h * 0.05, 0.1)
+    for centre, size, top, turn in shelves:
+        terrace(centre, size, top, turn, 0.1 * np.clip(top - y, 0, 3), 0.05)
     # Blocks that have come away lie in the shallows, tilted as they fell.
     for cx, cz, r, top, turn in (
-        (-14.3, 6.1, 0.62, 0.42, 0.5), (-13.2, 0.2, 0.5, 0.62, 1.1), (-7.4, 7.4, 0.42, 0.3, 0.2), (0.6, 8.4, 0.66, 0.38, 0.9),
-        (1.9, 9.0, 0.36, 0.26, 0.1), (7.6, 7.2, 0.72, 0.7, 0.6), (8.5, 7.9, 0.4, 0.28, 1.3), (11.3, 6.0, 0.58, 0.46, 0.3),
+        (-14.3, 6.1, 0.62, 0.42, 0.5), (-13.2, 0.2, 0.5, 0.62, 1.1), (-7.4, 7.4, 0.42, 0.3, 0.2),
+        (7.6, 7.2, 0.72, 0.7, 0.6), (8.5, 7.9, 0.4, 0.28, 1.3), (11.3, 6.0, 0.58, 0.46, 0.3),
         (14.9, 0.3, 0.55, 0.6, 0.8), (15.1, -1.0, 0.36, 0.3, 0.2), (-7.1, -4.4, 0.6, 0.72, 0.4), (-11.7, -5.0, 0.55, 0.4, 1.0),
         (9.3, -6.6, 0.7, 0.6, 0.7), (10.4, -7.5, 0.4, 0.32, 0.1), (4.9, -8.4, 0.62, 0.5, 0.5),
     ):
@@ -114,15 +131,16 @@ def rocks(way):
         level = y - top + 0.22 * u - 0.12 * v
         k = np.maximum(np.maximum(np.abs(u) - r, np.abs(v) - r * 0.74), level)
         c.add(k + 0.08 * swell + 0.05 * fine + 0.06 * np.clip(-level, 0, 2) - 0.05, 0.12)
-    split = 0.4 + ramp(-0.2, 0.3, noise(flat, 1.9, 44).reshape(x.shape))
-    c.d = c.d + 0.1 * split * np.exp(-((joint / 0.045) ** 2)) * ramp(0.1, 0.5, y)
     far = grid_distance(p, way.p[::8])
     c.cut(np.maximum(far - way.c["half"] - way.c["wall"] + 0.05, 0.1 - y), 0.04)
     yx, _, yz = dims["spots"][8]
     c.cut(np.maximum(np.maximum(np.abs(x - yx) - 0.72, np.abs(z - 4.9) - 0.72), 0.12 - y), 0.03)
     sx, _, sz = dims["spots"][6]
     c.cut(np.maximum(np.maximum(np.abs(x - sx) - 0.86, np.abs(z - sz) - 0.62), -2 - y), 0.1)
-    points, faces, normals = c.skin(58000, 1)
+    lx, lz, top = landing
+    slope = top - 0.1 - np.clip(z - lz, 0, 9) * 0.83
+    c.cut(np.maximum(np.maximum(np.abs(x - lx) - 0.55, lz - 0.02 - z), np.maximum(slope, 0.02) - y), 0.03)
+    points, faces, normals = c.skin(46000, 1)
     keep = [f for f in faces if max(points[list(f)][:, 1]) > -0.6]
     h = Model("Rocks")
     h.part("Rock", [tuple(map(float, q)) for q in points], keep, white, smooth=True)
@@ -145,7 +163,7 @@ def quay(x, z):
     return False
 
 
-def canal(way):
+def canal(way, tree):
     c = way.c
     h = Model("Canal")
     s0, s1 = way.long * 0.085, way.long * 0.965
@@ -250,6 +268,7 @@ def canal(way):
     bastion(h, way)
     lands(h, way)
     ironwork(h, way, landings)
+    strip(h, -9, tree)
     h.finish()
     settle(h, "CanalSnow", (0, 0, 0), Q(), 0.13, 0.04, only=lambda c: c[:, 1] > 1.5, crumb=0.05)
     water(way, g0, g1)
@@ -510,7 +529,7 @@ def growth(tree):
     r = Random(41)
     keep = [V(s) for s in dims["spots"]]
     done = 0
-    sites = [(-1.9, 6.6), (-0.2, 6.9), (2.1, 7.0), (-3.1, 6.1), (10.0, 5.6), (8.5, 5.4), (13.4, 3.4), (12.2, 3.9), (-10.4, -3.2), (-8.0, -3.7), (-6.6, 1.0), (-3.2, 2.2), (0.9, -0.2), (3.2, -5.0), (1.2, -4.6), (6.9, -5.4), (4.5, -3.2), (13.5, -2.4), (10.8, -3.1), (12.9, -6.0), (-12.9, 1.7), (-10.9, 1.6), (-5.6, -5.6), (-2.3, -5.6), (5.9, 7.3), (1.6, 5.0), (0.5, 5.6)]
+    sites = [(-3.9, 7.1), (-0.9, 7.35), (4.2, 8.3), (2.4, 8.2), (-1.6, 7.95), (9.9, 6.5), (8.4, 5.7), (13.6, 4.2), (11.6, 1.2), (-11.1, -3.6), (-8.0, -4.2), (-7.2, 1.2), (-3.2, 2.6), (0.8, 0.9), (3.9, -5.4), (7.3, -5.9), (14.5, -2.4), (11.1, -4.6), (-13.3, 1.3), (-6.2, -5.4), (-1.9, -6.6), (6.8, 5.0), (0.9, 5.2)]
     for x, z in sites:
         if min((V((x, 0, z)) - V((k.x, 0, k.z))).length for k in keep) < 0.75:
             continue
@@ -602,8 +621,9 @@ def raft(way):
 def build():
     way = Course()
     tree = rocks(way)
-    canal(way)
+    canal(way, tree)
     thresholds(tree)
+    traces.build_on(tree)
     growth(tree)
     pier()
     raft(way)

@@ -8,6 +8,7 @@ import numpy as np
 from mathutils import Matrix
 from joinery import BRASS, CLOTH, IRON, LEAF, PAINT, PETAL, ROPE, STONE, TILE, WOOD, arch, blossom, flowers, leaf, plate, rect, tiles, trim, window
 from sculpt import Clay, curve, noise
+from hide import strip
 from snowfall import settle
 from studio import Q, UP, V, X, Y, Z, Model, dims, scale, white
 
@@ -511,6 +512,7 @@ def house():
     h.tube([(0, 1.74, zf + 0.012), (0.015, 1.62, zf + 0.012), (-0.012, 1.5, zf + 0.012)], 0.0075, 0x3F7F57, PAINT, 6)
     roof(h, r, a, zf, zb, ye, yr)
     garden(h, r, a, zf)
+    strip(h)
     h.finish()
     settle(h, "WeatherHouseSnow", d["at"], Q(Y, d["turn"]), 0.13, 0.028)
 

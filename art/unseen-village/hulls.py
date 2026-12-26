@@ -1,9 +1,10 @@
 """Plain closed solids in the shape of the village. The fog is measured
-against them: it fills everything outside, and the ways that lead through."""
+against them: it fills everything outside, and the ways that lead through
+are left open."""
 
 from math import cos, pi, sin, tau
 from houses import gable, mirrored
-from joinery import arch, plate
+from joinery import plate
 from studio import Q, UP, V, X, Y, Z, Model, dims, white
 
 half = pi / 2
@@ -63,15 +64,6 @@ def solid(h, s):
         plate(h, "Hull", full, [], d / 2 - thick, d / 2, white, at, q @ Q(Y, turn_))
 
 
-def passage(h, at, q, x, wide, y0, y1, z0, z1, rise=None):
-    """Light stands in both mouths of a passage, not in its whole length, which
-    would show through the walls from the side."""
-    line = arch(x, y0, wide, y1 - y0, wide / 2 if rise is None else rise, 14)
-    deep = min(0.4, (z1 - z0) / 2)
-    for a, b in ((z0, z0 + deep), (z1 - deep, z1)):
-        plate(h, "Hull", line[1:] + line[:1], [], a, b, white, at, q)
-
-
 def build():
     h = Model("Hulls")
     for s in dims["houses"]:
@@ -85,16 +77,4 @@ def build():
     for s in (-1, 1):
         block(h, V((x, 0, 0)), Q(), *sorted((s * 0.48, s * 0.75)), 1.2, 4.2, z1, z0)
     plate(h, "Hull", [(-0.48, 4.0), (0.48, 4.0), (0.48, 4.2), (0, 4.75), (-0.48, 4.2)], [], z1, z0, white, V((x, 0, 0)), Q())
-    h.finish()
-
-    h = Model("Passages")
-    for s in dims["houses"]:
-        at, q = V(s["at"]), Q(Y, s["turn"])
-        if s["id"] == "Gatehouse":
-            passage(h, at, q, 0, 1.06, -0.55, 1.8, -1.75, 2.1)
-        if s["id"] == "Cobalt":
-            passage(h, at, q, 0.79, 0.94, 0.0, 1.74, -1.75, 1.75)
-            passage(h, at, q @ Q(Y, half), 0.72, 0.9, 0.0, 1.55, 1.32, 1.6)
-            passage(h, at, q @ Q(Y, half), -0.62, 0.9, 0.0, 1.55, 1.32, 1.6)
-    passage(h, V((x, 0, 0)), Q(), 0, 0.94, 1.9, 4.3, z1 - 0.2, z0 + 0.3)
     h.finish()

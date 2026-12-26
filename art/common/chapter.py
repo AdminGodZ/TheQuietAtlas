@@ -105,7 +105,7 @@ def palette(extras=None):
 
 def build(
     here, model, makers, *, fixed, moving, groups, setup, extras=None, texture_bits=14, unshaded=(),
-    combed=None,
+    combed=None, tangents=True,
 ):
     args = argparse.ArgumentParser()
     args.add_argument("--draft", action="store_true")
@@ -122,7 +122,7 @@ def build(
     if not opt.draft:
         occlusion.bake(set(fixed), tuple(moving), unshaded)
     dest = studio.ROOT / "src/assets" / level / (model + ".glb")
-    pack.export(dest, opt.draft, texture_bits)
+    pack.export(dest, opt.draft, texture_bits, tangents=tangents)
     if combed:
         # Feather directions need the original floating point UVs. Pack the
         # untextured figures separately, then ship one file with the scenery.

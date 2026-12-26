@@ -7,6 +7,7 @@ from joinery import BRASS, BRICK, IRON, PLASTER, STONE, TILE, WOOD, COPPER, arch
 from sculpt import curve
 from studio import Q, UP, V, X, Y, Z, Model, bez, dims, scale, white
 from houses import h_turned, stream
+from hide import strip
 from snowfall import settle
 
 INK, PALE = 0x23262E, 0xEDE5D6
@@ -111,6 +112,7 @@ def channel(name, points, wide=0.86, arches=2, spring=-0.9, lamp_end=True, seed=
         h.box(m + q @ V((0, -0.09, 0)), (long, 0.18, wide), c, STONE, 0.02, q)
         for z, w, t in ((-wide / 2 + 0.06, 0.13, 0.17), (0.02, 0.1, 0.13), (wide / 2 - 0.05, 0.11, 0.17)):
             h.box(m + q @ V((0, t / 2 - 0.01, z)), (long, t, w), c, STONE, 0.02, q)
+    strip(h, -9)
     h.finish()
     w = Model(name + "Stream")
     side = V((-(b - a).z, 0, (b - a).x)).normalized()
@@ -154,6 +156,7 @@ def flume():
         if i:
             o = a + d * ((i - 0.65) / 3.7)
             h.tube([o + turn @ V((0, 0.62, 0.46)), (o + p) / 2 + turn @ V((0, 0.5, 0.46)), p + turn @ V((0, 0.62, 0.46))], 0.018, 0xD8C29A, "Rope", 6)
+    strip(h, -9)
     h.finish()
     w = Model("Way0-3Stream")
     line = [b + (a - b) * (i / 14) + q @ V((0, 0.085, -0.22)) for i in range(15)]
@@ -177,6 +180,7 @@ def alley():
     for i, j in ((12, 24), (36, 46)):
         a, b = line[i], line[j]
         span(h, a - Y * 0.1, b - Y * 0.1, 0.8, 0.1, 1.2, 0xDDD4C5, 1)
+    strip(h, -9)
     h.finish()
     return h
 
@@ -194,6 +198,7 @@ def footbridge(name, pts, seed, wide=0.78, spring=0.2):
     roof = [(V((p.x - a.x, 0, p.z - a.z)).dot(d) / long, p.y - 0.14) for p in line[14:-13:9]]
     outline = [(0, spring), hole[0]] + hole[:1:-1] + [hole[1], (long, spring)] + [(x, y) for x, y in reversed(roof) if 0.01 < x < long - 0.01]
     plate(h, STONE, outline + [(0, line[14].y - 0.14)], [], -wide / 2, wide / 2, 0xDDD4C5, at=(a.x, 0, a.z), rot=q)
+    strip(h, -9)
     h.finish()
     return h
 
@@ -231,6 +236,7 @@ def vault():
         h.part(PLASTER, vs, [(0, 1, 3, 2)], 0xF1E8D6, smooth=True)
         vs = [(x + 0.66 * cos(t), 4.16 + 0.34 * sin(t), z) for z in (z0 - 0.18, z1 + 0.18) for t in (a, b)]
         h.part(COPPER, vs, [(0, 2, 3, 1)], white, smooth=True)
+    strip(h, -9)
     h.finish()
     return h
 
@@ -258,6 +264,7 @@ def flight():
     footline = [tuple(a), tuple(a.lerp(b, 0.5) + Y * 0.22), tuple(b)]
     line = stairway(h, footline, 0.7, seed=9, wall=0.26)
     span(h, line[4] - Y * 0.1, line[-4] - Y * 0.1, 0.72, 0.1, 0.6, 0xDDD4C5, 1)
+    strip(h, -9)
     h.finish()
     return h
 
@@ -336,6 +343,7 @@ def tower():
     from houses import vane
 
     vane(h, V((0, top + 2.38, 0)), 0.5)
+    strip(h)
     h.finish()
     settle(h, "TowerSnow", at, None, 0.15, voxel=0.028)
     w = Model("TowerStream", at)

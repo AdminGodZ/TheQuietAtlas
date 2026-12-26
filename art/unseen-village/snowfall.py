@@ -2,7 +2,7 @@
 sky collects a layer, the layer is softened as a volume, and its skin is taken
 off. So the snow keeps the shape of a house that is not drawn at all."""
 
-from math import cos, sin, tau
+from math import atan2, cos, hypot, sin, tau
 from random import Random
 import numpy as np
 from mathutils import Vector as V
@@ -11,10 +11,15 @@ from sculpt import Clay
 from studio import UP, Model, white
 
 
+# Snow falls through what is fine or soft, and lies on what is below.
+FINE = ("Leaf", "Petal", "Rope", "Cloth", "Wrought", "Brass")
+
+
 def triangles(h):
     p = np.array(h.verts, dtype=np.float64)
     p = np.stack((p[:, 0], p[:, 2], -p[:, 1]), axis=1)
-    t = np.array([(f[0], f[i], f[i + 1]) for f in h.faces for i in range(1, len(f) - 1)])
+    fine = [i for i, name in enumerate(h.slots) if name in FINE]
+    t = np.array([(f[0], f[i], f[i + 1]) for f, m in zip(h.faces, h.inds) if m not in fine for i in range(1, len(f) - 1)])
     return p, t
 
 
@@ -51,7 +56,7 @@ def pieces(count, faces):
         mark = new
 
 
-def settle(h, name, at, rot, thick=0.16, voxel=0.024, share=0.3, steep=0.36, icy=True, only=None, seed=3, crumb=0.036, fine=0.135):
+def settle(h, name, at, rot, thick=0.16, voxel=0.024, share=0.3, steep=0.36, icy=True, only=None, seed=3, crumb=0.075, fine=0.1):
     p, t = triangles(h)
     a, b, c = p[t[:, 0]], p[t[:, 1]], p[t[:, 2]]
     n = np.cross(b - a, c - a)
@@ -83,7 +88,8 @@ def settle(h, name, at, rot, thick=0.16, voxel=0.024, share=0.3, steep=0.36, icy
     pts, lean, open_ = pts[ok], lean[ok], open_[ok]
     if not len(pts):
         return None
-    deep = thick * np.clip(open_ * 1.15, 0, 1) ** 0.8 * np.clip((lean - 0.3) / 0.45, 0.25, 1)
+    # A ledge at a wall sees half the sky and still gathers a full pillow.
+    deep = thick * np.clip(open_ * 1.75, 0, 1) ** 0.8 * np.clip((lean - 0.3) / 0.45, 0.25, 1)
     pad = voxel * 6
     low, high = pts.min(axis=0) - pad, pts.max(axis=0) + pad + (0, thick, 0)
     clay = Clay.__new__(Clay)
@@ -122,11 +128,16 @@ def settle(h, name, at, rot, thick=0.16, voxel=0.024, share=0.3, steep=0.36, icy
     co = co[keep]
     held = kept[cell[:, 0], cell[:, 1], cell[:, 2]] | kept[cell[:, 0], cell[:, 1] + 1, cell[:, 2]]
     pts, deep = pts[held], deep[held]
-    # How far each corner has grown from what lies under it, for the thaw.
+    # For the thaw: how far each corner has grown from what lies under it, how
+    # steep that is, and which way it slopes.
     tones = []
     for q in co:
-        d = tree.ray_cast(V(map(float, q)) + V((0, 0.004, 0)), V((0, -1, 0)), 0.5)[3]
-        tones.append((min(1.0, (d if d is not None else 0.0) / 0.35), rng.random(), 1.0))
+        _, n, _, d = tree.ray_cast(V(map(float, q)) + V((0, 0.004, 0)), V((0, -1, 0)), 0.5)
+        if n is None:
+            tones.append((0.0, 0.0, 0.0))
+            continue
+        n = n if n.y > 0 else -n
+        tones.append((min(1.0, d / 0.35), min(1.0, hypot(n.x, n.z)), (atan2(n.z, n.x) / tau) % 1))
     s = Model(name, at, rot)
     s.part("Snow", [tuple(map(float, q)) for q in co], faces, white, colors=tones, smooth=True)
     if icy:
@@ -158,6 +169,6 @@ def icicles(s, h, pts, deep, tree, r):
             long = r.uniform(0.05, 0.2) * (1.5 if r.random() < 0.2 else 1)
             w = 0.011 + long * 0.05
             root = p + d * 0.012 - V((0, 0.004, 0))
-            s.turn("Ice", root, [(w * 1.5, 0.02), (w, -0.01), (w * 0.72, -long * 0.42), (w * 0.4, -long * 0.75), (0.0012, -long)][::-1], white, UP, 6)
+            s.turn("Ice", root, [(w * 1.4, 0.015), (w * 0.8, -long * 0.35), (0.0012, -long)][::-1], white, UP, 5)
             break
 

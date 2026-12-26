@@ -8,6 +8,7 @@ from joinery import (
     arch, blossom, bracket, door, flowers, gutter, leaf, plate, rect, ridge, stick, tiles, trim, window,
 )
 from studio import Q, UP, V, X, Y, Z, Model, dims, scale, white
+from hide import strip
 from snowfall import settle
 
 CREAM, PALE, INK = 0xF6EFDD, 0xE9E1D0, 0x23262E
@@ -255,6 +256,7 @@ class House:
         bracket(self.h, (local.x, local.y + 0.095 - 0.34 * 0.72, face), reach + 0.07, 0.34, rot=q)
 
     def finish(self, thick=0.17):
+        strip(self.h)
         self.h.finish()
         flow(self)
         settle(self.h, self.s["id"] + "Snow", self.s["at"], Q(Y, self.s["turn"]), thick)
@@ -401,7 +403,6 @@ def cobalt(s):
     for sgn in (-1, 1):
         h.turn(STONE, (sgn * (w / 2 - 0.1), e + 0.27, d / 2 - 0.07), [(0.07, 0), (0.045, 0.03), (0.035, 0.08), (0.095, 0.15), (0.1, 0.21), (0.06, 0.26), (0.03, 0.29), (0.034, 0.34), (0.006, 0.38)], 0xFFFFFF, UP, 14)
     o.steps(-0.1, 1, 0.7)
-    laundry(h, (-w / 2 - 0.02, 3.52, 0.72), (-w / 2 - 1.36, 3.46, 0.86))
     o.lamp(1)
     o.finish()
 
@@ -427,35 +428,76 @@ def hanging(h, at, q, rows, colour, trim_=None, seed=0.0):
         h.part(CLOTH, vs, fs, colors=tones, uv=[(x * 5, y * 5) for x, y, z in vs], smooth=True, at=at, rot=q)
 
 
-def laundry(h, a, b):
-    """Monday's washing on a line across the gap between two houses."""
+def shirt(h, p, q, colour, cuffs, size=1.0, long=0.34):
+    k = size
+    hanging(h, p, q, [(0, -0.09 * k, 0.09 * k), (-0.03 * k, -0.12 * k, 0.12 * k), (-0.1 * k, -0.12 * k, 0.12 * k), (-0.2 * k, -0.125 * k, 0.125 * k), (-long * k, -0.14 * k * (1 + (long - 0.34)), 0.14 * k * (1 + (long - 0.34)))], colour, cuffs if long > 0.4 else None, 0.4)
+    for s in (-1, 1):
+        sleeve = [(y * k, (s * x - w) * k, (s * x + w) * k) for y, x, w in ((-0.005, 0.1, 0.035), (-0.09, 0.15, 0.035), (-0.17, 0.17, 0.032), (-0.2, 0.172, 0.034))]
+        hanging(h, p + Y * -0.012, q, sleeve, colour, cuffs, 1.0 + s)
+    return 0.18 * k
+
+
+def bloomers(h, p, q, colour, lace, size=1.0):
+    k = size
+    hanging(h, p, q, [(0, -0.1 * k, 0.1 * k), (-0.04 * k, -0.1 * k, 0.1 * k), (-0.09 * k, -0.105 * k, 0.105 * k)], colour, seed=2.0)
+    for s in (-1, 1):
+        leg = [(y * k, (s * x - w) * k, (s * x + w) * k) for y, x, w in ((-0.085, 0.055, 0.05), (-0.18, 0.062, 0.048), (-0.27, 0.066, 0.046), (-0.3, 0.066, 0.05))]
+        hanging(h, p, q, leg, colour, lace, 2.0 + s)
+    return 0.16 * k
+
+
+def sock(h, p, q, colour, toe, size=1.0):
+    foot = [(0, -0.026, 0.026), (-0.04, -0.026, 0.026), (-0.12, -0.024, 0.026), (-0.16, -0.024, 0.036), (-0.19, -0.018, 0.075), (-0.215, -0.004, 0.07)]
+    hanging(h, p, q, [tuple(v * size for v in row) for row in foot], colour, toe, p.x * 20)
+    return 0
+
+
+def sheet(h, p, q, colour, hem, wide=0.74, long=0.8):
+    hanging(h, p, q, [(-long * i / 7, -wide / 2, wide / 2) for i in range(8)], colour, hem, 0.7)
+    return wide * 0.88
+
+
+def washing(h, a, b, things, sag=0.34):
+    """A line from wall to wall. Each thing knows its place along it."""
     a, b = V(a), V(b)
     d = b - a
     q = Q(Y, atan2(-d.z, d.x))
 
     def on(f):
-        return a + d * f - Y * 0.34 * f * (1 - f)
+        return a + d * f - Y * sag * f * (1 - f)
 
-    h.tube([on(i / 20) for i in range(21)], 0.0075, 0xEFE3CC, ROPE, 6)
+    h.tube([on(i / 28) for i in range(29)], 0.0085, 0xEFE3CC, ROPE, 6)
     for end in (a, b):
-        h.pipe(end, 0.028, 0.008, INK, IRON, Q(Z, half), 12, k=5)
-    long = d.length
-    shirt = [(0, -0.09, 0.09), (-0.03, -0.12, 0.12), (-0.1, -0.12, 0.12), (-0.2, -0.125, 0.125), (-0.34, -0.14, 0.14)]
-    p = on(0.24)
-    hanging(h, p, q, shirt, 0xFFFFFF, seed=0.4)
-    for s in (-1, 1):
-        sleeve = [(-0.005, s * 0.1 - 0.035, s * 0.1 + 0.035), (-0.09, s * 0.15 - 0.035, s * 0.15 + 0.035), (-0.17, s * 0.17 - 0.032, s * 0.17 + 0.032), (-0.2, s * 0.172 - 0.034, s * 0.172 + 0.034)]
-        hanging(h, p + Y * -0.012, q, sleeve, 0xFFFFFF, 0xE9365A, 1.0 + s)
-    p = on(0.52)
-    hanging(h, p, q, [(0, -0.1, 0.1), (-0.04, -0.1, 0.1), (-0.09, -0.105, 0.105)], 0xE9365A, seed=2.0)
-    for s in (-1, 1):
-        hanging(h, p, q, [(-0.085, s * 0.055 - 0.05, s * 0.055 + 0.05), (-0.18, s * 0.062 - 0.048, s * 0.062 + 0.048), (-0.27, s * 0.066 - 0.046, s * 0.066 + 0.046), (-0.3, s * 0.066 - 0.05, s * 0.066 + 0.05)], 0xE9365A, 0xFFF3DC, 2.0 + s)
-    for f, c in ((0.71, 0xF2B22C), (0.8, 0xF2B22C), (0.9, 0x39A9A2)):
-        p = on(f)
-        foot = [(0, -0.026, 0.026), (-0.04, -0.026, 0.026), (-0.12, -0.024, 0.026), (-0.16, -0.024, 0.036), (-0.19, -0.018, 0.075), (-0.215, -0.004, 0.07)]
-        hanging(h, p, q, foot, c, 0xFFFFFF, f * 20)
-    for f in (0.24 - 0.09 / long, 0.24 + 0.09 / long, 0.52 - 0.08 / long, 0.52 + 0.08 / long, 0.71, 0.8, 0.9):
-        h.box(on(f) + Y * 0.004, (0.013, 0.05, 0.024), 0xD9A867, WOOD, 0.003, q)
+        h.pipe(end, 0.028, 0.008, INK, IRON, Q(Y, atan2(-d.z, d.x)) @ Q(Z, half), 12, k=5)
+    for f, make, *how in things:
+        spread = make(h, on(f), q, *how)
+        for s in (-1, 1) if spread else (0,):
+            h.box(on(f + s * spread / 2 / d.length) + Y * 0.004, (0.013, 0.05, 0.024), 0xD9A867, WOOD, 0.003, q)
+
+
+def laundry():
+    """Monday's washing hangs on lines whose ends are held by nothing."""
+    at = {s["id"]: (V(s["at"]), Q(Y, s["turn"]), s) for s in dims["houses"]}
+
+    def wall(name, x, y, z):
+        p, q, _ = at[name]
+        return p + q @ V((x, y, z))
+
+    h = Model("Laundry")
+    washing(
+        h, wall("Cobalt", -1.32, 3.52, 0.72), wall("Raspberry", 1.38, 3.46, 0.62),
+        [(0.24, shirt, 0xFFFFFF, 0xE9365A), (0.52, bloomers, 0xE9365A, 0xFFF3DC), (0.71, sock, 0xF2B22C, 0xFFFFFF), (0.8, sock, 0xF2B22C, 0xFFFFFF), (0.9, sock, 0x39A9A2, 0xFFFFFF)],
+    )
+    washing(
+        h, wall("Cobalt", 1.32, 4.28, -0.2), wall("Marigold", -1.27, 4.3, 0.95),
+        [
+            (0.12, sock, 0xE9365A, 0xFFFFFF, 1.5), (0.17, sock, 0xE9365A, 0xFFFFFF, 1.5),
+            (0.31, sheet, 0xFFFFFF, 0x7FA6E0), (0.485, shirt, 0x59B7A5, 0xFFF3DC, 1.35, 0.62), (0.62, bloomers, 0xFFFFFF, 0xF2A6B6, 1.4),
+            (0.745, sheet, 0xF6C64A, 0xFFFFFF, 0.42, 0.5), (0.87, shirt, 0xF07B8E, 0xFFFFFF, 1.2),
+        ],
+        0.5,
+    )
+    h.finish()
 
 
 def oriel(o, x, y, w, t, out):
@@ -825,5 +867,6 @@ makers = dict(Raspberry=raspberry, Cobalt=cobalt, Marigold=marigold, Pistachio=p
 
 
 def build():
+    laundry()
     for s in dims["houses"]:
         makers[s["id"]](s)
