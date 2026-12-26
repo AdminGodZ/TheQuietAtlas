@@ -77,7 +77,7 @@ export function fur(marks: T.Vector4[], tint: number, base: boolean) {
         .replace(
           '#include <opaque_fragment>',
           `float rim = pow(1. - abs(dot(normalize(vViewPosition), normal)), 2.4);
-  outgoingLight += diffuseColor.rgb * (vec3(.27, .27, .31) + rim * vec3(.8, .88, 1.15) * smoothstep(-.4, .6, normal.y));
+  outgoingLight += diffuseColor.rgb * (vec3(.40, .385, .40) + rim * vec3(.8, .88, 1.15) * smoothstep(-.4, .6, normal.y));
   #include <opaque_fragment>`,
         )
   }

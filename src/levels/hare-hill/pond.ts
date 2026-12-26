@@ -13,64 +13,79 @@ export function pond(root: T.Group, moon: T.Vector3) {
     uniforms,
     vertexShader: `varying vec3 here; varying vec2 st;
 void main() {
-  st = position.xy / ${(r + 0.3).toFixed(3)};
+  st = position.xy / ${(r - 0.02).toFixed(3)};
   here = (modelMatrix * vec4(position, 1.)).xyz;
   gl_Position = projectionMatrix * viewMatrix * vec4(here, 1.);
 }`,
     fragmentShader: `varying vec3 here; varying vec2 st;
 uniform vec3 moon; uniform float clock; uniform sampler2D grain;
-float hash(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+// The face of the moon: seas, and craters with bright rims.
+float pit(vec2 p, vec2 at, float r) {
+  float d = length(p - at) / r;
+  return .5 * exp(-pow((d - 1.) / .16, 2.)) - .34 * smoothstep(1., .7, d) * (1. + .5 * dot(p - at, vec2(.7, .6)) / r);
+}
+float craters(vec2 p) {
+  float c = pit(p, vec2(.42, .46), .15) + pit(p, vec2(-.12, -.66), .13) + pit(p, vec2(.62, -.1), .11) + pit(p, vec2(.2, -.32), .09);
+  c += pit(p, vec2(-.68, -.3), .1) + pit(p, vec2(.36, .1), .07) + pit(p, vec2(.5, -.5), .08) + pit(p, vec2(-.3, .74), .1);
+  return c + .7 * (pit(p, vec2(-.42, -.5), .055) + pit(p, vec2(.05, .62), .06) + pit(p, vec2(.74, .24), .06) + pit(p, vec2(.1, -.86), .05));
+}
+float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 void main() {
   // From far away a pond this small would only ever mirror a finger's breadth of sky.
   // It is seen here as if from the edge of the hollow, and always finds the moon.
   vec3 home = vec3(${x.toFixed(2)}, ${pondLevel.toFixed(3)}, ${z.toFixed(2)});
-  vec3 back = normalize(cameraPosition - home);
-  vec3 eye = normalize(here - home - back * 6.5);
+  vec3 back = normalize(cameraPosition - home), right = normalize(vec3(back.z, 0., -back.x)), over_ = cross(back, right);
   // Barely a breath of wind reaches the hollow.
-  vec2 w = texture2D(grain, here.xz * .16 + vec2(clock * .006, clock * .004)).rg - .5;
-  vec2 v = texture2D(grain, here.xz * .5 - vec2(clock * .012, -clock * .008)).rg - .5;
-  vec3 n = normalize(vec3(w.x * .02 + v.x * .008, 1., w.y * .02 + v.y * .008));
-  vec3 d = reflect(eye, n);
-  d.y = abs(d.y);
+  vec2 p = here.xz;
+  vec2 w = vec2(sin(p.x * 3.1 + 1.7 * sin(p.y * 2.3 + clock * .31) + clock * .5), sin(p.y * 3.7 + 1.4 * sin(p.x * 1.9 - clock * .27) - clock * .43));
+  vec2 v = vec2(sin(p.y * 13. + 2. * w.x + clock * .9), sin(p.x * 11. + 2. * w.y - clock * .8));
+  // Where in the sky the water looks, as angles aside and up from the middle.
+  vec2 q = vec2(dot(here - home, right), -dot(here - home, over_)) / 6.5 + .0012 * w + .0007 * v;
+  float rise = asin(back.y);
   vec3 to = moon - home;
   float course = atan(-back.x, -back.z), bearing = atan(to.x, to.z) - course;
-  bearing = atan(sin(bearing), cos(bearing)) * .42;
-  float up = asin(back.y) + (atan(to.y, length(to.xz)) - .24) * .55;
-  to = 20. * vec3(sin(course + bearing) * cos(up), sin(up), cos(course + bearing) * cos(up));
-  vec3 sky = mix(vec3(.105, .098, .27), vec3(.022, .024, .10), smoothstep(.05, .75, d.y));
-  vec3 cell = floor(d * 46.);
-  vec3 f = d * 46. - cell - .5;
-  float star = step(.955, hash(cell)) * smoothstep(.22, .02, length(f));
-  sky += vec3(.7, .78, 1.) * star;
-  float along = dot(to, d), miss = length(to - d * along), size = ${site.moon.size.toFixed(2)};
-  float halo = exp(-max(0., miss - size) * .55);
-  sky += vec3(.30, .33, .50) * halo * .55;
-  if (miss < size && along > 0.) {
-    vec3 at = d * (along - sqrt(size * size - miss * miss)) - to;
-    vec3 k = at / size;
-    // Face to face with the player, as the real one is.
-    vec3 aside = normalize(cross(vec3(0., 1., 0.), to)), over = normalize(cross(to, aside));
-    k = vec3(dot(k, aside), dot(k, over), -dot(k, normalize(to)));
-    float seas = texture2D(grain, k.xy * .23 + .37).r, pits = texture2D(grain, k.xy * .9 + .1).g;
-    float edge = smoothstep(size, size - .12, miss);
-    vec3 face = vec3(1.2, 1.2, 1.17) * (.62 + .5 * smoothstep(.35, .62, seas)) * (.86 + .28 * pits) * (.5 + .5 * k.z);
-    sky = mix(sky, face, edge);
+  bearing = atan(sin(bearing), cos(bearing));
+  // However far round the moon stands, the pond keeps hold of it.
+  vec2 at = vec2(-.125 * bearing / (.6 + abs(bearing)), (atan(to.y, length(to.xz)) - .42) * .05);
+  vec3 sky = mix(vec3(.105, .098, .27), vec3(.022, .024, .10), smoothstep(.05, .75, rise + q.y));
+  vec2 far = vec2(course - q.x, rise + q.y) * 58.;
+  vec2 cell = floor(far), f = far - cell - .5;
+  float pick = hash(cell);
+  f += .5 * vec2(fract(pick * 37.) - .5, fract(pick * 71.) - .5);
+  sky += vec3(.8, .86, 1.) * step(.86, pick) * smoothstep(.09 + .1 * fract(pick * 91.), .0, length(f)) * 1.5;
+  float size = .043, miss = length(q - at);
+  sky += vec3(.30, .33, .50) * exp(-max(0., miss - size) * 11.) * .5;
+  if (miss < size) {
+    // Upside down, as in every mirror.
+    vec2 k = (q - at) / size * vec2(1., -1.);
+    float seas = texture2D(grain, k * .115 + vec2(.61, .13)).r + .3 * (texture2D(grain, k * .41).g - .5);
+    seas = smoothstep(.42, .64, seas);
+    float round_ = sqrt(max(0., 1. - dot(k, k)));
+    vec3 face = mix(vec3(1.62, 1.6, 1.5), vec3(.92, .97, 1.1), .75 * seas) * (1. + .26 * craters(k) * (1. - .6 * seas)) * (.7 + .3 * round_);
+    sky = mix(sky, face, smoothstep(size, size - .003, miss));
   }
-  float fresnel = .5 + .5 * pow(1. - max(0., dot(-eye, n)), 3.);
+  // The far bank and its grass stand on their heads along the edge.
+  vec2 ahead = -normalize(back.xz);
+  vec2 lie = vec2(st.x, -st.y);
+  float over = dot(lie, ahead), side = dot(lie, vec2(-ahead.y, ahead.x));
+  float rim = sqrt(max(0., 1. - side * side)) - over + .012 * w.x;
+  float blades = texture2D(grain, vec2(side * 3.1, .3)).r * .16 + texture2D(grain, vec2(side * 11., .7)).g * .1;
+  sky = mix(sky, vec3(.018, .034, .062), smoothstep(.02, -.02, rim - .03 - blades));
+  float fresnel = .5 + .5 * pow(1. - max(0., back.y), 3.);
   float shore = length(st);
   // Chalk shows through where the water is shallow.
-  vec3 deep = mix(vec3(.012, .018, .045), vec3(.16, .20, .24), smoothstep(.62, .98, shore + .1 * (v.x + w.y)));
+  vec3 deep = mix(vec3(.012, .018, .045), vec3(.16, .20, .24), smoothstep(.7, 1.02, shore + .015 * (v.x + w.y)));
   vec3 c = deep * (1. - fresnel * .6) + sky * fresnel;
   // The skin of the water shines where it climbs up the bank.
-  c += vec3(.30, .36, .46) * exp(-pow((shore - .945) / .012, 2.)) * .5;
+  c += vec3(.30, .36, .46) * exp(-pow((shore - .985) / .009, 2.)) * .5;
   gl_FragColor = vec4(c, 1.);
   #include <colorspace_fragment>
 }`,
   })
-  const water = action(new T.Mesh(new T.CircleGeometry(r + 0.3, 72), m), 'pond', 'Dew pond')
+  const water = action(new T.Mesh(new T.CircleGeometry(r - 0.02, 96), m), 'pond', 'Dew pond')
   water.name = 'Dew pond'
   water.rotation.x = -Math.PI / 2
-  water.position.set(x, pondLevel, z)
+  water.position.set(x, pondLevel + 0.012, z)
   root.add(water)
   return uniforms
 }

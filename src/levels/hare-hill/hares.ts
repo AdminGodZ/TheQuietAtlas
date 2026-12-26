@@ -54,8 +54,16 @@ export function warren(parts: Models, software = false) {
     T.Object3D,
   ]
   const lining = new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide, roughness: 1 })
+  // Lids gather as much light as the fur around them.
+  lining.customProgramCacheKey = () => 'hare-lids'
+  lining.onBeforeCompile = (s) => {
+    s.fragmentShader = s.fragmentShader.replace(
+      '#include <opaque_fragment>',
+      'outgoingLight += diffuseColor.rgb * vec3(.3, .29, .31);\n  #include <opaque_fragment>',
+    )
+  }
   const glint = new T.MeshBasicMaterial({
-    color: new T.Color(0.95, 1.05, 1.2),
+    color: new T.Color(0.3, 0.36, 0.5),
     transparent: true,
     blending: T.AdditiveBlending,
     depthWrite: false,
@@ -143,14 +151,19 @@ export function warren(parts: Models, software = false) {
         shine.position.z = 0.006
         shine.renderOrder = 6
         shine.raycast = () => {}
-        host.add(shine)
+        const spark = new T.Mesh(new T.SphereGeometry(0.0075, 10, 8), glint.clone())
+        spark.material.color.setRGB(1.1, 1.2, 1.4)
+        spark.position.set(0.006, 0.013, 0.035)
+        spark.renderOrder = 7
+        spark.raycast = () => {}
+        host.add(shine, spark)
       } else {
         for (const child of eye.clone(true).children) host.add(child)
         blinks.push(
           lids(host, {
             side,
             lining,
-            above: 0xc9a77c,
+            above: new T.Color(0xb98f63).multiply(new T.Color(tints[number])).getHex(),
             below: 0xd9bf95,
             slant: 0.05,
             converge: 0.1,

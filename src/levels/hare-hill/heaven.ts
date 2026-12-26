@@ -65,20 +65,21 @@ void main() {
   float far = acos(clamp(dot(n, pole), -1., 1.));
   float round = atan(dot(n, aside), dot(n, over)) - turned;
   float turnings = round / 6.2831853;
-  float stroke = texture2D(grain, vec2(turnings * 3., far * 2.6)).g * .6 + texture2D(grain, vec2(turnings * 7., far * 9.1)).g * .4;
+  float stroke = textureLod(grain, vec2(turnings * 3., far * 2.6), 0.).g * .6 + textureLod(grain, vec2(turnings * 7., far * 9.1), 0.).g * .4;
   c *= .82 + .36 * stroke;
   // The milky way, between two arcs of the same circle.
   vec3 axis = normalize(vec3(.72, -.33, .61));
   vec3 m = vec3(dot(n, over) * cos(turned) + dot(n, aside) * sin(turned), dot(n, aside) * cos(turned) - dot(n, over) * sin(turned), dot(n, pole));
   float band = dot(m, axis);
-  vec2 q = vec2(atan(m.x, m.z) * .33, band * .9);
-  float dust = texture2D(grain, q * 1.3).r * .6 + texture2D(grain, q * 3.7).r * .4;
-  float river = exp(-pow(band / .19, 2.)) * smoothstep(.3, .75, dust) - .5 * exp(-pow((band + .02) / .05, 2.)) * smoothstep(.45, .7, texture2D(grain, q * 2.1 + .4).r);
-  c += vec3(.075, .083, .15) * max(0., river) * smoothstep(.02, .3, y);
+  vec3 first = normalize(cross(axis, vec3(0., 0., 1.))), second = cross(axis, first);
+  vec2 q = vec2(atan(dot(m, first), dot(m, second)) / 6.2831853, band * .5);
+  float dust = textureLod(grain, q * vec2(3., 2.4), 0.).r * .6 + textureLod(grain, q * vec2(8., 6.6), 0.).r * .4;
+  float river = exp(-pow(band / .19, 2.)) * smoothstep(.3, .75, dust) - .5 * exp(-pow((band + .02) / .05, 2.)) * smoothstep(.45, .7, textureLod(grain, q * vec2(5., 3.8) + .4, 0.).r);
+  c += vec3(.15, .16, .27) * max(0., river) * smoothstep(.02, .3, y);
   // Low bars of thin cloud, bright where the moon stands behind them.
-  float bearing = atan(n.x, -n.z);
-  vec2 w = vec2(bearing * .21 + clock * .0011, y * 3.1);
-  float cloud = texture2D(grain, w).r * .62 + texture2D(grain, w * vec2(2.7, 2.3) + .2).r * .38;
+  float bearing = atan(n.x, -n.z) / 6.2831853;
+  vec2 w = vec2(bearing + clock * .0011, y * 3.1);
+  float cloud = textureLod(grain, w, 0.).r * .62 + textureLod(grain, w * vec2(3., 2.3) + .2, 0.).r * .38;
   float bar = smoothstep(.5, .74, cloud) * smoothstep(.3, .1, y) * smoothstep(-.02, .05, y);
   vec3 ray = normalize(site - cameraPosition), way = normalize(moon - cameraPosition);
   float off = acos(clamp(dot(ray, way), -1., 1.));
@@ -95,7 +96,7 @@ void main() {
 
   // A star is a short stroke along its own circle. When time runs, it grows long.
   const r = sequence(977),
-    count = 2300,
+    count = 3600,
     bits = 18
   const strip = new T.InstancedBufferGeometry()
   const corner: number[] = [],
@@ -128,7 +129,7 @@ void main() {
   float a = star.y + turned - position.x * arc * (trail < 0. ? -1. : 1.);
   float wide = .03 + .058 * star.z;
   vec3 d = at(star.x + position.y * wide / 50., a);
-  float shine = .34 + 2.1 * star.z;
+  float shine = .46 + 2.1 * star.z;
   shine *= 1. - .3 * step(.5, star.w) * (.5 + .5 * sin(clock * (1.7 + 2. * star.w) + 91. * star.w));
   tint = mix(mix(vec3(.62, .74, 1.), vec3(1.), smoothstep(0., .5, star.w)), vec3(1., .83, .62), smoothstep(.72, 1., star.w));
   tint *= shine * smoothstep(.02, .16, d.y) * mix(1., .55, smoothstep(0., .5, abs(trail)));
@@ -151,40 +152,56 @@ void main() {
   stars.renderOrder = -1
   root.add(stars)
 
-  // White cliffs of the mainland, far off in the haze.
+  // White cliffs of the mainland, far off in the haze: one round hill after another,
+  // cut off by the sea.
   const shore: number[] = [],
+    top: number[] = [],
     bank: number[] = []
-  const parts_ = 700
+  const parts_ = 900
   for (let i = 0; i <= parts_; i++) {
     const a = (i / parts_) * 2 * PI
-    const swell = 0.5 + 0.5 * sin(a * 3 + 0.6) * cos(a * 2 - 1.1)
-    const down = 1.1 + 2.6 * swell + 0.35 * sin(a * 11) + 0.16 * sin(a * 29 + 1)
+    const envelope = 0.5 + 0.5 * sin(a * 3 + 0.6) * cos(a * 2 - 1.1)
+    // Round heads, and narrow valleys between them.
+    const heads = Math.abs(sin(a * 7.5 + 1.1 * sin(a * 2 + 0.4))) ** 0.7
+    const down = 0.5 + 1.5 * envelope + (0.45 + 1.15 * envelope) * heads + 0.07 * sin(a * 41)
     const gap = smoothstep(Math.abs(Math.atan2(sin(a - PI), cos(a - PI))), 0.1, 0.55)
-    const top = Math.max(-0.4, down * lerp(0.2, 1, gap) - 0.5)
-    for (const k of [0, 1]) shore.push(47.5 * sin(a), k ? top : -0.6, 47.5 * cos(a))
+    const high = Math.max(-0.4, down * lerp(0.2, 1, gap) - 0.5)
+    for (const k of [0, 1]) {
+      shore.push(47.5 * sin(a), k ? high : -0.6, 47.5 * cos(a))
+      top.push(high)
+    }
     if (i) bank.push(i * 2 - 2, i * 2 - 1, i * 2, i * 2, i * 2 - 1, i * 2 + 1)
   }
   const line = new T.BufferGeometry()
   line.setAttribute('position', new T.Float32BufferAttribute(shore, 3))
+  line.setAttribute('top', new T.Float32BufferAttribute(top, 1))
   line.setIndex(bank)
   const mainland = new T.Mesh(
     line,
     new T.ShaderMaterial({
       side: T.DoubleSide,
       uniforms,
-      vertexShader: `varying vec3 site;
-void main() { site = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
-      fragmentShader: `varying vec3 site;
+      vertexShader: `attribute float top;
+varying vec3 site; varying float crest;
+void main() { site = position; crest = top; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
+      fragmentShader: `varying vec3 site; varying float crest;
 uniform sampler2D grain;
 void main() {
   float a = atan(site.x, site.z);
-  float n = texture2D(grain, vec2(a * .9, .3)).r, f = texture2D(grain, vec2(a * 2.6, .7)).r;
-  // Chalk faces between green slopes, scalloped where the rain has cut gullies.
-  float brow = .55 + 1.5 * smoothstep(.36, .66, n) + .22 * abs(sin(a * 31. + 5. * n)) * f;
-  float cliff = smoothstep(brow + .045, brow - .045, site.y) * smoothstep(.4, .47, n);
-  float gully = .5 + .5 * sin(a * 62. + 10. * n + site.y * .8);
-  vec3 c = mix(vec3(.036, .042, .13), vec3(.24, .25, .42) * (.78 + .22 * gully) * (.8 + .2 * smoothstep(-.2, 1.6, site.y)), cliff);
-  c = mix(vec3(.075, .08, .225), c, smoothstep(-.35, .7, site.y));
+  float n = textureLod(grain, vec2(a * .9, .3), 0.).r, f = textureLod(grain, vec2(a * 5.3, .7), 0.).r, g = textureLod(grain, vec2(a * 17., .2), 0.).g;
+  // Stains, falls and beds of flint, so that no face is plain.
+  vec3 stain = texture2D(grain, vec2(a * 3.1 + site.y * .05, site.y * .16)).rgb;
+  // The green down reaches a little way over the edge. Here and there it runs out into the sea.
+  float brow = (crest - .06 - .34 * f - .16 * g) * smoothstep(.3, .5, n + .12 * f) - .5 * smoothstep(.42, .3, n);
+  float cliff = smoothstep(brow + .03, brow - .03, site.y);
+  // Buttresses, one side towards the moon and one away.
+  float turn = a * 9. + 1.6 * n + .3 * site.y + .5 * (stain.r - .5), side = abs(fract(turn) - .5) * 2.;
+  float rock = .62 + .34 * smoothstep(.25, .8, side) + .1 * (f - .5) + .55 * (stain.r - .5) + .3 * (stain.g - .5);
+  rock -= .1 * smoothstep(.62, .5, abs(fract(site.y * 1.9 + .4 * n) - .5) * 2.) * stain.b;
+  rock *= .82 + .24 * smoothstep(-.4, 1.4, site.y);
+  vec3 green = mix(vec3(.034, .04, .125), vec3(.06, .075, .175), smoothstep(-.5, .0, site.y - crest));
+  vec3 c = mix(green, vec3(.25, .265, .44) * rock, cliff);
+  c = mix(vec3(.075, .08, .225), c, smoothstep(-.5, .25, site.y));
   gl_FragColor = vec4(c, 1.);
   #include <colorspace_fragment>
 }`,

@@ -30,8 +30,11 @@ vec3 meadow(vec2 p, vec2 s, float wave) {
   float strand = texture2D(grain, vec2(s.x * .05, s.y * .83)).g;
   float fine = texture2D(grain, vec2(s.x * .21, s.y * 2.9)).g;
   float comb = .55 * strand + .45 * fine;
-  vec3 c = mix(vec3(.022, .055, .066), vec3(.094, .168, .132), smoothstep(.24, .74, comb));
+  // Long strokes, broad enough to be read from the sea.
+  float sweep = textureLod(grain, vec2(s.x * .019 + .3, s.y * .37), 1.).g * .62 + textureLod(grain, vec2(s.x * .034, s.y * .71 + .5), 1.).r * .38;
+  vec3 c = mix(vec3(.022, .055, .066), vec3(.094, .168, .132), smoothstep(.29, .68, comb));
   c = mix(c, c * vec3(1.32, 1.14, .74), smoothstep(.46, .78, broad));
+  c *= mix(.52, 1.5, smoothstep(.36, .62, sweep));
   c = mix(c, vec3(.30, .41, .37), wave * (.12 + .62 * smoothstep(.36, .8, comb)));
   return c;
 }
@@ -153,21 +156,29 @@ vec4 survey(vec2 p) { return texture2D(field, (p - vec2(${low.join(',')})) / vec
   float soft = .5 * fwidth(plan.r) * ${(2 * reach).toFixed(3)} + .006;
   float cut = smoothstep(-soft, soft, figure);
   float worn = smoothstep(-soft - .006, soft + .006, path);
-  float place = plan.b - .5 + (mid.r - .5) * .22 + (small.g - .5) * .1;
-  float dust = smoothstep(-fwidth(plan.b) - .012, fwidth(plan.b) + .012, place);
+  // Every resting place is an old cup and ring mark, trodden smooth.
+  float ragged = (mid.r - .5) * .1 + (small.g - .5) * .06, thin = fwidth(plan.b) + .01;
+  float place = plan.b - .60 + ragged;
+  float ring = .075 - abs(plan.b + ragged * .6 - .25);
+  // The doorstep of the burrow has none.
+  ring = min(ring, -.1 - (p.y - ${den.z.toFixed(3)} + .16 * pow((p.x - ${den.x.toFixed(3)}) / 1.5, 2.)) + 9. * step(2.6, abs(p.x - ${den.x.toFixed(3)})));
+  float dust = max(smoothstep(-thin, thin, place), smoothstep(-thin, thin, ring));
   vec2 s = stream(p);
   float wave = gust(s);
   vec3 grass = meadow(p, s, wave);
+  // Nibbled short around the clearings.
+  vec3 lawn = mix(vec3(.026, .056, .06), vec3(.10, .165, .13), smoothstep(.3, .72, .5 * small.r + .5 * texture2D(grain, p * 5.3).g));
+  grass = mix(grass, lawn, smoothstep(.04, .14, plan.b));
   // Rammed chalk: smooth and hollowed by rain, with lumps, hairline cracks and a few flints.
   vec3 wide_ = texture2D(grain, p * .23 + .4).rgb, close = texture2D(grain, p * 6.1).rgb;
   float lump = smoothstep(.55, .66, texture2D(grain, p * 1.9 + .2).g) * smoothstep(.02, .09, figure);
   float crack = smoothstep(.035, .0, abs(texture2D(grain, p * .47 + .12 * mid.rg).r - .5)) * smoothstep(.35, .6, mid.g);
-  float flint = smoothstep(.70, .715, texture2D(grain, p * .52 + .5).g) * smoothstep(.55, .6, small.g) * smoothstep(.04, .1, figure);
+  float flint = smoothstep(.72, .74, texture2D(grain, p * .52 + .5).g) * smoothstep(.6, .64, small.g) * smoothstep(.04, .1, figure);
   vec3 white = mix(vec3(.74, .77, .79), vec3(.93, .94, .91), smoothstep(.3, .66, wide_.r * .5 + mid.r * .5));
   white *= (.95 + .08 * lump) * (.95 + .1 * close.g) * (1. - .2 * crack);
   white = mix(white, vec3(.10, .11, .14), .85 * flint);
   // Feet have pressed the chalk of the paths into a grey, even floor.
-  float tread = smoothstep(.004, .035, max(path, .12 * place));
+  float tread = smoothstep(.004, .035, max(path, max(.5 * place, ring)));
   vec3 trail = mix(vec3(.20, .22, .225), vec3(.38, .405, .40), tread) * (.78 + .36 * mid.r + .1 * close.g);
   chalk = cut;
   spark = max(cut * (.8 + .22 * wide_.r) * (1. - flint) * (1. - .3 * crack), .1 * max(worn, dust) * tread);
@@ -178,11 +189,7 @@ vec4 survey(vec2 p) { return texture2D(field, (p - vec2(${low.join(',')})) / vec
   // The mat of roots at the edge of the cliff.
   float torn = smoothstep(${(foot + 0.0).toFixed(3)}, ${(foot - 0.06).toFixed(3)}, here.y);
   vec3 root_ = texture2D(grain, vec2((p.x - p.y) * 2.3, here.y * .5)).rgb;
-  // Beside the mouth of the burrow the bank is bare chalk under a band of soil.
-  float jamb = abs(here.x - ${den.x.toFixed(2)}) + .22 * (mid.g - .5);
-  float bank_ = smoothstep(1.74, 1.5, jamb) * smoothstep(3.05, 2.9, here.y + .3 * (small.g - .5)) * step(10.4, here.z) * smoothstep(11.35, 11.2, here.z);
   vec3 soil = mix(vec3(.018, .02, .03), vec3(.085, .08, .075), smoothstep(.45, .7, root_.g));
-  soil = mix(soil, vec3(.62, .63, .62) * (.8 + .3 * mid.r), bank_);
   diffuseColor.rgb = mix(diffuseColor.rgb, soil, torn);
 `,
         )

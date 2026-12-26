@@ -48,7 +48,7 @@ function warren(x: number, z: number, y: number) {
   const dx = x - lip[0]
   if (Math.abs(dx) > 5 || z < 6) return y
   const over = y + mound * Math.exp(-((dx / 1.9) ** 2) - ((z - lip[1] + 0.4) / 1.15) ** 2)
-  const out = ease(-0.05, 0.05, doorstep(x, z)) * ease(wide + 0.75, wide - 0.15, Math.abs(dx))
+  const out = ease(-0.05, 0.05, doorstep(x, z)) * ease(wide + 0.32, wide - 0.3, Math.abs(dx))
   return over + (floor - over) * out
 }
 export const pondLevel = bare(pondX, pondZ) - 0.12

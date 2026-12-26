@@ -13,14 +13,14 @@ export const opening: Opening = {
     [-13, 1, -9],
     [13, 15, 12],
   ],
-  playView: { target: [0.2, 5.5, 0], width: 23, height: 13.9, yaw: 0, pitch: 0.2 },
+  playView: { target: [0.2, 4.95, 0], width: 23.8, height: 15, yaw: 0, pitch: 0.27 },
 }
 export const views: Record<string, Framing> = {
   hill: { target: [0, 9.8, -1.4], width: 11.5, height: 7.6, yaw: 0.32, pitch: 0.1 },
   chalk: { target: [-1, 5.2, 5.4], width: 16.4, height: 9.6, yaw: 0, pitch: 0.62 },
   stones: { target: [0.2, 9.2, -1.5], width: 9.6, height: 7.2, yaw: -0.4, pitch: 0.46 },
-  burrow: { target: [-0.2, 3.2, 10.5], width: 4.9, height: 3.1, yaw: 0.1, pitch: 0.1 },
-  hedges: { target: [-4.9, 7.2, 2.7], width: 7.4, height: 5.2, yaw: -0.24, pitch: 0.24 },
+  burrow: { target: [-0.2, 3.72, 10.4], width: 5.6, height: 3.9, yaw: 0.1, pitch: 0.1 },
+  hedges: { target: [-4.7, 7.5, 2.7], width: 8.6, height: 5.6, yaw: -0.24, pitch: 0.22 },
   pond: { target: [10.2, 3.3, 7], width: 5.4, height: 3.6, yaw: 0.42, pitch: 0.36 },
   sky: { target: [0, 13.4, -4], width: 22, height: 14, yaw: 0, pitch: -0.1 },
 }

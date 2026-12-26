@@ -1,5 +1,6 @@
 import * as T from 'three'
 import site from './layout.json' with { type: 'json' }
+import { noiseMap } from '../../world/materials'
 import { thread } from './ground'
 
 // Every sign is drawn once, in layout.json, as a few strokes with a width. The stones
@@ -54,23 +55,31 @@ export class Ribbons {
 export const lit = { value: new Float32Array(signCount) }
 export function signLight(calm: number, bright: number, soft: number, additive = false) {
   return new T.ShaderMaterial({
-    uniforms: { lit },
+    uniforms: { lit, grain: { value: noiseMap } },
     side: T.DoubleSide,
     transparent: true,
     depthWrite: false,
     blending: additive ? T.AdditiveBlending : T.NormalBlending,
     vertexShader: `attribute float sign; attribute vec2 side;
 uniform float lit[${signCount}];
-varying float shine; varying vec2 st;
+varying float shine; varying vec2 st; varying vec3 site;
 void main() {
+  site = (modelMatrix * vec4(position, 1.)).xyz;
   shine = lit[int(sign + .5)];
   st = side;
   gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
 }`,
-    fragmentShader: `varying float shine; varying vec2 st;
+    fragmentShader: `varying float shine; varying vec2 st; varying vec3 site;
+uniform sampler2D grain;
 void main() {
   float edge = 1. - pow(abs(st.x), ${soft.toFixed(2)});
-  vec3 c = mix(vec3(.62, .66, .74) * ${calm.toFixed(3)}, vec3(1.25, 1.36, 1.5) * ${bright.toFixed(3)}, shine);
+  // Chalk rammed into a groove: crumbly, dark under the upper lip, bright on the lower.
+  vec3 broad = texture2D(grain, site.xy * .9 + site.z * .4).rgb, fine = texture2D(grain, site.xy * 4.3 + site.z).rgb;
+  vec2 across = normalize(vec2(dFdx(st.x), dFdy(st.x)) + 1e-6);
+  float hollow = across.y * st.x * abs(st.x);
+  float chalk = (.66 + .34 * broad.r + .42 * (fine.g - .5)) * (1. - .42 * hollow) * (1. - .3 * smoothstep(.55, 1., abs(st.x)));
+  chalk *= 1. - .16 * smoothstep(.6, .74, fine.r);
+  vec3 c = mix(vec3(.62, .66, .74) * ${calm.toFixed(3)} * chalk * 1.12, vec3(1.25, 1.36, 1.5) * ${bright.toFixed(3)} * (.86 + .28 * broad.r), shine);
   gl_FragColor = vec4(c, edge);
   #include <colorspace_fragment>
 }`,

@@ -1,7 +1,7 @@
 import * as T from 'three'
 import site from './layout.json' with { type: 'json' }
 import { clamp } from '../../world/motion'
-import { den, doorstep, spots, thread, tracks } from './ground'
+import { den, doorstep, facing, gates, spots, thread, tracks } from './ground'
 
 // A map of the hill from above. Red and green hold the distance to the edge of
 // the chalk figure and of the paths, so that both stay sharp from close by.
@@ -61,6 +61,18 @@ export function survey() {
   }
   for (const stroke of site.chalk) draw(figure, thread(stroke, 0.09))
   for (const track of tracks) draw(path, track, 0.1)
+  // A hedge that grows on the chalk keeps the turf around its two posts.
+  for (const gate of gates) {
+    if (!gate) continue
+    const [dx, dz] = facing(gate[2])
+    for (const side of [-0.7, 0.7]) {
+      const px = gate[0] + side * dz,
+        pz = gate[1] - side * dx
+      each(px - 0.8, pz - 0.8, px + 0.8, pz + 0.8, (at, x, z) => {
+        figure[at] = Math.min(figure[at]!, Math.hypot(x - px, z - pz) - 0.2)
+      })
+    }
+  }
   spots.forEach(([x, z], i) => {
     const r = i === 0 ? 0.62 : i === spots.length - 1 ? 0.8 : 0.56
     each(x - r * 1.6, z - r * 1.6, x + r * 1.6, z + r * 1.6, (at, u, v) => {
@@ -71,12 +83,12 @@ export function survey() {
   const [px, pz, pr] = site.pond as [number, number, number]
   each(px - 3, pz - 3, px + 3, pz + 3, (at, x, z) => {
     const d = Math.hypot(x - px, z - pz) - pr
-    bare[at] = Math.max(bare[at]!, 1 - T.MathUtils.smoothstep(d, -0.05, 0.4))
+    bare[at] = Math.max(bare[at]!, 1 - T.MathUtils.smoothstep(d, 0.12, 0.2))
   })
   // The sill of the burrow is swept clean by paws.
   each(den.x - 2.4, den.z - 0.4, den.x + 2.4, den.z + 1.2, (at, x, z) => {
-    const d = Math.hypot((x - den.x) / (den.wide - 0.1), Math.max(0, doorstep(x, z)) / 0.72)
-    if (doorstep(x, z) > -0.08) bare[at] = Math.max(bare[at]!, clamp(1.5 - d, 0, 1))
+    const d = Math.hypot((x - den.x) / (den.wide - 0.2), Math.max(0, doorstep(x, z)) / 0.6)
+    if (doorstep(x, z) > -0.08) bare[at] = Math.max(bare[at]!, clamp(0.5 + 4 * (1 - d), 0, 1))
   })
   const bytes = new Uint8Array(count * 4)
   const byte = (x: number) => clamp(Math.round(255 * x), 0, 255)
@@ -84,7 +96,10 @@ export function survey() {
     const short = Math.max(
       T.MathUtils.smoothstep(figure[i]!, -0.05, 0.03),
       0.92 * T.MathUtils.smoothstep(path[i]!, -0.2, 0.05),
-      0.96 * T.MathUtils.smoothstep(bare[i]!, 0.2, 0.55),
+      // Short turf between a clearing and its ring.
+      0.66 * T.MathUtils.smoothstep(bare[i]!, 0.08, 0.14),
+      0.96 * (1 - T.MathUtils.smoothstep(Math.abs(bare[i]! - 0.25), 0.07, 0.11)),
+      0.96 * T.MathUtils.smoothstep(bare[i]!, 0.42, 0.5),
     )
     tall[i] = 1 - short
     bytes[i * 4] = byte(0.5 + figure[i]! / (2 * reach))

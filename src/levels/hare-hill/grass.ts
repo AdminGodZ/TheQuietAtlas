@@ -44,8 +44,8 @@ function tuft(seed: number) {
     const mine = [d * cos(a), d * sin(a), 0.58 + 0.62 * r(), r()]
     const base = at.length / 3
     for (const [t, w] of [
-      [0, 1],
-      [0.52, 0.8],
+      [0, 0.3],
+      [0.46, 1],
     ] as const)
       for (const s of [-1, 1]) {
         at.push(s * w, t, 0)
@@ -68,7 +68,7 @@ function cloth(thick: { value: number }) {
     s.vertexShader =
       `attribute vec4 own, foot, way;
 uniform float thick;
-varying vec3 stalk; varying vec2 bed;
+varying vec3 stalk; varying vec2 bed; varying float fold;
 ${airCode}
 ` +
       s.vertexShader
@@ -94,10 +94,12 @@ ${airCode}
   vec3 side = normalize(cross(along * .8 + up * .4, look));
   transformed += side * position.x * (1. - .92 * t) * .0072 * thick * (1. + .6 * own.w);
   stalk = vec3(t, wave, own.w);
-  bed = foot.xz;`,
+  bed = foot.xz;
+  fold = position.x;`,
         )
     s.fragmentShader =
-      `varying vec3 stalk; varying vec2 bed;
+      `varying vec3 stalk; varying vec2 bed; varying float fold;
+uniform float thick;
 ${airCode}${grassCode}
 ` +
       s.fragmentShader
@@ -105,7 +107,10 @@ ${airCode}${grassCode}
           '#include <map_fragment>',
           `
   vec3 c = meadow(bed, stream(bed), stalk.y);
-  diffuseColor.rgb = c * mix(.6, 1.36 + .5 * stalk.y, stalk.x) * (.82 + .42 * stalk.z);`,
+  // Close by, every blade is its own. From far away only the strokes of the wind remain.
+  float far = clamp((thick - 1.) / 1.3, 0., 1.);
+  float own_ = mix(.6, 1.36 + .5 * stalk.y, stalk.x) * (.82 + .42 * stalk.z) * (1. + .16 * fold);
+  diffuseColor.rgb = c * mix(own_, .98 + .3 * stalk.y, .72 * far);`,
         )
         // Both sides of a blade are lit alike.
         .replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal);')
@@ -140,7 +145,7 @@ export function grass(root: T.Group, field: Field, software = false) {
     const [gx, gz] = slope(x, z),
       [dx, dz] = lie(x, z)
     const rank = 0.5 + 0.5 * sin(x * 0.83 + 1.7 * sin(z * 0.61)) * sin(z * 0.92 + 0.8)
-    const length = (0.13 + 0.07 * rank + 0.07 * r() + 0.12 * smoothstep(s, 0.94, 1)) * (0.45 + 0.55 * tall)
+    const length = (0.13 + 0.07 * rank + 0.07 * r() + 0.12 * smoothstep(s, 0.94, 1)) * (0.28 + 0.72 * tall)
     plant(a, s, [x, ground(x, z) - 0.02, z, length], [atan2(dx, dz) + (r() - 0.5) * 0.7, gx, gz, r()])
     n++
   }
@@ -160,13 +165,24 @@ export function grass(root: T.Group, field: Field, software = false) {
     )
   }
   // And over the mouth of the burrow.
-  for (let i = 0; i < (software ? 120 : 620); i++) {
+  for (let i = 0; i < (software ? 120 : 430); i++) {
     const x = den.x + (r() * 2 - 1) * (den.wide + 0.25),
       z = den.z - 0.16 * ((x - den.x) / 1.5) ** 2 - 0.1 + 0.13 * r()
     const y = ground(x, Math.min(z, den.z - 0.16 * ((x - den.x) / 1.5) ** 2 - 0.08)) - 0.05 * r()
     plant(0, 1, [x, y, z, 0.17 + 0.17 * r() ** 2], [(r() - 0.5) * 1.3, 0, -0.5 - 1.8 * r(), r()])
   }
   const { at, own, index } = tuft(31)
+  // From far away only the first ones of a patch are drawn, so mix them well.
+  for (const { foot, way } of patches)
+    for (let i = foot.length / 4 - 1; i > 0; i--) {
+      const j = Math.floor(r() * (i + 1))
+      for (const list of [foot, way])
+        for (let k = 0; k < 4; k++) {
+          const keep = list[i * 4 + k]!
+          list[i * 4 + k] = list[j * 4 + k]!
+          list[j * 4 + k] = keep
+        }
+    }
   for (const { foot, way } of patches) {
     const size = foot.length / 4
     if (!size) continue

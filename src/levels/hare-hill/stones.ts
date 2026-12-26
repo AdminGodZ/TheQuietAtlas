@@ -23,7 +23,7 @@ export function monuments(root: T.Group, parts: Models) {
     o.rotation.y = turn
     return o
   }
-  put(action(piece('Needle'), 'needle', 'Tall stone'), needle[0], needle[1], 0.12)
+  put(action(piece('Needle'), 'needle', 'Tall stone'), needle[0], needle[1], 0.12).scale.y = 0.93
   // The back of the ring stands against the sky.
   const ring = (bearing: number, r: number) => {
     const a = (bearing * PI) / 180
@@ -82,8 +82,8 @@ export function monuments(root: T.Group, parts: Models) {
     glow.add(
       sign,
       signSize,
-      (u, w) => new T.Vector3(u, w + signAt, face - 0.012).applyMatrix4(seat.matrix),
-      1.05,
+      (u, w) => new T.Vector3(u, w + signAt, face - 0.02).applyMatrix4(seat.matrix),
+      0.88,
     )
   })
   const marks = glow.mesh(signLight(0.72, 1.5, 6))
