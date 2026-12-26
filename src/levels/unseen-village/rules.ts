@@ -78,23 +78,48 @@ const details = objects({
   washing: 'Washing on the line',
   well: 'Well',
 })
-const names = ['Sunshine', 'Rain', 'Snow', 'Fog']
+const mornings = ['Sunshine', 'Rain', 'Snow', 'Fog']
+const names = [
+  'The pier',
+  'The landing by the raft',
+  'The yard behind the gatehouse',
+  'The red house',
+  'The square',
+  'The blue house',
+  'The mouth of the tunnel',
+  'The yellow house',
+  'The green house',
+  'The rock behind the green house',
+  'The landing by the lighthouse',
+  'The cottage',
+  'The steps of the lighthouse',
+]
+const small = (name: string) => name[0]!.toLowerCase() + name.slice(1)
+// The names stand in for what the eye would see: which ways the weather shows
+// at the moment, where a lamp hangs, and where nothing can be made out.
 export function controls(text: string): Control[] {
   const s = unpack(text)
-  const seen = Array.from({ length: places }, (_, i) => i).filter((i) => i !== s.at && route(s, i).length > 0)
+  const ways = paths.filter((p) => open(s, p)).map(([a, b]) => `${small(names[a]!)} and ${small(names[b]!)}`)
+  const canal = `The canal is ${s.high ? 'full' : 'low'}${frozen(s) ? ' and frozen' : ''}.`
+  const seen = ways.length ? `Ways can be seen between ${ways.join(', between ')}.` : 'No way can be seen.'
   return [
-    ...details,
-    ...names.map((label, i) => ({
+    ...mornings.map((label, i) => ({
       id: 'sky-' + i,
       label,
       pressed: s.sky === i,
-      description:
-        i === s.sky ? `The canal is ${s.high ? 'full' : 'low'}${frozen(s) ? ' and frozen' : ''}.` : '',
+      description: i === s.sky ? `${canal} ${seen}` : '',
     })),
-    ...seen.map((i) => ({
-      id: 'place-' + i,
-      label: i === 0 ? 'Back to the pier' : i === tower ? 'The lighthouse steps' : 'Visible place ' + i,
-      description: lamps.includes(i) ? (glows(s, i) ? 'Its lamp is lit.' : 'A dark lamp hangs here.') : '',
-    })),
+    ...names.map((label, i) => {
+      const lamp = lamps.includes(i) ? (glows(s, i) ? 'Its lamp is lit.' : 'A dark lamp hangs here.') : ''
+      const light = i === tower ? 'The great lamp above is dark.' : ''
+      const way = i === s.at ? 'He is here.' : route(s, i).length ? 'There is a way.' : 'No way to be seen.'
+      return {
+        id: 'place-' + i,
+        label,
+        pressed: i === s.at,
+        description: [way, lamp, light].filter(Boolean).join(' '),
+      }
+    }),
+    ...details,
   ]
 }

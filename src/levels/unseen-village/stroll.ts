@@ -326,6 +326,9 @@ export function stroll(
       save(after)
       audio.play(['glass', 'water', 'leaf', 'steam'][after.sky] as 'glass')
     },
+    notice(_: string, point: T.Vector3) {
+      if (!acts.length) badger.watch(point)
+    },
     draw(t: number, dt: number) {
       if (moved) {
         moved = false

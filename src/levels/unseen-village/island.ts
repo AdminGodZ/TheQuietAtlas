@@ -119,6 +119,7 @@ export function makeIsland(create: Library) {
         reset: game.reset,
         tick: game.tick,
         settle: game.settle,
+        notice: game.notice,
         after: game.ready,
         hit(key) {
           if (!small.hit(key)) game.hit(key)

@@ -51,7 +51,8 @@ export function lamplighter(v: Visit, bits: Bits) {
   })
   pole.traverse((o) => (o.castShadow = true))
   const ankles = feet.map((f) => f.position.clone())
-  const tip = new T.Vector3(),
+  const seen = new T.Vector3(),
+    tip = new T.Vector3(),
     puff = new T.Vector3()
   // What he is asked to do besides walking, each from 0 to 1.
   let raised = 0,
@@ -59,7 +60,10 @@ export function lamplighter(v: Visit, bits: Bits) {
     tapping = 0,
     doubt = 0,
     hello = 0,
-    joy = 0
+    joy = 0,
+    curious = 0,
+    aside = 0,
+    aloft = 0
   // Seconds until he has had enough of the snow on his coat, and how long he
   // has been shaking it off.
   let patience = 5,
@@ -85,6 +89,11 @@ export function lamplighter(v: Visit, bits: Bits) {
     // The lamps are lit, and up goes the pole.
     cheer(k: number) {
       joy = k
+    },
+    // Something has caught his eye.
+    watch(at: T.Vector3) {
+      seen.copy(at)
+      curious = 2.2
     },
     greet() {
       hello = 1
@@ -130,6 +139,15 @@ export function lamplighter(v: Visit, bits: Bits) {
         foot.position.x += reach * 0.03
         foot.rotation.x += reach * (0.34 * tap - 0.16)
       })
+      // His eyes and his nose follow the pointer, as far as a neck can turn.
+      curious = max(0, curious - dt)
+      const watching = curious > 0 && !still ? min(1, curious * 2) * (1 - going) * (1 - bold) * (1 - joy) : 0
+      group.worldToLocal(puff.copy(seen))
+      const far = Math.hypot(puff.x, puff.z)
+      const ease = 1 - Math.exp(-6 * dt)
+      const front = puff.z > -0.4 * far ? 1 : 0
+      aside += (watching * front * clamp(Math.atan2(puff.x, puff.z), -0.95, 0.95) - aside) * ease
+      aloft += (watching * front * clamp((puff.y - 0.8) / max(0.8, far), -0.3, 0.45) - aloft) * ease
       const breath = still ? 0 : sin(t * 1.7)
       const no = doubt > 0 && doubt < 1 ? sin(doubt * PI * 5) * sin(doubt * PI) : 0
       body.position.y =
@@ -152,8 +170,9 @@ export function lamplighter(v: Visit, bits: Bits) {
           0.38 * bold * (1 - doubt) -
           0.3 * lifted +
           0.17 * hold +
-          0.2 * nod,
-        look + 0.52 * no - 0.55 * shake,
+          0.2 * nod -
+          aloft,
+        look * (1 - watching) + aside + 0.52 * no - 0.55 * shake,
         (still ? 0 : 0.03 * sin(t * 0.53)) - going * 0.04 * cos(beat) + 0.13 * shake,
       )
       head.position.z = 0.02 + 0.022 * fog * (1 - going)
