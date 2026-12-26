@@ -92,6 +92,8 @@ export interface Island {
   // A mouse pointer or the keyboard rests on something without using it, or a finger
   // is held on it. The key is empty when it leaves.
   notice?: (key: string, point: Vector3, held?: boolean) => void
+  // An island may answer to a key before the camera does.
+  key?: (code: string) => boolean
 }
 
 // Work that hands control back between its steps, so that the page can draw a

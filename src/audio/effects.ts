@@ -138,6 +138,12 @@ function call(p: Players, place: Place, f: number, t: number, x: number) {
       for (const [i, r] of [1, 1.19, 0.93].entries())
         chirp(i * 0.109, f * r, 0.164, 0.048, [0.71, 1.24, 1.38, 0.92])
       break
+    // A pangolin does not call. It huffs twice through its long nose.
+    case 'fourth-shore':
+      p.air(t, 940, 380, 0.19, 0.2, x, 0.03)
+      p.air(t + 0.24, 1120, 330, 0.31, 0.24, x, 0.05)
+      p.tone(t + 0.25, f * 0.21, 0.05, 0.26, x, 0.05, [1.1, 1.24, 0.9, 0.72])
+      break
     case 'paper-harbour':
       // A squeak as small as a crease: up when it is glad, down when it wonders.
       if (f > 1700) {
@@ -159,6 +165,70 @@ function call(p: Players, place: Place, f: number, t: number, x: number) {
     default:
       chirp(0, f, 0.327, 0.073, [0.74, 1.18, 1.34, 0.99, 0.76])
       chirp(0.241, f * 1.13, 0.28, 0.056, [0.92, 1.24, 0.95, 0.76])
+  }
+}
+
+// The turn of the fourth shore: four voices, a fifth apart each, and every one
+// glides into the place of another. Half way through all of them meet in a single
+// note, and at the end the same chord stands there again, the other way round.
+const fifths = [196, 294, 441, 661.5]
+function shore(
+  p: Players,
+  kind: Cue,
+  value: number,
+  t: number,
+  x: number,
+  hit: (name: Clip, v: number, speed?: number, delay?: number, span?: number) => void,
+) {
+  const voices = fifths.map((f, i) => ({ f, to: fifths[3 - i]!, side: (i - 1.5) * 0.5 }))
+  switch (kind) {
+    case 'turn': {
+      // A hand may have led the voices part of the way, and going back is quick.
+      const back = value < 0
+      const share = back ? 0 : Math.min(0.98, value)
+      const length = back ? 0.95 : 2.9 - 1.2 * share
+      for (const { f, to, side } of voices)
+        for (const [i, amount] of [0.044, 0.014, 0.006].entries())
+          p.slide(
+            t,
+            f * (to / f) ** share * (i + 1),
+            to * (i + 1),
+            amount * (back ? 0.55 : 1),
+            length * (1 - 0.13 * i),
+            back ? -side : side,
+          )
+      hit('stone', back ? 0.06 : 0.13, 0.5, 0.05, back ? 0.4 : 1.4)
+      return true
+    }
+    case 'glass':
+      for (const { f, to, side } of voices)
+        p.tone(t, f * (to / f) ** value, 0.022, 0.62, side * (1 - 2 * value), 0.05)
+      return true
+    case 'foot':
+      hit('sand', 0.115, 1.3, 0, 0.16)
+      hit('pin', 0.022, 1.7, 0.02)
+      return true
+    // A stone lantern moves over gravel.
+    case 'gear':
+      hit('stone', 0.3, 0.72, 0, 0.62)
+      hit('sand', 0.17, 0.7, 0.05, 0.5)
+      return true
+    case 'strike':
+      hit('rock', 0.25, 0.7)
+      hit('felt', 0.27, 0.62, 0.012)
+      return true
+    // Time breathes in once.
+    case 'page':
+      p.air(t, 380, 1500, 0.24, 0.09, x, 0.16)
+      return true
+    // A whole garden goes down into the gravel, or a door opens in nothing.
+    case 'globe':
+      hit('stone', 0.2, 0.42, 0, 1.5)
+      hit('sand', 0.17, 0.44, 0.1, 1.2)
+      for (const { f, side } of voices) p.slide(t, f / 2, f, 0.035, 3.4, side)
+      return true
+    default:
+      return false
   }
 }
 
@@ -186,6 +256,7 @@ export function effect(
       p.tone(t + delay, f * r, (vol * strength) / (1 + i * 1.73), life / (1 + 0.43 * i), x),
     )
   }
+  if (place === 'fourth-shore' && shore(p, kind, value, t, x, hit)) return
   switch (kind) {
     case 'finale':
       resolution(p, score, t)

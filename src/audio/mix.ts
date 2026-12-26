@@ -274,6 +274,11 @@ export class SceneAudio {
       case 'porcelain-spring':
         p.air(t, 2509, 850, 1.97, 0.068, x, 0.39)
         break
+      case 'fourth-shore':
+        // A drop falls into a basin, and its mirror image answers from the other side.
+        p.tone(t, 988, 0.013, 0.42, x, 0.004, [1, 1.32, 1.5])
+        p.tone(t + 0.62, 988, 0.008, 0.42, -x, 0.004, [1.5, 1.32, 1])
+        break
       case 'paper-harbour':
         // A leaf stirs, and somewhere a thread takes the strain.
         p.clip('paper', t, 0.047, x, 1.27, 0.34)

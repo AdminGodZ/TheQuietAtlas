@@ -22,6 +22,7 @@ export function controls(
     release,
     constrainCamera,
     dragNormal,
+    pressed,
     noticed,
   }: {
     touched: (hit: Hit) => void
@@ -33,6 +34,7 @@ export function controls(
     constrainCamera: (eye: T.Vector3, target: T.Vector3) => void
     dragNormal: (key: string) => T.Vector3 | undefined
     noticed?: (hit: Hit | undefined, held?: boolean) => void
+    pressed: (code: string) => boolean
   },
 ) {
   let mode: View = 'title'
@@ -396,6 +398,8 @@ export function controls(
   }
   function key(e: KeyboardEvent) {
     if (mode === 'atlas' && (e.code === 'Equal' || e.code === 'Minus')) return
+    const plain = !e.metaKey && !e.ctrlKey && !e.altKey
+    if (mode === 'play' && plain && pressed(e.code)) return e.preventDefault()
     switch (e.code) {
       case 'ArrowLeft':
         turn(15, 0)
