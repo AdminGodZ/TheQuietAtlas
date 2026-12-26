@@ -49,7 +49,9 @@ export const score: Score = {
     hit('hand', 4, 0.15, 0.95, -0.12)
     hit('hand', 5.5, 0.075, 1.4, 0.2)
     if (bar % 4 === 3) hit('hand', 6, 0.12, 1.1, 0.05)
-    if (section !== 'shade') for (const beat of [1, 3, 5, 6]) hit('shaker', beat, 0.042, 1.1, 0.33)
+    // The shaker is a guest. It stays away in the shade and in every other pair of bars.
+    if (section !== 'shade' && bar % 4 < 2)
+      for (const beat of [1, 3, 6]) hit('shaker', beat, 0.026, 0.94, 0.33)
   },
   // The whole cliff breathes in and becomes an organ.
   coda: [

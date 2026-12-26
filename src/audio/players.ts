@@ -81,12 +81,24 @@ const sustained = new Set<Instrument>([
 export class Players {
   readonly out: GainNode
   private live = new Set<AudioScheduledSourceNode>()
+  private bodies = new Map<string, GainNode>()
+  private desk: GainNode
   constructor(
     readonly ctx: BaseAudioContext,
     readonly library: Library,
     to: AudioNode,
   ) {
-    this.out = gain(ctx, 1, to)
+    this.desk = this.out = gain(ctx, 1, to)
+  }
+
+  // For a body that can only ring once at a time: what it still sounds from the
+  // last blow fades while the new one begins.
+  instead(body: string, t: number, sound: () => void) {
+    this.bodies.get(body)?.gain.setTargetAtTime(0, t, 0.16)
+    this.desk = gain(this.ctx, 1, this.out)
+    this.bodies.set(body, this.desk)
+    sound()
+    this.desk = this.out
   }
 
   private start(source: AudioScheduledSourceNode, pan: number, filter?: BiquadFilterNode) {
@@ -94,7 +106,7 @@ export class Players {
     source.onended = () => this.live.delete(source)
     const position = this.ctx.createStereoPanner()
     position.pan.value = Math.max(-1, Math.min(1, pan))
-    position.connect(this.out)
+    position.connect(this.desk)
     const level = gain(this.ctx, 0, position)
     if (filter) source.connect(filter).connect(level)
     else source.connect(level)

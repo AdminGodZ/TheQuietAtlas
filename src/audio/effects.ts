@@ -243,7 +243,7 @@ function shore(
       const share = back ? 0 : Math.min(0.98, value)
       const length = back ? 0.95 : 2.9 - 1.2 * share
       for (const { f, to, side } of voices)
-        for (const [i, amount] of [0.044, 0.014, 0.006].entries())
+        for (const [i, amount] of [0.027, 0.008, 0.003].entries())
           p.slide(
             t,
             f * (to / f) ** share * (i + 1),
@@ -252,7 +252,8 @@ function shore(
             length * (1 - 0.13 * i),
             back ? -side : side,
           )
-      hit('stone', back ? 0.06 : 0.13, 0.5, 0.05, back ? 0.4 : 1.4)
+      // The ground only murmurs below it, and comes in without an edge.
+      p.air(t, 170, 95, back ? 0.5 : 1.5, back ? 0.05 : 0.09, x, back ? 0.12 : 0.45)
       return true
     }
     case 'glass':
@@ -265,8 +266,9 @@ function shore(
       return true
     // A stone lantern moves over gravel.
     case 'gear':
-      hit('stone', 0.3, 0.72, 0, 0.62)
-      hit('sand', 0.17, 0.7, 0.05, 0.5)
+      p.air(t, 420, 240, 0.6, 0.07, x, 0.14)
+      hit('sand', 0.13, 0.62, 0, 0.6)
+      hit('stone', 0.085, 0.58, 0.07, 0.5)
       return true
     case 'strike':
       hit('rock', 0.25, 0.7)
@@ -294,19 +296,22 @@ function lamps(p: Players, kind: Cue, value: number, t: number, x: number) {
   switch (kind) {
     case 'strike':
       // The blow first, then the body of the gong, and last its bright shimmer, which has to grow.
-      clip('felt', 0, 0.42, 0.55)
-      clip('gong', 0, 0.62, 0.5)
-      clip('gong', 0.015, 0.3, 0.76, -x)
-      for (const [i, ratio] of [1, 1.51, 2.02, 2.74, 3.71, 4.86, 6.3].entries())
-        p.tone(
-          t,
-          73.4 * ratio,
-          0.17 / (1 + 0.62 * i),
-          6.4 - 0.55 * i,
-          x,
-          0.012 + 0.09 * i,
-          [1.012, 1, 0.997],
-        )
+      // There is only one gong. A new blow takes over from the last, however fast they come.
+      p.instead('gong', t, () => {
+        clip('felt', 0, 0.21, 0.55)
+        clip('gong', 0, 0.17, 0.5)
+        clip('gong', 0.015, 0.11, 0.76, -x)
+        for (const [i, ratio] of [1, 1.51, 2.02, 2.74, 3.71, 4.86, 6.3].entries())
+          p.tone(
+            t,
+            73.4 * ratio,
+            (i ? 0.055 : 0.034) / (1 + 0.5 * i),
+            5.2 - 0.45 * i,
+            x,
+            0.012 + 0.09 * i,
+            [1.012, 1, 0.997],
+          )
+      })
       break
     case 'spark':
       // The flames set off, and every flag they pass gives a small crackle.
@@ -322,7 +327,7 @@ function lamps(p: Players, kind: Cue, value: number, t: number, x: number) {
         )
       break
     case 'ignition':
-      p.air(t, 190, 760, 0.62, 0.2 + 0.025 * Math.min(8, value), x, 0.05)
+      p.air(t, 260, 900, 0.62, 0.09 + 0.012 * Math.min(8, value), x, 0.05)
       clip('brush', 0.01, 0.17, 0.5)
       for (let i = 0; i < Math.min(4, value); i++)
         p.play('glock', [74, 81, 86, 91][i]!, t + 0.05 + 0.055 * i, 2.2, 0.15, 0.5 - 0.3 * i)
@@ -353,10 +358,10 @@ function lamps(p: Players, kind: Cue, value: number, t: number, x: number) {
       break
     case 'horn':
       // As long as three marmots, and so deep that the snow trembles.
-      p.play('horn', 38, t, 4.2, 0.52, -0.4)
-      p.play('horn', 45, t + 0.5, 3.7, 0.36, 0.3)
-      p.tone(t, 73.4, 0.12, 4.4, x, 0.5, [0.94, 1, 1.003, 1, 0.97])
-      p.tone(t + 0.06, 36.7, 0.16, 4.2, x, 0.6, [0.95, 1, 1, 0.98])
+      p.play('horn', 38, t, 4.2, 0.27, -0.4)
+      p.play('horn', 45, t + 0.5, 3.7, 0.19, 0.3)
+      p.tone(t, 73.4, 0.06, 4.4, x, 0.5, [0.94, 1, 1.003, 1, 0.97])
+      p.tone(t + 0.06, 36.7, 0.07, 4.2, x, 0.6, [0.95, 1, 1, 0.98])
       break
     case 'foot':
     case 'leaf':
@@ -436,9 +441,10 @@ export function effect(
       else if (bell)
         hit(forge ? 'anvil' : 'bell', forge ? 0.19 : 0.073, forge ? 0.76 : 1.14, 0, 0.36)
       else if (kind === 'answer') hit(under ? 'bubbles' : 'roll', 0.129, 1.21)
+      // The bells of the village feast follow each other closely and ring into one another.
       ring(
         f,
-        0.093,
+        bell && place === 'unseen-village' ? 0.052 : 0.093,
         bell ? 4.8 : 2.24,
         bell ? [1, 1.004, 2.72, 4.16, 5.42] : [1, 2.011, 3.982, 6.21],
       )
@@ -625,9 +631,9 @@ export function effect(
     case 'plunge': {
       // Leaves on a pond. Slow ones only lie down on it.
       const deepness = Math.min(1, value / 6)
-      hit('splash', 0.07 + 0.21 * deepness, 1.05 - 0.42 * deepness)
-      hit('felt', 0.05 + 0.2 * deepness, 0.62, 0.004)
-      p.air(t, 620, 150, 0.5 + 0.5 * deepness, (0.04 + 0.13 * deepness) * strength, x, 0.03)
+      hit('splash', 0.03 + 0.11 * deepness, 1.05 - 0.38 * deepness, 0, 0.3 + 0.6 * deepness)
+      hit('felt', 0.04 + 0.13 * deepness, 0.62, 0.004)
+      p.air(t, 620, 150, 0.35 + 0.4 * deepness, (0.02 + 0.06 * deepness) * strength, x, 0.03)
       for (let i = 0; i < 4; i++)
         p.tone(
           t + 0.12 + Math.random() * 0.5,
