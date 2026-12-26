@@ -29,14 +29,16 @@ interface Things {
   voice: Voice
   startle: () => void
   ripple: () => void
+  rock: () => void
   chime: () => void
 }
 // What a touch means. Hares stand close together, so whoever is nearest to the finger answers.
-export function touch(v: Visit, play: Night, { hares: crowd, voice, startle, ripple, chime }: Things) {
+export function touch(v: Visit, play: Night, { hares: crowd, voice, startle, ripple, rock, chime }: Things) {
   const ray = new T.Ray(),
     middle = new T.Vector3()
-  // A ghost that is held, and goes home when the finger is lifted.
-  let gripped = -1
+  // A ghost that is held, and goes home when the finger is lifted, unless it slides away.
+  let gripped = -1,
+    escaped = false
 
   function hare(place: number, point: T.Vector3) {
     const s = play.state,
@@ -149,6 +151,9 @@ export function touch(v: Visit, play: Night, { hares: crowd, voice, startle, rip
       case 'owl':
         startle()
         return voice.owl()
+      case 'boat':
+        rock()
+        return voice.boat()
     }
   }
   return {
@@ -180,16 +185,17 @@ export function touch(v: Visit, play: Night, { hares: crowd, voice, startle, rip
     // A finger that slides away takes nobody with it.
     slide() {
       if (play.running) return true
-      if (gripped < 0) return false
+      if (gripped < 0) return escaped
       gripped = -1
       play.warn(-1)
-      return false
+      return (escaped = true)
     },
     lift(over: boolean) {
       play.stop()
       if (gripped >= 0 && over) play.call(gripped)
       else if (gripped >= 0) play.warn(-1)
       gripped = -1
+      escaped = false
     },
     // A mouse shows the night of a ghost, and at nightfall who would go home with it.
     notice(key: string, point: T.Vector3) {

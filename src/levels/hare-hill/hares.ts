@@ -47,9 +47,9 @@ export function warren(parts: Models, software = false) {
     'lids',
     0.3,
   )
-  // An eye is a drop of amber, and shows its colour even in the shade.
+  // An eye is a drop of amber, and shows its dark colour even in the shade.
   eye.traverse((o) => {
-    if (o instanceof T.Mesh) o.material = lifted((o.material as T.MeshStandardMaterial).clone(), 'eye', 0.44)
+    if (o instanceof T.Mesh) o.material = lifted((o.material as T.MeshStandardMaterial).clone(), 'eye', 0.3)
   })
 
   // Hang a coat on its bones.

@@ -16,7 +16,7 @@ const over = new T.Vector3(0, 1, 0).cross(pole).normalize(),
   aside = pole.clone().cross(over)
 // The water of the lake ends long before the horizon. From there on the sky draws the sea,
 // up to a level line this far from the eye.
-export const brink = 160
+export const brink = 150
 const horizon = `
 // How far something stands above the horizon, which is level and straight in every picture.
 float above(vec3 d) {
@@ -47,13 +47,15 @@ export function lightFrom(hour: number, to = new T.Vector3()) {
   return to.set(sin(a) * cos(up), sin(up), -cos(a) * cos(up)).multiplyScalar(30)
 }
 
+// Half the breadth of the moon, as a share of half the height of the picture. It takes
+// up the same part of every window, wide or tall.
+export const breadth = `
+float breadth() { return min(.205, .27 * projectionMatrix[1][1] / projectionMatrix[0][0]); }
+`
 // Everything in the sky only knows directions, never a place.
 const away = `
 vec4 aloft(vec3 d) { vec4 p = projectionMatrix * vec4(mat3(viewMatrix) * d, 1.); return p.xyww; }
-// Half the breadth of the moon, as a share of half the height of the picture. It takes
-// up the same part of every window, wide or tall.
-float breadth() { return min(.205, .27 * projectionMatrix[1][1] / projectionMatrix[0][0]); }
-`
+${breadth}`
 // A place to point at, that keeps in front of the moon wherever the camera goes.
 class Aloft extends T.LOD {
   constructor(
@@ -131,8 +133,12 @@ void main() {
   c += vec3(.092, .112, .142) * exp(-max(0., off - 1.) * 2.6) + vec3(.017, .024, .038) * exp(-off * .36);
   // A ring around the moon, when it waits to be touched.
   c += vec3(.30, .36, .46) * hail * exp(-pow((off - 1.34) / .085, 2.));
-  vec3 sea = vec3(.0057, .0097, .0193);
-  if (dawn > 0.) morning(n, above(n), c, sea);
+  float up = above(n), aside_ = atan(n.x, -n.z) - atan(moon.x, -moon.z);
+  float mist = .8 * exp(-abs(up) * thick);
+  c = mix(c, misty(abs(aside_) / small), mist);
+  // The haze on the water lies in sea.ts. The steeper the eye looks down, the less of the sky the water mirrors.
+  vec3 sea = darkness * mix(1., .76, smoothstep(.09, .15, cameraPosition.y / ${brink.toFixed(1)} - up));
+  if (dawn > 0.) morning(n, up, c, sea);
   c = mix(sea, c, clearOf(n));
   gl_FragColor = vec4(c, 1.);
   #include <colorspace_fragment>

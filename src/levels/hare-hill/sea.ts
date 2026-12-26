@@ -4,8 +4,9 @@ import { noiseMap } from '../../world/materials'
 import type { WorldContext } from '../../game/types'
 import site from './layout.json' with { type: 'json' }
 import { middleX, middleZ } from './ground'
-import { brink } from './heaven'
+import { breadth, brink } from './heaven'
 import { dawn, morningGlow } from './day'
+import { bearing, place } from './landing'
 
 const { side, front, back, lobes } = site.hill
 const f = (x: number) => x.toFixed(4)
@@ -26,9 +27,10 @@ export function sea(root: T.Group, world: WorldContext, moon: T.Vector3, sun: T.
     blending: T.AdditiveBlending,
     uniforms,
     vertexShader: `uniform float time;
-varying vec3 site;
-${waveSource()}
+varying vec3 site; varying float small;
+${breadth}${waveSource()}
 void main() {
+  small = breadth() / projectionMatrix[1][1];
   site = (modelMatrix * vec4(position, 1.)).xyz;
   site.y += swellAt(site.xz, time);
   // A little nearer to the eye than the water that it lies on.
@@ -40,7 +42,7 @@ void main() {
 uniform vec3 moon, sun;
 uniform vec4 rocks[${rocks.length}];
 uniform sampler2D grain;
-varying vec3 site;
+varying vec3 site; varying float small;
 ${waveSource()}
 ${morningGlow}
 float edge(float a) {
@@ -58,7 +60,7 @@ void main() {
   vec2 way = normalize(mix(moon.xz, sun.xz, day));
   float ahead = dot(from, way), off = dot(from, vec2(-way.y, way.x));
   float drift = texture2D(grain, vec2(ahead * .021, .3 + time * .004)).r - .5;
-  float wide = .5 + .034 * ahead * (.55 + .45 * smoothstep(20., 60., ahead));
+  float wide = .5 + .034 * ahead * (.55 + .45 * smoothstep(20., 60., ahead) + .8 * smoothstep(50., 130., ahead));
   float d = (off + 1.6 * drift) / wide;
   float path = exp(-d * d) * step(0., ahead);
   // Each wave carries its own glint. Far out they run together into one gleam.
@@ -72,7 +74,7 @@ void main() {
   float glint = smoothstep(cut, cut + .07, crest);
   float shine = path * mix(glint * (1.1 + 1.2 * path), .3 + .3 * smoothstep(.36, .6, crest), far * .85);
   // A few lost sparks to both sides.
-  shine += .16 * exp(-d * d * .09) * smoothstep(.66, .74, crest) * (1. - far) * step(0., ahead);
+  shine += .34 * exp(-d * d * .07) * smoothstep(.61, .70, crest) * (1. - .6 * far) * step(0., ahead);
   vec3 light = mix(vec3(.86, .95, 1.), vec3(1.5, .92, .5), day) * shine * power * .95;
   // Surf: three thin rims that come in one after the other, broken here and there.
   vec2 h = p - vec2(${f(middleX)}, ${f(middleZ)});
@@ -94,12 +96,24 @@ void main() {
   // The path runs on to the horizon.
   float front = dot(site - cameraPosition, -normalize(vec3(viewMatrix[0][2], 0., viewMatrix[2][2])));
   light *= smoothstep(${f(brink)}, ${f(brink - 6)}, front);
-  // In the morning haze lies on the water, thickest where it meets the sky.
+  // Haze lies on the water, thickest where it meets the sky.
+  // It ends exactly where the sky begins to show, within the same pixel.
+  float below = (site.y - cameraPosition.y) / max(front, 1.) + cameraPosition.y / ${f(brink)}, fine_ = fwidth(below);
+  float edge_ = 1. - smoothstep(-fine_, fine_, below);
+  if (dawn < .5 && front > 1.) {
+    float off = atan(from.x, -from.y) - atan(moon.x, -moon.z);
+    float mist = .8 * exp(min(0., below) * thick) * smoothstep(.5, 0., dawn);
+    light = mix(light, max(vec3(0.), misty(abs(off) / small) - darkness), mist * edge_);
+  }
   if (dawn > 0. && front > 1.) {
     float late = smoothstep(.45, 1., dawn), near = .5 + .5 * dot(normalize(from), normalize(sun.xz));
-    float haze = .75 * exp(cameraPosition.y * 30. * (1. / ${f(brink)} - 1. / front)) * smoothstep(0., .5, dawn);
-    light = mix(light, max(vec3(0.), glowing(near, late) - faraway(late)), haze * step(front, ${f(brink)} + 1.5 * fwidth(front)));
+    float haze = .75 * exp(min(0., below) * 30.) * smoothstep(0., .5, dawn);
+    light = mix(light, max(vec3(0.), glowing(near, late) - faraway(late)), haze * edge_);
   }
+  // The boat is dry inside.
+  vec2 hull = mat2(${f(Math.cos(bearing))}, ${f(Math.sin(bearing))}, ${f(-Math.sin(bearing))}, ${f(Math.cos(bearing))}) * (p - vec2(${f(place[0])}, ${f(place[1])}));
+  hull = pow(abs(hull) / vec2(.64, 1.66), vec2(2.6));
+  light *= smoothstep(.9, 1.05, hull.x + hull.y);
   gl_FragColor = vec4(light, 1.);
   #include <colorspace_fragment>
 }`,

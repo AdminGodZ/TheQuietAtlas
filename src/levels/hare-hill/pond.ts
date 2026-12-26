@@ -7,10 +7,11 @@ import { dawn } from './day'
 
 // A round dew pond. It holds nothing but the sky: the shader follows the reflected
 // ray to the moon and the stars, whatever stands in between on the hill.
-export function pond(root: T.Group, moon: T.Vector3) {
+export function pond(root: T.Group, { moon, face }: { moon: T.Vector3; face: T.Texture }) {
   const [x, z, r] = site.pond as [number, number, number]
   const uniforms = {
     moon: { value: moon },
+    face: { value: face },
     clock: skyTime,
     grain: { value: noiseMap },
     dawn,
@@ -25,17 +26,7 @@ void main() {
   gl_Position = projectionMatrix * viewMatrix * vec4(here, 1.);
 }`,
     fragmentShader: `varying vec3 here; varying vec2 st;
-uniform vec3 moon; uniform float clock, dawn, ring; uniform sampler2D grain;
-// The face of the moon: seas, and craters with bright rims.
-float pit(vec2 p, vec2 at, float r) {
-  float d = length(p - at) / r;
-  return .5 * exp(-pow((d - 1.) / .16, 2.)) - .34 * smoothstep(1., .7, d) * (1. + .5 * dot(p - at, vec2(.7, .6)) / r);
-}
-float craters(vec2 p) {
-  float c = pit(p, vec2(.42, .46), .15) + pit(p, vec2(-.12, -.66), .13) + pit(p, vec2(.62, -.1), .11) + pit(p, vec2(.2, -.32), .09);
-  c += pit(p, vec2(-.68, -.3), .1) + pit(p, vec2(.36, .1), .07) + pit(p, vec2(.5, -.5), .08) + pit(p, vec2(-.3, .74), .1);
-  return c + .7 * (pit(p, vec2(-.42, -.5), .055) + pit(p, vec2(.05, .62), .06) + pit(p, vec2(.74, .24), .06) + pit(p, vec2(.1, -.86), .05));
-}
+uniform vec3 moon; uniform float clock, dawn, ring; uniform sampler2D grain, face;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 void main() {
   // From far away a pond this small would only ever mirror a finger's breadth of sky.
@@ -72,21 +63,20 @@ void main() {
   if (miss < size) {
     // Upside down, as in every mirror.
     vec2 k = (q - at) / size * vec2(1., -1.);
-    float seas = texture2D(grain, k * .115 + vec2(.61, .13)).r + .3 * (texture2D(grain, k * .41).g - .5);
-    seas = smoothstep(.42, .64, seas);
-    float round_ = sqrt(max(0., 1. - dot(k, k)));
-    vec3 face = mix(vec3(1.62, 1.6, 1.5), vec3(.92, .97, 1.1), .75 * seas) * (1. + .26 * craters(k) * (1. - .6 * seas)) * (.7 + .3 * round_);
-    sky = mix(sky, face, smoothstep(size, size - .003, miss));
+    // The same moon as in the sky, that leans to the other side.
+    vec3 light = texture2D(face, mat2(.956, .292, -.292, .956) * k * .5 + .5).rgb;
+    light *= light * 1.35;
+    sky = mix(sky, light, smoothstep(size, size - max(.0022, 1.6 * fwidth(miss)), miss));
   }
   vec3 morning = mix(vec3(.86, .62, .46), vec3(.20, .33, .50), smoothstep(.1, .8, rise + q.y * 3. + .04 * w.x));
   sky = mix(sky, morning, smoothstep(.1, .8, dawn));
-  // The far bank and its grass stand on their heads along the edge.
+  // The far bank stands on its head along the edge, soft and dark.
   vec2 ahead = -normalize(back.xz);
   vec2 lie = vec2(st.x, -st.y);
   float over = dot(lie, ahead), side = dot(lie, vec2(-ahead.y, ahead.x));
   float rim = sqrt(max(0., 1. - side * side)) - over + .012 * w.x;
-  float blades = texture2D(grain, vec2(side * 3.1, .3)).r * .16 + texture2D(grain, vec2(side * 11., .7)).g * .1;
-  sky = mix(sky, vec3(.008, .014, .016), smoothstep(.02, -.02, rim - .03 - blades));
+  float bank = .075 + .03 * sin(side * 5. + 1.) + .012 * sin(side * 17.);
+  sky = mix(sky, vec3(.008, .014, .016), smoothstep(.014, -.014, rim - bank));
   float fresnel = .5 + .5 * pow(1. - max(0., back.y), 3.);
   float shore = length(st);
   // Chalk shows through where the water is shallow.

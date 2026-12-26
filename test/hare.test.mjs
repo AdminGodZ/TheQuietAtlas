@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Vector3 } from 'three'
-import { game, screen, chromiumStart, useCamera, checkTrip } from './isles.mjs'
+import { game, screen, board, chromiumStart, useCamera, checkTrip } from './isles.mjs'
 import { withIsland } from '../art/hare-hill/assembly.mjs'
 import { ground, spots } from '../src/levels/hare-hill/ground.ts'
 import * as camera from '../src/levels/hare-hill/tour.ts'
@@ -54,7 +54,7 @@ test('Every hare stands where the rules say, and the scene saves each leap as it
       const things = new Map()
       root.traverse((o) => things.set(o.userData.action, o))
       for (const { id } of r.controls(''))
-        if (!/^(wait|back|recall-0)$/.test(id)) assert.ok(things.has(id), id + ' cannot be touched')
+        if (!/^(wait|run|back|recall-0)$/.test(id)) assert.ok(things.has(id), id + ' cannot be touched')
       const at = (name) => things.get(name).parent.getWorldPosition(new Vector3())
       const home = r.next.map((_, i) => things.get('place-' + i).getWorldPosition(new Vector3()))
       home.forEach((p, i) => {
@@ -90,12 +90,7 @@ test('Every hare stands where the rules say, and the scene saves each leap as it
 const inPlay = () => camera.opening.playView
 const locate = (a, at, view) => {
   const size = a.page.viewportSize()
-  return screen(
-    at,
-    size,
-    camera.opening,
-    view ? camera.views[view] : size.width < size.height * 0.8 ? camera.upright : inPlay(),
-  )
+  return screen(at, size, camera.opening, view ? camera.views[view] : board(camera.opening, size))
 }
 const top = (i) => {
   const [x, z] = spots[i]
@@ -139,7 +134,7 @@ test('Five nights can be played with a finger, on a laptop and on a phone held e
   await a.win()
 })
 
-test('The moon turns the hour back, a second touch calls a hare home, and a lost night can be tried again', async (t) => {
+test('The moon turns the hour back, a touch calls hares home, and a resting finger lets them run again', async (t) => {
   const a = await game(t, id)
   await a.visit()
   // The moon is far away: it is seen in one direction from wherever the camera stands.
@@ -175,13 +170,38 @@ test('The moon turns the hour back, a second touch calls a hare home, and a lost
   await drag(5, 2)
   assert.equal(await a.state(), r.pack([s[0], s[1].slice(0, 3)]))
   await drag(2, 0)
-  // Two touches on an empty nest, seen from close by. The first one only shows what would happen.
+  // An empty nest, seen from close by. One touch calls both hares home.
   await a.inspect('burrow')
   const [x, z] = site.nests[0]
   const nest = locate(a, [x, site.burrow.floor + 0.15, z], 'burrow')
   await a.tap(nest)
-  assert.equal(await a.state(), r.pack([s[0], [r.burrow]]))
-  await a.tap(nest)
+  assert.equal(await a.state(), r.pack(r.initial()))
+  // Both still know their way. A finger that rests on them lets them run it again, and the
+  // second one waits where it had been called back.
+  await a.page.click('#recenter')
+  const rest = async ([x, y], [dx, dy] = [0, 0]) => {
+    await a.page.mouse.move(x, y)
+    await a.page.mouse.down()
+    await a.page.waitForTimeout(600)
+    if (dx || dy) await a.page.mouse.move(x + dx, y + dy, { steps: 4 })
+    await a.page.mouse.up()
+    await a.frame()
+  }
+  const door = locate(a, top(r.burrow))
+  await rest(door)
+  assert.equal(await a.state(), r.pack([s[0]]))
+  await a.tap(door)
+  await rest(door)
+  const again = [s[0], [...s[1], ...Array(r.beats - 5).fill(s[1].at(-1))]]
+  assert.equal(await a.state(), r.pack(again))
+  // At nightfall the ghosts sit beside the hare that is awake. Whoever lets go of one sends it
+  // home, but a finger that slides away changes nothing.
+  await a.tap(door)
+  const [bx, bz] = spots[r.burrow]
+  const ghost = locate(a, [bx + 0.65, ground(bx + 0.65, bz - 0.22) + 0.45, bz - 0.22])
+  await rest(ghost, [30, 40])
+  assert.equal(await a.state(), r.pack([...again, [r.burrow]]))
+  await rest(ghost)
   assert.equal(await a.state(), r.pack(r.initial()))
   // The last hare wastes its night. A touch on the moon gives it another one.
   const late = leaps.length - nights.at(-1).length + 1
@@ -230,5 +250,6 @@ test('The night sky, the ghosts and the grass are drawn on Chromium too', async 
   const a = await chromiumStart(t, id, ['Tall stone', 'Dew pond', 'Barn owl', 'Watch the night go by'])
   await resume(a, leaps.length - 1)
   await a.tap(locate(a, top(r.summit)))
-  assert.ok(r.complete(r.unpack(await a.state())))
+  // Without motion the morning is there at once, and the save is empty again for the next visit.
+  await a.page.waitForSelector('#discovery')
 })

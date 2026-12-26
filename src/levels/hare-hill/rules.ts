@@ -91,6 +91,7 @@ const details = objects({
   sleepers: 'Sleeping hares',
   dew: 'Dew pond',
   owl: 'Barn owl',
+  boat: 'Rowing boat',
 })
 export const signs = ['Spiral', 'Ladder', 'Moon', 'Wheel', 'Fern']
 export const name = (i: number) =>

@@ -32,6 +32,11 @@ export const morningGlow = `
 vec3 glowing(float near, float late) {
   return mix(mix(vec3(.16, .15, .20), vec3(.42, .24, .20), pow(near, 5.)), mix(vec3(.62, .55, .52), vec3(1.15, .72, .42), pow(near, 9.)), late);
 }
+// The haze that lies on the sea at night, a few degrees high and silver below the moon. "off"
+// is the distance from the moon along the horizon, in the breadth of the moon.
+vec3 misty(float off) { return vec3(.0135, .0195, .0325) + vec3(.050, .062, .080) * exp(-off * off * .30) + vec3(.012, .016, .023) * exp(-off * .25); }
+const float thick = 21.;
+const vec3 darkness = vec3(.0057, .0097, .0193);
 // The water far out, without the haze that lies on it.
 vec3 faraway(float late) { return mix(vec3(.10, .15, .21), vec3(.275, .31, .345), late); }
 `

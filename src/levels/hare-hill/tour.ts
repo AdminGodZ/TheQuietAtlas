@@ -2,7 +2,6 @@ import type { Framing, Lighting, Opening } from '../../game/types'
 import { cameras } from '../../world/isles/camera.ts'
 
 const home: Framing = { target: [0.2, 6.8, 0], width: 29, height: 18.4, yaw: 0, pitch: 0.17 }
-export const upright: Framing = { target: [0.1, 7.6, 0], width: 25.2, height: 18.4, yaw: 0, pitch: 0.45 }
 export const opening: Opening = {
   target: [0, 7.4, 0],
   width: 43,
@@ -15,15 +14,15 @@ export const opening: Opening = {
     [-15, 1, -9],
     [15, 17, 12],
   ],
-  // An upright window stands closer and looks down more steeply, so that the hill fills it.
-  get playView() {
-    return globalThis.innerWidth < globalThis.innerHeight * 0.8 ? upright : home
-  },
+  playView: home,
+  // Closer and more from above, so that everything that takes part is as large as it can be.
+  tallView: { target: [0.3, 6, 4.5], width: 21.8, height: 10, yaw: 0, pitch: 0.52 },
 }
 export const views: Record<string, Framing> = {
   hill: { target: [0, 11.9, -2.6], width: 12.5, height: 8.2, yaw: 0.3, pitch: 0.12 },
   chalk: { target: [-0.4, 7.4, 3.6], width: 14.6, height: 9, yaw: 0, pitch: 0.42 },
-  stones: { target: [0, 12.2, -2.9], width: 12.4, height: 8.6, yaw: -0.4, pitch: 0.36 },
+  // From where the moonlight falls on the stones when the night begins.
+  stones: { target: [0.1, 13.5, -3.1], width: 11.6, height: 7.6, yaw: -0.82, pitch: 0.12 },
   burrow: { target: [0.2, 3.9, 10.6], width: 5.8, height: 4, yaw: 0.06, pitch: 0.12 },
   hedges: { target: [-4, 5, 8.2], width: 9.4, height: 6, yaw: -0.14, pitch: 0.18 },
   pond: { target: [11, 3.6, 3.7], width: 5.4, height: 3.6, yaw: 0.42, pitch: 0.36 },

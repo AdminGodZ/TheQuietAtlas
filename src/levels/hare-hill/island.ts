@@ -11,6 +11,7 @@ import { gates } from './gates'
 import { Hawthorn } from './hawthorn'
 import { trees } from './trees'
 import { pond } from './pond'
+import { landing } from './landing'
 import { poppies } from './flowers'
 import { owl } from './owl'
 import { cast } from './cast'
@@ -63,9 +64,10 @@ export function makeIsland(create: Library) {
     trees(may, software)
     may.finish(root)
     yield
-    const water = pond(root, sky.moon)
+    const water = pond(root, { moon: sky.moon, face: sky.uniforms.face.value })
     const flowers = poppies(root, field)
     const bird = owl(root, v.parts, software)
+    const ferry = landing(root, v.parts, v)
     yield
     const hares = cast(root, v.parts, software)
     yield
@@ -81,6 +83,7 @@ export function makeIsland(create: Library) {
       voice: sound,
       startle: bird.startle,
       ripple: () => (water.ring.value = 0),
+      rock: ferry.rock,
       chime: stones.chime,
     })
     const key = new T.Vector3(),
@@ -127,6 +130,7 @@ export function makeIsland(create: Library) {
       prints(now.s, won ? 9 : play.lost.age, still)
       hill.gone.value = last.draw(won, t, still)
       bird.fly(still ? 3.4 : t)
+      ferry.draw(t, still)
     }
     return [
       {
@@ -158,6 +162,7 @@ export function makeIsland(create: Library) {
           hares.tick(dt)
           stones.tick(dt)
           bird.tick(dt)
+          ferry.tick(dt)
           water.ring.value += dt
         },
         draw: show,

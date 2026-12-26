@@ -52,6 +52,11 @@ export function voice(song: Song) {
     owl: () => song.play('voice'),
     water: () => song.play('water'),
     wind: () => song.play('leaf'),
+    // The boat knocks against the chalk, and once more as it swings back.
+    boat() {
+      song.play('water')
+      for (const t of [0.12, 1.55]) after(t, () => song.play('wood'))
+    },
     stone: () => song.play('tap', hz(38)),
     leap: () => song.play('flap'),
     star: (i: number) => song.play('spark', hz([74, 78, 81, 86, 90][i]!)),
