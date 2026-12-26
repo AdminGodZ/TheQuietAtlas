@@ -86,7 +86,7 @@ try {
     }
     await page.close()
   }
-  await shrink(browser)
+  await shrink(browser, process.argv.slice(2))
 } finally {
   await browser.close()
   await source.close()

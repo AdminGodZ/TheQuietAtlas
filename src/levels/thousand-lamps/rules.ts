@@ -55,7 +55,19 @@ export const { pack, unpack, valid, solved } = records<Dusk>(
 // The evenings that went well are over for good.
 export const restart = (text: string) => pack({ ...unpack(text), lit: 0 })
 
-const details = objects({})
+const details = objects({
+  hall: 'Prayer hall',
+  altar: 'Great butter lamp',
+  stove: 'Tea kitchen',
+  stair: 'Long stairs',
+  horns: 'Long horns',
+  abbot: 'Abbot',
+  novice: 'Novices',
+  yak: 'Yak',
+  leopard: 'Snow leopard',
+  walls: 'Monastery',
+  rock: 'Mountain',
+})
 export function controls(text: string): Control[] {
   const s = unpack(text)
   if (complete(s)) return details
@@ -66,6 +78,11 @@ export function controls(text: string): Control[] {
       id: 'gong',
       label: 'Strike the gong',
       description: `Evening ${s.evening + 1} of ${evenings.length}, ${evenings[s.evening]!.gongs} rounds.`,
+    },
+    {
+      id: 'wheel',
+      label: 'Turn the great prayer wheel',
+      description: 'Goes back through the rounds of the last try, one at a time.',
     },
     ...at.map((_, i) => ({
       id: 'lamp-' + i,
