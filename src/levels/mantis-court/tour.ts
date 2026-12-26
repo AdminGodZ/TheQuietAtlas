@@ -24,6 +24,12 @@ const tall: Framing[] = [
   { ...wide[2]!, target: dome.site(0, 2.3, -1.6).toArray(), width: 7.4, height: 8, pitch: 0.085 },
 ]
 const framings = { wide, low, tall }
+// Closer, with nothing but what hangs in the court.
+const near: Framing[] = [
+  { ...wide[0]!, target: first.site(0, 3.75, 0).toArray(), width: 5.8, height: 6.1 },
+  { ...wide[1]!, target: second.site(-0.3, 4.4, 0).toArray(), width: 6.9, height: 6.9 },
+  { ...wide[2]!, target: dome.site(0, 4.5, -1.6).toArray(), width: 7.5, height: 7.7 },
+]
 export const courts = (n: number) => framings[screen()][n]!
 let court = 0
 export const enter = (n: number) => (court = Math.min(n, 2))
@@ -47,7 +53,7 @@ export const opening: Opening = {
 export const views: Record<string, Framing> = {
   house: { target: [-0.9, 5.4, 0.4], width: 31.5, height: 17.4, yaw: -0.12, pitch: 0.1 },
   get court() {
-    return courts(court)
+    return near[court]!
   },
   // It is met wherever it stands at the moment.
   get mantis() {

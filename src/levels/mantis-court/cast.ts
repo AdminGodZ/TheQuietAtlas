@@ -27,8 +27,9 @@ const ways = [
   { room: second, u: second.across(5.62), y: 0.07, s: 1.13, size: 0.97 },
 ]
 // Something to touch where nothing is drawn.
-function feel(root: T.Object3D, id: string, label: string, radius: number) {
-  const ball = action(new T.Mesh(new T.SphereGeometry(radius, 10, 7), new T.MeshBasicMaterial()), id, label)
+function feel(root: T.Object3D, id: string, label: string, form: number | T.BufferGeometry) {
+  const shape = typeof form === 'number' ? new T.SphereGeometry(form, 10, 7) : form
+  const ball = action(new T.Mesh(shape, new T.MeshBasicMaterial()), id, label)
   ;(ball.material as T.Material).visible = false
   ball.name = 'Handle'
   root.add(ball)
@@ -90,7 +91,10 @@ export function cast(v: Visit, copies: Growth['copies'], flying: Bursts, heard: 
     mantis: feel(root, 'mantis', 'The mantis', 0.62),
     can: feel(root, 'again', 'Plant the court again', 0.3),
     bird: feel(root, 'bird', 'Hummingbird', 0.45),
+    // The whole of an empty court.
+    bare: feel(root, 'again', 'Plant the court again', new T.BoxGeometry(7, 5.4, 0.2)),
   }
+  touch.bare.visible = false
   const stand = (n: number) => {
     const { room, ...at } = stands[n]!,
       { u, s, size } = at[shape]
@@ -134,6 +138,13 @@ export function cast(v: Visit, copies: Growth['copies'], flying: Bursts, heard: 
       bird.stand(...perch(court))
       dip = dipping = 0
       pour = Infinity
+    },
+    // Without motion a lost court waits, and a touch anywhere in it plants it again.
+    rest(empty: boolean) {
+      const { room } = stands[court]!
+      touch.bare.position.copy(room.site(0, 3.2, 1.1))
+      touch.bare.rotation.y = room.face
+      touch.bare.visible = empty
     },
     // The next court: a leap across the water, and the bird follows.
     follow(n: number) {

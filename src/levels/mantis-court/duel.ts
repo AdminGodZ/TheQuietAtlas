@@ -57,12 +57,13 @@ export function duel(
     beds.show(s)
     past.show(s)
     actors.enter(s.court, lost(s) ? 'bow' : 'waiting')
+    actors.rest(lost(s) && v.world.still)
     beds.beds[Math.min(s.court, 2)]!.show(-1, true)
   }
   function look() {
     // The camera goes along unless somebody is looking at something else.
-    if (!v.view || v.view === 'court') v.world.inspect(opening.playView)
-    else if (v.view === 'mantis') v.world.inspect(views.mantis)
+    if (!v.view) v.world.inspect(opening.playView)
+    else if (v.view === 'court' || v.view === 'mantis') v.world.inspect(views[v.view])
   }
 
   function cut(stem: number) {
@@ -176,6 +177,7 @@ export function duel(
       past.show(next, true)
       audio.play('grow')
     })
+    actors.rest(false)
     busy = start + 0.98
     play.change(next)
   }
