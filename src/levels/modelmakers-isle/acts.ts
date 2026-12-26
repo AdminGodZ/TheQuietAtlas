@@ -146,7 +146,7 @@ export function acts(v: Visit, p: Props, hand: Hand, audio: Song) {
       for (const k of [-1, 1])
         p.dust.burst(dust, { x: g.x + k * d.x, y: g.y, z: g.z + k * d.z }, ground[place]!, 0.62, 0.8, 1.7)
     }
-    audio.play('land', force)
+    audio.play('giant', force)
     if (wet) audio.play('splash')
     hand.rock(i, i === key ? 0.4 : 1)
     p.him.startle(force)
@@ -255,7 +255,7 @@ export function acts(v: Visit, p: Props, hand: Hand, audio: Song) {
       hand.loom(i, 1, there, 0.35 + 0.65 * u)
       if (u > 0.35 && !fell) {
         fell = true
-        audio.play('fall')
+        audio.play('loom')
       }
       p.him.look(u < 0.4 ? s.at : outside(s.at).addScaledVector(up, s.rise), 0.8)
     })
@@ -405,7 +405,7 @@ export function acts(v: Visit, p: Props, hand: Hand, audio: Song) {
     s.at.copy(at)
     s.turn.copy(turn)
     thump(outside(at).x, outside(at).z, 0.4)
-    audio.play('land', 0.4)
+    audio.play('giant', 0.4)
   }
   const spotArray = [0, 0, 0]
 

@@ -3,6 +3,7 @@ import { webkit, chromium } from 'playwright'
 import { serve, isLocalAsset } from './site.mjs'
 import { Vector3 } from 'three'
 import { award, difficulty } from '../src/game/honours.ts'
+import { boardView } from '../src/world/board.ts'
 
 // Independent perspective projection for physical touch tests. Picking
 // stays in the game's raycaster, with the real lens and view frustum.
@@ -21,11 +22,7 @@ export function screen(pos, viewport, opening, spec) {
   ]
 }
 // The view an island opens with for play, which can depend on how a phone is held.
-export const board = (opening, { width, height }) =>
-  (width < 0.7 * height && opening.tallView) ||
-  (height < 480 && width > 1.6 * height && opening.lowView) ||
-  opening.playView ||
-  opening
+export const board = (opening, { width, height }) => boardView(opening, width / height, height) ?? opening
 export async function game(
   t,
   level,

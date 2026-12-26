@@ -21,7 +21,7 @@ export interface Opening extends Framing {
   // A closer home for play when the full island dwarfs its puzzle.
   playView?: Framing
   // The same for a phone held upright, where a wide board leaves much of the
-  // height to fill.
+  // height to fill. See board.ts for when it is used.
   tallView?: Framing
   // And for a phone held sideways, which has hardly any height.
   lowView?: Framing
@@ -56,6 +56,9 @@ export interface Lighting {
   shafts: number
   shadows: number
   saturation: number
+  // How far the finest ripples have died down, from 0 to 1. They tear the edges
+  // of what the water mirrors.
+  glassy?: number
 }
 
 export interface Island {
@@ -71,6 +74,8 @@ export interface Island {
   ownWeather?: boolean
   submerged?: boolean
   ownHorizon?: boolean
+  // No drifting motes, where they could be taken for something that matters.
+  clearAir?: boolean
   optics?: { bloom: number; defocus: number; haze: number; vignette?: number }
   dragNormal?: (key: string) => Vector3
   constrainCamera?: (eye: Vector3, target: Vector3) => void
@@ -82,10 +87,15 @@ export interface Island {
   animate: (time: number, dt: number) => void
   hit: (key: string, point: Vector3) => void
   drag: (hit: Hit, dx: number, dy: number) => boolean
+  // A finger has come down on something. It may lift again, move, or stay there.
+  press?: (hit: Hit) => void
   release?: (over?: () => Hit | undefined) => void
   focus?: (key: string, visible: boolean) => void
-  // A mouse pointer rests on something without touching it.
-  notice?: (key: string, point: Vector3) => void
+  // A mouse pointer or the keyboard rests on something without using it, or a finger
+  // is held on it. The key is empty when it leaves.
+  notice?: (key: string, point: Vector3, held?: boolean) => void
+  // An island may answer to a key before the camera does.
+  key?: (code: string) => boolean
 }
 
 // Work that hands control back between its steps, so that the page can draw a

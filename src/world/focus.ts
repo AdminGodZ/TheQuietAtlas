@@ -29,7 +29,8 @@ export function focusGuide(root: T.Group, views: Record<string, Framing>) {
   const bounds = new T.Box3()
   let object: T.Object3D | undefined
   return {
-    focus(id: string, enabled: boolean) {
+    // Returns where the thing is, if it is there at all.
+    focus(id: string, enabled: boolean): T.Vector3 | undefined {
       mark.visible = false
       object = undefined
       if (!enabled) return
@@ -37,7 +38,7 @@ export function focusGuide(root: T.Group, views: Record<string, Framing>) {
       if (view) {
         mark.position.set(...view.target)
         mark.visible = true
-        return
+        return mark.position.clone()
       }
       root.updateMatrixWorld(true)
       root.traverseVisible((node) => {
@@ -48,6 +49,7 @@ export function focusGuide(root: T.Group, views: Record<string, Framing>) {
         node.worldToLocal(center)
         mark.visible = true
       })
+      return (object as T.Object3D | undefined)?.localToWorld(center.clone())
     },
     draw(camera: T.Vector3) {
       if (!mark.visible) return
