@@ -66,7 +66,9 @@ export interface Island {
   ownWeather?: boolean
   submerged?: boolean
   ownHorizon?: boolean
-  optics?: { bloom: number; defocus: number; haze: number }
+  // No drifting motes, where they could be taken for something that matters.
+  clearAir?: boolean
+  optics?: { bloom: number; defocus: number; haze: number; vignette?: number }
   dragNormal?: (key: string) => Vector3
   constrainCamera?: (eye: Vector3, target: Vector3) => void
   overview?: () => void

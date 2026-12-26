@@ -21,6 +21,7 @@ interface Settings {
   duration?: number
   submerged?: boolean
   ownHorizon?: boolean
+  clearAir?: boolean
   optics?: Island['optics']
 }
 export interface Visit {
@@ -151,6 +152,7 @@ export function chapter(library: Library, make: (v: Visit) => Act | Steps<Act>):
         return s.submerged
       },
       ownHorizon: s.ownHorizon,
+      clearAir: s.clearAir,
       optics: s.optics,
       maxDelta: 0.25,
       cutaway,
