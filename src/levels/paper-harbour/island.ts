@@ -80,6 +80,17 @@ export function makeIsland(create: Library) {
       frames.mouse.target = [x + 0.1, 1.6, z]
       frames.mouse.yaw = turns[at] ?? 0.5
     }
+    // The place that somebody aims at behind the mouse, which hides a bit of the page.
+    function beyond(point: T.Vector3) {
+      const eye = v.world.camera,
+        far = (eye.y - floor) / Math.max(0.01, eye.y - point.y)
+      const x = eye.x + (point.x - eye.x) * far,
+        z = eye.z + (point.z - eye.z) * far
+      const at = nearest(x, z)
+      if (at < 0 || at === game.state.at) return -1
+      const [a, , c] = spot(at)
+      return Math.hypot(a - x, c - z) < 0.5 ? at : -1
+    }
     function follow() {
       if (v.view !== 'mouse' || met === game.state.at || !game.open) return
       meet(game.state.at)
@@ -140,6 +151,7 @@ export function makeIsland(create: Library) {
           hero,
           desk,
           press,
+          world: v.world,
           run(seconds: number) {
             hand.stopped = true
             for (let i = 0; i < Math.round(seconds * 120); i++) step(1 / 120)
@@ -210,7 +222,8 @@ export function makeIsland(create: Library) {
             const at = nearest(point.x, point.z)
             if (at >= 0) game.walk(at)
             else audio.play('tap')
-          } else if (id === 'hero') {
+          } else if (id === 'hero' && seen && beyond(point) >= 0) game.walk(beyond(point))
+          else if (id === 'hero') {
             hero.feel('hello')
             audio.play('voice', 1980)
           } else if (id === 'flame' || id === 'tower') {
